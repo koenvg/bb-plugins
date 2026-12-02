@@ -1,5 +1,5 @@
 import { mkdir, open, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { dirname, join, resolve, sep } from "node:path";
+import path2 from "node:path";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import type { Attachment, TasksStore } from "../db";
 import {
@@ -12,7 +12,10 @@ import {
 import { errorMessage } from "../shared/errors";
 import { AttachmentCleanupError } from "./cleanup-error";
 import { PreviewReadError } from "./preview-read-error";
+import type { PreviewErrorCode } from "./preview-read-error";
 import { AttachmentRequestError } from "./request-error";
+
+const { dirname, join, resolve, sep } = path2;
 
 const INLINE_RASTER_MIMES = new Set([
   "image/png",
@@ -34,8 +37,15 @@ const RASTER_MIME_BY_EXTENSION: Readonly<Record<string, string>> = {
 const UPLOAD_PATH = "/attachments/upload";
 const DOWNLOAD_PATH = "/attachments/download";
 const DELETE_PATH = "/attachments/delete";
+const PREVIEW_ERROR_STATUS = {
+  failed: 500,
+  "invalid-request": 400,
+  missing: 404,
+  "too-large": 413,
+  unsupported: 415,
+} as const satisfies Record<PreviewErrorCode, number>;
 const MIME_PATTERN =
-  /^(application|audio|font|image|message|model|multipart|text|video)\/[!#$&^_.+\-A-Za-z0-9]+$/;
+  /^(?:application|audio|font|image|message|model|multipart|text|video)\/[!#$&^_.+\-A-Za-z0-9]+$/u;
 const storeRoots = new WeakMap<TasksStore, string>();
 
 interface AttachmentOwner {
@@ -66,7 +76,7 @@ export class AttachmentReferencedError extends Error {
 }
 
 const escapeRegExp = function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return value.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 };
 
 const removeAttachmentDescriptionReferences = function removeAttachmentDescriptionReferences(
@@ -74,7 +84,7 @@ const removeAttachmentDescriptionReferences = function removeAttachmentDescripti
   attachmentId: string,
 ): string {
   const url = escapeRegExp(attachmentDownloadUrl(attachmentId));
-  return markdown.replace(new RegExp(`!\\[[^\\]]*\\]\\(${url}\\)`, "g"), "");
+  return markdown.replaceAll(new RegExp(`!\\[[^\\]]*\\]\\(${url}\\)`, "gu"), "");
 };
 
 const pluginDataDirectory = function pluginDataDirectory(bb: BbPluginApi): string {
@@ -135,13 +145,13 @@ export const removeAttachmentBlobs = async function removeAttachmentBlobs(
   }
 };
 
-const BIDI_CONTROL_PATTERN = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+const BIDI_CONTROL_PATTERN = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
 
 const encodeExtValue = function encodeExtValue(value: string): string {
   let encoded = "";
-  for (const byte of Buffer.from(value, "utf8")) {
-    const char = String.fromCharCode(byte);
-    encoded += /[A-Za-z0-9!#$&+\-.^_`|~]/.test(char)
+  for (const byte of Buffer.from(value, "utf-8")) {
+    const char = String.fromCodePoint(byte);
+    encoded += /[A-Za-z0-9!#$&+\-.^_`|~]/u.test(char)
       ? char
       : `%${byte.toString(16).toUpperCase().padStart(2, "0")}`;
   }
@@ -152,19 +162,21 @@ const buildContentDisposition = function buildContentDisposition(
   disposition: "inline" | "attachment",
   fileName: string,
 ): string {
-  const visibleName = fileName.replace(BIDI_CONTROL_PATTERN, "_");
-  const asciiFallback = visibleName.replace(/[^\x20-\x7e]/g, "-").replace(/["\\]/g, "_");
+  const visibleName = fileName.replaceAll(BIDI_CONTROL_PATTERN, "_");
+  const asciiFallback = visibleName
+    .replaceAll(/[^\u0020-\u007E]/gu, (character) => "-".repeat(character.length))
+    .replaceAll(/["\\]/gu, "_");
   return `${disposition}; filename="${asciiFallback}"; filename*=UTF-8''${encodeExtValue(visibleName)}`;
 };
 
 const sanitizeFileName = function sanitizeFileName(fileName: string): string {
   const baseName = fileName.normalize("NFC").replaceAll("\\", "/").split("/").at(-1)?.trim();
   let sanitized = (baseName ?? "")
-    .replace(/[\u0000-\u001f\u007f<>:"/\\|?*]/g, "_")
+    .replaceAll(/[\u0000-\u001F\u007F<>:"/\\|?*]/gu, "_")
     .replace(BIDI_CONTROL_PATTERN, "_")
-    .replace(/^\.+/, "")
+    .replace(/^\.+/u, "")
     .trim();
-  while (Buffer.byteLength(sanitized, "utf8") > 180) {
+  while (Buffer.byteLength(sanitized, "utf-8") > 180) {
     sanitized = sanitized.slice(0, -1);
   }
   if (!sanitized || sanitized === "." || sanitized === "..") {
@@ -400,7 +412,7 @@ export const publishAttachmentChanged = function publishAttachmentChanged(
   store: TasksStore,
   attachment: Attachment,
 ): void {
-  const taskId = attachment.taskId;
+  const { taskId } = attachment;
   const task = taskId ? store.getTask(taskId) : undefined;
   if (!task) {
     bb.log.warn(`failed to publish attachment change ${attachment.id}`);
@@ -427,7 +439,7 @@ export const deleteAttachmentById = async function deleteAttachmentById(
     return null;
   }
 
-  const taskId = attachment.taskId;
+  const { taskId } = attachment;
   const ownerTask = taskId ? store.getTask(taskId) : undefined;
   let nextDescription: string | undefined;
   if (ownerTask?.description.includes(attachmentDownloadUrl(attachment.id))) {
@@ -561,11 +573,11 @@ export const registerAttachments = function registerAttachments(
       try {
         const query = new URL(context.req.raw.url).searchParams;
         const ids = query.getAll("attachmentId");
-        const id = ids[0];
+        const [id] = ids;
         if (
           ids.length !== 1 ||
           !id ||
-          !/^[A-Za-z0-9_-]{1,128}$/.test(id) ||
+          !/^[A-Za-z0-9_-]{1,128}$/u.test(id) ||
           [...query.keys()].some((key) => key !== "attachmentId")
         ) {
           throw new PreviewReadError("invalid-request");
@@ -579,23 +591,18 @@ export const registerAttachments = function registerAttachments(
         }
         return context.json(await readPreview(root, attachment));
       } catch (error) {
-        const code =
-          error instanceof PreviewReadError
-            ? error.code
-            : error && typeof error === "object" && "code" in error && error.code === "ENOENT"
-              ? "missing"
-              : "failed";
-        const status =
-          code === "invalid-request"
-            ? 400
-            : code === "missing"
-              ? 404
-              : code === "too-large"
-                ? 413
-                : code === "unsupported"
-                  ? 415
-                  : 500;
-        return context.json({ error: { code } }, status);
+        let code: PreviewErrorCode = "failed";
+        if (error instanceof PreviewReadError) {
+          ({ code } = error);
+        } else if (
+          error &&
+          typeof error === "object" &&
+          "code" in error &&
+          error.code === "ENOENT"
+        ) {
+          code = "missing";
+        }
+        return context.json({ error: { code } }, PREVIEW_ERROR_STATUS[code]);
       }
     },
     { auth: "local" },

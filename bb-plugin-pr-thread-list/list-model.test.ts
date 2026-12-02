@@ -236,26 +236,32 @@ describe("visibleItems", () => {
     });
 
     it("shows a loaded ancestor that the lifecycle selection leaves out as an uncounted context row", () => {
-      const rows = [
+      const visibleRows = [
         thread({ id: "live" }),
         thread({ archivedAt: 1, id: "done", isArchived: true, parentThreadId: "live" }),
       ];
-      const items = visibleItems(rows, [project], [], { ...defaults, lifecycles: ["archived"] });
+      const items = visibleItems(visibleRows, [project], [], {
+        ...defaults,
+        lifecycles: ["archived"],
+      });
       expect(shape(items)).toEqual(["#project:p1", "live?", "-done"]);
       expect(items[0]).toMatchObject({ count: 1 });
       expect(
         shape(
-          visibleItems(rows, [project], [], { ...defaults, lifecycles: ["active", "archived"] }),
+          visibleItems(visibleRows, [project], [], {
+            ...defaults,
+            lifecycles: ["active", "archived"],
+          }),
         ),
       ).toEqual(["#project:p1", "live", "-done"]);
     });
 
     it("drops a tree with no thread that the selection shows", () => {
-      const rows = [
+      const visibleRows = [
         thread({ archivedAt: 1, id: "gone", isArchived: true }),
         thread({ archivedAt: 1, id: "goneChild", isArchived: true, parentThreadId: "gone" }),
       ];
-      expect(shape(visibleItems(rows, [project], [], defaults))).toEqual([]);
+      expect(shape(visibleItems(visibleRows, [project], [], defaults))).toEqual([]);
     });
 
     it("lets the top thread decide the pinned and organization group", () => {
@@ -264,14 +270,14 @@ describe("visibleItems", () => {
         { createdAt: 1, id: "s1", name: "One", updatedAt: 1 },
         { createdAt: 2, id: "s2", name: "Two", updatedAt: 2 },
       ];
-      const rows = [
+      const visibleRows = [
         thread({ id: "root", sectionId: "s1" }),
         thread({ id: "pinnedChild", isPinned: true, parentThreadId: "root", pinnedAt: 1 }),
         thread({ id: "elsewhere", parentThreadId: "root", projectId: "p2", sectionId: "s2" }),
         thread({ id: "pinnedRoot", isPinned: true, pinnedAt: 2, projectId: "p2" }),
         thread({ id: "pinnedRootChild", parentThreadId: "pinnedRoot" }),
       ];
-      expect(shape(visibleItems(rows, [project, other], [], defaults))).toEqual([
+      expect(shape(visibleItems(visibleRows, [project, other], [], defaults))).toEqual([
         "#pinned",
         "pinnedRoot",
         "-pinnedRootChild",
@@ -281,7 +287,9 @@ describe("visibleItems", () => {
         "-pinnedChild",
       ]);
       expect(
-        shape(visibleItems(rows, [project, other], sections, { ...defaults, mode: "section" })),
+        shape(
+          visibleItems(visibleRows, [project, other], sections, { ...defaults, mode: "section" }),
+        ),
       ).toEqual([
         "#pinned",
         "pinnedRoot",
@@ -292,7 +300,7 @@ describe("visibleItems", () => {
         "-pinnedChild",
         "#section:s2",
       ]);
-      const hosted = rows.map((row) =>
+      const hosted = visibleRows.map((row) =>
         row.id === "elsewhere"
           ? { ...row, host: { id: "m2", name: "Other Mac" } }
           : { ...row, host: { id: "m1", name: "Mac" } },
@@ -362,10 +370,10 @@ describe("visibleItems", () => {
     });
 
     it("moves a whole tree to the tab of its most urgent member", () => {
-      const view = (rows: ReturnType<typeof tree>, name: "attention" | "inflight") =>
+      const view = (visibleRows: ReturnType<typeof tree>, name: "attention" | "inflight") =>
         titles(
           visibleItems(
-            rows,
+            visibleRows,
             [project],
             [],
             { ...defaults, tab: name },
@@ -385,7 +393,7 @@ describe("visibleItems", () => {
     });
 
     describe("a running parent with finished children", () => {
-      const rows = [
+      const visibleRows = [
         thread({
           activity: {
             backgroundAgents: 0,
@@ -405,11 +413,11 @@ describe("visibleItems", () => {
         thread({ displayTitle: "No PR", id: "noPr", parentThreadId: "parent" }),
         thread({ displayTitle: "Done", id: "done", parentThreadId: "parent" }),
       ];
-      const tree = ["Parent", "Working", "Done", "No PR"];
+      const expectedTree = ["Parent", "Working", "Done", "No PR"];
       const view = (name: "attention" | "inflight", donePr: PrSummary) =>
         titles(
           visibleItems(
-            rows,
+            visibleRows,
             [project],
             [],
             { ...defaults, tab: name },
@@ -426,7 +434,7 @@ describe("visibleItems", () => {
         ],
       ])("stays in flight when a child has no PR and another has a %s PR", (_, donePr) => {
         expect(view("attention", donePr)).toEqual([]);
-        expect(view("inflight", donePr)).toEqual(tree);
+        expect(view("inflight", donePr)).toEqual(expectedTree);
       });
       it.each([
         ["conflicts", settled({ blockers: ["conflicts"] })],
@@ -436,24 +444,23 @@ describe("visibleItems", () => {
         ["a failed merge queue entry", settled({ mergeQueue: { position: 1, state: "failed" } })],
       ])("stays in flight when an idle child has %s", (_, problem) => {
         expect(view("attention", problem)).toEqual([]);
-        expect(view("inflight", problem)).toEqual(tree);
+        expect(view("inflight", problem)).toEqual(expectedTree);
       });
     });
     it("lets an idle top thread without a PR decide Needs attention", () => {
-      const rows = [
+      const visibleRows = [
         thread({ displayTitle: "Top", id: "top" }),
         thread({ displayTitle: "Kid", id: "kid", parentThreadId: "top" }),
       ];
-      expect(titles(visibleItems(rows, [project], [], { ...defaults, tab: "attention" }))).toEqual([
-        "Top",
-        "Kid",
-      ]);
-      expect(titles(visibleItems(rows, [project], [], { ...defaults, tab: "inflight" }))).toEqual(
-        [],
-      );
+      expect(
+        titles(visibleItems(visibleRows, [project], [], { ...defaults, tab: "attention" })),
+      ).toEqual(["Top", "Kid"]);
+      expect(
+        titles(visibleItems(visibleRows, [project], [], { ...defaults, tab: "inflight" })),
+      ).toEqual([]);
     });
     it("shows a parent whose own tab is In flight in Needs attention with its child that needs the user", () => {
-      const rows = [
+      const visibleRows = [
         thread({ displayTitle: "Parent", id: "parent" }),
         thread({
           displayTitle: "Asks",
@@ -464,21 +471,20 @@ describe("visibleItems", () => {
       ];
       expect(
         tabFor(
-          rows[0] ?? missingValue("Expected rows[0]"),
+          visibleRows[0] ?? missingValue("Expected rows[0]"),
           null,
-          threadsWithActiveDescendant(rows).has("parent"),
+          threadsWithActiveDescendant(visibleRows).has("parent"),
         ),
       ).toBe("inflight");
-      expect(titles(visibleItems(rows, [project], [], { ...defaults, tab: "attention" }))).toEqual([
-        "Parent",
-        "Asks",
-      ]);
-      expect(titles(visibleItems(rows, [project], [], { ...defaults, tab: "inflight" }))).toEqual(
-        [],
-      );
+      expect(
+        titles(visibleItems(visibleRows, [project], [], { ...defaults, tab: "attention" })),
+      ).toEqual(["Parent", "Asks"]);
+      expect(
+        titles(visibleItems(visibleRows, [project], [], { ...defaults, tab: "inflight" })),
+      ).toEqual([]);
     });
     it("puts a parent in flight while a descendant is active, and ignores archived descendants", () => {
-      const rows = [
+      const visibleRows = [
         thread({ displayTitle: "Parent", id: "parent" }),
         thread({ displayTitle: "Mid", id: "mid", parentThreadId: "parent" }),
         thread({ displayTitle: "Leaf", id: "leaf", parentThreadId: "mid", status: "active" }),
@@ -493,17 +499,17 @@ describe("visibleItems", () => {
         }),
       ];
       const view = (name: "attention" | "inflight") =>
-        visibleItems(rows, [project], [], { ...defaults, tab: name });
+        visibleItems(visibleRows, [project], [], { ...defaults, tab: name });
       expect(titles(view("attention"))).toEqual(["Lonely"]);
       expect(titles(view("inflight"))).toEqual(["Parent", "Mid", "Leaf"]);
     });
     it("groups the threads of a tab by project", () => {
-      const rows = [
+      const visibleRows = [
         thread({ id: "waits", projectId: "p2" }),
         thread({ id: "busy", status: "active" }),
       ];
       expect(
-        visibleItems(rows, [project, other], [], { ...defaults, tab: "inflight" }, prs).map(
+        visibleItems(visibleRows, [project, other], [], { ...defaults, tab: "inflight" }, prs).map(
           (item) => (item.kind === "group" ? item.label : item.id),
         ),
       ).toEqual(["Other project", "waits", "Sample project", "busy"]);
@@ -515,7 +521,7 @@ const labels = (items: ReturnType<typeof visibleItems>) =>
   items.map((item) => (item.kind === "group" ? `[${item.label}]` : item.thread.displayTitle));
 
 describe("snoozed threads", () => {
-  const snoozed = new Map([["snoozed", 9_000]]);
+  const snoozed = new Map([["snoozed", 9000]]);
 
   it("show only in a Snoozed group at the bottom of All", () => {
     const threads = [
@@ -569,8 +575,8 @@ describe("snoozed threads", () => {
       thread({ displayTitle: "Snoozed busy", id: "snoozedBusy", status: "active" }),
     ];
     const both = new Map([
-      ["snoozed", 9_000],
-      ["snoozedBusy", 9_000],
+      ["snoozed", 9000],
+      ["snoozedBusy", 9000],
     ]);
 
     expect(
@@ -632,9 +638,13 @@ describe("snoozed threads", () => {
       thread({ displayTitle: "Child", id: "child", parentThreadId: "parent", projectId: "other" }),
       thread({ displayTitle: "Grandchild", id: "grandchild", parentThreadId: "child" }),
     ];
-    const group = new Map(threads.map(({ id }) => [id, 9_000]));
-    const view = (tab: ListOptions["tab"], snoozed = group, extra: Partial<ListOptions> = {}) =>
-      visibleItems(threads, [project], [], { ...defaults, tab, ...extra }, new Map(), snoozed);
+    const group = new Map(threads.map(({ id }) => [id, 9000]));
+    const view = (
+      tab: ListOptions["tab"],
+      snoozedGroup = group,
+      extra: Partial<ListOptions> = {},
+    ) =>
+      visibleItems(threads, [project], [], { ...defaults, tab, ...extra }, new Map(), snoozedGroup);
     expect(view("attention")).toEqual([]);
     expect(view("inflight")).toEqual([]);
     expect(labels(view("all"))).toEqual(["[Snoozed]", "Parent", "Child", "Grandchild"]);
@@ -662,8 +672,8 @@ describe("snoozed threads", () => {
       thread({ displayTitle: "New child", id: "new", isUnread: true, parentThreadId: "child" }),
     ];
     const group = new Map([
-      ["parent", 9_000],
-      ["child", 9_000],
+      ["parent", 9000],
+      ["child", 9000],
     ]);
     const items = visibleItems(
       threads,

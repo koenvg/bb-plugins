@@ -148,16 +148,14 @@ for (const phase of ["startup", "sweep"] as const) {
             sweep = vi.advanceTimersByTimeAsync(THREAD_STATUS_RECONCILE_INTERVAL_MS);
           }
           await started.promise;
-          if (kind === "deletion") {
-            await f.harness.behavior.emitThreadEvent("thread.deleted", {
-              thread: makeThreadResponse({ deletedAt: 1, id: "thr_worker" }),
-            });
-          } else {
-            await f.harness.behavior.emitThreadEvent("experimental_thread.events", {
-              sequence: 10,
-              thread: snapshot(count),
-            });
-          }
+          await (kind === "deletion"
+            ? f.harness.behavior.emitThreadEvent("thread.deleted", {
+                thread: makeThreadResponse({ deletedAt: 1, id: "thr_worker" }),
+              })
+            : f.harness.behavior.emitThreadEvent("experimental_thread.events", {
+                sequence: 10,
+                thread: snapshot(count),
+              }));
           if (missing) {
             pending.reject(Object.assign(new Error("gone"), { code: "thread_not_found" }));
           } else {

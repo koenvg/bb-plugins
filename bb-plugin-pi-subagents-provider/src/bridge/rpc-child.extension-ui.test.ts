@@ -30,9 +30,9 @@ it("auto-cancels extension ui requests when no handler is installed", async () =
     args: [],
     cwd: process.cwd(),
     env: process.env,
-    onChannelMessage: () => undefined,
+    onChannelMessage: () => null,
     onEvent: (event) => events.push(event),
-    onExit: () => undefined,
+    onExit: () => null,
     recordThreadId: null,
   });
   await child.waitForExit();
@@ -56,9 +56,9 @@ it("forwards extension ui requests to the installed handler", async () => {
     args: [],
     cwd: process.cwd(),
     env: process.env,
-    onChannelMessage: () => undefined,
-    onEvent: () => undefined,
-    onExit: () => undefined,
+    onChannelMessage: () => null,
+    onEvent: () => null,
+    onExit: () => null,
     onExtensionUiRequest: (request) => forwarded.push(request),
     recordThreadId: null,
   });
@@ -94,9 +94,9 @@ it("respondToExtensionUi writes the response line to pi stdin", async () => {
     args: [],
     cwd: process.cwd(),
     env: process.env,
-    onChannelMessage: () => undefined,
+    onChannelMessage: () => null,
     onEvent: (event) => events.push(event),
-    onExit: () => undefined,
+    onExit: () => null,
     onExtensionUiRequest: (request) => {
       child.respondToExtensionUi(request.id as string, { value: "Allow" });
     },

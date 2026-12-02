@@ -1,9 +1,11 @@
 import { fail as missingValue } from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import path2 from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FULL_PERMISSION_OPTIONS, startFakePiBridge } from "./test-support.js";
 import type { FakePiBridgeHarness } from "./test-support.js";
+
+const { join } = path2;
 
 let harness: FakePiBridgeHarness;
 let stateFile: string;
@@ -19,7 +21,7 @@ const options = (serviceTier = "fast") => ({
 const setState = (value: object) => writeFileSync(stateFile, JSON.stringify(value));
 const currentProviderId = () => {
   const identity = [...harness.messages]
-    .reverse()
+    .toReversed()
     .find((message) => message.method === "thread/identity");
   if (!identity?.params) {
     throw new Error("Missing provider identity in fixture");
@@ -28,7 +30,7 @@ const currentProviderId = () => {
 };
 const prompts = () =>
   existsSync(commandLog)
-    ? readFileSync(commandLog, "utf8")
+    ? readFileSync(commandLog, "utf-8")
         .trim()
         .split("\n")
         .filter((line) => line === "prompt")
@@ -68,9 +70,9 @@ describe("shared speed module through the BB bridge", () => {
   it("publishes Fast-only capability narrowing, including catalog refresh failures", async () => {
     const initial = await probe();
     expect(initial.error).toBeUndefined();
-    const models = (
-      initial.result as { models: { id: string; supportedServiceTiers: unknown[] }[] }
-    ).models;
+    const { models } = initial.result as {
+      models: { id: string; supportedServiceTiers: unknown[] }[];
+    };
     expect(models.find((m) => m.id === "openai-codex/gpt-5.5")?.supportedServiceTiers).toEqual([
       { description: "Priority processing. Uses 2x usage.", id: "fast", label: "Fast" },
     ]);
@@ -80,7 +82,7 @@ describe("shared speed module through the BB bridge", () => {
         .every((m) => m.supportedServiceTiers.length === 0),
     ).toBe(true);
     expect(JSON.stringify(initial)).not.toMatch(
-      /fixture-account|signature|Authorization|private fixture/,
+      /fixture-account|signature|Authorization|private fixture/u,
     );
 
     setState({ fail: true });
@@ -101,7 +103,7 @@ describe("shared speed module through the BB bridge", () => {
     expect(result2.error).toBeUndefined();
     const result3 = await turn();
     expect(result3.error).toBeUndefined();
-    let seen = await harness.waitForTurnBoundary(threadId);
+    const seen = await harness.waitForTurnBoundary(threadId);
     const result4 = await turn("default");
     expect(result4.error).toBeUndefined();
     await harness.waitForTurnBoundary(threadId, seen);
@@ -232,7 +234,7 @@ describe("shared speed module through the BB bridge", () => {
         threadId,
       });
     const result17 = await dispatch("fast");
-    expect(result17.error?.message).toMatch(/unsupported|openai-codex/i);
+    expect(result17.error?.message).toMatch(/unsupported|openai-codex/iu);
     expect(prompts()).toHaveLength(0);
     const result18 = await dispatch("default");
     expect(result18.error).toBeUndefined();
@@ -374,8 +376,8 @@ describe("shared speed module through the BB bridge", () => {
     setState({ realSessionManager: true, tiers: ["priority"], unflushedSessionManager: true });
     const result37 = await harness.startThread(threadId, { options: options("default") });
     expect(result37.error).toBeUndefined();
-    expect(readFileSync(commandLog, "utf8")).not.toContain("switch_session");
-    const files = () => readdirSync(harness.sessionDir, { encoding: "utf8", recursive: true });
+    expect(readFileSync(commandLog, "utf-8")).not.toContain("switch_session");
+    const files = () => readdirSync(harness.sessionDir, { encoding: "utf-8", recursive: true });
     expect(files().filter((file) => file.endsWith(".jsonl"))).toEqual([]);
     const result38 = await turn("default", "/speed refresh");
     expect(result38.error).toBeUndefined();
@@ -436,7 +438,7 @@ describe("shared speed module through the BB bridge", () => {
           ),
       ).toBe(true);
     }
-    expect(readFileSync(commandLog, "utf8")).not.toContain("switch_session");
+    expect(readFileSync(commandLog, "utf-8")).not.toContain("switch_session");
     expect(prompts()).toHaveLength(2);
   }, 15_000);
 
@@ -527,13 +529,14 @@ describe("shared speed module through the BB bridge", () => {
     const result49 = await turn("default", "history before native restore");
     expect(result49.error).toBeUndefined();
     const firstEnd = await harness.waitForTurnBoundary(threadId);
-    const relative = readdirSync(harness.sessionDir, { encoding: "utf8", recursive: true }).find(
+    const relative = readdirSync(harness.sessionDir, { encoding: "utf-8", recursive: true }).find(
       (file) => file.endsWith(".jsonl"),
     );
     expect(relative).toBeDefined();
-    const preference =
-      join(harness.sessionDir, relative ?? missingValue("Expected relative")) +
-      ".bb-codex-speed.json";
+    const preference = `${join(
+      harness.sessionDir,
+      relative ?? missingValue("Expected relative"),
+    )}.bb-codex-speed.json`;
     const contents = JSON.stringify({ speed: "fast", version: 1 });
     writeFileSync(preference, contents, { mode: 0o600 });
     const providerThreadId = currentProviderId();
@@ -556,7 +559,7 @@ describe("shared speed module through the BB bridge", () => {
     const result52 = await turn("default", "native Default remains usable");
     expect(result52.error).toBeUndefined();
     await harness.waitForTurnBoundary(threadId, firstEnd);
-    expect(readFileSync(preference, "utf8")).toBe(contents);
+    expect(readFileSync(preference, "utf-8")).toBe(contents);
     expect(prompts()).toHaveLength(2);
   }, 15_000);
 });

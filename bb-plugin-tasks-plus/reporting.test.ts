@@ -3,14 +3,14 @@ import { describe, expect, it } from "vitest";
 import { expectReportingRules, expectTaskLinkRules } from "./reporting-test-support";
 import { measureContext, wordCount } from "./agent-context-test-support";
 
-const skill = readFileSync(new URL("./skills/tasks/SKILL.md", import.meta.url), "utf8");
+const skill = readFileSync(new URL("skills/tasks/SKILL.md", import.meta.url), "utf-8");
 const taskRecords = readFileSync(
-  new URL("./skills/tasks/references/task-records.md", import.meta.url),
-  "utf8",
+  new URL("skills/tasks/references/task-records.md", import.meta.url),
+  "utf-8",
 );
 const reporting = readFileSync(
-  new URL("./skills/tasks/references/reporting.md", import.meta.url),
-  "utf8",
+  new URL("skills/tasks/references/reporting.md", import.meta.url),
+  "utf-8",
 );
 
 describe("task reporting skill", () => {
@@ -23,14 +23,16 @@ describe("task reporting skill", () => {
     measureContext("skill", body, body);
     expect(wordCount(body)).toBeLessThanOrEqual(250);
     expect(skill).toContain("explicitly assigned");
-    expect(body).toMatch(/task reference alone does not assign work/i);
-    expect(body).toMatch(/read-only questions.{0,80}only the reads/is);
-    expect(body).toMatch(/read only the reference for the requested operation/i);
+    expect(body).toMatch(/task reference alone does not assign work/iu);
+    expect(body).toMatch(/read-only questions.{0,80}only the reads/isu);
+    expect(body).toMatch(/read only the reference for the requested operation/iu);
     expect(body).toContain("Report read failures");
     expect(body).toContain("explicit approval");
     expect(body).toContain("done/canceled");
-    expect(body).toMatch(/fetch relevant attachments before relying/i);
-    const references = [...body.matchAll(/\]\((references\/[^)]+)\)/g)].map((match) => match[1]);
+    expect(body).toMatch(/fetch relevant attachments before relying/iu);
+    const references = [...body.matchAll(/\]\((?<path>references\/[^)]+)\)/gu)].map(
+      (match) => match[1],
+    );
     expect(references).toEqual([
       "references/property-commands.md",
       "references/task-records.md",
@@ -40,7 +42,7 @@ describe("task reporting skill", () => {
       "references/reporting.md",
     ]);
     for (const reference of references) {
-      expect(existsSync(new URL(`./skills/tasks/${reference}`, import.meta.url)), reference).toBe(
+      expect(existsSync(new URL(`skills/tasks/${reference}`, import.meta.url)), reference).toBe(
         true,
       );
     }
@@ -67,7 +69,7 @@ describe("task reporting skill", () => {
 
   it("offers no task comment command or reporting alias", () => {
     for (const guidance of [skill, taskRecords, reporting]) {
-      expect(guidance).not.toMatch(/bb tasks comment|comment --notify|--body-file/);
+      expect(guidance).not.toMatch(/bb tasks comment|comment --notify|--body-file/u);
     }
     expect(reporting).toContain("no task reporting command");
   });

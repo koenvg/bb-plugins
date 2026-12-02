@@ -55,11 +55,9 @@ export const snoozeCommands = function snoozeCommands(
         return;
       }
       try {
-        if (action.wakeAt === null) {
-          await action.controls.wake(action.threadId);
-        } else {
-          await action.controls.snooze(action.threadId, action.wakeAt);
-        }
+        await (action.wakeAt === null
+          ? action.controls.wake(action.threadId)
+          : action.controls.snooze(action.threadId, action.wakeAt));
       } catch {
         toast.error(
           action.wakeAt === null ? "Could not wake the thread." : "Could not snooze the thread.",

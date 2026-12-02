@@ -498,14 +498,16 @@ const listTaskPullRequests = async function listTaskPullRequests(
   const orderByThread = (threadId: string) => threadOrder.get(threadId) ?? Number.MAX_SAFE_INTEGER;
   const pullRequests = [...byUrl.values()].map((pullRequest) => ({
     ...pullRequest,
-    threadIds: [...pullRequest.threadIds].sort(
+    threadIds: [...pullRequest.threadIds].toSorted(
       (left, right) => orderByThread(left) - orderByThread(right),
     ),
   }));
 
   return {
-    pullRequests: pullRequests.sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)),
-    unavailableThreadIds: [...unavailable].sort(
+    pullRequests: pullRequests.toSorted((left, right) =>
+      right.updatedAt.localeCompare(left.updatedAt),
+    ),
+    unavailableThreadIds: [...unavailable].toSorted(
       (left, right) => orderByThread(left) - orderByThread(right),
     ),
   };
@@ -897,7 +899,7 @@ export const registerHandlers = function registerHandlers(
       }
       return {
         threads: threads
-          .sort((left, right) => right.updatedAt - left.updatedAt)
+          .toSorted((left, right) => right.updatedAt - left.updatedAt)
           .slice(0, limit)
           .map((thread) => ({
             id: thread.id,

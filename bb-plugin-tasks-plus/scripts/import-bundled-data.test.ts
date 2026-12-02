@@ -1,15 +1,17 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
 import { expect, it } from "vitest";
 
-const script = fileURLToPath(new URL("./import-bundled-data.sh", import.meta.url));
+const { join } = path;
+
+const script = fileURLToPath(new URL("import-bundled-data.sh", import.meta.url));
 const legacySchema = readFileSync(
   new URL("../test-fixtures/pre-comment-removal.sql", import.meta.url),
-  "utf8",
+  "utf-8",
 );
 
 it.skipIf(spawnSync("sqlite3", ["--version"]).status !== 0)(
@@ -78,7 +80,7 @@ it.skipIf(spawnSync("sqlite3", ["--version"]).status !== 0)(
       } finally {
         imported.close();
       }
-      expect(readFileSync(join(to, "blobs/legacy.txt"), "utf8")).toBe("legacy");
+      expect(readFileSync(join(to, "blobs/legacy.txt"), "utf-8")).toBe("legacy");
       const original = new Database(join(from, "data.db"), { readonly: true });
       try {
         expect(
@@ -97,7 +99,7 @@ it.skipIf(spawnSync("sqlite3", ["--version"]).status !== 0)(
         execFileSync("bash", [script, "--from", from, "--to", to], { ...options, stdio: "pipe" }),
       ).toThrow();
       expect(readFileSync(join(to, "data.db"))).toEqual(targetBefore);
-      expect(readFileSync(join(to, "blobs/legacy.txt"), "utf8")).toBe("legacy");
+      expect(readFileSync(join(to, "blobs/legacy.txt"), "utf-8")).toBe("legacy");
     } finally {
       rmSync(root, { force: true, recursive: true });
     }

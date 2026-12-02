@@ -2,14 +2,15 @@ import { build } from "esbuild";
 import { createServer } from "node:http";
 import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import path from "node:path";
 import { promisify } from "node:util";
 import { reportPreviewReady } from "../../scripts/browser-fixture-runner.mjs";
 
-const tests = dirname(fileURLToPath(import.meta.url));
+const { join } = path;
+
+const tests = import.meta.dirname;
 const requested = process.env.PI_SUBAGENTS_PREVIEW_PORT ?? process.env.BB_FIXTURE_PORT ?? "0";
-if (!/^\d+$/.test(requested) || Number(requested) > 65535) {
+if (!/^\d+$/u.test(requested) || Number(requested) > 65_535) {
   throw new Error("Invalid PI_SUBAGENTS_PREVIEW_PORT (expected 0 through 65535)");
 }
 const port = Number(requested);

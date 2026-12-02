@@ -78,19 +78,18 @@ describe("browse keyboard selection", () => {
       getTaskByKey: (raw) => ({
         task: records.find((t) => t.key === rpcInput(raw).taskKey),
       }),
-      listTasks: (raw) => ({
-        nextCursor: null,
-        tasks: rpcInput(raw).parentTaskId
-          ? []
-          : rpcInput(raw).statuses
-            ? records.slice(1)
-            : records,
-      }),
+      listTasks: (raw) => {
+        const input = rpcInput(raw);
+        if (input.parentTaskId) {
+          return { nextCursor: null, tasks: [] };
+        }
+        return { nextCursor: null, tasks: input.statuses ? records.slice(1) : records };
+      },
     });
     await slot.findByRole("button", { name: "Open TSK-3: Title 3" });
     expect(
-      [...slot.container.querySelectorAll("[data-task-key]")].map((el) =>
-        el.getAttribute("data-task-key"),
+      [...slot.container.querySelectorAll<HTMLElement>("[data-task-key]")].map(
+        (el) => el.dataset.taskKey,
       ),
     ).toEqual(["TSK-2", "TSK-1", "TSK-3"]);
     await move(slot, "k", 2);

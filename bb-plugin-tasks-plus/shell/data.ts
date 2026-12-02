@@ -14,7 +14,6 @@ import {
 } from "./query-snapshot.js";
 import { useTasksRefresh } from "./refresh.js";
 import type { TasksRefreshState } from "./refresh.js";
-import { useSessionProjects, useSessionPresets } from "./task-data.js";
 
 export const useTasksRpc = function useTasksRpc() {
   return useRpc<TasksRpcContract>();
@@ -237,9 +236,7 @@ export const useFolders = function useFolders() {
   );
 };
 
-export const useProjects = useSessionProjects;
-
-export const usePresets = useSessionPresets;
+export { useSessionProjects as useProjects, useSessionPresets as usePresets } from "./task-data.js";
 
 const sidebarSummarySnapshot = {
   name: "sidebar-summary",

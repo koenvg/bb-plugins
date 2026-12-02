@@ -40,9 +40,9 @@ export const limits = {
   requestMs: 10_000,
   requests: 256,
 };
-const shaPattern = /^[0-9a-f]{40}$/;
+const shaPattern = /^[0-9a-f]{40}$/u;
 // oxlint-disable-next-line eslint/no-control-regex -- Reject control bytes in untrusted upstream identifiers and paths.
-const controlPattern = /[\x00-\x1f\x7f]/;
+const controlPattern = /[\u0000-\u001F\u007F]/u;
 const object = function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("Invalid upstream data");
@@ -73,9 +73,9 @@ export const parseBaseline = function parseBaseline(value: unknown): Baseline {
   if (
     b.schemaVersion !== 1 ||
     typeof b.repository !== "string" ||
-    !/^https:\/\/github\.com\/[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+\.git$/.test(b.repository) ||
+    !/^https:\/\/github\.com\/[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+\.git$/u.test(b.repository) ||
     typeof b.branch !== "string" ||
-    !/^[A-Za-z0-9_./-]{1,200}$/.test(b.branch) ||
+    !/^[A-Za-z0-9_./-]{1,200}$/u.test(b.branch) ||
     b.branch.split("/").some((p: string) => !p || p === "." || p === "..") ||
     !Array.isArray(b.watchedContractPaths) ||
     !b.watchedContractPaths.length ||
@@ -124,6 +124,52 @@ const safeReasons = new Set([
 ]);
 
 /** Compare all commits, then all files of each commit. Compare's capped file list is never used. */
+const parseCommitFile = function parseCommitFile(item: unknown, files: ReadonlySet<string>) {
+  const f = object(item);
+  const name = repoPath(f.filename);
+  if (
+    files.has(name) ||
+    typeof f.status !== "string" ||
+    !["added", "removed", "modified", "renamed", "copied", "changed", "unchanged"].includes(
+      f.status,
+    )
+  ) {
+    throw new Error("Incomplete commit file data");
+  }
+  return { file: f, name };
+};
+
+const comparisonCommits = function comparisonCommits(
+  d: Record<string, unknown>,
+  baseline: string,
+  head: string,
+  total: number | undefined,
+  maximumCommits: number,
+) {
+  if (
+    sha(object(d.base_commit).sha) !== baseline ||
+    sha(object(d.merge_base_commit).sha) !== baseline ||
+    (d.status !== "ahead" && d.status !== "identical")
+  ) {
+    throw new Error("Baseline is not an ancestor of upstream head");
+  }
+  if (
+    typeof d.total_commits !== "number" ||
+    !Number.isSafeInteger(d.total_commits) ||
+    d.total_commits < 0 ||
+    d.total_commits > maximumCommits ||
+    d.ahead_by !== d.total_commits ||
+    (total !== undefined && d.total_commits !== total) ||
+    (d.status === "identical") !== (baseline === head) ||
+    (d.status === "identical") !== (d.total_commits === 0) ||
+    !Array.isArray(d.commits) ||
+    d.commits.length > 100
+  ) {
+    throw new Error("Incomplete comparison commit data");
+  }
+  return { commits: d.commits, total: d.total_commits };
+};
+
 export const checkUpstream = async function checkUpstream(
   input: unknown,
   options: {
@@ -202,7 +248,8 @@ export const checkUpstream = async function checkUpstream(
     if (branch.next) {
       throw new Error("Invalid branch pagination");
     }
-    head = sha(object(branch.data.commit).sha);
+    const branchHead = sha(object(branch.data.commit).sha);
+    head = branchHead;
     stage = "comparison";
     const commits: string[] = [];
     let total: number | undefined;
@@ -215,29 +262,9 @@ export const checkUpstream = async function checkUpstream(
           `${prefix}/compare/${baseline}...${head}?per_page=100&page=${page}`,
         );
         const d = response.data;
-        if (
-          sha(object(d.base_commit).sha) !== baseline ||
-          sha(object(d.merge_base_commit).sha) !== baseline ||
-          (d.status !== "ahead" && d.status !== "identical")
-        ) {
-          throw new Error("Baseline is not an ancestor of upstream head");
-        }
-        if (
-          typeof d.total_commits !== "number" ||
-          !Number.isSafeInteger(d.total_commits) ||
-          d.total_commits < 0 ||
-          d.total_commits > bound.commits ||
-          d.ahead_by !== d.total_commits ||
-          (total !== undefined && d.total_commits !== total) ||
-          (d.status === "identical") !== (baseline === head) ||
-          (d.status === "identical") !== (d.total_commits === 0) ||
-          !Array.isArray(d.commits) ||
-          d.commits.length > 100
-        ) {
-          throw new Error("Incomplete comparison commit data");
-        }
-        total = d.total_commits;
-        for (const commit of d.commits) {
+        const comparison = comparisonCommits(d, b.revision, branchHead, total, bound.commits);
+        total = comparison.total;
+        for (const commit of comparison.commits) {
           const id = sha(object(commit).sha);
           if (id === baseline || commits.includes(id)) {
             throw new Error("Duplicate or invalid comparison commit");
@@ -246,7 +273,7 @@ export const checkUpstream = async function checkUpstream(
         }
         if (
           commits.length > total ||
-          (response.next && (d.commits.length !== 100 || commits.length >= total))
+          (response.next && (comparison.commits.length !== 100 || commits.length >= total))
         ) {
           throw new Error("Incomplete comparison pagination");
         }
@@ -291,23 +318,7 @@ export const checkUpstream = async function checkUpstream(
             throw new Error("Incomplete commit file data");
           }
           for (const item of d.files) {
-            const f = object(item);
-            const name = repoPath(f.filename);
-            if (
-              files.has(name) ||
-              typeof f.status !== "string" ||
-              ![
-                "added",
-                "removed",
-                "modified",
-                "renamed",
-                "copied",
-                "changed",
-                "unchanged",
-              ].includes(f.status)
-            ) {
-              throw new Error("Incomplete commit file data");
-            }
+            const { name, file: f } = parseCommitFile(item, files);
             files.add(name);
             changedFiles.add(name);
             if (relevant(name)) {
@@ -348,7 +359,7 @@ export const checkUpstream = async function checkUpstream(
       stage = "tree-coverage";
       await verifyFiles(metadata, changedFiles);
       if (paths.size) {
-        changes.push({ commit, paths: [...paths].sort() });
+        changes.push({ commit, paths: [...paths].toSorted() });
       }
     });
     return {

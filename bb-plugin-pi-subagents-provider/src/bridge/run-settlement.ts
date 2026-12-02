@@ -7,7 +7,7 @@ export const runSettlementError = function runSettlementError(
   }
   const last = Array.isArray(messages)
     ? [...messages]
-        .reverse()
+        .toReversed()
         .find(
           (value: unknown): value is Record<string, unknown> =>
             typeof value === "object" &&

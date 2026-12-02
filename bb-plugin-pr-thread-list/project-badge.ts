@@ -21,7 +21,7 @@ export interface ProjectBadge {
 
 const luminance = (hex: string) => {
   const light = (at: number) => {
-    const channel = parseInt(hex.slice(at, at + 2), 16) / 255;
+    const channel = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
     return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
   };
   return 0.2126 * light(1) + 0.7152 * light(3) + 0.0722 * light(5);
@@ -32,13 +32,27 @@ export const readableOn = function readableOn(background: string): ProjectBadge[
   return (light + 0.05) / 0.05 >= 1.05 / (light + 0.05) ? "#000000" : "#FFFFFF";
 };
 
-export const projectBadge = function projectBadge(projectId: string, name: string): ProjectBadge {
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < projectId.length; index += 1) {
-    hash ^= projectId.charCodeAt(index);
-    hash = Math.imul(hash, 0x01000193);
+const mixCodeUnit = function mixCodeUnit(hash: number, unit: number): number {
+  let low = (hash + 2 ** 32) % 2 ** 16;
+  let mixed = hash;
+  let remaining = unit;
+  for (let place = 1; remaining > 0; place *= 2) {
+    if (remaining % 2 === 1) {
+      mixed += low % 2 === 0 ? place : -place;
+    }
+    low = Math.floor(low / 2);
+    remaining = Math.floor(remaining / 2);
   }
-  const background = PALETTE[(hash >>> 0) % PALETTE.length] ?? PALETTE[0];
+  return mixed;
+};
+
+export const projectBadge = function projectBadge(projectId: string, name: string): ProjectBadge {
+  let hash = 0x81_1c_9d_c5;
+  for (const codeUnit of projectId.split("")) {
+    hash = Math.imul(mixCodeUnit(hash, codeUnit.codePointAt(0) ?? 0), 0x01_00_01_93);
+  }
+  const unsignedHash = hash < 0 ? hash + 2 ** 32 : hash;
+  const background = PALETTE[unsignedHash % PALETTE.length] ?? PALETTE[0];
   return {
     background,
     foreground: readableOn(background),

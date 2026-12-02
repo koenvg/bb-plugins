@@ -6,9 +6,11 @@ import { builtinProviders } from "@earendil-works/pi-ai/providers/all";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { zstdDecompressSync } from "node:zlib";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import path2 from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CODEX_SPEED_SOURCE } from "./codex-speed-source.js";
+
+const { join } = path2;
 
 let speed: typeof CodexSpeed;
 let directory: string;
@@ -17,7 +19,7 @@ beforeAll(async () => {
   const path = join(directory, "speed.mjs");
   writeFileSync(
     path,
-    CODEX_SPEED_SOURCE + "\nexport const { CapabilitySource, SpeedController } = __bbCodexSpeed;\n",
+    `${CODEX_SPEED_SOURCE}\nexport const { CapabilitySource, SpeedController } = __bbCodexSpeed;\n`,
   );
   // The temporary generated module exists only at runtime, outside Vite's import analysis.
   speed = await import(
@@ -30,7 +32,7 @@ afterAll(() => rmSync(directory, { force: true, recursive: true }));
 const model: Model<"openai-codex-responses"> = {
   api: "openai-codex-responses",
   baseUrl: "https://chatgpt.com/backend-api",
-  contextWindow: 100000,
+  contextWindow: 100_000,
   cost: { cacheRead: 0, cacheWrite: 0, input: 0, output: 0 },
   id: "gpt-5.5",
   input: ["text"],
@@ -121,7 +123,7 @@ describe("generated speed controller at the native payload boundary", () => {
     await f.controller.select(model, "fast");
     f.controller.beginTurn();
     expect(await f.payload()).toEqual(priorityPayload);
-    f.advance(300001);
+    f.advance(300_001);
     expect(await f.payload()).toEqual(priorityPayload);
     expect(f.discoveries()).toBe(2);
     expect(f.dispatched).toEqual([priorityPayload, priorityPayload]);
@@ -131,11 +133,11 @@ describe("generated speed controller at the native payload boundary", () => {
     const f = fixture();
     await f.controller.select(model, "fast");
     f.controller.beginTurn();
-    f.advance(299999);
+    f.advance(299_999);
     expect(await f.payload()).toEqual(priorityPayload);
     expect(f.discoveries()).toBe(1);
     f.controller.endTurn();
-    f.advance(300000);
+    f.advance(300_000);
     await f.controller.select(model, "fast");
     f.controller.beginTurn();
     expect(await f.payload()).toEqual(priorityPayload);
@@ -154,7 +156,7 @@ describe("generated speed controller at the native payload boundary", () => {
       return { marker: "instrumented", model: "gpt-5.5", service_tier: "unconfirmed" };
     });
     await entered.promise;
-    f.advance(300001);
+    f.advance(300_001);
     release.release();
     expect(await request).toEqual({
       marker: "instrumented",
@@ -167,7 +169,7 @@ describe("generated speed controller at the native payload boundary", () => {
   it("coalesces concurrent expired requests into one renewal", async () => {
     const f = fixture();
     await f.controller.select(model, "fast");
-    f.advance(300001);
+    f.advance(300_001);
     const entered = gate();
     const release = gate();
     f.discovery(async () => {
@@ -188,14 +190,14 @@ describe("generated speed controller at the native payload boundary", () => {
     const f = fixture();
     await f.controller.select(model, "fast");
     expect(await f.payload()).toEqual(priorityPayload);
-    f.advance(300001);
+    f.advance(300_001);
     f.discovery(() =>
       Promise.try(() => {
         throw new Error("private discovery failure");
       }),
     );
     await expect(f.payload()).rejects.toMatchObject({ category: "discovery-failed" });
-    f.advance(900001);
+    f.advance(900_001);
     f.discovery(() =>
       Promise.try(() =>
         Response.json({ models: [{ service_tiers: [{ id: "priority" }], slug: "gpt-5.5" }] }),
@@ -230,7 +232,7 @@ describe("generated speed controller at the native payload boundary", () => {
     const f = fixture();
     await f.controller.select(model, "fast");
     expect(await f.payload()).toEqual(priorityPayload);
-    f.advance(300001);
+    f.advance(300_001);
     f.discovery(() =>
       Promise.try(() => Response.json({ models: [{ service_tiers: [], slug: "gpt-5.5" }] })),
     );
@@ -238,7 +240,7 @@ describe("generated speed controller at the native payload boundary", () => {
     expect(f.dispatched).toEqual([priorityPayload]);
     expect(f.discoveries()).toBe(2);
     await f.controller.select(model, "default");
-    f.advance(900001);
+    f.advance(900_001);
     f.discovery(() =>
       Promise.try(() => {
         throw new Error("must not discover for Default");
@@ -255,7 +257,7 @@ describe("generated speed controller at the native payload boundary", () => {
     const f = fixture();
     await f.controller.select(model, "fast");
     expect(await f.payload()).toEqual(priorityPayload);
-    f.advance(300001);
+    f.advance(300_001);
     f.discovery(() =>
       Promise.try(() => {
         f.account("different-account");
@@ -273,7 +275,7 @@ describe("generated speed controller at the native payload boundary", () => {
     const f = fixture();
     await f.controller.select(model, "fast");
     expect(await f.payload()).toEqual(priorityPayload);
-    f.advance(300001);
+    f.advance(300_001);
     const entered = gate();
     const release = gate();
     f.discovery(async () => {
@@ -294,10 +296,10 @@ describe("generated speed controller at the native payload boundary", () => {
     const f = fixture();
     await f.controller.select(model, "fast");
     expect(await f.payload()).toEqual(priorityPayload);
-    f.advance(300001);
+    f.advance(300_001);
     f.discovery(() =>
       Promise.try(() => {
-        f.advance(600001);
+        f.advance(600_001);
         return Response.json({
           models: [{ service_tiers: [{ id: "priority" }], slug: "gpt-5.5" }],
         });
@@ -312,7 +314,7 @@ describe("generated speed controller at the native payload boundary", () => {
     const f = fixture();
     await f.controller.select(model, "fast");
     expect(await f.payload()).toEqual(priorityPayload);
-    f.advance(300001);
+    f.advance(300_001);
     await expect(f.payload(() => ({ model: "different-model" }))).rejects.toMatchObject({
       category: "unavailable",
     });
@@ -323,7 +325,7 @@ describe("generated speed controller at the native payload boundary", () => {
   it("does not retry a native server refusal or dispatch after failed expiry renewal", async () => {
     const f = fixture();
     await f.controller.select(model, "fast");
-    f.advance(300001);
+    f.advance(300_001);
     const native = f.controller.decorate(
       builtinProviders().find((provider) => provider.id === "openai-codex") ??
         missingValue("Expected a non-null value"),
@@ -356,7 +358,7 @@ describe("generated speed controller at the native payload boundary", () => {
       stopReason: "error",
     });
     expect(requests).toEqual([{ marker: "native", model: "gpt-5.5", service_tier: "priority" }]);
-    f.advance(600002);
+    f.advance(600_002);
     f.discovery(() =>
       Promise.try(() => {
         throw new Error("private discovery failure");

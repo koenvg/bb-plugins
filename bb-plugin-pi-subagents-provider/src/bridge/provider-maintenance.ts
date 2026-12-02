@@ -80,14 +80,16 @@ const shellExecTarget = async function shellExecTarget(
     return null;
   }
   try {
-    const buffer = Buffer.alloc(8_192);
+    const buffer = Buffer.alloc(8192);
     const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
-    const source = buffer.subarray(0, bytesRead).toString("utf8");
+    const source = buffer.subarray(0, bytesRead).toString("utf-8");
     if (!source.startsWith("#!")) {
       return null;
     }
     for (const line of source.split(/\r?\n/u)) {
-      const match = line.match(/^\s*exec\s+(?:"([^"]+)"|'([^']+)'|(\S+))/u);
+      const match = line.match(
+        /^\s*exec\s+(?:"(?<doubleQuotedPath>[^"]+)"|'(?<singleQuotedPath>[^']+)'|(?<barePath>\S+))/u,
+      );
       const target = match?.[1] ?? match?.[2] ?? match?.[3];
       if (target !== undefined) {
         return expandHomePath(target);
@@ -229,14 +231,14 @@ export const getPiProviderInstallationStatus = async function getPiProviderInsta
     installed &&
     currentVersion !== null &&
     compareVersions(currentVersion, PI_MINIMUM_SUPPORTED_VERSION) < 0;
-  const actionKind = !installed ? "install" : needsUpdate || versionUnsupported ? "update" : null;
   const installSource = npmGlobalInstallSource({
     executablePath: resolvedExecutable,
     installed,
     npmBin: npmGlobal.npmBin,
   });
   let installAction: ProviderInstallationStatus["installAction"] = null;
-  if (actionKind !== null && checkUpdates) {
+  if (checkUpdates && (!installed || needsUpdate || versionUnsupported)) {
+    const actionKind = installed ? "update" : "install";
     const { displayCommand } = await piInstallationCommand(
       actionKind,
       resolvedExecutable,

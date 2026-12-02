@@ -10,9 +10,11 @@ import {
   rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import path2 from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { readCommittedBaseline, inspectStableSource, prerequisites } from "./source.ts";
+
+const { join } = path2;
 
 const owned: string[] = [];
 const repo = function repo() {
@@ -21,7 +23,7 @@ const repo = function repo() {
   const git = (...args: string[]) =>
     execFileSync("git", args, {
       cwd: root,
-      encoding: "utf8",
+      encoding: "utf-8",
       env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },
     });
   git("init", "-q");
@@ -190,19 +192,19 @@ it("validates the copied wrapper before invoking only an owned fake Bun command"
   chmodSync(fakeBun, 0o700);
   const env = { ...process.env, BB_PROJECT_ID: "proj_fixture", PATH: `${bin}:${process.env.PATH}` };
   const before = bytes(r.root);
-  const ok = spawnSync("bash", [wrapper], { encoding: "utf8", env });
+  const ok = spawnSync("bash", [wrapper], { encoding: "utf-8", env });
   expect(ok.status).toBe(0);
   expect(ok.stdout).toBe("fixture-checker-only\n");
   expect(bytes(r.root)).toEqual(before);
   writeFileSync(join(r.pkg, "src/upstream/checker.ts"), "dirty checker");
   const dirtyBefore = bytes(r.root);
-  const blocked = spawnSync("bash", [wrapper], { encoding: "utf8", env });
+  const blocked = spawnSync("bash", [wrapper], { encoding: "utf-8", env });
   expect(blocked.status).toBe(1);
   expect(blocked.stdout).toBe("");
   expect(blocked.stderr).toContain("inconclusive");
   expect(bytes(r.root)).toEqual(dirtyBefore);
   const wrong = spawnSync("bash", [wrapper], {
-    encoding: "utf8",
+    encoding: "utf-8",
     env: { ...env, BB_PROJECT_ID: "proj_other" },
   });
   expect(wrong.status).toBe(1);
@@ -225,7 +227,7 @@ it("rejects dirty checker bytes hidden from Git status by index flags", async ()
 it("uses only the requested checkout despite inherited Git repository and object overrides", async () => {
   const r = repo();
   const other = repo();
-  const otherBaseline = JSON.parse(readFileSync(join(other.pkg, "UPSTREAM.json"), "utf8"));
+  const otherBaseline = JSON.parse(readFileSync(join(other.pkg, "UPSTREAM.json"), "utf-8"));
   otherBaseline.revision = "b".repeat(40);
   writeFileSync(join(other.pkg, "UPSTREAM.json"), JSON.stringify(otherBaseline));
   other.git("add", ".");
@@ -297,7 +299,7 @@ it("copied wrappers ignore foreign Git contexts and use the real source index", 
   };
   const before = bytes(r.root);
   const foreignBefore = bytes(other.root);
-  const ok = spawnSync("bash", [wrapper], { encoding: "utf8", env: environment });
+  const ok = spawnSync("bash", [wrapper], { encoding: "utf-8", env: environment });
   expect(ok.status).toBe(0);
   expect(ok.stdout).toBe("fixture-checker-only\n");
   expect(bytes(r.root)).toEqual(before);
@@ -310,7 +312,7 @@ it("copied wrappers ignore foreign Git contexts and use the real source index", 
   writeFileSync(join(r.pkg, "UPSTREAM.json"), original);
   const dirtyBefore = bytes(r.root);
   const blocked = spawnSync("bash", [wrapper], {
-    encoding: "utf8",
+    encoding: "utf-8",
     env: { ...environment, GIT_INDEX_FILE: alternateIndex },
   });
   expect(blocked.status).toBe(1);

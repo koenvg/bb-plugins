@@ -126,7 +126,7 @@ const fixture = function fixture({
       const input = rpcInput(raw);
       updates.push(input);
       const task =
-        records.find((task) => task.id === input.taskId) ??
+        records.find((candidateTask) => candidateTask.id === input.taskId) ??
         missingValue("Expected a non-null value");
       Object.assign(task, input);
       return { ok: true, task: { ...task } };
@@ -325,7 +325,9 @@ describe("task-detail command registration and targeting", () => {
     slot.rerender(<Panel subPath="task/TSK-2" />);
     await ready(slot, "TSK-2");
     fireEvent.keyDown(document, { key: "F9" });
-    act(() => void listed.run(context));
+    act(() => {
+      void listed.run(context);
+    });
     const input = await slot.findByLabelText("Due date");
     await waitFor(() => expect(document.activeElement).toBe(input));
     fireEvent.change(input, { target: { value: "2026-08-09" } });
@@ -355,7 +357,9 @@ describe("task-detail command registration and targeting", () => {
     const listed = command("task-set-priority");
     slot.rerender(<Panel subPath="task/TSK-2" />);
     await ready(slot, "TSK-2");
-    act(() => void listed.run(context));
+    act(() => {
+      void listed.run(context);
+    });
     const high = await slot.findByRole("menuitem", { name: "High" });
     fireEvent.keyDown(high, { key: "Enter" });
     await waitFor(() =>
@@ -440,7 +444,9 @@ describe("task navigation commands", () => {
     );
     slot.rerender(<Panel subPath="task/TSK-1" />);
     await ready(slot);
-    act(() => void listedNext.run(context));
+    act(() => {
+      void listedNext.run(context);
+    });
     flush();
     await waitFor(() =>
       expect(slot.navigateCalls.at(-1)).toEqual({
@@ -481,11 +487,9 @@ describe("task navigation commands", () => {
     async (origin, destination, scoped) => {
       const f = fixture();
       const slot = f.render(origin);
-      if (origin.includes("&task=")) {
-        await slot.findByRole("textbox", { name: "Task title" });
-      } else {
-        await slot.findByRole("button", { name: "Open TSK-1: Task 1" });
-      }
+      await (origin.includes("&task=")
+        ? slot.findByRole("textbox", { name: "Task title" })
+        : slot.findByRole("button", { name: "Open TSK-1: Task 1" }));
       f.rpc.listTasks.mockClear();
       slot.rerender(<Panel subPath="task/TSK-1" />);
       await ready(slot);
@@ -609,9 +613,13 @@ describe("task navigation commands", () => {
           if (state === "error") {
             throw new Error("Sibling fixture unavailable");
           }
+          const byState: Record<string, (typeof tasks)[number][]> = {
+            absent: [tasks[1]],
+            single: [tasks[0]],
+          };
           return {
             nextCursor: null,
-            tasks: state === "single" ? [tasks[0]] : state === "absent" ? [tasks[1]] : [],
+            tasks: byState[state] ?? [],
           };
         },
       });
@@ -812,7 +820,9 @@ describe("linked BB project command", () => {
     expect(listed.isAvailable?.(context)).toBe(true);
     slot.rerender(<Panel subPath="task/TSK-2" />);
     await ready(slot, "TSK-2");
-    act(() => void listed.run(context));
+    act(() => {
+      void listed.run(context);
+    });
     const select = await slot.findByLabelText("Linked bb project");
     expect(slot.getByText("Tracker project: Other tracker")).toBeDefined();
     fireEvent.click(select);
@@ -941,7 +951,7 @@ describe("property command keyboard workflow", () => {
           run("task-set-due-date");
           const dateInput = await slot.findByLabelText("Due date");
           await waitFor(() => expect(document.activeElement).toBe(dateInput));
-          const preset = slot.getByRole("button", { name: new RegExp(`^${name}`) });
+          const preset = slot.getByRole("button", { name: new RegExp(`^${name}`, "u") });
           preset.focus();
           fireEvent.click(preset, { detail: 0 });
           await waitFor(() =>
@@ -978,7 +988,7 @@ describe("property command keyboard workflow", () => {
       fireEvent.pointerDown(trigger);
       fireEvent.click(trigger);
       await slot.findByLabelText("Due date");
-      fireEvent.click(slot.getByRole("button", { name: /^Tomorrow/ }));
+      fireEvent.click(slot.getByRole("button", { name: /^Tomorrow/u }));
       await waitFor(() =>
         expect(updates).toEqual([
           { dueDate: "2026-07-16", taskId: (tasks[0] ?? missingValue("Expected tasks[0]")).id },

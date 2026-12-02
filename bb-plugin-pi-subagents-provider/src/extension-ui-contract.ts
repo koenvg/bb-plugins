@@ -18,7 +18,7 @@ const baseExtensionUiRequestSchema = z.object({
   method: dialogMethodSchema,
   options: z.array(boundedText(512)).max(PI_EXTENSION_UI_MAX_OPTIONS).optional(),
   placeholder: boundedText(1024).optional(),
-  prefill: boundedText(65536).optional(),
+  prefill: boundedText(65_536).optional(),
   timeout: z.number().int().positive().optional(),
   title: boundedText(8192).refine(
     (value) => value.trim().length > 0,

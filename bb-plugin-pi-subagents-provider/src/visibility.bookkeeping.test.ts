@@ -44,7 +44,7 @@ const malformedEntries = [
   customEntry({ parentId: " " }),
   customEntry({ parentId: 42 }),
   customEntry({ timestamp: null }),
-  customEntry({ timestamp: 1782727200000 }),
+  customEntry({ timestamp: 1_782_727_200_000 }),
   customEntry({ timestamp: "" }),
   customEntry({ timestamp: "not-a-date" }),
   customEntry({ timestamp: "2026-02-30T10:00:00.000Z" }),

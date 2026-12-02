@@ -1,7 +1,7 @@
 export const oneLine = function oneLine(value: unknown): string {
   return String(value ?? "")
-    .replace(/[\r\n\t]+/gu, " ")
-    .replace(/\s+/gu, " ")
+    .replaceAll(/[\r\n\t]+/gu, " ")
+    .replaceAll(/\s+/gu, " ")
     .trim();
 };
 
@@ -33,11 +33,11 @@ export const detail = function detail(fields: readonly (readonly [string, unknow
 };
 
 export const bytes = function bytes(value: number): string {
-  if (value < 1_024) {
+  if (value < 1024) {
     return `${value} B`;
   }
-  if (value < 1_024 * 1_024) {
-    return `${(value / 1_024).toFixed(1)} KB`;
+  if (value < 1024 * 1024) {
+    return `${(value / 1024).toFixed(1)} KB`;
   }
-  return `${(value / (1_024 * 1_024)).toFixed(1)} MB`;
+  return `${(value / (1024 * 1024)).toFixed(1)} MB`;
 };

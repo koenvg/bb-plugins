@@ -47,13 +47,17 @@ const createSessionData = function createSessionData(rpc: Rpc) {
       previews.dispose();
       projects.dispose();
       presets.dispose();
-      labels.forEach((resource) => resource.dispose());
+      for (const resource of labels.values()) {
+        resource.dispose();
+      }
       labels.clear();
     },
     invalidateInventories() {
       projects.invalidate();
       presets.invalidate();
-      labels.forEach((resource) => resource.invalidate());
+      for (const resource of labels.values()) {
+        resource.invalidate();
+      }
     },
     labels(projectId: string) {
       let resource = labels.get(projectId);
@@ -212,7 +216,11 @@ const createLabelGroup = function createLabelGroup(
   });
   let snapshot = combine();
   return {
-    invalidate: () => resources.forEach((resource) => resource.invalidate()),
+    invalidate: () => {
+      for (const resource of resources) {
+        resource.invalidate();
+      }
+    },
     load: async () => {
       await Promise.all(resources.map((resource) => resource.load()));
     },
@@ -226,7 +234,11 @@ const createLabelGroup = function createLabelGroup(
     },
     subscribe(listener: () => void) {
       const releases = resources.map((resource) => resource.subscribe(listener));
-      return () => releases.forEach((release) => release());
+      return () => {
+        for (const release of releases) {
+          release();
+        }
+      };
     },
   };
 };
@@ -269,7 +281,9 @@ export const useAdjacentTaskPreviews = function useAdjacentTaskPreviews(
     const index = selectedKey === null ? -1 : keys.indexOf(selectedKey);
     const adjacent =
       settled && index >= 0 && selected.current && selected.data
-        ? [keys[index - 1], keys[index + 1]].filter((key): key is string => key !== undefined)
+        ? [keys[index - 1], keys[index + 1]].filter(
+            (candidateKey): candidateKey is string => candidateKey !== undefined,
+          )
         : [];
     previews.warm(adjacent);
     return () => previews.warm([]);

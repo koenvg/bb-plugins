@@ -22,6 +22,7 @@ const rootScripts = [
   "test:review",
   "test:sdk",
   "lint",
+  "lint:api-contracts",
   "format:check",
 ];
 const command = ["bun", "--no-install", "run"];

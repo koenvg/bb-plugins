@@ -8,13 +8,13 @@ const id = z
   .string()
   .min(1)
   .max(160)
-  .regex(/^[A-Za-z0-9][A-Za-z0-9_.:/-]*$/);
+  .regex(/^[A-Za-z0-9][A-Za-z0-9_.:/-]*$/u);
 const sessionId = z
   .string()
   .min(1)
   .max(4096)
   // oxlint-disable-next-line eslint/no-control-regex -- Native session identifiers must not contain control bytes.
-  .refine((s) => s.trim() === s && !/[\x00-\x1f]/.test(s));
+  .refine((s) => s.trim() === s && !/[\u0000-\u001F]/u.test(s));
 const text = z.string().max(160);
 const state = z.enum([
   "queued",
@@ -112,7 +112,7 @@ export const boundedJson = function boundedJson(value: unknown, bytes: number): 
   let nodes = 0;
   const visit = function visit(v: unknown, depth: number): boolean {
     nodes += 1;
-    if (nodes > 10000 || depth > 16) {
+    if (nodes > 10_000 || depth > 16) {
       return false;
     }
     if (v === null || typeof v === "string" || typeof v === "boolean") {
@@ -128,7 +128,7 @@ export const boundedJson = function boundedJson(value: unknown, bytes: number): 
     return Object.values(v).every((child) => visit(child, depth + 1));
   };
   try {
-    return visit(value, 0) && Buffer.byteLength(JSON.stringify(value), "utf8") <= bytes;
+    return visit(value, 0) && Buffer.byteLength(JSON.stringify(value), "utf-8") <= bytes;
   } catch {
     return false;
   }
@@ -146,7 +146,7 @@ export const parseStatusReceipt = function parseStatusReceipt(
   if (!parsed.success) {
     return;
   }
-  const data = parsed.data;
+  const { data } = parsed;
   if (
     data.sessionFile !== expectedFile ||
     data.ping.session.sessionFile !== expectedFile ||

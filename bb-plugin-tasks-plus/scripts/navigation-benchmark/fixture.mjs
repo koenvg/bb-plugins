@@ -1,13 +1,15 @@
 import { mkdir, writeFile, readFile, readdir, lstat, unlink, rmdir } from "node:fs/promises";
-import { join } from "node:path";
+import path from "node:path";
 import { createHash } from "node:crypto";
 
+const { join } = path;
+
 const digest = (data) => createHash("sha256").update(data).digest("hex");
-const serialize = (fixture) => JSON.stringify(fixture, null, 2) + "\n";
+const serialize = (fixture) => `${JSON.stringify(fixture, null, 2)}\n`;
 // One digest for the canonical fixture file bytes and the browser-run identity.
 export const fixtureDigest = (fixture) => digest(serialize(fixture));
 export const createFixture = function createFixture(owner, count = 100) {
-  if (!/^bbp60-[a-z0-9-]{3,48}$/.test(owner)) {
+  if (!/^bbp60-[a-z0-9-]{3,48}$/u.test(owner)) {
     throw new Error("Use an owned bbp60- name.");
   }
   const labels = ["Documentation", "Backend", "Review"].map((name, i) =>
@@ -49,7 +51,7 @@ export const createFixture = function createFixture(owner, count = 100) {
   });
   const warmKeys = tasks.slice(0, 10).map((t) => t.key);
   // Ten visits in each direction, repeated twice: 36 movements with A-B-A returns.
-  const movements = [...warmKeys.slice(1), ...warmKeys.slice(0, -1).reverse()];
+  const movements = [...warmKeys.slice(1), ...warmKeys.slice(0, -1).toReversed()];
   return Object.fromEntries([
     ["schemaVersion", 1],
     ["owner", owner],
@@ -67,7 +69,7 @@ export const writeFixture = async function writeFixture(dir, owner) {
   await writeFile(join(dir, "fixture.json"), fixture, { flag: "wx" });
   await writeFile(
     join(dir, "ownership.json"),
-    JSON.stringify({ owner, sha256: digest(fixture) }) + "\n",
+    `${JSON.stringify({ owner, sha256: digest(fixture) })}\n`,
     { flag: "wx" },
   );
 };
@@ -91,7 +93,7 @@ export const cleanupFixture = async function cleanupFixture(dir, owner) {
       throw new Error("Not an owned regular file.");
     }
   });
-  const identity = JSON.parse(await readFile(join(dir, "ownership.json"), "utf8"));
+  const identity = JSON.parse(await readFile(join(dir, "ownership.json"), "utf-8"));
   const bytes = await readFile(join(dir, "fixture.json"));
   if (
     identity.owner !== owner ||

@@ -116,7 +116,7 @@ export const registerLifecycle = async function registerLifecycle(
   const reconcileTrackedThread = async function reconcileTrackedThread(
     trackedThread: TaskThread,
   ): Promise<void> {
-    const token = Symbol();
+    const token = Symbol("tracked thread read");
     pendingReads.set(trackedThread.threadId, token);
     const applyRead = (liveStatus: TaskThreadLiveStatus) => {
       if (disposed || pendingReads.get(trackedThread.threadId) !== token) {

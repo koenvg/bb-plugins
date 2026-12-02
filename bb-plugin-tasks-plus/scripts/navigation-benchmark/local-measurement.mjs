@@ -12,37 +12,38 @@ export const measureLocalNavigation = async function measureLocalNavigation({
 }) {
   const mode = phase === "profile" ? "profile" : "latency";
   const { warmup, movements, traceEvents } = evidence;
-  await page.evaluate((mode) => window.lab.startProbe(mode), mode);
+  await page.evaluate((probeMode) => window.lab.startProbe(probeMode), mode);
   evidence.stage = "warmup";
   let fromKey = "BENCH-1";
-  const move = async function move(key, classification) {
-    const attempt = (evidence.activeMovement = { classification, fromKey, key });
+  const move = async function move(key, initialClassification) {
+    const attempt = { classification: initialClassification, fromKey, key };
+    evidence.activeMovement = attempt;
     try {
       await page.evaluate(() => window.lab.qualification.settle());
       const before = await page.evaluate(
-        (key) => window.lab.qualification.ledger.inspect(key),
+        (candidateKey) => window.lab.qualification.ledger.inspect(candidateKey),
         key,
       );
       attempt.before = before;
-      if (classification === "observed") {
-        classification = before.classification;
-      }
+      const { classification: observedClassification } = before;
+      const classification =
+        initialClassification === "observed" ? observedClassification : initialClassification;
       attempt.classification = classification;
       if (classification === "warm" && !before.current) {
-        throw new Error("Unqualified destination " + key);
+        throw new Error(`Unqualified destination ${key}`);
       }
       const n = await page.evaluate(() => window.lab.probe.samples.length);
       await page.locator(`[data-task-key="${fromKey}"] [data-nav-item]`).focus();
       await page.evaluate(
-        ({ key, fromKey, classification }) => {
-          const task = window.lab.fixture.tasks.find((t) => t.key === key);
+        ({ key: candidateKey, fromKey: sourceKey, classification: routeClassification }) => {
+          const task = window.lab.fixture.tasks.find((t) => t.key === candidateKey);
           window.lab.probe.arm(
             Object.fromEntries([
-              ["key", key],
-              ["fromKey", fromKey],
+              ["key", candidateKey],
+              ["fromKey", sourceKey],
               ["title", task.title],
               ["marker", task.marker],
-              ["classification", classification],
+              ["classification", routeClassification],
             ]),
           );
         },
@@ -51,12 +52,16 @@ export const measureLocalNavigation = async function measureLocalNavigation({
       await page.keyboard.press(
         Number(key.split("-")[1]) > Number(fromKey.split("-")[1]) ? "ArrowDown" : "ArrowUp",
       );
-      await page.waitForFunction((n) => window.lab.probe.samples.length > n, n, { timeout: 10000 });
+      await page.waitForFunction(
+        (previousCount) => window.lab.probe.samples.length > previousCount,
+        n,
+        { timeout: 10_000 },
+      );
       await page.evaluate(() => window.lab.qualification.settle());
       const result = await page.evaluate(
-        (before) => ({
+        (previousSample) => ({
           identity: window.lab.read(),
-          qualification: window.lab.qualification.ledger.qualify(before),
+          qualification: window.lab.qualification.ledger.qualify(previousSample),
           sample: window.lab.probe.samples.at(-1),
         }),
         before,
@@ -67,7 +72,7 @@ export const measureLocalNavigation = async function measureLocalNavigation({
         !result.identity.rendered ||
         result.identity.detailKey !== key
       ) {
-        throw new Error("Movement failed " + JSON.stringify(result));
+        throw new Error(`Movement failed ${JSON.stringify(result)}`);
       }
       if (classification === "warm" && result.qualification.classification !== "warm") {
         throw new Error("Movement invalidated");
@@ -90,7 +95,7 @@ export const measureLocalNavigation = async function measureLocalNavigation({
   });
   await write("warmup.json", warmup);
   await write("warmup-raw.json", warmupRaw);
-  await page.evaluate((mode) => window.lab.startProbe(mode), mode);
+  await page.evaluate((probeMode) => window.lab.startProbe(probeMode), mode);
   evidence.stage = "measured";
   if (phase === "profile") {
     await cdp.send("Profiler.enable");

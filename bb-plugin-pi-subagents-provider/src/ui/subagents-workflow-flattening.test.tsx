@@ -400,20 +400,20 @@ it("retains a hidden workflow reader across visibility refresh, then evicts its 
   expect(view.getByRole("article").textContent).toContain("Parent result");
 });
 
-it.each(["middle", "clamped", "none"])(
+it.each(["middle", "clamped", "none"] as const)(
   "repairs removed overview focus at its clamped index, %s",
   (position) => {
     const populated = { ...workflow, capture: capture({ task: "Parent instructions" }) };
     const other = row("Other");
     const last = row("Last");
     const view = render(<SubagentsView state={snapshot(other, populated, child, last)} />);
-    view.getByRole("button", { name: /Workflow.*Entry/ }).focus();
-    const next =
-      position === "none"
-        ? snapshot()
-        : position === "clamped"
-          ? snapshot(other)
-          : snapshot(other, workflow, child, last);
+    view.getByRole("button", { name: /Workflow.*Entry/u }).focus();
+    const rows = {
+      clamped: [other],
+      middle: [other, workflow, child, last],
+      none: [],
+    };
+    const next = snapshot(...rows[position]);
     view.rerender(<SubagentsView state={next} />);
     if (position === "none") {
       expect(view.getByRole("tabpanel").textContent).toContain("No child work has been captured");
@@ -435,7 +435,7 @@ const content = (parent: ViewRow) => (
 it("keeps surviving row and composer focus through visible-hidden-visible refresh", () => {
   const populated = { ...workflow, capture: capture({ task: "Parent instructions" }) };
   const view = render(content(populated));
-  const surviving = view.getByRole("button", { name: /Child.*Entry/ });
+  const surviving = view.getByRole("button", { name: /Child.*Entry/u });
   surviving.focus();
   view.rerender(content(workflow));
   expect(labels(view)).toEqual(["Child"]);

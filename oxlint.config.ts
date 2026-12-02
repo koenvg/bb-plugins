@@ -1,6 +1,7 @@
 import { defineConfig } from "oxlint";
 import core from "ultracite/oxlint/core";
 import react from "ultracite/oxlint/react";
+import { batch19Overrides } from "./scripts/ultracite-batch-19.ts";
 
 export default defineConfig({
   extends: [core, react],
@@ -178,6 +179,7 @@ export default defineConfig({
     "unicorn/text-encoding-identifier-case": "off",
   },
   overrides: [
+    ...batch19Overrides,
     {
       files: [
         "bb-plugin-changes/ui/changes-tab.test.tsx",
@@ -7612,7 +7614,7 @@ export default defineConfig({
         "bb-plugin-tasks-plus/editor/editor.test.tsx",
         "bb-plugin-tasks-plus/editor/extensions.ts",
         "bb-plugin-tasks-plus/editor/tasks-editor.tsx",
-        "bb-plugin-tasks-plus/hooks/useBrowserDimmingModal.ts",
+        "bb-plugin-tasks-plus/hooks/use-browser-dimming-modal.ts",
         "bb-plugin-tasks-plus/lib/portal-scope.ts",
         "bb-plugin-tasks-plus/lib/utils.ts",
         "bb-plugin-tasks-plus/lifecycle/activity-events.test.ts",
@@ -7894,7 +7896,7 @@ export default defineConfig({
         "bb-plugin-tasks-plus/components/ui/hooks/use-media-query.ts",
         "bb-plugin-tasks-plus/components/ui/menu-item-hover.tsx",
         "bb-plugin-tasks-plus/components/ui/popover.tsx",
-        "bb-plugin-tasks-plus/hooks/useBrowserDimmingModal.ts",
+        "bb-plugin-tasks-plus/hooks/use-browser-dimming-modal.ts",
         "bb-plugin-tasks-plus/scripts/navigation-benchmark/home-server.mjs",
         "bb-plugin-tasks-plus/scripts/navigation-benchmark/local-harness.mjs",
         "bb-plugin-tasks-plus/scripts/navigation-benchmark/local-lifecycle.mjs",

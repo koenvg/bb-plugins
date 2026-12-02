@@ -83,7 +83,7 @@ const expectRows = function expectRows(f: Fixture, expected: [string, TaskStatus
     })),
   );
   for (const row of rows) {
-    expect(row.changedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+    expect(row.changedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u);
   }
 };
 
@@ -259,7 +259,7 @@ describe("status history through public RPC and SDK CLI fixtures", () => {
       { threadId: "thr_creator" },
     );
     expect(created).toMatchObject({ exitCode: 0, stderr: "" });
-    const task = JSON.parse(created.stdout).task;
+    const { task } = JSON.parse(created.stdout);
     expect(task).toMatchObject({
       createdByThreadId: "thr_creator",
       key: "TRN-1",

@@ -34,7 +34,7 @@ const matchRoot = function matchRoot(
   return row && roots.filter((other) => other.runId === row.runId).length === 1 ? row : undefined;
 };
 const descriptionSpans = function descriptionSpans(element: HTMLElement): string[] {
-  return Array.from(element.querySelectorAll<HTMLSpanElement>("span[title]"))
+  return [...element.querySelectorAll<HTMLSpanElement>("span[title]")]
     .filter((span) => span.title === span.textContent)
     .map((span) => span.title);
 };
@@ -45,6 +45,79 @@ const labelMatches = function labelMatches(
 ): boolean {
   const expected = `${prefix}: ${description}`;
   return label === expected || label.startsWith(`${expected} · Model `);
+};
+
+const matchesDisclosureLabel = function matchesDisclosureLabel(
+  header: HTMLElement,
+  label: string,
+  descriptions: readonly string[],
+  context: Context,
+): boolean {
+  const [description] = descriptions;
+  const count = /^Running (?<count>\d+) background agents?$/u.exec(label);
+  if (count) {
+    if (Number(count[1]) < 1) {
+      return false;
+    }
+  } else {
+    if (
+      descriptions.length !== 1 ||
+      description === undefined ||
+      !labelMatches(label, "Background agents", description)
+    ) {
+      return false;
+    }
+    if (!matchRoot(description, context.rows)) {
+      return false;
+    }
+    const countIndicator = [...header.querySelectorAll("span")].find((span) => {
+      const text = span.textContent ?? "";
+      return /^\+[1-9]\d* more$/u.test(text) || (/^[1-9]\d*$/u.test(text) && Number(text) >= 2);
+    });
+    if (!countIndicator) {
+      return false;
+    }
+  }
+  return true;
+};
+
+const matchDisclosure = function matchDisclosure(
+  header: HTMLElement,
+  card: HTMLElement,
+  label: string,
+  headerDescriptions: readonly string[],
+  context: Context,
+): null | undefined {
+  if (
+    header.tagName !== "BUTTON" ||
+    header.id !== "thread-background-commands-card-toggle" ||
+    header.getAttribute("type") !== "button" ||
+    header.getAttribute("aria-controls") !== "thread-background-commands-card-body" ||
+    !["true", "false"].includes(header.getAttribute("aria-expanded") ?? "")
+  ) {
+    return;
+  }
+  const body = card.querySelector<HTMLElement>(
+    '#thread-background-commands-card-body[aria-labelledby="thread-background-commands-card-toggle"]',
+  );
+  if (!body?.matches('section[role="region"]') || card.children.length !== 2) {
+    return;
+  }
+  if (!context.rows.some((row) => row.source === "background" && !row.parentId)) {
+    return;
+  }
+  const bodyDescriptions = descriptionSpans(body);
+  if (
+    bodyDescriptions.some((description) => !matchRoot(description, context.rows)) ||
+    new Set(bodyDescriptions).size !== bodyDescriptions.length
+  ) {
+    return;
+  }
+  if (!matchesDisclosureLabel(header, label, headerDescriptions, context)) {
+    return;
+  }
+  // A collapsed disclosure has no run IDs. Never select a run from its count.
+  return null;
 };
 
 /** Private BB 0.45.0 composer shapes, isolated here. No transcript text matching. */
@@ -75,57 +148,7 @@ const matchHeader = function matchHeader(
   ) {
     return matchRoot(description, context.rows)?.id;
   }
-  if (
-    header.tagName !== "BUTTON" ||
-    header.id !== "thread-background-commands-card-toggle" ||
-    header.getAttribute("type") !== "button" ||
-    header.getAttribute("aria-controls") !== "thread-background-commands-card-body" ||
-    !["true", "false"].includes(header.getAttribute("aria-expanded") ?? "")
-  ) {
-    return;
-  }
-  const body = card.querySelector<HTMLElement>(
-    '#thread-background-commands-card-body[aria-labelledby="thread-background-commands-card-toggle"]',
-  );
-  if (!body?.matches('section[role="region"]') || card.children.length !== 2) {
-    return;
-  }
-  if (!context.rows.some((row) => row.source === "background" && !row.parentId)) {
-    return;
-  }
-  const bodyDescriptions = descriptionSpans(body);
-  if (
-    bodyDescriptions.some((description) => !matchRoot(description, context.rows)) ||
-    new Set(bodyDescriptions).size !== bodyDescriptions.length
-  ) {
-    return;
-  }
-  const count = /^Running (\d+) background agents?$/.exec(label);
-  if (count) {
-    if (Number(count[1]) < 1) {
-      return;
-    }
-  } else {
-    if (
-      headerDescriptions.length !== 1 ||
-      description === undefined ||
-      !labelMatches(label, "Background agents", description)
-    ) {
-      return;
-    }
-    if (!matchRoot(description, context.rows)) {
-      return;
-    }
-    const countIndicator = Array.from(header.querySelectorAll("span")).find((span) => {
-      const text = span.textContent ?? "";
-      return /^\+[1-9]\d* more$/.test(text) || (/^[1-9]\d*$/.test(text) && Number(text) >= 2);
-    });
-    if (!countIndicator) {
-      return;
-    }
-  }
-  // A collapsed disclosure has no run IDs. Never select a run from its count.
-  return null;
+  return matchDisclosure(header, card, label, headerDescriptions, context);
 };
 
 export const nativeComposerNavigation: PluginContentScriptRegistration = {
@@ -225,8 +248,8 @@ export const nativeComposerNavigation: PluginContentScriptRegistration = {
       const context = currentContext();
       const matches = new Map<HTMLElement, string | null>();
       if (context) {
-        for (const card of Array.from(
-          document.querySelectorAll<HTMLElement>('section[aria-label="Background agents"]'),
+        for (const card of document.querySelectorAll<HTMLElement>(
+          'section[aria-label="Background agents"]',
         )) {
           const header = card.firstElementChild?.firstElementChild;
           if (!(header instanceof HTMLElement)) {

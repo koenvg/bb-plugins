@@ -26,14 +26,29 @@ type BackgroundRow = Omit<ViewRow, "observedAt" | "capture">;
 const terminal = (state: string) => !["running", "queued", "unknown", "detached"].includes(state);
 const ownerKey = (owner: ViewOwner) =>
   JSON.stringify([owner.sessionId, owner.sessionFile, owner.generation]);
-const comparable = (state: ViewState) =>
-  JSON.parse(
-    JSON.stringify({
-      ...state,
-      rows: state.rows.map((row) => ({ ...row, observedAt: 0 })),
-      updatedAt: 0,
-    }),
-  );
+const comparable = function comparable(state: ViewState) {
+  const persisted = JSON.stringify({
+    ...state,
+    rows: state.rows.map((row) => ({ ...row, observedAt: 0 })),
+    updatedAt: 0,
+  });
+  return JSON.parse(persisted);
+};
+const shouldRecapture = function shouldRecapture(
+  node: RunNode,
+  target: CaptureTarget | undefined,
+  isRoot: boolean,
+  options: ViewObservationOptions,
+): boolean {
+  if (!target) {
+    return false;
+  }
+  const explicit =
+    options.recaptureRuns?.has(target.asyncId) &&
+    (node.kind === "subagent" || (node.kind === "step" && node.id === "step:0"));
+  return explicit === true || (isRoot && options.settledRoots?.has(node.id) === true);
+};
+
 export const createViewStore = function createViewStore(
   publish: (state: ViewState) => void,
   now = Date.now,
@@ -66,13 +81,13 @@ export const createViewStore = function createViewStore(
     timer = undefined;
   };
   const fitted = function fitted() {
-    const state = fitViewState({ ...snapshot(), rows: [...rows.values()].reverse() });
+    const state = fitViewState({ ...snapshot(), rows: [...rows.values()].toReversed() });
     state.rows.reverse();
     rows.clear();
     for (const row of state.rows) {
       rows.set(row.id, row);
     }
-    omitted = state.omitted;
+    ({ omitted } = state);
     return state;
   };
   const flush = function flush() {
@@ -96,7 +111,8 @@ export const createViewStore = function createViewStore(
       return;
     }
     const previous = new Map(lastPublished?.rows.map((row) => [row.id, row]));
-    urgent ||=
+    const flushImmediately =
+      urgent ||
       !lastPublished ||
       availability !== lastPublished.availability ||
       reason !== lastPublished.reason ||
@@ -108,7 +124,7 @@ export const createViewStore = function createViewStore(
             observedAt: 0,
           }),
       );
-    if (urgent) {
+    if (flushImmediately) {
       return flush();
     }
     if (timer !== undefined) {
@@ -266,11 +282,7 @@ export const createViewStore = function createViewStore(
               terminal: terminal(node.state),
             }
           : undefined;
-        const recapture =
-          target &&
-          ((options.recaptureRuns?.has(target.asyncId) &&
-            (node.kind === "subagent" || (node.kind === "step" && node.id === "step:0"))) ||
-            (parent === undefined && options.settledRoots?.has(node.id)));
+        const recapture = shouldRecapture(node, target, parent === undefined, options);
         const retain = function retain(unchanged: boolean) {
           if (put(row, { retainParent: parent?.retain, unchanged }) && target && !recapture) {
             targets.push(target);
@@ -354,17 +366,11 @@ export const createViewStore = function createViewStore(
       }
       emit(true);
     },
-    foreground(
-      owner: ViewOwner,
-      details: unknown,
-      final: boolean,
-      assessment: ViewAssessment = { availability: "available", reason: "" },
-    ) {
+    foreground(owner: ViewOwner, details: unknown, final: boolean, assessment?: ViewAssessment) {
       if (!acceptOwner(owner)) {
         return;
       }
-      availability = assessment.availability;
-      reason = assessment.reason;
+      ({ availability, reason } = assessment ?? { availability: "available", reason: "" });
       putForeground(owner, details, final);
       emit(final);
     },

@@ -20,22 +20,33 @@ const modelLabel = function modelLabel(row: ViewRow) {
   return model ? `Captured model: ${model.model} · ${model.provider}` : "Model unavailable";
 };
 type OverviewEntry = Readonly<{ row: ViewRow; depth: number; rawPosition: number }>;
+const hasCapturedWorkflowDetail = function hasCapturedWorkflowDetail(
+  capture: ViewRow["capture"],
+): boolean {
+  if (!capture) {
+    return false;
+  }
+  const { truncated } = capture;
+  return Boolean(
+    capture.task?.trim() ||
+    capture.finalOutput?.trim() ||
+    capture.messages?.length ||
+    capture.resolvedModel ||
+    capture.status !== "captured" ||
+    capture.reason?.trim() ||
+    truncated?.task ||
+    truncated?.finalOutput ||
+    (truncated && truncated.messages > 0),
+  );
+};
+
 const canFlattenWorkflow = function canFlattenWorkflow(row: ViewRow, hasTraversableChild: boolean) {
-  const capture = row.capture;
   return (
     row.kind === "workflow" &&
     row.state === "complete" &&
     !row.incomplete &&
     hasTraversableChild &&
-    !capture?.task?.trim() &&
-    !capture?.finalOutput?.trim() &&
-    !capture?.messages?.length &&
-    !capture?.resolvedModel &&
-    (!capture || capture.status === "captured") &&
-    !capture?.reason?.trim() &&
-    !capture?.truncated?.task &&
-    !capture?.truncated?.finalOutput &&
-    !(capture?.truncated && capture.truncated.messages > 0)
+    !hasCapturedWorkflowDetail(row.capture)
   );
 };
 const projectRows = function projectRows(rows: readonly ViewRow[]) {
@@ -75,7 +86,8 @@ const rowPresentation = function rowPresentation(row: ViewRow, orderedPosition: 
     childLabel: row.index === undefined ? undefined : `Child ${row.index + 1}`,
     entryLabel: `Entry ${orderedPosition + 1}`,
     label: row.label.trim() ? row.label : "Label unavailable",
-    purpose: row.capture?.task?.trim().replace(/\s+/g, " ") || `${kindContext} · task unavailable`,
+    purpose:
+      row.capture?.task?.trim().replaceAll(/\s+/gu, " ") || `${kindContext} · task unavailable`,
   };
 };
 
@@ -119,7 +131,7 @@ const transition = function transition(tabs: Tabs, event: TabEvent): Tabs {
     if (!changed && tabs.external.kind !== "waiting") {
       return tabs;
     }
-    const navigation = event.navigation;
+    const { navigation } = event;
     if (navigation.kind !== "root") {
       return { ...tabs, active: agentsTab, external: { consumed: navigation, kind: "settled" } };
     }
@@ -150,16 +162,14 @@ const transition = function transition(tabs: Tabs, event: TabEvent): Tabs {
     return { ...tabs, active: event.tab, external };
   }
   const index = tabs.opened.indexOf(event.id);
-  if (index < 0) {
+  if (index === -1) {
     return tabs;
   }
   const previousTabId = tabs.opened[index - 1];
-  const active =
-    tabs.active.kind === "row" && tabs.active.id === event.id
-      ? previousTabId === undefined
-        ? agentsTab
-        : { id: previousTabId, kind: "row" as const }
-      : tabs.active;
+  let { active } = tabs;
+  if (tabs.active.kind === "row" && tabs.active.id === event.id) {
+    active = previousTabId === undefined ? agentsTab : { id: previousTabId, kind: "row" };
+  }
   return { active, external, opened: tabs.opened.filter((id) => id !== event.id) };
 };
 
@@ -265,6 +275,145 @@ const ConversationReader = ({ children, active }: { children: ReactNode; active:
   );
 };
 
+const CaptureTimes = ({
+  capture,
+  observedAt,
+}: {
+  capture: ViewRow["capture"];
+  observedAt: number;
+}) => (
+  <>
+    <p>Observed {new Date(observedAt).toISOString()}</p>
+    <p>{capture ? `Captured ${new Date(capture.capturedAt).toISOString()}` : "Not captured"}</p>
+    {capture?.resolvedModel && (
+      <p>Model captured {new Date(capture.resolvedModel.capturedAt).toISOString()}</p>
+    )}
+    {capture?.attemptedAt !== undefined && (
+      <p>Last capture attempt {new Date(capture.attemptedAt).toISOString()}</p>
+    )}
+  </>
+);
+
+const CaptureDetails = ({ row }: { row: ViewRow }) => {
+  const { capture } = row;
+  const transcript = capture?.messages;
+  const limits = capture?.truncated;
+  const omittedMessages = limits?.messages ?? 0;
+  return (
+    <details className="pi-subagents-capture">
+      <summary>Capture details</summary>
+      <p>
+        Run {row.runId}
+        {row.index === undefined ? "" : ` · child index ${row.index}`} · {row.source} · {row.kind}
+      </p>
+      <p>{modelLabel(row)}</p>
+      {capture?.task === undefined && <p>Task attribution not captured.</p>}
+      {!transcript?.length && (
+        <p>
+          {omittedMessages
+            ? "Recent transcript omitted by the capture budget."
+            : "Recent transcript not captured."}
+        </p>
+      )}
+      <CaptureTimes capture={capture} observedAt={row.observedAt} />
+      {limits?.task && <p>Task text was truncated.</p>}
+      {!!omittedMessages && <p>{omittedMessages} transcript entries omitted.</p>}
+      {transcript?.some((message) => message.textTruncated) && (
+        <p>Transcript text was truncated.</p>
+      )}
+      {limits?.finalOutput && <p>Final output was truncated.</p>}
+    </details>
+  );
+};
+
+const renderCapturedMessages = function renderCapturedMessages(
+  messages: NonNullable<ViewRow["capture"]>["messages"],
+) {
+  const occurrences = new Map<string, number>();
+  return messages?.map((message) => {
+    // Identity follows content, not its position in a changing bounded tail.
+    const identity = JSON.stringify(message);
+    const occurrence = occurrences.get(identity) ?? 0;
+    occurrences.set(identity, occurrence + 1);
+    const key = `${identity}:${occurrence}`;
+    return message.kind === "text" && message.role !== "toolResult" ? (
+      <section key={key} className="pi-subagents-message" aria-label={`${message.role} message`}>
+        <div className="pi-subagents-heading">
+          <h4>{message.role}</h4>
+        </div>
+        <Markdown className="pi-subagents-prose" content={message.text} />
+      </section>
+    ) : (
+      <details key={key} className="pi-subagents-tool">
+        <summary>
+          {message.name || (message.kind === "toolCall" ? "Tool call" : "Tool result")}
+          <span className="pi-subagents-muted">
+            {message.kind === "toolCall" ? "Call" : "Result"} · {message.role}
+          </span>
+          {message.isError && <span className="pi-subagents-tool-error">Error</span>}
+        </summary>
+        <pre>{message.text}</pre>
+        {message.textTruncated && <p className="pi-subagents-muted">Tool text was truncated.</p>}
+      </details>
+    );
+  });
+};
+
+const ConversationIdentity = ({
+  row,
+  presentation,
+  onShowOutput,
+}: {
+  row: ViewRow;
+  presentation: ReturnType<typeof rowPresentation>;
+  onShowOutput: () => void;
+}) => (
+  <header className="pi-subagents-identity">
+    <div className="pi-subagents-heading pi-subagents-conversation-heading">
+      <h3 className="pi-subagents-label">{presentation.label}</h3>
+      <button type="button" disabled={!row.capture?.finalOutput} onClick={onShowOutput}>
+        Final output
+      </button>
+    </div>
+    <div className="pi-subagents-metadata">
+      <span className="pi-subagents-reference">{presentation.entryLabel}</span>
+      {presentation.childLabel && <span>{presentation.childLabel}</span>}
+      <span
+        className="pi-subagents-state"
+        data-state={row.state}
+        aria-label={`Execution state: ${row.state}`}
+      >
+        {row.state}
+      </span>
+      <span>{elapsed(row)}</span>
+    </div>
+    <p
+      className="pi-subagents-activity"
+      title="Activity is a reported observation. It does not confirm waiting or completion."
+    >
+      {row.activity || "Activity unavailable"}
+    </p>
+    <p className="pi-subagents-muted">Captured observation, not a live feed.</p>
+  </header>
+);
+
+const CapturedTask = ({ capture }: { capture: ViewRow["capture"] }) => (
+  <>
+    {capture?.status !== "captured" && (
+      <output className="block pi-subagents-notice">
+        Capture {capture?.status ?? "not-captured"}:{" "}
+        {capture?.reason ?? "No supported inspection reply has been captured."}
+      </output>
+    )}
+    {capture?.task !== undefined && (
+      <details className="pi-subagents-task" aria-label="Captured task">
+        <summary>Task</summary>
+        <Markdown className="pi-subagents-prose" content={capture.task} />
+      </details>
+    )}
+  </>
+);
+
 const CapturedConversation = ({
   row,
   presentation,
@@ -275,63 +424,25 @@ const CapturedConversation = ({
   active: boolean;
 }) => {
   const output = useRef<HTMLElement>(null);
-  const capture = row.capture;
+  const { capture } = row;
   const [conversationOpen, setConversationOpen] = useState(() => !capture?.finalOutput?.trim());
-  const occurrences = new Map<string, number>();
   return (
     <article aria-label="Child detail" className="pi-subagents-detail">
-      <header className="pi-subagents-identity">
-        <div className="pi-subagents-heading pi-subagents-conversation-heading">
-          <h3 className="pi-subagents-label">{presentation.label}</h3>
-          <button
-            type="button"
-            disabled={!capture?.finalOutput}
-            onClick={() => {
-              output.current?.scrollIntoView({ behavior: "instant", block: "start" });
-              output.current?.focus({ preventScroll: true });
-            }}
-          >
-            Final output
-          </button>
-        </div>
-        <div className="pi-subagents-metadata">
-          <span className="pi-subagents-reference">{presentation.entryLabel}</span>
-          {presentation.childLabel && <span>{presentation.childLabel}</span>}
-          <span
-            className="pi-subagents-state"
-            data-state={row.state}
-            aria-label={`Execution state: ${row.state}`}
-          >
-            {row.state}
-          </span>
-          <span>{elapsed(row)}</span>
-        </div>
-        <p
-          className="pi-subagents-activity"
-          title="Activity is a reported observation. It does not confirm waiting or completion."
-        >
-          {row.activity || "Activity unavailable"}
-        </p>
-        <p className="pi-subagents-muted">Captured observation, not a live feed.</p>
-      </header>
+      <ConversationIdentity
+        row={row}
+        presentation={presentation}
+        onShowOutput={() => {
+          output.current?.scrollIntoView({ behavior: "instant", block: "start" });
+          output.current?.focus({ preventScroll: true });
+        }}
+      />
       <ConversationReader active={active}>
         {row.incomplete && (
           <p className="pi-subagents-notice">
             Coverage is incomplete; missing data does not prove completion.
           </p>
         )}
-        {capture?.status !== "captured" && (
-          <output className="block pi-subagents-notice">
-            Capture {capture?.status ?? "not-captured"}:{" "}
-            {capture?.reason ?? "No supported inspection reply has been captured."}
-          </output>
-        )}
-        {capture?.task !== undefined && (
-          <details className="pi-subagents-task" aria-label="Captured task">
-            <summary>Task</summary>
-            <Markdown className="pi-subagents-prose" content={capture.task} />
-          </details>
-        )}
+        <CapturedTask capture={capture} />
         <details
           className="pi-subagents-conversation"
           open={conversationOpen}
@@ -341,41 +452,7 @@ const CapturedConversation = ({
             Conversation{" "}
             <span className="pi-subagents-muted">{capture?.messages?.length ?? 0} entries</span>
           </summary>
-          {capture?.messages?.length
-            ? capture.messages.map((message) => {
-                // Identity follows content, not its position in a changing bounded tail.
-                const identity = JSON.stringify(message);
-                const occurrence = occurrences.get(identity) ?? 0;
-                occurrences.set(identity, occurrence + 1);
-                const key = `${identity}:${occurrence}`;
-                return message.kind === "text" && message.role !== "toolResult" ? (
-                  <section
-                    key={key}
-                    className="pi-subagents-message"
-                    aria-label={`${message.role} message`}
-                  >
-                    <div className="pi-subagents-heading">
-                      <h4>{message.role}</h4>
-                    </div>
-                    <Markdown className="pi-subagents-prose" content={message.text} />
-                  </section>
-                ) : (
-                  <details key={key} className="pi-subagents-tool">
-                    <summary>
-                      {message.name || (message.kind === "toolCall" ? "Tool call" : "Tool result")}
-                      <span className="pi-subagents-muted">
-                        {message.kind === "toolCall" ? "Call" : "Result"} · {message.role}
-                      </span>
-                      {message.isError && <span className="pi-subagents-tool-error">Error</span>}
-                    </summary>
-                    <pre>{message.text}</pre>
-                    {message.textTruncated && (
-                      <p className="pi-subagents-muted">Tool text was truncated.</p>
-                    )}
-                  </details>
-                );
-              })
-            : null}
+          {renderCapturedMessages(capture?.messages)}
         </details>
         <section
           ref={output}
@@ -384,53 +461,89 @@ const CapturedConversation = ({
           aria-label="Final output"
         >
           <h4>Final output</h4>
-          {capture?.finalOutput !== undefined ? (
-            <Markdown className="pi-subagents-prose" content={capture.finalOutput} />
-          ) : (
+          {capture?.finalOutput === undefined ? (
             <p>Final output not captured. This does not change the known execution outcome.</p>
+          ) : (
+            <Markdown className="pi-subagents-prose" content={capture.finalOutput} />
           )}
         </section>
-        <details className="pi-subagents-capture">
-          <summary>Capture details</summary>
-          <p>
-            Run {row.runId}
-            {row.index === undefined ? "" : ` · child index ${row.index}`} · {row.source} ·{" "}
-            {row.kind}
-          </p>
-          <p>{modelLabel(row)}</p>
-          {capture?.task === undefined && <p>Task attribution not captured.</p>}
-          {!capture?.messages?.length && (
-            <p>
-              {capture?.truncated?.messages
-                ? "Recent transcript omitted by the capture budget."
-                : "Recent transcript not captured."}
-            </p>
-          )}
-          <p>Observed {new Date(row.observedAt).toISOString()}</p>
-          <p>
-            {capture ? `Captured ${new Date(capture.capturedAt).toISOString()}` : "Not captured"}
-          </p>
-          {capture?.resolvedModel && (
-            <p>Model captured {new Date(capture.resolvedModel.capturedAt).toISOString()}</p>
-          )}
-          {capture?.attemptedAt !== undefined && (
-            <p>Last capture attempt {new Date(capture.attemptedAt).toISOString()}</p>
-          )}
-          {capture?.truncated?.task && <p>Task text was truncated.</p>}
-          {!!capture?.truncated?.messages && (
-            <p>{capture.truncated.messages} transcript entries omitted.</p>
-          )}
-          {capture?.messages?.some((message) => message.textTruncated) && (
-            <p>Transcript text was truncated.</p>
-          )}
-          {capture?.truncated?.finalOutput && <p>Final output was truncated.</p>}
-        </details>
+        <CaptureDetails row={row} />
       </ConversationReader>
     </article>
   );
 };
 
+const describeTab = function describeTab(
+  tab: Tab,
+  row: ViewRow | undefined,
+  ordered: readonly ViewRow[],
+  opened: readonly string[],
+) {
+  if (tab.kind === "agents") {
+    return { label: "Agents", position: -1, reference: undefined };
+  }
+  if (!row) {
+    return {
+      label: "Unavailable agent",
+      position: -1,
+      reference: `View ${opened.indexOf(tab.id) + 1}`,
+    };
+  }
+  const position = ordered.findIndex((item) => item.id === row.id);
+  const { label, entryLabel: reference } = rowPresentation(row, position);
+  return { label, position, reference };
+};
+
+const tabTitle = function tabTitle(
+  accessibleLabel: string,
+  label: string,
+  reference: string | undefined,
+  row: ViewRow | undefined,
+  overviewCount: number | undefined,
+): string {
+  if (overviewCount !== undefined) {
+    return `Agents · ${overviewCount} observed entries in available history`;
+  }
+  return row ? `${label} · ${reference} · ${row.state}` : accessibleLabel;
+};
+
 type FocusSnapshot = { kind: "tab" } | { kind: "overview"; node: Element; index: number } | null;
+
+const ObservationNotices = ({
+  loading,
+  state,
+  target,
+  targetAvailable,
+  error,
+  warning,
+}: {
+  loading: boolean;
+  state: ViewState | undefined;
+  target: string | null | undefined;
+  targetAvailable: boolean;
+  error: string | undefined;
+  warning: string | undefined;
+}) => (
+  <>
+    {loading && !state && <output className="block">Loading captured subagents...</output>}
+    {target === null && (
+      <p role="alert">Requested subagent target is invalid. Select another captured run.</p>
+    )}
+    {target && !loading && !targetAvailable && (
+      <p role="alert">Requested background detail is unavailable. Select another captured run.</p>
+    )}
+    {error && <p role="alert">{error} Previously captured detail stays visible.</p>}
+    {warning && <output className="block pi-subagents-history-warning">{warning}</output>}
+    {!(loading && !state) && state?.availability !== "available" && (
+      <output className="block">
+        {state?.reason || "Subagent observation is not available for this thread."}
+      </output>
+    )}
+    {state && state.omitted > 0 && (
+      <output className="block">{state.omitted} entries omitted by the capture budget.</output>
+    )}
+  </>
+);
 
 export const SubagentsView = ({
   state,
@@ -449,12 +562,14 @@ export const SubagentsView = ({
 }) => {
   const { ordered, overviewEntries } = useMemo(() => projectRows(state?.rows ?? []), [state]);
   const rows = useMemo(() => new Map(ordered.map((row) => [row.id, row])), [ordered]);
-  const navigation: Navigation =
-    target === null
-      ? { kind: "invalid" }
-      : target !== undefined
-        ? { id: target, kind: "root" }
-        : { kind: overview ? "overview" : "default" };
+  let navigation: Navigation;
+  if (target === null) {
+    navigation = { kind: "invalid" };
+  } else if (target === undefined) {
+    navigation = { kind: overview ? "overview" : "default" };
+  } else {
+    navigation = { id: target, kind: "root" };
+  }
   const [storedTabs, setStoredTabs] = useState<Tabs>({
     active: agentsTab,
     external: { consumed: { kind: "default" }, kind: "settled" },
@@ -487,8 +602,9 @@ export const SubagentsView = ({
         return { kind: "tab" };
       }
     }
-    const index = buttons.current.findIndex((button) => button === focused);
-    return index < 0 ? null : { index, kind: "overview", node: focused };
+    const overviewButtons: readonly (Element | null)[] = buttons.current;
+    const index = overviewButtons.indexOf(focused);
+    return index === -1 ? null : { index, kind: "overview", node: focused };
   };
   const repairFocus = function repairFocus(_previous: Tab, snapshot?: FocusSnapshot) {
     const button = tabButtons.current.get(tabKey(tabs.active));
@@ -560,14 +676,7 @@ export const SubagentsView = ({
   };
   const renderTab = function renderTab(tab: Tab) {
     const row = tab.kind === "row" ? rows.get(tab.id) : undefined;
-    const label =
-      tab.kind === "agents" ? "Agents" : row ? rowPresentation(row, 0).label : "Unavailable agent";
-    const position = row ? ordered.findIndex((item) => item.id === row.id) : -1;
-    const reference = row
-      ? rowPresentation(row, position).entryLabel
-      : tab.kind === "row"
-        ? `View ${tabs.opened.indexOf(tab.id) + 1}`
-        : undefined;
+    const { label, position, reference } = describeTab(tab, row, ordered, tabs.opened);
     const duplicate =
       tab.kind === "row" &&
       tabs.opened.some((id) => {
@@ -575,10 +684,12 @@ export const SubagentsView = ({
         const otherLabel = other ? rowPresentation(other, 0).label : "Unavailable agent";
         return (
           id !== tab.id &&
-          otherLabel.trim().replace(/\s+/g, " ") === label.trim().replace(/\s+/g, " ")
+          otherLabel.trim().replaceAll(/\s+/gu, " ") === label.trim().replaceAll(/\s+/gu, " ")
         );
       });
     const accessibleLabel = duplicate ? `${label} ${reference}` : label;
+    const overviewCount = tab.kind === "agents" && state ? ordered.length : undefined;
+    const title = tabTitle(accessibleLabel, label, reference, row, overviewCount);
     const active = sameTab(tab, tabs.active);
     return (
       <div
@@ -604,14 +715,8 @@ export const SubagentsView = ({
           }}
           onClick={() => activate(tab)}
           onKeyDown={(event) => tabKeyDown(event, tab)}
-          aria-describedby={tab.kind === "agents" && state ? `${prefix}-agent-count` : undefined}
-          title={
-            tab.kind === "agents" && state
-              ? `Agents · ${ordered.length} observed entries in available history`
-              : row
-                ? `${label} · ${reference} · ${row.state}`
-                : accessibleLabel
-          }
+          aria-describedby={overviewCount === undefined ? undefined : `${prefix}-agent-count`}
+          title={title}
         >
           <span className="pi-subagents-tab-label">{label}</span>
           {tab.kind === "row" && (
@@ -619,10 +724,10 @@ export const SubagentsView = ({
               {row ? position + 1 : tabs.opened.indexOf(tab.id) + 1}
             </span>
           )}
-          {tab.kind === "agents" && state && (
+          {overviewCount !== undefined && (
             <>
               <span id={`${prefix}-agent-count`} hidden>
-                {`${ordered.length} observed entries in available history. Not an active-worker count.`}
+                {`${overviewCount} observed entries in available history. Not an active-worker count.`}
               </span>
               <span className="pi-subagents-tab-count" aria-hidden="true">
                 {ordered.length}
@@ -669,25 +774,14 @@ export const SubagentsView = ({
         <p className="pi-subagents-provenance">
           Read-only · Captured observations, not a live feed.
         </p>
-        {loading && !state && <output className="block">Loading captured subagents...</output>}
-        {target === null && (
-          <p role="alert">Requested subagent target is invalid. Select another captured run.</p>
-        )}
-        {target && !loading && !targetAvailable && (
-          <p role="alert">
-            Requested background detail is unavailable. Select another captured run.
-          </p>
-        )}
-        {error && <p role="alert">{error} Previously captured detail stays visible.</p>}
-        {warning && <output className="block pi-subagents-history-warning">{warning}</output>}
-        {!(loading && !state) && state?.availability !== "available" && (
-          <output className="block">
-            {state?.reason || "Subagent observation is not available for this thread."}
-          </output>
-        )}
-        {state && state.omitted > 0 && (
-          <output className="block">{state.omitted} entries omitted by the capture budget.</output>
-        )}
+        <ObservationNotices
+          loading={loading}
+          state={state}
+          target={target}
+          targetAvailable={targetAvailable}
+          error={error}
+          warning={warning}
+        />
       </div>
       <div className="pi-subagents-panels">
         <section

@@ -17,7 +17,7 @@ export const piSessionNeedsRelocation = function piSessionNeedsRelocation(
   }
   let contents: string;
   try {
-    contents = readFileSync(sessionFile, "utf8");
+    contents = readFileSync(sessionFile, "utf-8");
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ENOENT") {
       return false;
@@ -26,7 +26,7 @@ export const piSessionNeedsRelocation = function piSessionNeedsRelocation(
   }
   const newline = contents.indexOf("\n");
   const header = sessionHeaderSchema.parse(
-    JSON.parse(newline < 0 ? contents : contents.slice(0, newline)),
+    JSON.parse(newline === -1 ? contents : contents.slice(0, newline)),
   );
   return (
     header.cwd !== cwd &&

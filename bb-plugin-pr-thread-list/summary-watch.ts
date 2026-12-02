@@ -2,7 +2,7 @@ import type { Summaries } from "./contract";
 import { summariesFingerprint } from "./summaries";
 
 export const SUMMARIES_CHANGED_CHANNEL = "summaries.changed";
-export const WATCH_INTERVAL_MS = 5_000;
+export const WATCH_INTERVAL_MS = 5000;
 
 const sleep = function sleep(ms: number, signal: AbortSignal): Promise<void> {
   {

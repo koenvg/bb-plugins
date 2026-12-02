@@ -1,6 +1,8 @@
-import { isAbsolute, join } from "node:path";
+import path2 from "node:path";
 import { packageName, prerequisites } from "./source.ts";
 import type { SourceInspection } from "./source.ts";
+
+const { isAbsolute, join } = path2;
 
 // Normalized read-only inventory, not a new SDK or a write-capable automation API.
 export interface SourceRecord {
@@ -45,7 +47,7 @@ export type SetupPlan =
   | (Plan & { action: "reuse"; id: string; enabled: boolean })
   | { action: "blocked"; reason: string };
 const marker = "bb-pi-upstream-monitor:v1";
-const idPattern = /^[a-z]+_[A-Za-z0-9_-]{1,100}$/;
+const idPattern = /^[a-z]+_[A-Za-z0-9_-]{1,100}$/u;
 const quote = (text: string) => `'${text.replaceAll("'", `'"'"'`)}'`;
 
 /** BB copies this body. Its absolute source and ownership cannot depend on a worker cwd. */
@@ -54,8 +56,7 @@ const weeklyWrapper = function weeklyWrapper(projectId: string, root: string): s
     !idPattern.test(projectId) ||
     !projectId.startsWith("proj_") ||
     !isAbsolute(root) ||
-    // oxlint-disable-next-line eslint/no-control-regex -- Do not put control bytes into the shell wrapper's source path.
-    /[\x00-\x1f\x7f]/.test(root)
+    [...root].some((character) => character < " " || character === "\u007F")
   ) {
     throw new Error("Invalid wrapper source");
   }
@@ -82,6 +83,49 @@ exec bun "$PACKAGE/src/upstream/cli.ts" --source "$PACKAGE" --project ${quote(pr
 `;
 };
 
+const planOwnedSchedule = function planOwnedSchedule(
+  plan: Plan,
+  schedules: { complete: boolean; records: ScheduleRecord[] },
+): SetupPlan {
+  if (!schedules.complete) {
+    return { action: "blocked", reason: "Incomplete project schedule inventory" };
+  }
+  // Any ownership marker or exact reserved name is a candidate, including damaged records.
+  const candidates = schedules.records.filter(
+    (r) => r.name === plan.name || r.script?.includes(marker),
+  );
+  if (candidates.length > 1) {
+    return {
+      action: "blocked",
+      reason: "Ambiguous upstream-check ownership; no duplicate will be planned",
+    };
+  }
+  if (!candidates.length) {
+    return { ...plan, action: "create-after-approval" };
+  }
+  const [r] = candidates;
+  if (
+    !r.id ||
+    r.projectId !== plan.projectId ||
+    r.problem ||
+    r.name !== plan.name ||
+    r.mode !== "script" ||
+    r.script !== plan.script ||
+    r.interpreter !== plan.interpreter ||
+    r.cron !== plan.cron ||
+    r.timezone !== plan.timezone ||
+    r.workingDirectory?.type !== plan.workingDirectory ||
+    typeof r.enabled !== "boolean"
+  ) {
+    return {
+      action: "blocked",
+      reason:
+        "Owned record needs explicit review or wrapper refresh; no replacement will be planned",
+    };
+  }
+  return { ...plan, action: "reuse", enabled: r.enabled, id: r.id };
+};
+
 /** Return a plan only. This module cannot create, change, enable, pause, or run a schedule. */
 export const planWeeklyCheck = async function planWeeklyCheck(
   input: { projectId: string; serverHostId: string },
@@ -106,15 +150,15 @@ export const planWeeklyCheck = async function planWeeklyCheck(
     if (sources.length !== 1) {
       return { action: "blocked", reason: "Missing or ambiguous server-host project source" };
     }
-    const source = sources[0];
+    const [source] = sources;
     if (
       source.kind !== "project-source" ||
       source.expiresAt !== null ||
       source.durable !== true ||
       !isAbsolute(source.path) ||
       // oxlint-disable-next-line eslint/no-control-regex -- A durable source path must not contain control bytes.
-      /[\x00-\x1f\x7f]/.test(source.path) ||
-      /(?:^|\/)(?:worktrees|thr_[^/]+)(?:\/|$)/.test(source.path)
+      /[\u0000-\u001F\u007F]/u.test(source.path) ||
+      /(?:^|\/)(?:worktrees|thr_[^/]+)(?:\/|$)/u.test(source.path)
     ) {
       return { action: "blocked", reason: "Source is not an explicitly durable project source" };
     }
@@ -125,7 +169,7 @@ export const planWeeklyCheck = async function planWeeklyCheck(
     if (
       inspection.root !== source.path ||
       inspection.packageDir !== join(source.path, packageName) ||
-      !/^[0-9a-f]{40}$/.test(inspection.sourceRevision)
+      !/^[0-9a-f]{40}$/u.test(inspection.sourceRevision)
     ) {
       throw new Error("Source inspection did not return a valid revision");
     }
@@ -141,43 +185,7 @@ export const planWeeklyCheck = async function planWeeklyCheck(
       workingDirectory: "automation-storage",
     };
     const schedules = await ports.schedules(input.projectId);
-    if (!schedules.complete) {
-      return { action: "blocked", reason: "Incomplete project schedule inventory" };
-    }
-    // Any ownership marker or exact reserved name is a candidate, including damaged records.
-    const candidates = schedules.records.filter(
-      (r) => r.name === plan.name || r.script?.includes(marker),
-    );
-    if (candidates.length > 1) {
-      return {
-        action: "blocked",
-        reason: "Ambiguous upstream-check ownership; no duplicate will be planned",
-      };
-    }
-    if (!candidates.length) {
-      return { ...plan, action: "create-after-approval" };
-    }
-    const r = candidates[0];
-    if (
-      !r.id ||
-      r.projectId !== input.projectId ||
-      r.problem ||
-      r.name !== plan.name ||
-      r.mode !== "script" ||
-      r.script !== plan.script ||
-      r.interpreter !== plan.interpreter ||
-      r.cron !== plan.cron ||
-      r.timezone !== plan.timezone ||
-      r.workingDirectory?.type !== plan.workingDirectory ||
-      typeof r.enabled !== "boolean"
-    ) {
-      return {
-        action: "blocked",
-        reason:
-          "Owned record needs explicit review or wrapper refresh; no replacement will be planned",
-      };
-    }
-    return { ...plan, action: "reuse", enabled: r.enabled, id: r.id };
+    return planOwnedSchedule(plan, schedules);
   } catch {
     return { action: "blocked", reason: "Source or ownership lookup failed" };
   }

@@ -6,7 +6,11 @@ export const isMarkdownPreviewEligible = function isMarkdownPreviewEligible(atta
   fileName: string;
   isImage: boolean;
 }): boolean {
-  return !attachment.isImage && /\.(md|markdown)$/i.test(attachment.fileName);
+  if (attachment.isImage) {
+    return false;
+  }
+  const extension = /\.[A-Za-z]+$/u.exec(attachment.fileName)?.[0].toLowerCase();
+  return extension === ".md" || extension === ".markdown";
 };
 
 export const attachmentPreviewUrl = function attachmentPreviewUrl(attachmentId: string): string {
@@ -14,8 +18,11 @@ export const attachmentPreviewUrl = function attachmentPreviewUrl(attachmentId: 
 };
 
 export const hasBinaryTextControls = function hasBinaryTextControls(text: string): boolean {
-  for (let index = 0; index < text.length; index += 1) {
-    const code = text.charCodeAt(index);
+  for (const character of text) {
+    const code = character.codePointAt(0);
+    if (code === undefined) {
+      continue;
+    }
     if (
       code <= 8 ||
       code === 11 ||

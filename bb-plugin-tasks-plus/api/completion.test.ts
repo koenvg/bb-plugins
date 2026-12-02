@@ -542,17 +542,15 @@ describe("task completion PR gate", () => {
         const before = store.tasks.getTask(task.id);
         const pending = harness.behavior.callRpc(method, { status: "done", taskId: task.id });
         await lookupStarted.promise;
-        if (change === "attach") {
-          await harness.behavior.callRpc("taskThreadsAttach", {
-            taskId: task.id,
-            threadId: "thr_new",
-          });
-        } else {
-          await harness.behavior.callRpc("taskThreadsDetach", {
-            taskId: task.id,
-            threadId: "thr_work",
-          });
-        }
+        await (change === "attach"
+          ? harness.behavior.callRpc("taskThreadsAttach", {
+              taskId: task.id,
+              threadId: "thr_new",
+            })
+          : harness.behavior.callRpc("taskThreadsDetach", {
+              taskId: task.id,
+              threadId: "thr_work",
+            }));
         const signalsBeforeCommit = harness.inspection.realtimeSignals.length;
         lookup.resolve({ outcome: "absent" });
         expect(await pending).toEqual({

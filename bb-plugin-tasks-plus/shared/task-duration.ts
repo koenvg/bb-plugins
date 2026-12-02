@@ -41,11 +41,7 @@ export type TaskDurationResult =
       statisticsEligible: false;
     };
 
-/** Uses the first recorded start, not an inferred pre-migration lifetime. */
-export const calculateTaskDuration = function calculateTaskDuration({
-  status,
-  transitions,
-}: TaskDurationInput): TaskDurationResult {
+const durationHistory = function durationHistory(transitions: readonly TaskDurationTransition[]) {
   let start: TaskDurationTransition | undefined;
   let completion: TaskDurationTransition | undefined;
   let interrupted = false;
@@ -63,6 +59,15 @@ export const calculateTaskDuration = function calculateTaskDuration({
       completion = transition;
     }
   }
+  return { completion, interrupted, start };
+};
+
+/** Uses the first recorded start, not an inferred pre-migration lifetime. */
+export const calculateTaskDuration = function calculateTaskDuration({
+  status,
+  transitions,
+}: TaskDurationInput): TaskDurationResult {
+  const { start, completion, interrupted } = durationHistory(transitions);
 
   if (status === "canceled") {
     return { interrupted, kind: "excluded", reason: "canceled", statisticsEligible: false };

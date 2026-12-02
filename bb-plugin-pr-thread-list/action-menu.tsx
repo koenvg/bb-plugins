@@ -124,9 +124,11 @@ export const ActionMenu = ({
                   return;
                 }
                 event.preventDefault();
-                const buttons = Array.from(
-                  event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"),
-                );
+                const buttons = [
+                  ...event.currentTarget.querySelectorAll<HTMLButtonElement>(
+                    "button:not(:disabled)",
+                  ),
+                ];
                 const next =
                   buttons.indexOf(document.activeElement as HTMLButtonElement) +
                   (event.key === "ArrowDown" ? 1 : -1);
@@ -166,13 +168,13 @@ export const ActionMenu = ({
                         }
                       }}
                     >
-                      {item.checked !== undefined ? (
+                      {item.checked === undefined ? null : (
                         <span className="flex size-3.5 shrink-0 items-center justify-center">
                           {item.checked ? (
                             <Icon name="Check" className="size-3.5" aria-hidden />
                           ) : null}
                         </span>
-                      ) : null}
+                      )}
                       {item.label}
                     </button>
                   ))}

@@ -11,16 +11,19 @@ const toPiThinkingLevel = function toPiThinkingLevel(
   reasoningLevel: ReasoningLevel | undefined,
 ): PiReasoningLevel | undefined {
   switch (reasoningLevel) {
-    case "none":
+    case "none": {
       return "off";
+    }
     case "low":
     case "medium":
     case "high":
     case "xhigh":
-    case "max":
+    case "max": {
       return reasoningLevel;
-    default:
+    }
+    default: {
       return undefined;
+    }
   }
 };
 
@@ -63,7 +66,7 @@ export const buildPiTurnOptions = function buildPiTurnOptions(
   options: PiSessionOptions,
 ): PiTurnOptions {
   return {
-    model: options.model ? options.model : undefined,
+    model: options.model || undefined,
     serviceTier: options.serviceTier ?? "default",
     thinkingLevel: toPiThinkingLevel(options.reasoningLevel),
   };
@@ -73,6 +76,8 @@ export const buildPiSessionParams = function buildPiSessionParams(
   args: BuildPiSessionParamsArgs,
 ): PiSessionParams {
   const instructions = args.options.instructions?.trim();
+  const instructionField =
+    args.instructionMode === "replace" ? "baseInstructions" : "appendSystemPrompt";
   const thinkingLevel = toPiThinkingLevel(args.options.reasoningLevel);
   return {
     cwd: args.cwd,
@@ -81,11 +86,7 @@ export const buildPiSessionParams = function buildPiSessionParams(
       BB_THREAD_ID: args.threadId,
       ...buildShellEnvOverrides(args.options.envVars),
     },
-    ...(instructions
-      ? args.instructionMode === "replace"
-        ? { baseInstructions: instructions }
-        : { appendSystemPrompt: instructions }
-      : {}),
+    ...(instructions ? { [instructionField]: instructions } : {}),
     ...(args.options.model ? { model: args.options.model } : {}),
     ...(thinkingLevel ? { thinkingLevel } : {}),
     ...(args.dynamicTools && args.dynamicTools.length > 0

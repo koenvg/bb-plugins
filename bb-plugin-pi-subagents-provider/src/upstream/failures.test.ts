@@ -41,13 +41,13 @@ const failures: {
     bytes: "response",
     label: "per-response byte limit",
     reason: "Upstream response bound exhausted",
-    respond: () => new Response(JSON.stringify({ malicious: malicious.repeat(20) })),
+    respond: () => Response.json({ malicious: malicious.repeat(20) }),
   },
   {
     bytes: "total",
     label: "cumulative byte limit",
     reason: "Upstream response bound exhausted",
-    respond: () => new Response(JSON.stringify({ malicious })),
+    respond: () => Response.json({ malicious }),
   },
   { label: "missing body", reason: "Missing upstream body", respond: () => new Response(null) },
   {
@@ -63,7 +63,7 @@ const failures: {
   {
     label: "invalid data shape",
     reason: "Invalid upstream data",
-    respond: () => new Response(JSON.stringify([malicious])),
+    respond: () => Response.json([malicious]),
   },
   {
     label: "foreign pagination",
@@ -117,7 +117,7 @@ describe.each(stages.map((stage, index) => ({ index, stage })))(
     it.each(failures)("reports $label without remote text or a retry", async (failure) => {
       const fetcher = vi.fn<typeof fetch>();
       for (const response of responses.slice(0, index)) {
-        fetcher.mockResolvedValueOnce(new Response(JSON.stringify(response)));
+        fetcher.mockResolvedValueOnce(Response.json(response));
       }
       fetcher.mockImplementationOnce(() => Promise.try(() => failure.respond()));
       const priorBytes = responses
@@ -164,7 +164,7 @@ it.each([
 ])("reports rejected comparison pagination %s", async (link, reason) => {
   const fetcher = vi
     .fn<typeof fetch>()
-    .mockResolvedValueOnce(new Response(JSON.stringify(responses[0])))
+    .mockResolvedValueOnce(Response.json(responses[0]))
     .mockResolvedValueOnce(
       new Response("{}", { headers: { link: link.replace("RANGE", `${base}...${head}`) } }),
     );

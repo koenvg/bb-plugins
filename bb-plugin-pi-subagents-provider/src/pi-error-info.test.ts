@@ -29,6 +29,12 @@ it.each([
   ["HTTP 500 internal error", "internal"],
   ["socket connection was closed", "connection-failed"],
   ["subscription_sharing_user_unavailable", "connection-failed"],
+  ["TOO MANY REQUESTS", "rate-limit"],
+  ["too many requeſts", "unknown"],
+  ["invalid api Key", "unknown"],
+  ["ſHTTP 429", "rate-limit"],
+  ["network-error", "connection-failed"],
+  ["network😀error", "unknown"],
   ["unrecognized failure", "unknown"],
 ])("preserves upstream error category for %s", (message, category) => {
   expect(piErrorInfo(message).category).toBe(category);

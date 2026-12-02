@@ -11,20 +11,20 @@ export interface CreatorBackfillReport {
 
 export const parseCreatorSource = function parseCreatorSource(description: string): CreatorSource {
   const sources = description
-    .split(/\r?\n/)
-    .filter((line) => /^\s*Source(?: discussion)?:?\s+/i.test(line));
+    .split(/\r?\n/u)
+    .filter((line) => /^\s*source(?: discussion)?:?\s+/u.test(line.toLowerCase()));
   if (sources.length === 0) {
     return { reason: "missing" };
   }
   const ids = new Set<string>();
   for (const source of sources) {
-    const references = [...source.matchAll(/\bbbthread[^\s)\]<>]*/gi)];
+    const references = [...source.matchAll(/\b(?i:bbthread)[^\s)\]<>]*/gu)];
     if (references.length === 0) {
       return { reason: "malformed" };
     }
     for (const reference of references) {
-      const id = reference[0].replace(/^bbthread:\/\//i, "").replace(/[.,;]$/, "");
-      if (!/^thr_[a-zA-Z0-9_]+$/.test(id)) {
+      const id = reference[0].replace(/^bbthread:\/\//iu, "").replace(/[.,;]$/u, "");
+      if (!/^thr_[a-zA-Z0-9_]+$/u.test(id)) {
         return { reason: "malformed" };
       }
       ids.add(id);

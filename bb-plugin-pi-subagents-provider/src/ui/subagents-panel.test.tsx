@@ -57,7 +57,7 @@ it("uses the public event list, filters its qualified kind and restores accepted
     event("pi-subagents-provider/pi-subagents-view", state),
   ]);
   const first = render(<SubagentsPanel {...panelContext} threadId="owned-thread" params={{}} />);
-  fireEvent.click(await first.findByRole("button", { name: /reviewer.*Entry/ }));
+  fireEvent.click(await first.findByRole("button", { name: /reviewer.*Entry/u }));
   await waitFor(() => expect(first.getByText("accepted answer")).toBeDefined());
   expect((h.list.mock.calls[0] ?? missingValue("Expected h.list.mock.calls[0]"))[0]).toMatchObject({
     limit: "64",
@@ -81,16 +81,16 @@ it("uses the public event list, filters its qualified kind and restores accepted
     event("pi-subagents-provider/pi-subagents-view", state),
   ]);
   const second = render(<SubagentsPanel {...panelContext} threadId="owned-thread" params={{}} />);
-  fireEvent.click(await second.findByRole("button", { name: /reviewer.*Entry/ }));
+  fireEvent.click(await second.findByRole("button", { name: /reviewer.*Entry/u }));
   await waitFor(() => expect(second.getByText("accepted answer")).toBeDefined());
-  expect(second.getByText(/Capture unavailable: Artifact missing/)).toBeDefined();
+  expect(second.getByText(/Capture unavailable: Artifact missing/u)).toBeDefined();
 });
 it("keeps a full-window history notice without treating accepted current data as an error", async () => {
   h.list.mockResolvedValue(
     Array.from({ length: 64 }, () => event("pi-subagents-provider/pi-subagents-view", state)),
   );
   const view = render(<SubagentsPanel {...panelContext} threadId="owned-thread" params={{}} />);
-  fireEvent.click(await view.findByRole("button", { name: /reviewer.*Entry/ }));
+  fireEvent.click(await view.findByRole("button", { name: /reviewer.*Entry/u }));
   await waitFor(() => expect(view.getByText("accepted answer")).toBeDefined());
   expect(view.getByRole("status").textContent).toContain(
     "Older history may be outside this bounded window.",
@@ -139,7 +139,7 @@ it("selects a requested background root after loading and keeps manual selection
       "background answer",
     );
     fireEvent.click(view.getByRole("tab", { name: "Agents" }));
-    fireEvent.click(view.getByRole("button", { name: /reviewer/ }));
+    fireEvent.click(view.getByRole("button", { name: /reviewer/u }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(4000);
     });
@@ -164,9 +164,11 @@ it.each([{ rowId: "missing" }, { rowId: "x".repeat(1801) }, { rowId: 42 }, { row
     const view = render(
       <SubagentsPanel {...panelContext} threadId="owned-thread" params={params} />,
     );
-    await waitFor(() => expect(view.getByRole("alert").textContent).toMatch(/unavailable|invalid/));
+    await waitFor(() =>
+      expect(view.getByRole("alert").textContent).toMatch(/unavailable|invalid/u),
+    );
     expect(view.queryByRole("article", { name: "Child detail" })).toBeNull();
-    fireEvent.click(view.getByRole("button", { name: /Builder/ }));
+    fireEvent.click(view.getByRole("button", { name: /Builder/u }));
     expect(view.getByRole("article", { name: "Child detail" }).textContent).toContain(
       "background answer",
     );
@@ -180,7 +182,7 @@ it("applies a changed target without using a stale selection", async () => {
     }),
   ]);
   const view = render(<SubagentsPanel {...panelContext} threadId="owned-thread" params={null} />);
-  fireEvent.click(await view.findByRole("button", { name: /reviewer.*Entry/ }));
+  fireEvent.click(await view.findByRole("button", { name: /reviewer.*Entry/u }));
   expect(view.getByRole("article").textContent).toContain("accepted answer");
   view.rerender(
     <SubagentsPanel {...panelContext} threadId="owned-thread" params={{ rowId: background.id }} />,
@@ -215,7 +217,7 @@ it("opens an unselected overview and preserves a manual choice on refresh", asyn
     ).toBe("2");
     expect(view.queryByText("Select a captured run to view its detail.")).toBeNull();
     expect(view.queryByRole("alert")).toBeNull();
-    fireEvent.click(view.getByRole("button", { name: /Builder/ }));
+    fireEvent.click(view.getByRole("button", { name: /Builder/u }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(4000);
     });
@@ -270,7 +272,7 @@ it("retains task attribution when its event leaves the window without replacing 
     await act(async () => {
       await Promise.resolve();
     });
-    const selected = view.getByRole("button", { name: /Original task attribution/ });
+    const selected = view.getByRole("button", { name: /Original task attribution/u });
     fireEvent.click(selected);
     const reader = view.getByRole("region", { name: "Captured conversation" });
     const task =
@@ -305,7 +307,7 @@ it("retains task attribution when its event leaves the window without replacing 
         missingValue("Expected a non-null value")
       ).textContent,
     ).toBe("Original task attribution");
-    expect(view.getByRole("button", { hidden: true, name: /Original task attribution/ })).toBe(
+    expect(view.getByRole("button", { hidden: true, name: /Original task attribution/u })).toBe(
       selected,
     );
     expect(view.getByRole("region", { name: "Captured conversation" })).toBe(reader);
@@ -323,7 +325,7 @@ it("retains task attribution when its event leaves the window without replacing 
     await act(async () => {
       await Promise.resolve();
     });
-    fireEvent.click(reopened.getByRole("button", { name: /Builder.*Entry/ }));
+    fireEvent.click(reopened.getByRole("button", { name: /Builder.*Entry/u }));
     expect(reopened.queryByRole("heading", { name: "Original task attribution" })).toBeNull();
     expect(reopened.getByText("Task attribution not captured.")).toBeDefined();
   } finally {
@@ -360,7 +362,7 @@ it("clears retained attribution on thread changes and ignores a late reply from 
     await act(async () => {
       await Promise.resolve();
     });
-    fireEvent.click(view.getByRole("button", { name: /Builder.*Entry/ }));
+    fireEvent.click(view.getByRole("button", { name: /Builder.*Entry/u }));
     expect(
       (
         view.container.querySelector(".pi-subagents-task") ??
@@ -389,7 +391,7 @@ it("clears retained attribution on thread changes and ignores a late reply from 
         ),
     ).toEqual(["Agents"]);
     expect(view.queryByText("Thread A task")).toBeNull();
-    fireEvent.click(view.getByRole("button", { name: /Builder.*Entry/ }));
+    fireEvent.click(view.getByRole("button", { name: /Builder.*Entry/u }));
     expect(view.getByText("Task attribution not captured.")).toBeDefined();
     await act(() =>
       Promise.try(() => {

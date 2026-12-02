@@ -1,10 +1,12 @@
 import { fail as missingValue } from "node:assert/strict";
 import * as fs from "node:fs/promises";
-import { dirname, join } from "node:path";
+import path from "node:path";
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTasksStore } from "../db";
 import { registerAttachments, saveAttachmentFromBytes } from ".";
+
+const { dirname, join } = path;
 
 vi.mock("node:fs/promises", async (original) => {
   const actual = await original<typeof fs>();
@@ -162,8 +164,8 @@ describe("registered saved attachment preview", () => {
   it.each([
     Buffer.from([0xc3, 0x28]),
     Buffer.from("a\0b"),
-    Buffer.from("a\u000bb"),
-    Buffer.from("a\u007fb"),
+    Buffer.from("a\u000Bb"),
+    Buffer.from("a\u007Fb"),
     Buffer.from("a\u0085b"),
   ])("rejects invalid encoding or binary controls %j", async (bytes) => {
     await realOpen();

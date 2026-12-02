@@ -8,7 +8,10 @@ export const canonicalPrIdentity = function canonicalPrIdentity(
   }
   try {
     const url = new URL(urlValue);
-    const match = /^\/([a-z\d_.-]+)\/([a-z\d_.-]+)\/pull\/([1-9]\d*)\/?$/i.exec(url.pathname);
+    const match =
+      /^\/(?<owner>[a-z\d_.-]+)\/(?<repo>[a-z\d_.-]+)\/pull\/(?<number>[1-9]\d*)\/?$/iu.exec(
+        url.pathname,
+      );
     const [, owner, repository] = match ?? [];
     if (
       url.protocol !== "https:" ||

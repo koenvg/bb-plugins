@@ -157,30 +157,38 @@ it("keeps comparison requests pinned after alias hints and reports exhausted bou
     total_commits: 101,
   };
   const alias = `https://api.github.com/repositories/1166119443/compare/${range}`;
+  const contentType = "text/plain;charset=UTF-8";
   const fetcher = vi
     .fn<typeof fetch>()
-    .mockResolvedValueOnce(new Response(JSON.stringify({ commit: { sha: head } })))
     .mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
+      Response.json({ commit: { sha: head } }, { headers: { "content-type": contentType } }),
+    )
+    .mockResolvedValueOnce(
+      Response.json(
+        {
           ...comparison,
           commits: Array.from({ length: 100 }, (_, i) => ({
             sha: (i + 1).toString(16).padStart(40, "0"),
           })),
-        }),
+        },
         {
           headers: {
+            "content-type": contentType,
             link: `<${alias}?per_page=100&page=2>; rel="last", <${alias}?per_page=100&page=2>; rel="next", <${alias}?per_page=100&page=1>; rel="first"`,
           },
         },
       ),
     )
     .mockResolvedValueOnce(
-      new Response(JSON.stringify({ ...comparison, commits: [{ sha: head }] }), {
-        headers: {
-          link: `<${alias}?per_page=100&page=1>; rel="prev", <${alias}?per_page=100&page=1>; rel="first"`,
+      Response.json(
+        { ...comparison, commits: [{ sha: head }] },
+        {
+          headers: {
+            "content-type": contentType,
+            link: `<${alias}?per_page=100&page=1>; rel="prev", <${alias}?per_page=100&page=1>; rel="first"`,
+          },
         },
-      }),
+      ),
     );
   const result = await checkUpstream(
     {
@@ -321,7 +329,7 @@ it.each([
 });
 
 it("rejects truncated JSON and response or total byte bounds", async () => {
-  const signal = new AbortController().signal;
+  const { signal } = new AbortController();
   await expect(
     githubTransport(() => Promise.try(() => new Response("{")))(
       "/repos/get-bb/bb/branches/main",

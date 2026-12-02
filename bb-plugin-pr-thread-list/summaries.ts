@@ -86,7 +86,7 @@ const canonical = function canonical(value: unknown): unknown {
   }
   return Object.fromEntries(
     Object.keys(value)
-      .sort()
+      .toSorted()
       .map((key) => [key, canonical((value as Record<string, unknown>)[key])]),
   );
 };

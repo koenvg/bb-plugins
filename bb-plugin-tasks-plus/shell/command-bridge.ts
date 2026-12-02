@@ -11,7 +11,7 @@ let intentListener: IntentListener | null = null;
 let pendingIntent: PanelIntent | null = null;
 
 const currentNavigator = function currentNavigator(): BbNavigate | undefined {
-  return navigators[navigators.length - 1];
+  return navigators.at(-1);
 };
 
 export const canRunTasksCommand = function canRunTasksCommand(): boolean {

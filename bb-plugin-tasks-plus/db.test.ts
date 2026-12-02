@@ -27,13 +27,13 @@ const cursorForEmptyArrayFilter = function cursorForEmptyArrayFilter(
   projectId: string,
   filter: "statuses" | "priorities" | "labelIds",
 ): string {
-  const decoded: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
+  const decoded: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf-8"));
   if (typeof decoded !== "object" || decoded === null) {
     throw new Error("expected an object cursor fixture");
   }
   const normalized = `{"projectId":${JSON.stringify(projectId)},"statuses":${filter === "statuses" ? "[]" : "null"},"priorities":${filter === "priorities" ? "[]" : "null"},"labelIds":${filter === "labelIds" ? "[]" : "null"},"activeOnly":false,"parentTaskId":{"specified":false,"value":null},"search":null,"sort":"manual"}`;
   const query = createHash("sha256").update(normalized).digest("base64url");
-  return Buffer.from(JSON.stringify({ ...decoded, query }), "utf8").toString("base64url");
+  return Buffer.from(JSON.stringify({ ...decoded, query }), "utf-8").toString("base64url");
 };
 
 describe("tasks storage", () => {
@@ -779,7 +779,7 @@ describe("tasks storage", () => {
         serviceTier: null,
       };
       store.createPreset(preset);
-      expect(() => store.createPreset(preset)).toThrow(/UNIQUE constraint failed: presets.name/);
+      expect(() => store.createPreset(preset)).toThrow(/UNIQUE constraint failed: presets.name/u);
     } finally {
       await harness.dispose();
     }

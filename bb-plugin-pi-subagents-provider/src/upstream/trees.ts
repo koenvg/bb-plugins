@@ -19,7 +19,7 @@ const modes: Record<string, string> = {
   "160000": "commit",
 };
 const id = function id(value: unknown): string {
-  if (typeof value !== "string" || !/^[0-9a-f]{40}$/.test(value)) {
+  if (typeof value !== "string" || !/^[0-9a-f]{40}$/u.test(value)) {
     throw new Error("Incomplete tree metadata");
   }
   return value;
@@ -41,7 +41,7 @@ const parseEntries = function parseEntries(input: unknown): Entry[] {
       !entry.path ||
       entry.path.length > 1024 ||
       // oxlint-disable-next-line eslint/no-control-regex -- Git tree paths with control bytes are not safe coverage evidence.
-      /[\x00-\x1f\x7f]/.test(entry.path) ||
+      /[\u0000-\u001F\u007F]/u.test(entry.path) ||
       entry.path.split("/").some((p: string) => !p || p === "." || p === "..") ||
       seen.has(entry.path) ||
       modes[entry.mode] !== entry.type
@@ -77,7 +77,7 @@ const verifyTreeHashes = function verifyTreeHashes(root: string, entries: Entry[
     if (!group) {
       throw new Error("Incomplete tree coverage");
     }
-    const sorted = group.sort((a, b) =>
+    const sorted = group.toSorted((a, b) =>
       Buffer.compare(
         Buffer.from(name(a) + (a.type === "tree" ? "/" : "")),
         Buffer.from(name(b) + (b.type === "tree" ? "/" : "")),

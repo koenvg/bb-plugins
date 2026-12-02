@@ -110,8 +110,8 @@ describe("read-only task work status", () => {
         { threads: { threadId: string; execution: string; title: string }[] }
       >;
     };
-    const threads = (result.byTaskId[task.id] ?? missingValue("Expected result.byTaskId[task.id]"))
-      .threads;
+    const { threads } =
+      result.byTaskId[task.id] ?? missingValue("Expected result.byTaskId[task.id]");
     for (const [status, execution] of Object.entries(statuses)) {
       expect(threads.find((t) => t.threadId === `thr_${status}`)).toMatchObject({
         execution,
@@ -142,7 +142,7 @@ describe("read-only task work status", () => {
     });
     const unknown = "01HZZZZZZZZZZZZZZZZZZZZZZZ";
     const result = (await harness.behavior.callRpc("listTaskWorkStatus", {
-      taskIds: [...Array(501).fill(task.id), unknown],
+      taskIds: [...Array.from({ length: 501 }, () => task.id), unknown],
     })) as { byTaskId: Record<string, unknown> };
     expect(Object.keys(result.byTaskId)).toEqual([task.id, unknown]);
     expect(result.byTaskId[unknown]).toMatchObject({
@@ -198,7 +198,9 @@ describe("read-only task work status", () => {
     await vi.waitFor(() => expect(active).toBe(8));
     {
       const runStep = async () => {
-        releases.splice(0).forEach((resolve) => resolve());
+        for (const resolve of releases.splice(0)) {
+          resolve();
+        }
         await (() => {
           const { promise, resolve, reject } = Promise.withResolvers<unknown>();
           try {
@@ -210,7 +212,10 @@ describe("read-only task work status", () => {
         })();
       };
       for await (const _ of (async function* () {
-        while (get.mock.calls.length < 18 || active) {
+        for (;;) {
+          if (get.mock.calls.length >= 18 && !active) {
+            return;
+          }
           yield runStep();
         }
       })()) {
@@ -251,7 +256,9 @@ describe("read-only task work status", () => {
       }, input),
     );
     const { harness, store, task, attach } = setup(get);
-    ["thr_missing", "thr_error", "thr_deleted"].forEach((t) => attach(t));
+    for (const t of ["thr_missing", "thr_error", "thr_deleted"]) {
+      attach(t);
+    }
     const before = store.tasks.listTaskThreads(task.id);
     expect(
       await harness.behavior.callRpc("listTaskWorkStatus", {
@@ -306,7 +313,9 @@ describe("read-only task work status", () => {
       }, input),
     );
     const { harness, task, attach } = setup(get);
-    ["thr_unknown_archive", "thr_unknown_existence"].forEach((t) => attach(t));
+    for (const t of ["thr_unknown_archive", "thr_unknown_existence"]) {
+      attach(t);
+    }
     expect(
       await harness.behavior.callRpc("listTaskWorkStatus", {
         taskIds: [task.id],
@@ -345,7 +354,9 @@ describe("read-only task work status", () => {
       ),
     );
     const { harness, store, task, attach } = setup(get);
-    ["thr_archived", "thr_unarchived"].forEach((t) => attach(t));
+    for (const t of ["thr_archived", "thr_unarchived"]) {
+      attach(t);
+    }
     const before = store.tasks.listTaskThreads(task.id);
     const result = await harness.behavior.callRpc("listTaskWorkStatus", {
       taskIds: [task.id],
@@ -541,7 +552,9 @@ describe("read-only task work status", () => {
       await vi.waitFor(() => expect(active).toBe(8));
       {
         const runStep = async () => {
-          releases.splice(0).forEach((resolve) => resolve());
+          for (const resolve of releases.splice(0)) {
+            resolve();
+          }
           await (() => {
             const { promise, resolve, reject } = Promise.withResolvers<unknown>();
             try {
@@ -553,7 +566,10 @@ describe("read-only task work status", () => {
           })();
         };
         for await (const _ of (async function* () {
-          while (get.mock.calls.length < 24 || active) {
+          for (;;) {
+            if (get.mock.calls.length >= 24 && !active) {
+              return;
+            }
             yield runStep();
           }
         })()) {

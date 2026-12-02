@@ -16,7 +16,7 @@ const INITIAL: SummariesState = { insightAvailable: true, loaded: false, summari
 const pollAndListen = function pollAndListen(reload: () => void): () => void {
   const timer = setInterval(reload, POLL_MS);
   const announcements = new BroadcastChannel(SUMMARY_WRITTEN_CHANNEL);
-  announcements.onmessage = reload;
+  announcements.addEventListener("message", reload);
   return () => {
     clearInterval(timer);
     announcements.close();

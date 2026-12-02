@@ -4,6 +4,7 @@ import { groupTasksByStatus } from "../views/list/lib.js";
 import { listAllTasks, useTasksQuery } from "./data.js";
 import type { useProjects } from "./data.js";
 import type { ResolvedTasksRoute, TaskViewMode, TasksRoute } from "./routes.js";
+import { isBrowseRoute } from "./routes.js";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
@@ -65,7 +66,7 @@ const TaskPager = ({
     [siblings.data, taskKey],
   );
   const stepTo = (key: string | null | undefined) =>
-    key == null ? null : () => onNavigate({ kind: "task", taskKey: key });
+    key === null || key === undefined ? null : () => onNavigate({ kind: "task", taskKey: key });
   const previous = stepTo(position?.prevKey);
   const next = stepTo(position?.nextKey);
   useShortcuts({ "detail.next": next, "detail.previous": previous });
@@ -201,11 +202,12 @@ export const TasksTopbar = ({
 
   const breadcrumb = (() => {
     switch (route.kind) {
-      case "entry":
+      case "entry": {
         return <span className="font-semibold">Tasks</span>;
+      }
       case "project":
       case "all":
-      case "active":
+      case "active": {
         return (
           <div className="flex min-w-0 items-center gap-2">
             {route.kind === "active" ? (
@@ -221,14 +223,16 @@ export const TasksTopbar = ({
             </div>
           </div>
         );
-      case "stats":
+      }
+      case "stats": {
         return (
           <span className="block truncate font-semibold">
             {projects?.find((item) => item.id === route.projectId)?.name ??
               (route.projectId ? "Project" : "All projects")}
           </span>
         );
-      case "manage":
+      }
+      case "manage": {
         return (
           <span className="flex items-center gap-2">
             <span className="whitespace-nowrap font-semibold">Manage</span>
@@ -237,7 +241,8 @@ export const TasksTopbar = ({
             </span>
           </span>
         );
-      case "task":
+      }
+      case "task": {
         return (
           <span className="flex min-w-0 items-center gap-1.5">
             <Button
@@ -280,6 +285,10 @@ export const TasksTopbar = ({
             </span>
           </span>
         );
+      }
+      default: {
+        return;
+      }
     }
   })();
 
@@ -289,7 +298,7 @@ export const TasksTopbar = ({
       {route.kind === "task" && (pagerScope !== null || projects !== undefined) ? (
         <TaskPager
           taskKey={route.taskKey}
-          projectId={pagerScope !== null ? pagerScope.projectId : (project?.id ?? null)}
+          projectId={pagerScope === null ? (project?.id ?? null) : pagerScope.projectId}
           onNavigate={onNavigate}
         />
       ) : null}
@@ -298,29 +307,28 @@ export const TasksTopbar = ({
           <ViewToggle view={route.view} onChange={(view) => onNavigate({ ...route, view })} />
         </span>
       ) : null}
-      {route.kind === "all" ||
-      route.kind === "active" ||
-      route.kind === "project" ||
-      route.kind === "stats" ? (
+      {isBrowseRoute(route) || route.kind === "stats" ? (
         <nav aria-label="Tasks views" className="flex shrink-0 items-center gap-1 text-xs">
           <button
             type="button"
-            aria-current={route.kind !== "stats" ? "page" : undefined}
+            aria-current={route.kind === "stats" ? undefined : "page"}
             className={cn(
               "h-12 border-b-2 px-2 hover:bg-state-hover focus-visible:outline-ring",
               route.kind === "stats"
                 ? "border-transparent text-muted-foreground"
                 : "border-ring text-foreground",
             )}
-            onClick={() =>
+            onClick={() => {
+              if (route.kind !== "stats") {
+                onNavigate(route);
+                return;
+              }
               onNavigate(
-                route.kind === "stats"
-                  ? route.projectId
-                    ? { kind: "project", projectId: route.projectId, view: null }
-                    : { kind: "all" }
-                  : route,
-              )
-            }
+                route.projectId
+                  ? { kind: "project", projectId: route.projectId, view: null }
+                  : { kind: "all" },
+              );
+            }}
           >
             Tasks
           </button>
@@ -347,11 +355,7 @@ export const TasksTopbar = ({
         </nav>
       ) : null}
       <RefreshTasksButton />
-      {projects?.length !== 0 &&
-      route.kind !== "entry" &&
-      route.kind !== "task" &&
-      route.kind !== "manage" &&
-      route.kind !== "stats" ? (
+      {projects?.length !== 0 && isBrowseRoute(route) ? (
         <Button size="sm" className="h-9 shrink-0 gap-2" aria-label="New task" onClick={onNewTask}>
           <Icon name="Plus" className="size-3.5" />
           <span className="hidden @lg:inline">New task</span>

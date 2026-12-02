@@ -82,15 +82,15 @@ describe("summary-watch", () => {
     await settle();
 
     metadata.thr_1 = { prSummary: { n: 2, version: 1 } };
-    await advance(5_000);
+    await advance(5000);
     expect(changes(harness)).toHaveLength(1);
 
     metadata.thr_2 = { prSummary: { version: 1 } };
-    await advance(5_000);
+    await advance(5000);
     expect(changes(harness)).toHaveLength(2);
 
     metadata.thr_1 = {};
-    await advance(5_000);
+    await advance(5000);
     expect(changes(harness)).toHaveLength(3);
     run.controller.abort();
   });
@@ -128,7 +128,7 @@ describe("summary-watch", () => {
     await settle();
 
     enabled = false;
-    await advance(5_000);
+    await advance(5000);
 
     expect(changes(harness)).toHaveLength(1);
     run.controller.abort();
@@ -150,12 +150,12 @@ describe("summary-watch", () => {
     await settle();
 
     fail = true;
-    await advance(5_000);
+    await advance(5000);
     expect(changes(harness)).toEqual([]);
 
     fail = false;
     metadata.thr_1 = { prSummary: { n: 2, version: 1 } };
-    await advance(5_000);
+    await advance(5000);
     expect(changes(harness)).toHaveLength(1);
     run.controller.abort();
   });

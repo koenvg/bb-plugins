@@ -1,9 +1,11 @@
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import path2 from "node:path";
 import { experimental_nativeRootsResolveOutputSchema } from "@get-bb/plugin-sdk/host";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { resolvePiNativeRoots } from "./native-roots.js";
+
+const { join, resolve } = path2;
 
 let homeDir: string;
 
@@ -65,7 +67,7 @@ it("resolves plain skill entries against home, the agent dir, or as given, and d
       resolve("/opt/team-skills"),
       join(homeDir, ".pi", "agent", "local-skills"),
       join(homeDir, "shared", "skills"),
-    ].sort(),
+    ].toSorted(),
   );
 });
 
@@ -97,6 +99,6 @@ it("never answers a root the contract would refuse", async () => {
       join(homeDir, ".pi", "agent", "escape"),
       resolve("/srv/skills"),
       join(homeDir, "team-skills"),
-    ].sort(),
+    ].toSorted(),
   );
 });

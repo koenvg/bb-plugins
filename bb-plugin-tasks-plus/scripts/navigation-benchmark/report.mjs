@@ -28,7 +28,7 @@ export const summarize = function summarize(run) {
       "Need at least 30 warm movements and no failed warm samples. Preserve failures in the raw run.",
     );
   }
-  const values = groups.warm.map((s) => s.latencyMs).sort((a, b) => a - b);
+  const values = groups.warm.map((s) => s.latencyMs).toSorted((a, b) => a - b);
   const n = values.length;
   return Object.fromEntries([
     [
@@ -51,7 +51,10 @@ export const summarize = function summarize(run) {
     ],
     ["longTasks", run.longTasks ?? null],
     ["requests", run.requests ?? null],
-    ["dateWork", "Measure in a separate profile run."],
+    [
+      "dateWork",
+      "Not instrumented. Inspect the CPU profile and timeline from a separate profile run.",
+    ],
     [
       "acceptance",
       "Timing summary only. Source, enabled plugins, trace and manual safety checks are separate gates.",

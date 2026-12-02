@@ -18,7 +18,11 @@ const outlets = new Map<
 let owner: HTMLElement | null = null;
 const contents = new Set<HTMLElement>();
 const listeners = new Set<() => void>();
-const notify = () => listeners.forEach((listener) => listener());
+const notify = () => {
+  for (const listener of listeners) {
+    listener();
+  }
+};
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
@@ -172,7 +176,7 @@ export const TicketPanelContent = ({
     if (!target) {
       return;
     }
-    target.appendChild(container);
+    target.append(container);
     onOutletChange(outlet || recovery ? { element: target, recovery: !outlet } : null);
   }, [outlet, recovery, container, onOutletChange]);
   return (

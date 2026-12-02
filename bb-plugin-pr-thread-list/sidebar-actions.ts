@@ -46,7 +46,7 @@ export const useThreadListActions = function useThreadListActions(
       : null,
   });
   const run = (id: string) => {
-    const entry = entries.find((entry) => entry.key === `bb--core/${id}`);
+    const entry = entries.find((candidateEntry) => candidateEntry.key === `bb--core/${id}`);
     if (!entry || entry.action.disabled) {
       throw new Error("Thread action unavailable. Reopen the menu.");
     }

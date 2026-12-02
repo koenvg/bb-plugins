@@ -119,7 +119,7 @@ describe("task duration through persisted history", () => {
         completedAt: "2026-01-03T08:00:00.000Z",
         interrupted: false,
         kind: "completed",
-        milliseconds: 201600000,
+        milliseconds: 201_600_000,
         startedAt: "2026-01-01T00:00:00.000Z",
         statisticsEligible: true,
       });
@@ -176,7 +176,7 @@ describe("task duration through persisted history", () => {
       completedAt: "2026-01-08T08:00:00.000Z",
       interrupted: true,
       kind: "completed",
-      milliseconds: 633600000,
+      milliseconds: 633_600_000,
       startedAt: "2026-01-01T00:00:00.000Z",
       statisticsEligible: false,
     });
@@ -224,7 +224,7 @@ describe("task duration through persisted history", () => {
       completedAt: "2026-01-01T02:00:00.000Z",
       interrupted: false,
       kind: "completed",
-      milliseconds: 7200000,
+      milliseconds: 7_200_000,
       startedAt: "2026-01-01T00:00:00.000Z",
       statisticsEligible: true,
     });

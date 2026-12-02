@@ -125,8 +125,8 @@ export const seedDemo = async function seedDemo(
     status: "in_progress",
     title: "Polish the task detail panel",
   });
-  tasks.push(taskOne);
   tasks.push(
+    taskOne,
     await createTask(domain, {
       description: "Cover the canonical create, list, show, and update flow.",
       labelIds: [backend.id],
@@ -135,8 +135,6 @@ export const seedDemo = async function seedDemo(
       status: "in_review",
       title: "Add CLI smoke coverage",
     }),
-  );
-  tasks.push(
     await createTask(domain, {
       labelIds: [backend.id, ux.id],
       parentTaskId: taskOne.id,
@@ -145,8 +143,6 @@ export const seedDemo = async function seedDemo(
       status: "todo",
       title: "Document project linking",
     }),
-  );
-  tasks.push(
     await createTask(domain, {
       priority: "low",
       projectId: tasksProject.id,
@@ -164,8 +160,8 @@ export const seedDemo = async function seedDemo(
     status: "in_progress",
     title: "Prepare the weekly release",
   });
-  tasks.push(opsParent);
   tasks.push(
+    opsParent,
     await createTask(domain, {
       labelIds: [automation.id],
       parentTaskId: opsParent.id,
@@ -174,8 +170,6 @@ export const seedDemo = async function seedDemo(
       status: "todo",
       title: "Confirm CI is green",
     }),
-  );
-  tasks.push(
     await createTask(domain, {
       labelIds: [blocked.id],
       priority: "medium",
@@ -183,8 +177,6 @@ export const seedDemo = async function seedDemo(
       status: "backlog",
       title: "Rotate staging credentials",
     }),
-  );
-  tasks.push(
     await createTask(domain, {
       labelIds: [automation.id],
       priority: "low",
@@ -202,8 +194,8 @@ export const seedDemo = async function seedDemo(
     status: "todo",
     title: "Plan the weekend reset",
   });
-  tasks.push(homeParent);
   tasks.push(
+    homeParent,
     await createTask(domain, {
       dueDate: "2026-07-17",
       labelIds: [errand.id],
@@ -213,8 +205,6 @@ export const seedDemo = async function seedDemo(
       status: "todo",
       title: "Pick up groceries",
     }),
-  );
-  tasks.push(
     await createTask(domain, {
       labelIds: [home.id],
       priority: "low",
@@ -222,8 +212,6 @@ export const seedDemo = async function seedDemo(
       status: "backlog",
       title: "Repair the hallway shelf",
     }),
-  );
-  tasks.push(
     await createTask(domain, {
       labelIds: [errand.id],
       priority: "none",

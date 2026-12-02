@@ -169,11 +169,11 @@ export const isEditableTarget = function isEditableTarget(target: EventTarget | 
 };
 
 export const hasOpenOverlay = function hasOpenOverlay(exclude: HTMLElement | null = null): boolean {
-  return Array.from(
-    document.querySelectorAll(
+  return [
+    ...document.querySelectorAll(
       'dialog[open], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], select[multiple], select[size]:not([size="1"])',
     ),
-  ).some(
+  ].some(
     (overlay) =>
       !(exclude && (overlay.contains(exclude) || exclude.contains(overlay))) &&
       overlay.closest('[hidden], [inert], [aria-hidden="true"]') === null,

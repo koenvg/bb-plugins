@@ -26,41 +26,41 @@ import type { ProviderErrorInfo } from "@get-bb/plugin-sdk-runtime/provider-brid
 // Pi 1.1.0 error patterns are kept local so production builds do not require Pi.
 // Derived from @earendil-works/pi-ai under MIT. See ../vendor/pi-ai-LICENSE.
 const OVERFLOW_PATTERNS = [
-  /prompt (?:is )?too long/i,
-  /prompt exceeds max length/i,
-  /request_too_large/i,
-  /input is too long for requested model/i,
-  /exceeds the context window/i,
-  /exceeds (?:the )?(?:model'?s )?maximum context length(?: of [\d,]+ tokens?|\s*\([\d,]+\))/i,
-  /input token count.*exceeds the maximum/i,
-  /maximum prompt length is \d+/i,
-  /reduce the length of the messages/i,
-  /maximum context length is \d+ tokens/i,
-  /exceeds (?:the )?maximum allowed input length of [\d,]+ tokens?/i,
-  /input \(\d+ tokens\) is longer than the model'?s context length \(\d+ tokens\)/i,
-  /exceeds the limit of \d+/i,
-  /exceeds the available context size/i,
-  /greater than the context length/i,
-  /context window exceeds limit/i,
-  /exceeded model token limit/i,
-  /too large for model with \d+ maximum context length/i,
-  /prompt has [\d,]+ tokens?, but the configured context size is [\d,]+ tokens?/i,
-  /model_context_window_exceeded/i,
-  /prompt too long; exceeded (?:max )?context length/i,
-  /range of input length should be/i,
-  /context[_ ]length[_ ]exceeded/i,
-  /too many tokens/i,
-  /token limit exceeded/i,
+  /prompt (?:is )?too long/iu,
+  /prompt exceeds max length/iu,
+  /request_too_large/iu,
+  /input is too long for requested model/iu,
+  /exceeds the context window/iu,
+  /exceeds (?:the )?(?:model'?s )?maximum context length(?: of [\d,]+ tokens?|\s*\([\d,]+\))/iu,
+  /input token count.*exceeds the maximum/iu,
+  /maximum prompt length is \d+/iu,
+  /reduce the length of the messages/iu,
+  /maximum context length is \d+ tokens/iu,
+  /exceeds (?:the )?maximum allowed input length of [\d,]+ tokens?/iu,
+  /input \(\d+ tokens\) is longer than the model'?s context length \(\d+ tokens\)/iu,
+  /exceeds the limit of \d+/iu,
+  /exceeds the available context size/iu,
+  /greater than the context length/iu,
+  /context window exceeds limit/iu,
+  /exceeded model token limit/iu,
+  /too large for model with \d+ maximum context length/iu,
+  /prompt has [\d,]+ tokens?, but the configured context size is [\d,]+ tokens?/iu,
+  /model_context_window_exceeded/iu,
+  /prompt too long; exceeded (?:max )?context length/iu,
+  /range of input length should be/iu,
+  /context[_ ]length[_ ]exceeded/iu,
+  /too many tokens/iu,
+  /token limit exceeded/iu,
 ];
 
 const NON_OVERFLOW_PATTERNS = [
-  /^(Throttling error|Service unavailable):/i,
-  /rate limit/i,
-  /too many requests/i,
+  /^(?<statusMessage>Throttling error|Service unavailable):/iu,
+  /rate limit/iu,
+  /too many requests/iu,
 ];
 
 const buildProviderErrorPattern = function buildProviderErrorPattern(patterns: readonly string[]) {
-  return new RegExp(patterns.join("|"), "i");
+  return new RegExp(patterns.join("|"), "iu");
 };
 const NON_RETRYABLE_PROVIDER_LIMIT_ERROR_PATTERN = buildProviderErrorPattern([
   "GoUsageLimitError",
@@ -140,38 +140,42 @@ const isRetryableErrorMessage = function isRetryableErrorMessage(message: string
 };
 
 export const piErrorInfo = function piErrorInfo(message: string): ProviderErrorInfo {
-  const status = message.match(
-    /\b(?:HTTP(?:\/[\d.]+)?\s+|status(?:\s+code)?[=:\s]+)([45]\d{2})\b|(?:^|:\s*)([45]\d{2})(?=[\s:]|$)/i,
+  // These ASCII patterns used legacy /i folding and counted dots in UTF-16 code units.
+  const matchInput = message.replaceAll(/[ſK]|[\u{10000}-\u{10FFFF}]/gu, (char) =>
+    "\uFFFD".repeat(char.length),
+  );
+  const status = matchInput.match(
+    /\b(?:HTTP(?:\/[\d.]+)?\s+|status(?:\s+code)?[=:\s]+)(?<status>[45]\d{2})\b|(?:^|:\s*)(?<bareStatus>[45]\d{2})(?=[\s:]|$)/iu,
   );
   const httpStatusCode = status ? Number(status[1] ?? status[2]) : null;
   const category = (): ProviderErrorInfo["category"] => {
     if (
       httpStatusCode === 401 ||
       httpStatusCode === 403 ||
-      /unauthorized|authentication[_ ](?:error|failed)|invalid api key/i.test(message)
+      /unauthorized|authentication[_ ](?:error|failed)|invalid api key/iu.test(matchInput)
     ) {
       return "unauthorized";
     }
-    if (isContextOverflow(message)) {
+    if (isContextOverflow(matchInput)) {
       return "context-window-exceeded";
     }
-    if (httpStatusCode === 402 || /insufficient[_ ]quota|\bbilling\b/i.test(message)) {
+    if (httpStatusCode === 402 || /insufficient[_ ]quota|\bbilling\b/iu.test(matchInput)) {
       return "billing";
     }
     if (
       httpStatusCode === 429 ||
-      /rate[_ -]?limit(?:ed|_error)?\b|too many requests/i.test(message)
+      /rate[_ -]?limit(?:ed|_error)?\b|too many requests/iu.test(matchInput)
     ) {
       return "rate-limit";
     }
     if (
       httpStatusCode !== 529 &&
-      !/\bE(?:CONNRESET|CONNREFUSED|PIPE|TIMEDOUT)\b/.test(message) &&
-      !isRetryableErrorMessage(message)
+      !/\bE(?:CONNRESET|CONNREFUSED|PIPE|TIMEDOUT)\b/u.test(message) &&
+      !isRetryableErrorMessage(matchInput)
     ) {
       return httpStatusCode !== null && httpStatusCode < 500 ? "bad-request" : "unknown";
     }
-    if (httpStatusCode === 529 || /\boverloaded(?:_error)?\b/i.test(message)) {
+    if (httpStatusCode === 529 || /\boverloaded(?:_error)?\b/iu.test(matchInput)) {
       return "overloaded";
     }
     if (httpStatusCode !== null && httpStatusCode >= 500) {

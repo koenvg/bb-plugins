@@ -39,13 +39,14 @@ const summary = function summary(overrides: Record<string, unknown> = {}) {
   };
 };
 const setup = function setup(
-  metadata: Record<string, unknown> = { thr_a: summary() },
+  providedMetadata?: Record<string, unknown>,
   options: {
     plugins?: () => Promise<unknown>;
     getMetadata?: (id: string) => Promise<unknown>;
     host?: (id: string) => Promise<unknown>;
   } = {},
 ) {
+  const metadata = providedMetadata ?? { thr_a: summary() };
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-10-02T12:00:00Z"));
   const plugins = vi.fn(
@@ -481,22 +482,21 @@ it.each([
   },
 );
 
-it.each(["draft", "merged", "closed"] as const)(
-  "preserves %s lifecycle and never labels it Ready",
-  async (state) => {
-    const { read } = setup({
-      thr_a: clearSummary({
-        blockers: ["conflicts", "checks_failed"],
-        pr: { number: 42, state, url: URL },
-      }),
-    });
-    const result = await read();
-    const pr = result.pullRequests.items[0] ?? missingValue("Expected task or pull request");
-    expect(primaryBucket(pr).label).toBe(
-      state === "draft" ? "Draft, conflicts" : state === "merged" ? "Merged" : "Closed",
-    );
-  },
-);
+it.each([
+  ["draft", "Draft, conflicts"],
+  ["merged", "Merged"],
+  ["closed", "Closed"],
+] as const)("preserves %s lifecycle and never labels it Ready", async (state, label) => {
+  const { read } = setup({
+    thr_a: clearSummary({
+      blockers: ["conflicts", "checks_failed"],
+      pr: { number: 42, state, url: URL },
+    }),
+  });
+  const result = await read();
+  const pr = result.pullRequests.items[0] ?? missingValue("Expected task or pull request");
+  expect(primaryBucket(pr).label).toBe(label);
+});
 
 it.each([false, true])(
   "does not let equal-time contradictory readiness evidence or an unreadable association certify readiness, partialRead=%s",
@@ -1010,11 +1010,16 @@ it("shares the global eight-read SDK concurrency limit with optional detection a
   });
   {
     const runStep = async () => {
-      releases.splice(0).forEach((resolve) => resolve());
+      for (const resolve of releases.splice(0)) {
+        resolve();
+      }
       await vi.advanceTimersByTimeAsync(0);
     };
     for await (const _ of (async function* () {
-      while (!done) {
+      for (;;) {
+        if (done) {
+          return;
+        }
         yield runStep();
       }
     })()) {

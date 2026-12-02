@@ -246,7 +246,7 @@ describe("captured subtree in the sidebar", () => {
       }
       expect(slot.queryByRole("button", { name: "Collapse Pinned" })).toBeNull();
       // The running parent's Working cue stays visible; idle members show the shared deadline.
-      const wakeTimes = Array.from(slot.container.querySelectorAll('[title^="Snoozed until"]'));
+      const wakeTimes = [...slot.container.querySelectorAll('[title^="Snoozed until"]')];
       expect(wakeTimes).toHaveLength(2);
       expect(new Set(wakeTimes.map((time) => time.getAttribute("datetime"))).size).toBe(1);
       expect(slot.getByText("Working")).toBeTruthy();
@@ -391,12 +391,14 @@ describe("unavailable state and failures", () => {
   );
   it("fails closed for an initial load, a failed refresh, and reconnect, then recovers", async () => {
     let fail = true;
-    let result: Promise<ReturnType<typeof snoozeSnapshot>> | undefined;
+    const { promise: pendingRefresh, resolve: finish } =
+      Promise.withResolvers<ReturnType<typeof snoozeSnapshot>>();
+    let reconnecting = false;
     const slot = mount({
       rpc: {
         listSnoozes: () => {
-          if (result) {
-            return result;
+          if (reconnecting) {
+            return pendingRefresh;
           }
           if (fail) {
             throw new Error("offline");
@@ -416,15 +418,7 @@ describe("unavailable state and failures", () => {
     fail = false;
     await slot.behavior.emitRealtime("snoozes.changed", {});
     expect(available()).toContain("snooze-tomorrow");
-    let finish!: (value: ReturnType<typeof snoozeSnapshot>) => void;
-    result = (() => {
-      const { promise, resolve } = Promise.withResolvers<{
-        snoozes: Record<string, number>;
-        groups: Record<string, string>;
-      }>();
-      finish = resolve;
-      return promise;
-    })();
+    reconnecting = true;
     await slot.behavior.setRealtimeConnectionState("reconnecting");
     expect(available()).toEqual([]);
     await slot.behavior.setRealtimeConnectionState("connected");

@@ -1,8 +1,10 @@
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import path2 from "node:path";
 import { describe, expect, it } from "vitest";
 import { experimental_createDeltaAssembler as createDeltaAssembler } from "@get-bb/plugin-sdk/provider-bridge/testing";
 import { createPiDeltaTranslator } from "./delta-translation.js";
+
+const { join, resolve } = path2;
 
 const workspace = resolve("/workspace");
 
@@ -171,20 +173,20 @@ describe("Pi native image read completion", () => {
       "opensAtStart" in scenario,
     );
     const id = started[0]?.item.id;
-    if (scenario.imagePath !== null) {
-      expect(started[0]?.item).toEqual({
-        id,
-        path: scenario.imagePath,
-        type: "imageView",
-      });
-      expect(completed[0]?.item).toEqual(started[0]?.item);
-    } else {
+    if (scenario.imagePath === null) {
       expect(completed[0]?.item).toMatchObject({
         id,
         status: isError ? "failed" : "completed",
         tool: toolName,
         type: "toolCall",
       });
+    } else {
+      expect(started[0]?.item).toEqual({
+        id,
+        path: scenario.imagePath,
+        type: "imageView",
+      });
+      expect(completed[0]?.item).toEqual(started[0]?.item);
     }
   });
 

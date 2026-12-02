@@ -3,7 +3,8 @@ import type * as Attachments from "../attachments";
 import { isUtf8 } from "node:buffer";
 import { mkdir, mkdtemp, readFile, rm, stat, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import path2 from "node:path";
+import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { createFakePluginHost, makeThreadResponse } from "@get-bb/plugin-sdk/testing";
 import { describe, expect, it, vi } from "vitest";
 
@@ -11,6 +12,17 @@ import { createStore } from "../api";
 import plugin from "../server";
 import { registerTasksCli } from "./index";
 import { mockPrStatusRpc } from "../test-fixtures.js";
+
+const { dirname, join } = path2;
+
+type FileReadFixture = Pick<
+  Awaited<ReturnType<BbPluginApi["sdk"]["files"]["read"]>>,
+  "content" | "contentEncoding" | "path" | "sizeBytes"
+>;
+type FileWriteEncoding = Pick<
+  Parameters<BbPluginApi["sdk"]["files"]["write"]>[0],
+  "contentEncoding"
+>;
 
 vi.mock("../attachments", async (importOriginal) => {
   const actual = await importOriginal<typeof Attachments>();
@@ -35,7 +47,9 @@ const localFilesSdk = function localFilesSdk() {
         throw new Error(`File size ${stats.size} bytes exceeds the 25 MB limit`);
       }
       const contents = await readFile(path);
-      const contentEncoding = isUtf8(contents) ? "utf8" : "base64";
+      const contentEncoding: FileReadFixture["contentEncoding"] = isUtf8(contents)
+        ? "utf8"
+        : "base64";
       return {
         content: contents.toString(contentEncoding),
         contentEncoding,
@@ -48,7 +62,7 @@ const localFilesSdk = function localFilesSdk() {
       content,
       contentEncoding,
       createParents,
-    }: {
+    }: FileWriteEncoding & {
       path: string;
       content: string;
       contentEncoding?: "utf8" | "base64";
@@ -57,7 +71,7 @@ const localFilesSdk = function localFilesSdk() {
       if (createParents) {
         await mkdir(dirname(path), { recursive: true });
       }
-      await writeFile(path, Buffer.from(content, contentEncoding ?? "utf8"));
+      await writeFile(path, Buffer.from(content, contentEncoding ?? "utf-8"));
       return { outcome: "written", path };
     },
   };
@@ -78,7 +92,7 @@ describe("bb tasks CLI", () => {
     await plugin(bb);
 
     expect(stdout(await harness.runCli(["--help"]))).toMatch(
-      /bb tasks seed-demo\s+Create sample folders, projects, labels, tasks/,
+      /bb tasks seed-demo\s+Create sample folders, projects, labels, tasks/u,
     );
     await expect(harness.runCli(["seed-demo"])).resolves.toMatchObject({
       exitCode: 1,
@@ -437,7 +451,7 @@ describe("bb tasks CLI", () => {
         ]),
       ),
     );
-    expect(commaFiltered.tasks.map((task: { title: string }) => task.title).sort()).toEqual([
+    expect(commaFiltered.tasks.map((task: { title: string }) => task.title).toSorted()).toEqual([
       "High later",
       "High soon",
       "Urgent undated",
@@ -475,7 +489,7 @@ describe("bb tasks CLI", () => {
         JSON.stringify({
           tasks: store.tasks.listTasks({ projectId: project.id }),
         }),
-        "utf8",
+        "utf-8",
       ),
     ).toBeGreaterThan(64 * 1024);
 
@@ -551,11 +565,11 @@ describe("bb tasks CLI", () => {
         context.projectId,
       ]),
     );
-    const task = JSON.parse(
+    const { task } = JSON.parse(
       stdout(
         await harness.runCli(["create", "--title", "Uses project context", "--json"], context),
       ),
-    ).task;
+    );
     expect(task).toMatchObject({
       key: "LINK-1",
       title: "Uses project context",
@@ -639,7 +653,7 @@ describe("bb tasks CLI", () => {
       exitCode: 1,
       stderr: "folder not found: Missing parent\n",
     });
-    const folders = JSON.parse(stdout(await harness.runCli(["folder", "list", "--json"]))).folders;
+    const { folders } = JSON.parse(stdout(await harness.runCli(["folder", "list", "--json"])));
     expect(folders).toEqual([
       expect.objectContaining({
         name: "Original folder",
@@ -669,7 +683,7 @@ describe("bb tasks CLI", () => {
         ]),
       ),
     ).folder;
-    const project = JSON.parse(
+    const { project } = JSON.parse(
       stdout(
         await harness.runCli([
           "project",
@@ -683,8 +697,8 @@ describe("bb tasks CLI", () => {
           "--json",
         ]),
       ),
-    ).project;
-    const task = JSON.parse(
+    );
+    const { task } = JSON.parse(
       stdout(
         await harness.runCli([
           "create",
@@ -695,7 +709,7 @@ describe("bb tasks CLI", () => {
           "--json",
         ]),
       ),
-    ).task;
+    );
 
     await expect(harness.runCli(["folder", "delete", "Missing"])).resolves.toEqual({
       exitCode: 1,
@@ -931,7 +945,7 @@ describe("bb tasks CLI", () => {
               title: "CLI self attach",
               titleFallback: null,
             }),
-          send: () => Promise.try(() => undefined),
+          send: () => Promise.try(() => {}),
         },
       },
     });
@@ -980,7 +994,7 @@ describe("bb tasks CLI", () => {
               }),
               input,
             ),
-          send: () => Promise.try(() => undefined),
+          send: () => Promise.try(() => {}),
         },
       },
     });
@@ -989,7 +1003,7 @@ describe("bb tasks CLI", () => {
     stdout(await harness.runCli(["create", "--project", "DET", "--title", "Work"]));
 
     expect(stdout(await harness.runCli(["--help"]))).toMatch(
-      /bb tasks detach\s+Detach an agent thread from a task/,
+      /bb tasks detach\s+Detach an agent thread from a task/u,
     );
 
     stdout(await harness.runCli(["attach", "DET-1", "--thread", "thr_dead_worker"]));
@@ -1039,7 +1053,7 @@ describe("bb tasks CLI", () => {
     const directory = await mkdtemp(join(tmpdir(), "bb-tasks-cli-"));
     const notesPath = join(directory, "notes.txt");
     const pngPath = join(directory, "pixel.png");
-    await writeFile(notesPath, "attach me at create\n", "utf8");
+    await writeFile(notesPath, "attach me at create\n", "utf-8");
     await writeFile(pngPath, new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
     const { bb, harness } = createFakePluginHost({
       pluginId: "tasks",
@@ -1117,7 +1131,7 @@ describe("bb tasks CLI", () => {
       stdout(
         await harness.runCli(["attachment", "get", created.attachments[0].id, "--out", outputPath]),
       );
-      expect(await readFile(outputPath, "utf8")).toBe("attach me at create\n");
+      expect(await readFile(outputPath, "utf-8")).toBe("attach me at create\n");
     } finally {
       await rm(directory, { force: true, recursive: true });
       await harness.dispose();
@@ -1129,9 +1143,9 @@ describe("bb tasks CLI", () => {
     const firstPath = join(directory, "first.txt");
     const boomPath = join(directory, "boom.bin");
     const lastPath = join(directory, "last.txt");
-    await writeFile(firstPath, "first", "utf8");
-    await writeFile(boomPath, "will fail at blob write", "utf8");
-    await writeFile(lastPath, "last", "utf8");
+    await writeFile(firstPath, "first", "utf-8");
+    await writeFile(boomPath, "will fail at blob write", "utf-8");
+    await writeFile(lastPath, "last", "utf-8");
     const { bb, harness } = createFakePluginHost({
       pluginId: "tasks",
       sdk: { files: localFilesSdk() },
@@ -1239,11 +1253,10 @@ describe("bb tasks CLI", () => {
             Promise.try(
               ({ threadId }: { threadId: string }) => ({
                 environmentId:
-                  threadId === "thr_pr_worker"
-                    ? "env_pr"
-                    : threadId === "thr_absent_pr"
-                      ? "env_absent"
-                      : null,
+                  new Map([
+                    ["thr_pr_worker", "env_pr"],
+                    ["thr_absent_pr", "env_absent"],
+                  ]).get(threadId) ?? null,
                 id: threadId,
                 status: "active",
                 title: `Worker ${threadId}`,
@@ -1326,7 +1339,7 @@ describe("bb tasks CLI", () => {
     const inputPath = join(directory, "input.txt");
     const pngPath = join(directory, "pixel.png");
     const outputPath = join(directory, "nested", "output.txt");
-    await writeFile(inputPath, "attachment bytes from CLI\n", "utf8");
+    await writeFile(inputPath, "attachment bytes from CLI\n", "utf-8");
     await writeFile(pngPath, new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
     const { bb, harness } = createFakePluginHost({
       pluginId: "tasks",
@@ -1338,7 +1351,7 @@ describe("bb tasks CLI", () => {
       stdout(await harness.runCli(["project", "create", "--name", "Files", "--prefix", "FILE"]));
       stdout(await harness.runCli(["create", "--project", "FILE", "--title", "Round-trip a file"]));
 
-      const attachment = JSON.parse(
+      const { attachment } = JSON.parse(
         stdout(
           await harness.runCli([
             "attachment",
@@ -1351,7 +1364,7 @@ describe("bb tasks CLI", () => {
             "--json",
           ]),
         ),
-      ).attachment;
+      );
       expect(attachment).toMatchObject({
         fileName: "renamed.txt",
         isImage: false,
@@ -1405,7 +1418,7 @@ describe("bb tasks CLI", () => {
       );
 
       stdout(await harness.runCli(["attachment", "get", attachment.id, "--out", outputPath]));
-      expect(await readFile(outputPath, "utf8")).toBe("attachment bytes from CLI\n");
+      expect(await readFile(outputPath, "utf-8")).toBe("attachment bytes from CLI\n");
 
       const removed = JSON.parse(
         stdout(await harness.runCli(["attachment", "remove", attachment.id, "--json"])),
@@ -1473,7 +1486,7 @@ describe("bb tasks CLI", () => {
           files: {
             read: (input: { path: string }) =>
               Promise.try(
-                ({ path }: { path: string }) => ({
+                ({ path }: { path: string }): FileReadFixture => ({
                   content: "",
                   contentEncoding: "utf8",
                   path,
@@ -1563,7 +1576,7 @@ describe("bb tasks CLI", () => {
     async ({ fileName, content, relative }) => {
       const directory = await mkdtemp(join(tmpdir(), "bb-tasks-cli-description-"));
       const path = join(directory, fileName);
-      await writeFile(path, content, "utf8");
+      await writeFile(path, content, "utf-8");
       const { bb, harness } = createFakePluginHost({
         pluginId: "tasks",
         sdk: { files: localFilesSdk() },
@@ -1631,7 +1644,7 @@ describe("bb tasks CLI", () => {
 
   it("routes file flags to the invoking thread's machine and honors --machine", async () => {
     const remoteFiles = new Map<string, Buffer>([
-      ["/remote/notes.md", Buffer.from("remote description\n", "utf8")],
+      ["/remote/notes.md", Buffer.from("remote description\n", "utf-8")],
       ["/remote/shot.png", Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])],
     ]);
     const { bb, harness } = createFakePluginHost({
@@ -1647,7 +1660,9 @@ describe("bb tasks CLI", () => {
               if (!contents) {
                 throw new Error(`Path does not exist: ${path}`);
               }
-              const contentEncoding = isUtf8(contents) ? "utf8" : "base64";
+              const contentEncoding: FileReadFixture["contentEncoding"] = isUtf8(contents)
+                ? "utf8"
+                : "base64";
               return {
                 content: contents.toString(contentEncoding),
                 contentEncoding,
@@ -1655,13 +1670,19 @@ describe("bb tasks CLI", () => {
                 sizeBytes: contents.byteLength,
               };
             }, input),
-          write: (input: { path: string; content: string; contentEncoding?: "utf8" | "base64" }) =>
+          write: (
+            input: FileWriteEncoding & {
+              path: string;
+              content: string;
+              contentEncoding?: "utf8" | "base64";
+            },
+          ) =>
             Promise.try(
               ({
                 path,
                 content,
                 contentEncoding,
-              }: {
+              }: FileWriteEncoding & {
                 path: string;
                 content: string;
                 contentEncoding?: "utf8" | "base64";
@@ -1803,7 +1824,7 @@ describe("bb tasks CLI", () => {
 
     const top = await harness.runCli(["--help"]);
     expect(top).toMatchObject({ exitCode: 0, stderr: "" });
-    expect(top.stdout).toMatch(/bb tasks list\s+List and filter/);
+    expect(top.stdout).toMatch(/bb tasks list\s+List and filter/u);
 
     const statusHelp = stdout(await harness.runCli(["status", "--help"]));
     expect(statusHelp).toContain("Plugin health only");
@@ -1920,7 +1941,7 @@ describe("bb tasks CLI", () => {
         "proj_linked",
       ]),
     );
-    const task = JSON.parse(
+    const { task } = JSON.parse(
       stdout(
         await harness.runCli([
           "create",
@@ -1931,7 +1952,7 @@ describe("bb tasks CLI", () => {
           "--json",
         ]),
       ),
-    ).task;
+    );
 
     expect(
       JSON.parse(stdout(await harness.runCli(["get", "link-1", "--json"]))).task,

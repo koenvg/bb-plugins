@@ -411,21 +411,19 @@ describe("tasks app shell", () => {
     await slot.findByText("Order probe");
 
     const refresh = slot.getByRole("button", { name: "Refresh tasks" });
-    const newTask = slot.getByRole("button", { name: /New task/i });
+    const newTask = slot.getByRole("button", { name: /New task/iu });
 
-    expect(refresh.textContent?.trim() ?? "").not.toMatch(/Refresh/i);
+    expect(refresh.textContent?.trim() ?? "").not.toMatch(/Refresh/iu);
     expect(refresh.getAttribute("aria-label")).toBe("Refresh tasks");
-    expect(refresh.className).toMatch(/size-9/);
+    expect(refresh.className).toMatch(/size-9/u);
 
-    expect(refresh.compareDocumentPosition(newTask) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
+    expect(refresh.compareDocumentPosition(newTask)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     const tabbables = [refresh, newTask];
     for (let i = 0; i < tabbables.length - 1; i += 1) {
       expect(
         (tabbables[i] ?? missingValue("Expected tabbables[i]")).compareDocumentPosition(
           tabbables[i + 1] ?? missingValue("Expected tabbables[i + 1]"),
-        ) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ),
       ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     }
 
@@ -439,7 +437,7 @@ describe("tasks app shell", () => {
     let holdListTasks = false;
     const pendingResolvers: (() => void)[] = [];
     const releaseAllPending = () => {
-      const resolvers = pendingResolvers.splice(0, pendingResolvers.length);
+      const resolvers = pendingResolvers.splice(0);
       for (const resolve of resolvers) {
         resolve();
       }
@@ -484,10 +482,10 @@ describe("tasks app shell", () => {
       name: "Refresh tasks",
     }) as HTMLButtonElement;
     const idleClassName = refresh.className;
-    expect(idleClassName).toMatch(/size-9/);
+    expect(idleClassName).toMatch(/size-9/u);
     expect(refresh.getAttribute("aria-busy")).not.toBe("true");
     expect(refresh.disabled).toBe(false);
-    expect(idleClassName).toMatch(/active:bg-state-active/);
+    expect(idleClassName).toMatch(/active:bg-state-active/u);
 
     fireEvent.pointerMove(refresh);
     fireEvent.focus(refresh);
@@ -555,7 +553,7 @@ describe("tasks app shell", () => {
     });
     expect(
       (slot.getByRole("button", { name: "Refresh tasks" }) as HTMLButtonElement).className,
-    ).toMatch(/size-9/);
+    ).toMatch(/size-9/u);
   });
 
   it("retains stale list data when a manual refresh fails, then recovers", async () => {
@@ -782,7 +780,7 @@ describe("tasks app shell", () => {
     );
     await slot.findByText("No projects yet");
     fireEvent.click(
-      slot.getAllByRole("button", { name: /New project/ })[0] ??
+      slot.getAllByRole("button", { name: /New project/u })[0] ??
         missingValue("Expected a non-null value"),
     );
     await slot.findByText("Projects group tasks under a shared key prefix.");
@@ -848,7 +846,7 @@ describe("tasks app shell", () => {
     await boardSlot.findByText("Backlog");
     await boardSlot.findByText("In Review");
     expect(boardSlot.getByText("Tasks Plugin")).toBeDefined();
-    expect(boardSlot.queryByRole("button", { name: /sidebar/i })).toBeNull();
+    expect(boardSlot.queryByRole("button", { name: /sidebar/iu })).toBeNull();
     cleanup();
 
     const taskSlot = renderSlot(
@@ -856,7 +854,7 @@ describe("tasks app shell", () => {
       { subPath: "task/TSK-4" },
       { rpc: seededRpc() },
     );
-    await taskSlot.findByText(/Task TSK-4 was not found/);
+    await taskSlot.findByText(/Task TSK-4 was not found/u);
     fireEvent.keyDown(window, { key: "Escape" });
     expect(taskSlot.navigateCalls).toContainEqual({
       method: "toPluginPanel",

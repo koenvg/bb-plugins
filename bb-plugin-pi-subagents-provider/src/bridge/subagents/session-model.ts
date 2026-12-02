@@ -1,14 +1,16 @@
 import { constants } from "node:fs";
 import type { Stats } from "node:fs";
 import { lstat, open, realpath } from "node:fs/promises";
-import { basename, dirname, join, parse, relative, resolve, sep } from "node:path";
+import path2 from "node:path";
 import { z } from "zod";
 import { boundedValue } from "../../subagents-contract.js";
 import type { Capture } from "../../subagents-contract.js";
 import { resolvePiBridgeSessionDir } from "../session-paths.js";
 import type { CaptureTarget } from "./capture.js";
 
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const { basename, dirname, join, parse, relative, resolve, sep } = path2;
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 const text = z.string().min(1).max(4096);
 const factSchema = z.object({
   child: z
@@ -228,14 +230,10 @@ const recheck = async function recheck(
     }
   });
 };
-const valid = (value: unknown, max: number): value is string =>
-  typeof value === "string" && value.trim().length > 0 && value.length <= max;
+type ReadySession = Extract<SessionModelEvidence, { state: "ready" }>;
+type SessionEntry = Record<string, unknown>;
 
-const parseModel = function parseModel(
-  bytes: Buffer,
-  route: Extract<SessionModelEvidence, { state: "ready" }>,
-  parentFile: string,
-): Omit<NonNullable<Capture["resolvedModel"]>, "capturedAt"> | undefined {
+const sessionLines = function sessionLines(bytes: Buffer): string[] | undefined {
   if (bytes.at(-1) !== 10) {
     return;
   }
@@ -252,107 +250,108 @@ const parseModel = function parseModel(
   ) {
     return;
   }
-  let previous: string | null = null;
-  let timestamp = route.startedAt;
-  let messageTimestamp = route.startedAt;
-  let childHeaderId: string | undefined;
-  const ids = new Set<string>();
-  const editableIds = new Set<string>();
-  let latest: Record<string, unknown> | undefined;
-  for (const [index, line] of lines.entries()) {
-    if (!line || Buffer.byteLength(line) > 64 * 1024) {
+  return lines;
+};
+
+const readSessionEntry = function readSessionEntry(
+  line: string,
+): { entry: SessionEntry; at: number } | undefined {
+  if (!line || Buffer.byteLength(line) > 64 * 1024) {
+    return;
+  }
+  const entry: unknown = JSON.parse(line);
+  if (
+    !boundedValue(entry, 64 * 1024) ||
+    !entry ||
+    typeof entry !== "object" ||
+    Array.isArray(entry)
+  ) {
+    return;
+  }
+  const record = entry as SessionEntry;
+  const at =
+    typeof record.timestamp === "string" &&
+    /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/u.test(record.timestamp)
+      ? Date.parse(record.timestamp)
+      : Number.NaN;
+  if (Number.isFinite(at)) {
+    return { at, entry: record };
+  }
+};
+
+const childSessionHeaderId = function childSessionHeaderId(
+  entry: SessionEntry,
+  headerId: string,
+  parentFile: string,
+) {
+  if (
+    entry.type === "session" &&
+    entry.version === 3 &&
+    typeof entry.id === "string" &&
+    entry.id.trim() &&
+    entry.id.length <= 160 &&
+    entry.id !== headerId &&
+    entry.parentSession === parentFile &&
+    typeof entry.cwd === "string" &&
+    entry.parentId === undefined
+  ) {
+    return entry.id;
+  }
+};
+
+const admitSessionRecord = function admitSessionRecord(
+  entry: SessionEntry,
+  childHeaderId: string,
+  previous: string | null,
+  ids: Set<string>,
+  editableIds: Set<string>,
+): string | undefined {
+  const { id, type } = entry;
+  if (
+    typeof id !== "string" ||
+    !/^[A-Za-z0-9_-]{1,160}$/u.test(id) ||
+    ids.has(id) ||
+    id === childHeaderId ||
+    entry.parentId !== previous
+  ) {
+    return;
+  }
+  if (
+    typeof type !== "string" ||
+    !Object.hasOwn(payloadSchemas, type) ||
+    !payloadSchemas[type as keyof typeof payloadSchemas].safeParse(entry).success
+  ) {
+    return;
+  }
+  if (type === "label" || type === "context_edit") {
+    const target = entry.targetId as string;
+    if (!ids.has(target) || (type === "context_edit" && !editableIds.has(target))) {
       return;
-    }
-    const entry = JSON.parse(line);
-    if (
-      !boundedValue(entry, 64 * 1024) ||
-      !entry ||
-      typeof entry !== "object" ||
-      Array.isArray(entry)
-    ) {
-      return;
-    }
-    const at =
-      typeof entry.timestamp === "string" &&
-      /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(entry.timestamp)
-        ? Date.parse(entry.timestamp)
-        : NaN;
-    if (!Number.isFinite(at) || at < timestamp || at > route.endedAt) {
-      return;
-    }
-    timestamp = at;
-    if (index === 0) {
-      if (
-        entry.type !== "session" ||
-        entry.version !== 3 ||
-        typeof entry.id !== "string" ||
-        !entry.id.trim() ||
-        entry.id.length > 160 ||
-        entry.id === route.launch.headerId ||
-        entry.parentSession !== parentFile ||
-        typeof entry.cwd !== "string"
-      ) {
-        return;
-      }
-      childHeaderId = entry.id;
-      if (entry.parentId !== undefined) {
-        return;
-      }
-      continue;
-    }
-    if (
-      typeof entry.id !== "string" ||
-      !/^[A-Za-z0-9_-]{1,160}$/.test(entry.id) ||
-      ids.has(entry.id) ||
-      entry.id === childHeaderId ||
-      entry.parentId !== previous
-    ) {
-      return;
-    }
-    if (
-      typeof entry.type !== "string" ||
-      !Object.hasOwn(payloadSchemas, entry.type) ||
-      !payloadSchemas[entry.type as keyof typeof payloadSchemas].safeParse(entry).success
-    ) {
-      return;
-    }
-    if (["label", "context_edit"].includes(entry.type) && !ids.has(entry.targetId)) {
-      return;
-    }
-    if (entry.type === "context_edit" && !editableIds.has(entry.targetId)) {
-      return;
-    }
-    if (
-      entry.type === "custom_message" ||
-      (entry.type === "message" &&
-        ["user", "assistant", "toolResult", "custom"].includes(entry.message.role))
-    ) {
-      editableIds.add(entry.id);
-    }
-    if (
-      entry.type === "compaction" &&
-      entry.firstKeptEntryId !== entry.id &&
-      !ids.has(entry.firstKeptEntryId)
-    ) {
-      return;
-    }
-    ids.add(entry.id);
-    previous = entry.id;
-    if (entry.type === "message") {
-      const message = entry.message;
-      if (
-        !Number.isSafeInteger(message.timestamp) ||
-        message.timestamp < messageTimestamp ||
-        message.timestamp > at
-      ) {
-        return;
-      }
-      messageTimestamp = message.timestamp;
-      if (message.role === "assistant") {
-        latest = message;
-      }
     }
   }
+  if (type === "compaction") {
+    const firstKept = entry.firstKeptEntryId as string;
+    if (firstKept !== id && !ids.has(firstKept)) {
+      return;
+    }
+  }
+  if (
+    type === "custom_message" ||
+    (type === "message" &&
+      ["user", "assistant", "toolResult", "custom"].includes(
+        (entry.message as { role: string }).role,
+      ))
+  ) {
+    editableIds.add(id);
+  }
+  ids.add(id);
+  return id;
+};
+
+const validModelLabel = (value: unknown, max: number): value is string =>
+  typeof value === "string" && value.trim().length > 0 && value.length <= max;
+
+const resolveAssistantModel = function resolveAssistantModel(latest: SessionEntry | undefined) {
   if (
     !latest ||
     !["stop", "length", "toolUse"].includes(String(latest.stopReason)) ||
@@ -361,10 +360,97 @@ const parseModel = function parseModel(
   ) {
     return;
   }
-  if (!valid(latest.provider, 160) || !valid(latest.model, 256)) {
+  if (!validModelLabel(latest.provider, 160) || !validModelLabel(latest.model, 256)) {
     return;
   }
   return { model: latest.model, provider: latest.provider };
+};
+
+const parseModel = function parseModel(
+  bytes: Buffer,
+  route: ReadySession,
+  parentFile: string,
+): Omit<NonNullable<Capture["resolvedModel"]>, "capturedAt"> | undefined {
+  const lines = sessionLines(bytes);
+  if (!lines) {
+    return;
+  }
+  let previous: string | null = null;
+  let timestamp = route.startedAt;
+  let messageTimestamp = route.startedAt;
+  const entries = lines.values();
+  const headerLine = entries.next().value;
+  const header = headerLine === undefined ? undefined : readSessionEntry(headerLine);
+  if (!header || header.at < timestamp || header.at > route.endedAt) {
+    return;
+  }
+  const childHeaderId = childSessionHeaderId(header.entry, route.launch.headerId, parentFile);
+  if (!childHeaderId) {
+    return;
+  }
+  timestamp = header.at;
+  const ids = new Set<string>();
+  const editableIds = new Set<string>();
+  let latest: SessionEntry | undefined;
+  for (const line of entries) {
+    const record = readSessionEntry(line);
+    if (!record || record.at < timestamp || record.at > route.endedAt) {
+      return;
+    }
+    const { entry, at } = record;
+    timestamp = at;
+    const id: string | undefined = admitSessionRecord(
+      entry,
+      childHeaderId,
+      previous,
+      ids,
+      editableIds,
+    );
+    if (!id) {
+      return;
+    }
+    previous = id;
+    if (entry.type === "message") {
+      const message = entry.message as SessionEntry;
+      const addedAt = message.timestamp;
+      if (
+        typeof addedAt !== "number" ||
+        !Number.isSafeInteger(addedAt) ||
+        addedAt < messageTimestamp ||
+        addedAt > at
+      ) {
+        return;
+      }
+      messageTimestamp = addedAt;
+      if (message.role === "assistant") {
+        latest = message;
+      }
+    }
+  }
+  return resolveAssistantModel(latest);
+};
+
+const completionTiming = function completionTiming(fact: Fact, launch: Launch) {
+  if (
+    fact.unsupported ||
+    (fact.routeRootId !== undefined && fact.routeRootId !== basename(launch.root)) ||
+    fact.mode !== "single" ||
+    fact.success !== true ||
+    fact.state !== "complete" ||
+    fact.count !== 1 ||
+    fact.child?.index !== 0 ||
+    fact.child.context !== "fresh" ||
+    fact.child.success !== true ||
+    fact.child.sessionFile !== launch.file ||
+    fact.child.sessionPath !== launch.file ||
+    fact.timestamp === undefined ||
+    fact.durationMs === undefined ||
+    fact.durationMs > fact.timestamp ||
+    fact.timestamp > Date.now() + 1000
+  ) {
+    return;
+  }
+  return { endedAt: fact.timestamp, startedAt: fact.timestamp - fact.durationMs };
 };
 
 export const createSessionModelReader = function createSessionModelReader(options: {
@@ -375,7 +461,7 @@ export const createSessionModelReader = function createSessionModelReader(option
   context: () => Promise<unknown>;
 }) {
   const base = resolvePiBridgeSessionDir({ env: options.env });
-  const parentFile = options.parentFile;
+  const { parentFile } = options;
   const stem = parentFile.endsWith(".jsonl") ? parentFile.slice(0, -6) : "";
   const allowed = resolve(parentFile) === parentFile && dirname(parentFile) === base && !!stem;
   const records = new Map<string, SessionModelEvidence>();
@@ -449,7 +535,7 @@ export const createSessionModelReader = function createSessionModelReader(option
         check();
         return result;
       } catch {
-        return undefined;
+        return;
       } finally {
         busy = false;
       }
@@ -458,15 +544,19 @@ export const createSessionModelReader = function createSessionModelReader(option
       return await Promise.race([
         physical,
         (() => {
-          const { promise, resolve, reject } = Promise.withResolvers<undefined>();
+          const {
+            promise,
+            resolve: resolvePromise,
+            reject: rejectPromise,
+          } = Promise.withResolvers<undefined>();
           try {
             timer = setTimeout(() => {
               expired = true;
-              resolve(undefined);
+              resolvePromise(undefined);
             }, 250);
             timer.unref?.();
           } catch (setupError) {
-            reject(setupError);
+            rejectPromise(setupError);
           }
           return promise;
         })(),
@@ -476,6 +566,168 @@ export const createSessionModelReader = function createSessionModelReader(option
     }
   };
 
+  const readOwnedFact = function readOwnedFact(raw: unknown): Fact | undefined {
+    if (!current() || !allowed) {
+      return;
+    }
+    if (!boundedValue(raw, 16 * 1024)) {
+      if (raw !== undefined) {
+        rejectAll();
+      }
+      return;
+    }
+    const parsed = factSchema.safeParse(raw);
+    if (!parsed.success) {
+      if (raw !== undefined) {
+        rejectAll();
+      }
+      return;
+    }
+    const fact: Fact = parsed.data;
+    if (fact.sessionFile !== parentFile || fact.owner !== parentFile) {
+      if (records.has(fact.id)) {
+        reject(fact.id);
+      }
+      return;
+    }
+    if (headerId && headerId !== fact.sessionId) {
+      rejectAll();
+      return;
+    }
+    headerId = fact.sessionId;
+    return fact;
+  };
+
+  const observedRoute = function observedRoute(
+    fact: Fact,
+  ): { root: string | undefined } | undefined {
+    const originalRoot = rootFromFile(fact.child?.sessionFile);
+    const normalizedRoot = rootFromFile(fact.child?.sessionPath);
+    if (originalRoot && normalizedRoot && originalRoot !== normalizedRoot) {
+      rejectAll();
+      saturated = true;
+      return;
+    }
+    let observedRoot = originalRoot ?? normalizedRoot;
+    if (fact.event === "subagent:async-started") {
+      observedRoot = hostRoot(fact.sessionRoot) ? fact.sessionRoot : undefined;
+    }
+    return { root: observedRoot };
+  };
+
+  const rejectRootPeers = function rejectRootPeers(
+    root: string | undefined,
+    exceptId?: string,
+  ): boolean {
+    let reused = false;
+    for (const [id, record] of records) {
+      if (
+        id !== exceptId &&
+        root &&
+        (record.state === "rejected" ? record.root : record.launch.root) === root
+      ) {
+        reject(id);
+        reused = true;
+      }
+    }
+    return reused;
+  };
+
+  const updateRejectedRoute = function updateRejectedRoute(
+    fact: Fact,
+    previous: Extract<SessionModelEvidence, { state: "rejected" }>,
+    observedRoot: string | undefined,
+  ) {
+    if (observedRoot && previous.root && previous.root !== observedRoot) {
+      rejectAll();
+      saturated = true;
+    } else if (observedRoot) {
+      put(fact.id, { root: observedRoot, state: "rejected" });
+    } else if (fact.event === "subagent:async-started") {
+      rejectAll();
+    }
+  };
+
+  const beginProbe = function beginProbe(
+    fact: Fact,
+    signature: string,
+    previous: Exclude<SessionModelEvidence, { state: "rejected" }> | undefined,
+  ) {
+    if (previous) {
+      if (previous.launch.start !== signature) {
+        reject(fact.id);
+      }
+      return;
+    }
+    const root = fact.sessionRoot;
+    const executor = root && basename(root);
+    const supported =
+      root &&
+      dirname(root) === stem &&
+      executor &&
+      uuid.test(executor) &&
+      executor !== fact.id &&
+      fact.routeRootId === executor &&
+      fact.mode === "single" &&
+      !fact.unsupported;
+    const reused = rejectRootPeers(root);
+    if (!supported) {
+      rejectAll();
+    }
+    if (saturated || records.size >= 64) {
+      saturated = true;
+      return;
+    }
+    if (!put(fact.id, { root, state: "rejected" })) {
+      return;
+    }
+    if (!supported || reused) {
+      return;
+    }
+    const file = join(root, "run-0", "session.jsonl");
+    const launch: Launch = { file, headerId: fact.sessionId, root, start: signature };
+    const probing: SessionModelEvidence = { launch, state: "probing" };
+    if (!put(fact.id, probing)) {
+      return;
+    }
+    return probing;
+  };
+
+  const observeCompletion = function observeCompletion(
+    fact: Fact,
+    signature: string,
+    previous: Exclude<SessionModelEvidence, { state: "rejected" }> | undefined,
+    observedRoot: string | undefined,
+  ) {
+    if (!previous) {
+      if (!saturated && records.size < 64) {
+        put(fact.id, { root: observedRoot, state: "rejected" });
+      } else {
+        saturated = true;
+      }
+      return;
+    }
+    if (previous.state === "ready") {
+      if (previous.completion !== signature) {
+        reject(fact.id);
+      }
+      return;
+    }
+    if (previous.state !== "absent") {
+      reject(fact.id);
+      return;
+    }
+    const timing = completionTiming(fact, previous.launch);
+    if (!timing) {
+      reject(fact.id);
+      return;
+    }
+    if (!put(fact.id, { ...previous, completion: signature, state: "ready", ...timing })) {
+      return;
+    }
+    return fact.id;
+  };
+
   return {
     dispose() {
       closed = true;
@@ -483,208 +735,76 @@ export const createSessionModelReader = function createSessionModelReader(option
       records.clear();
     },
     async observe(raw: unknown): Promise<string | undefined> {
-      if (!current() || !allowed) {
+      const fact = readOwnedFact(raw);
+      if (!fact) {
         return;
       }
-      if (!boundedValue(raw, 16 * 1024)) {
-        if (raw !== undefined) {
-          rejectAll();
-        }
-        return;
-      }
-      const parsed = factSchema.safeParse(raw);
-      if (!parsed.success) {
-        if (raw !== undefined) {
-          rejectAll();
-        }
-        return;
-      }
-      const fact: Fact = parsed.data;
-      if (fact.sessionFile !== parentFile || fact.owner !== parentFile) {
-        if (records.has(fact.id)) {
-          reject(fact.id);
-        }
-        return;
-      }
-      if (headerId && headerId !== fact.sessionId) {
-        rejectAll();
-        return;
-      }
-      headerId = fact.sessionId;
       const signature = JSON.stringify(fact);
       const previous = records.get(fact.id);
-      const originalRoot = rootFromFile(fact.child?.sessionFile);
-      const normalizedRoot = rootFromFile(fact.child?.sessionPath);
-      if (originalRoot && normalizedRoot && originalRoot !== normalizedRoot) {
-        rejectAll();
-        saturated = true;
+      const route = observedRoute(fact);
+      if (!route) {
         return;
       }
-      const observedRoot =
-        fact.event === "subagent:async-started"
-          ? hostRoot(fact.sessionRoot)
-            ? fact.sessionRoot
-            : undefined
-          : (originalRoot ?? normalizedRoot);
       if (fact.event === "subagent:async-complete" || previous?.state === "rejected") {
-        for (const [id, record] of records) {
-          if (
-            id !== fact.id &&
-            observedRoot &&
-            (record.state === "rejected" ? record.root : record.launch.root) === observedRoot
-          ) {
-            reject(id);
-          }
-        }
+        rejectRootPeers(route.root, fact.id);
       }
       if (previous?.state === "rejected") {
-        if (observedRoot && previous.root && previous.root !== observedRoot) {
-          rejectAll();
-          saturated = true;
-        } else if (observedRoot) {
-          put(fact.id, { root: observedRoot, state: "rejected" });
-        } else if (fact.event === "subagent:async-started") {
-          rejectAll();
-        }
+        updateRejectedRoute(fact, previous, route.root);
         return;
       }
-      if (fact.event === "subagent:async-started") {
-        if (previous) {
-          if (previous.launch.start !== signature) {
-            reject(fact.id);
-          }
-          return;
-        }
-        const root = fact.sessionRoot;
-        const executor = root && basename(root);
-        const supported =
-          root &&
-          dirname(root) === stem &&
-          executor &&
-          uuid.test(executor) &&
-          executor !== fact.id &&
-          fact.routeRootId === executor &&
-          fact.mode === "single" &&
-          !fact.unsupported;
-        let reused = false;
-        for (const [id, record] of records) {
-          if (root && (record.state === "rejected" ? record.root : record.launch.root) === root) {
-            reject(id);
-            reused = true;
-          }
-        }
-        if (!supported) {
-          rejectAll();
-        }
-        if (saturated || records.size >= 64) {
-          saturated = true;
-          return;
-        }
-        if (!put(fact.id, { root, state: "rejected" })) {
-          return;
-        }
-        if (!supported || reused) {
-          return;
-        }
-        const file = join(root, "run-0", "session.jsonl");
-        const launch: Launch = { file, headerId, root, start: signature };
-        const probing: SessionModelEvidence = { launch, state: "probing" };
-        if (!put(fact.id, probing)) {
-          return;
-        }
-        const proof = await operation(async (check) => {
-          const paths = await ancestry(root, base, check);
-          {
-            const stepItems = [join(root, "run-0"), file];
-            const runStep = async (
-              path: typeof stepItems extends Iterable<infer Item> ? Item : never,
-            ) => {
+      if (fact.event !== "subagent:async-started") {
+        return observeCompletion(fact, signature, previous, route.root);
+      }
+      const probing = beginProbe(fact, signature, previous);
+      if (!probing) {
+        return;
+      }
+      const { launch } = probing;
+      const { root, file } = launch;
+      const proof = await operation(async (check) => {
+        const paths = await ancestry(root, base, check);
+        {
+          const stepItems = [join(root, "run-0"), file];
+          const runStep = async (
+            path: typeof stepItems extends Iterable<infer Item> ? Item : never,
+          ) => {
+            check();
+            try {
+              const stat = await lstat(path);
               check();
-              try {
-                const stat = await lstat(path);
-                check();
-                secure(stat, true);
-                if (path === file || !stat.isDirectory()) {
-                  return { kind: "return", value: undefined } as const;
-                }
-                paths.push({ path, stat });
-              } catch (error) {
-                check();
-                if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-                  return { kind: "return", value: undefined } as const;
-                }
-                await recheck(paths, check, false);
-                return { kind: "return", value: paths } as const;
+              secure(stat, true);
+              if (path === file || !stat.isDirectory()) {
+                return { kind: "return", value: undefined } as const;
               }
-            };
-            for await (const stepResult of (async function* () {
-              for (const stepInput of stepItems) {
-                yield runStep(stepInput);
+              paths.push({ path, stat });
+            } catch (error) {
+              check();
+              if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+                return { kind: "return", value: undefined } as const;
               }
-            })()) {
-              if (stepResult?.kind === "return") {
-                return stepResult.value;
-              }
+              await recheck(paths, check, false);
+              return { kind: "return", value: paths } as const;
+            }
+          };
+          for await (const stepResult of (async function* () {
+            for (const stepInput of stepItems) {
+              yield runStep(stepInput);
+            }
+          })()) {
+            if (stepResult?.kind === "return") {
+              return stepResult.value;
             }
           }
-        });
-        if (records.get(fact.id) === probing) {
-          put(
-            fact.id,
-            proof && current()
-              ? { ancestry: proof, launch, state: "absent" }
-              : { root, state: "rejected" },
-          );
         }
-        return;
+      });
+      if (records.get(fact.id) === probing) {
+        put(
+          fact.id,
+          proof && current()
+            ? { ancestry: proof, launch, state: "absent" }
+            : { root, state: "rejected" },
+        );
       }
-      if (!previous) {
-        if (!saturated && records.size < 64) {
-          put(fact.id, { root: observedRoot, state: "rejected" });
-        } else {
-          saturated = true;
-        }
-        return;
-      }
-      if (previous.state === "ready") {
-        if (previous.completion !== signature) {
-          reject(fact.id);
-        }
-        return;
-      }
-      if (
-        previous.state !== "absent" ||
-        fact.unsupported ||
-        (fact.routeRootId !== undefined && fact.routeRootId !== basename(previous.launch.root)) ||
-        fact.mode !== "single" ||
-        fact.success !== true ||
-        fact.state !== "complete" ||
-        fact.count !== 1 ||
-        fact.child?.index !== 0 ||
-        fact.child.context !== "fresh" ||
-        fact.child.success !== true ||
-        fact.child.sessionFile !== previous.launch.file ||
-        fact.child.sessionPath !== previous.launch.file ||
-        fact.timestamp === undefined ||
-        fact.durationMs === undefined ||
-        fact.durationMs > fact.timestamp ||
-        fact.timestamp > Date.now() + 1000
-      ) {
-        reject(fact.id);
-        return;
-      }
-      if (
-        !put(fact.id, {
-          ...previous,
-          completion: signature,
-          endedAt: fact.timestamp,
-          startedAt: fact.timestamp - fact.durationMs,
-          state: "ready",
-        })
-      ) {
-        return;
-      }
-      return fact.id;
     },
     async resolve(target: CaptureTarget, signal: AbortSignal): Promise<Capture["resolvedModel"]> {
       if (

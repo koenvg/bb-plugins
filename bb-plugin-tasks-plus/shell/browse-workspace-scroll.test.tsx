@@ -54,7 +54,7 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function scrollHeight(
     this: HTMLElement,
   ) {
-    if (!this.hasAttribute("data-list-scroll") || this.closest("[hidden]")) {
+    if (!Object.hasOwn(this.dataset, "listScroll") || this.closest("[hidden]")) {
       return 0;
     }
     return (
@@ -65,7 +65,9 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function clientHeight(
     this: HTMLElement,
   ) {
-    return this.hasAttribute("data-list-scroll") && !this.closest("[hidden]") ? viewportHeight : 0;
+    return Object.hasOwn(this.dataset, "listScroll") && !this.closest("[hidden]")
+      ? viewportHeight
+      : 0;
   });
 });
 
@@ -128,7 +130,7 @@ const registerScrollTests = (collapsed: boolean) => {
     // Deliver an accepted selected route while BB declines the native Ticket tab.
     // This drives the real workspace recovery composition, not ListView props.
     page.lifecycle.rerender(<TasksPage subPath="all?task=TSK-2" />);
-    await page.findByText(/couldn't open the Ticket pane/);
+    await page.findByText(/couldn't open the Ticket pane/u);
     const scroll = scrollContainer(page);
     expect(scroll.closest('[aria-label="Ticket list"]')?.hasAttribute("hidden")).toBe(true);
     expect(scroll.closest('[aria-label="Ticket list"]')?.hasAttribute("inert")).toBe(true);
@@ -169,7 +171,7 @@ const registerScrollTests = (collapsed: boolean) => {
     const page = setup("all", rpc, { nativeTab: false, openTab: () => false });
     await waitFor(() => expect(scrollContainer(page).scrollTop).toBe(70));
     page.lifecycle.rerender(<TasksPage subPath="all?task=TSK-2" />);
-    await page.findByText(/couldn't open the Ticket pane/);
+    await page.findByText(/couldn't open the Ticket pane/u);
     const scroll = scrollContainer(page);
     expect(scroll.closest("[hidden]")).not.toBeNull();
     act(() => {
@@ -185,7 +187,7 @@ const registerScrollTests = (collapsed: boolean) => {
     );
     await waitFor(() => expect(scroll.scrollTop).toBe(collapsed ? 34 : 38));
     expect(page.container.querySelectorAll("[data-task-key]")).toHaveLength(collapsed ? 0 : 6);
-    expect(page.queryByText(/couldn't open the Ticket pane/)).toBeNull();
+    expect(page.queryByText(/couldn't open the Ticket pane/u)).toBeNull();
   });
 };
 for (const collapsed of [true, false]) {

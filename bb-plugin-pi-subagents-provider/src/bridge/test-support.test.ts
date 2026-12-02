@@ -1,9 +1,11 @@
 import { existsSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, it, vi } from "vitest";
 import { PI_BRIDGE_ARGS_ENV } from "./rpc-child.js";
 import { fakePiPath, startFakePiBridge } from "./test-support.js";
+
+const { join } = path;
 
 const isAlive = function isAlive(pid: number): boolean {
   try {
@@ -39,7 +41,7 @@ it("reaps an uncooperative fixture before removing its workspace", async () => {
   let pids: number[] = [];
   try {
     const started = await harness.startThread("thr_teardown");
-    expect(started.result).toMatchObject({ providerThreadId: expect.stringMatching(/^pi_/) });
+    expect(started.result).toMatchObject({ providerThreadId: expect.stringMatching(/^pi_/u) });
     pids = harness.readProcessLog().spawned;
     expect(pids).toHaveLength(1);
     expect(pids.map(isAlive)).toEqual([true]);
@@ -92,7 +94,7 @@ it("settles interrupted startup before removing launch files and preserves the s
     expect(existsSync(harness.workspaceDir)).toBe(false);
     const response = await starting;
     expect(response.error).toMatchObject({
-      code: -32000,
+      code: -32_000,
       message: expect.stringContaining("pi exited"),
     });
     expect(response.error?.message).toContain("signal SIGKILL");

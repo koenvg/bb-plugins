@@ -150,13 +150,14 @@ export const ProjectPicker = ({
               </DropdownMenuGroup>
             );
           })}
-          {inventory.error !== null ? (
+          {inventory.error === null && projects === undefined && (
+            <DropdownMenuItem disabled>Loading projects…</DropdownMenuItem>
+          )}
+          {inventory.error !== null && (
             <DropdownMenuItem className="min-h-9" onSelect={handleRefresh}>
               Retry projects
             </DropdownMenuItem>
-          ) : projects === undefined ? (
-            <DropdownMenuItem disabled>Loading projects…</DropdownMenuItem>
-          ) : null}
+          )}
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem className="min-h-9" onSelect={onNewProject}>

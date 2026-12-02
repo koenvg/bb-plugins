@@ -61,7 +61,7 @@ const expectRows = function expectRows(
     })),
   );
   for (const row of rows) {
-    expect(row.changedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+    expect(row.changedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u);
     expect(new Date(row.changedAt).toISOString()).toBe(row.changedAt);
   }
 };
@@ -92,7 +92,7 @@ describe("persisted task status transitions", () => {
       const f = setup();
       const task = f.task("todo");
       const before = f.store.getTask(task.id);
-      expect(() => f.store[writer]("missing", { status: "done" })).toThrow(/not found/i);
+      expect(() => f.store[writer]("missing", { status: "done" })).toThrow(/not found/iu);
       expect(() =>
         f.store[writer](
           task.id,
@@ -204,7 +204,7 @@ describe("persisted task status transitions", () => {
     const b = f.task("todo");
     f.db.exec("UPDATE tasks SET status = 'in_progress' WHERE status = 'todo'");
     const initial = f.rows();
-    expect(initial.map((row) => row.taskId).sort()).toEqual([a.id, b.id].sort());
+    expect(initial.map((row) => row.taskId).toSorted()).toEqual([a.id, b.id].toSorted());
     expect(initial.map((row) => row.id)).toEqual([1, 2]);
     expect((initial[0] ?? missingValue("Expected initial[0]")).changedAt).toBe(
       (initial[1] ?? missingValue("Expected initial[1]")).changedAt,
@@ -245,8 +245,8 @@ describe("persisted task status transitions", () => {
     const insert = f.db.prepare(
       "INSERT INTO task_status_transitions (task_id, from_status, to_status, changed_at) VALUES (?, ?, ?, ?)",
     );
-    expect(() => insert.run(a.id, "todo", "todo", f.now())).toThrow(/CHECK/);
-    expect(() => insert.run("missing", "todo", "done", f.now())).toThrow(/FOREIGN KEY/);
+    expect(() => insert.run(a.id, "todo", "todo", f.now())).toThrow(/CHECK/u);
+    expect(() => insert.run("missing", "todo", "done", f.now())).toThrow(/FOREIGN KEY/u);
     f.store.updateTask(a.id, { status: "done" });
     f.store.updateTask(b.id, { status: "in_review" });
     expectRows(f, [

@@ -49,7 +49,7 @@ it("keeps the prior owner usable after a replacement fails before receiving stat
   const failed = createSubagentObservation({
     emit() {},
     generation: 2,
-    reconcile: () => Promise.try(() => undefined),
+    reconcile: () => Promise.try(() => {}),
     sessionFile,
     view,
   });

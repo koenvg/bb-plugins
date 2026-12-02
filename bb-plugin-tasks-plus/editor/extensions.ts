@@ -43,7 +43,7 @@ const svgSpecAttributes = function svgSpecAttributes(
     if (key === "key") {
       continue;
     }
-    out[key.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`)] = String(value);
+    out[key.replaceAll(/[A-Z]/gu, (char) => `-${char.toLowerCase()}`)] = String(value);
   }
   return out;
 };
@@ -68,7 +68,7 @@ const TightTaskList = TaskList.extend({
       tight: {
         default: true,
         parseHTML: (element) =>
-          element.getAttribute("data-tight") === "true" || !element.querySelector("p"),
+          element.matches('[data-tight="true"]') || !element.querySelector("p"),
         renderHTML: (attributes) => ({
           "data-tight": attributes.tight ? "true" : null,
         }),
@@ -81,10 +81,10 @@ const MarkdownTaskInput = Extension.create({
   addInputRules() {
     return [
       new InputRule({
-        find: /^\s*\[([ xX]?)\]\s$/,
+        find: /^\s*\[(?<mark>[ xX]?)\]\s$/u,
         handler: ({ range, match, chain }) => {
           const commands = chain().deleteRange(range).toggleTaskList();
-          if (/[xX]/.test(match[1] ?? "")) {
+          if (/[xX]/u.test(match[1] ?? "")) {
             commands.updateAttributes("taskItem", { checked: true });
           }
           commands.run();
@@ -163,21 +163,21 @@ const MarkdownTable = Table.extend({
           }
 
           state.inTable = true;
-          node.forEach((row, _offset, rowIndex) => {
+          for (const [rowIndex, row] of tableChildren(node).entries()) {
             state.write("| ");
-            row.forEach((cell, _cellOffset, cellIndex) => {
+            for (const [cellIndex, cell] of tableChildren(row).entries()) {
               if (cellIndex > 0) {
                 state.write(" | ");
               }
               renderTableCell(state, cell);
-            });
+            }
             state.write(" |");
             state.ensureNewLine();
             if (rowIndex === 0) {
               state.write(`| ${Array.from({ length: row.childCount }, () => "---").join(" | ")} |`);
               state.ensureNewLine();
             }
-          });
+          }
           state.closeBlock(node);
           state.inTable = false;
         },
@@ -291,7 +291,7 @@ const ThreadMention = createMentionNode({
 
 const TrailingParagraph = Extension.create({
   addProseMirrorPlugins() {
-    const editor = this.editor;
+    const { editor } = this;
     return [
       new Plugin({
         appendTransaction: (_transactions, _oldState, newState) => {
@@ -299,7 +299,7 @@ const TrailingParagraph = Extension.create({
             return null;
           }
           const last = newState.doc.lastChild;
-          const paragraph = newState.schema.nodes.paragraph;
+          const { paragraph } = newState.schema.nodes;
           if (!paragraph || !last || !last.type.isLeaf) {
             return null;
           }
@@ -326,7 +326,7 @@ const MentionSuggestion = Extension.create<{
     return { handle: null };
   },
   addProseMirrorPlugins() {
-    const handle = this.options.handle;
+    const { handle } = this.options;
     if (!handle) {
       return [];
     }

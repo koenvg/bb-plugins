@@ -1,5 +1,4 @@
 import { fail as missingValue } from "node:assert/strict";
-import { EventEmitter } from "node:events";
 import {
   chmod,
   link,
@@ -14,11 +13,13 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import path2 from "node:path";
 import { runInThisContext } from "node:vm";
 import { afterEach, expect, it } from "vitest";
 import { SUBAGENT_STATUS_SOURCE } from "./extension-source.js";
 import { createSessionModelReader } from "./session-model.js";
+
+const { join } = path2;
 
 const asyncId = "11111111-1111-4111-8111-111111111111";
 const executorId = "22222222-2222-4222-8222-222222222222";
@@ -76,7 +77,7 @@ const fixture = async function fixture(existing = false) {
       type: "message",
     },
   ] satisfies [object, object, object];
-  const save = async (data = entries.map((e) => JSON.stringify(e)).join("\n") + "\n") => {
+  const save = async (data = `${entries.map((e) => JSON.stringify(e)).join("\n")}\n`) => {
     await mkdir(join(root, "run-0"), { mode: 0o700, recursive: true });
     await writeFile(file, data, { mode: 0o600 });
   };
@@ -98,7 +99,7 @@ const fixture = async function fixture(existing = false) {
     generation: 7,
     parentFile,
   });
-  const bus = new EventEmitter();
+  const listeners = new Map<string, ((payload: unknown) => void)[]>();
   let observed = Promise.resolve<string | undefined>(undefined);
   const ready: string[] = [];
   const install = runInThisContext(
@@ -108,8 +109,18 @@ const fixture = async function fixture(existing = false) {
     {
       events: {
         on(name: string, fn: (...args: unknown[]) => void) {
-          bus.on(name, fn);
-          return () => bus.off(name, fn);
+          const registered = (payload: unknown) => fn(payload);
+          listeners.set(name, [...(listeners.get(name) ?? []), registered]);
+          return () => {
+            const remaining = (listeners.get(name) ?? []).filter(
+              (candidate) => candidate !== registered,
+            );
+            if (remaining.length) {
+              listeners.set(name, remaining);
+            } else {
+              listeners.delete(name);
+            }
+          };
         },
       },
       on() {},
@@ -152,7 +163,9 @@ const fixture = async function fixture(existing = false) {
     timestamp: Date.now(),
   };
   const emit = async (name: string, value: unknown) => {
-    bus.emit(name, value);
+    for (const handler of listeners.get(name) ?? []) {
+      handler(value);
+    }
     await observed;
   };
   const target = {
@@ -284,39 +297,69 @@ it.each([
   if (!result) {
     throw new Error("Missing completion result in fixture");
   }
-  if (scenario === "missing-route") {
-    delete start.nestedRoute;
-  }
-  if (scenario === "inherited-route") {
-    start.nestedRoute = {
-      ...h.start.nestedRoute,
-      rootRunId: "44444444-4444-4444-8444-444444444444",
-    };
-  }
-  if (scenario === "malformed-route") {
-    start.nestedRoute = { rootRunId: executorId };
-  }
-  if (scenario === "foreign-completion-route") {
-    complete.nestedRoute = {
-      ...h.start.nestedRoute,
-      rootRunId: "44444444-4444-4444-8444-444444444444",
-    };
-  }
-  if (scenario === "wrong-root") {
-    start.sessionRoot = join(h.base, "outside", executorId);
-  }
-  if (scenario === "same-executor-id") {
-    start.id = executorId;
-  }
-  if (scenario === "foreign-owner") {
-    start.sessionId = "/foreign";
-  }
-  if (scenario === "header-owner-not-file") {
-    start.sessionId = h.context.sessionId;
-  }
-  if (scenario === "workflow") {
-    start.parentWorkflowRunId = "workflow";
-  }
+  const mutateRoute = new Map<string, () => void>([
+    [
+      "missing-route",
+      () => {
+        delete start.nestedRoute;
+      },
+    ],
+    [
+      "inherited-route",
+      () => {
+        start.nestedRoute = {
+          ...h.start.nestedRoute,
+          rootRunId: "44444444-4444-4444-8444-444444444444",
+        };
+      },
+    ],
+    [
+      "malformed-route",
+      () => {
+        start.nestedRoute = { rootRunId: executorId };
+      },
+    ],
+    [
+      "foreign-completion-route",
+      () => {
+        complete.nestedRoute = {
+          ...h.start.nestedRoute,
+          rootRunId: "44444444-4444-4444-8444-444444444444",
+        };
+      },
+    ],
+    [
+      "wrong-root",
+      () => {
+        start.sessionRoot = join(h.base, "outside", executorId);
+      },
+    ],
+    [
+      "same-executor-id",
+      () => {
+        start.id = executorId;
+      },
+    ],
+    [
+      "foreign-owner",
+      () => {
+        start.sessionId = "/foreign";
+      },
+    ],
+    [
+      "header-owner-not-file",
+      () => {
+        start.sessionId = h.context.sessionId;
+      },
+    ],
+    [
+      "workflow",
+      () => {
+        start.parentWorkflowRunId = "workflow";
+      },
+    ],
+  ]);
+  mutateRoute.get(scenario)?.();
   if (scenario === "nested") {
     complete.isNested = true;
   }
@@ -406,13 +449,13 @@ it("bounds oversized/deep event metadata without retaining transcript fields", a
   await h.emit("subagent:async-started", {
     ...h.start,
     model: "not-actual",
-    task: "x".repeat(1000000),
+    task: "x".repeat(1_000_000),
   });
   await h.save();
   await h.emit("subagent:async-complete", {
     ...h.complete,
     model: "not-actual",
-    summary: "x".repeat(1000000),
+    summary: "x".repeat(1_000_000),
   });
   expect(await resolveModel(h)).toMatchObject({
     model: "child-actual",
@@ -423,7 +466,7 @@ it("bounds oversized/deep event metadata without retaining transcript fields", a
 it.each([
   "truncated",
   "json",
-  "utf8",
+  "utf-8",
   "bom",
   "deep",
   "header-version",
@@ -460,43 +503,79 @@ it.each([
   };
   const entries: Record<string, unknown>[] = [header, selection, last];
   let bytes: string | Buffer | undefined;
-  if (scenario === "truncated") {
-    bytes = entries.map((e) => JSON.stringify(e)).join("\n");
-  }
-  if (scenario === "json") {
-    bytes = "{invalid}\n";
-  }
-  if (scenario === "utf8") {
-    bytes = Buffer.from([0xff, 10]);
-  }
-  if (scenario === "bom") {
-    bytes = "\uFEFF" + entries.map((e) => JSON.stringify(e)).join("\n") + "\n";
-  }
-  if (scenario === "deep") {
-    let value: unknown = {};
-    for (let i = 0; i < 25; i += 1) {
-      value = { value };
-    }
-    last.extra = value;
-  }
-  if (scenario === "header-version") {
-    header.version = 2;
-  }
-  if (scenario === "header-parent") {
-    header.parentSession = "/foreign";
-  }
-  if (scenario === "header-id") {
-    header.id = h.context.sessionId;
-  }
-  if (scenario === "header-oversize") {
-    header.extra = "x".repeat(4096);
-  }
-  if (scenario === "record-oversize") {
-    last.message.content = [{ text: "x".repeat(64 * 1024), type: "text" }];
-  }
-  if (scenario === "file-oversize") {
-    bytes = "x".repeat(512 * 1024 + 1) + "\n";
-  }
+  const mutateEnvelope = new Map<string, () => void>([
+    [
+      "truncated",
+      () => {
+        bytes = entries.map((e) => JSON.stringify(e)).join("\n");
+      },
+    ],
+    [
+      "json",
+      () => {
+        bytes = "{invalid}\n";
+      },
+    ],
+    [
+      "utf-8",
+      () => {
+        bytes = Buffer.from([0xff, 10]);
+      },
+    ],
+    [
+      "bom",
+      () => {
+        bytes = `\uFEFF${entries.map((e) => JSON.stringify(e)).join("\n")}\n`;
+      },
+    ],
+    [
+      "deep",
+      () => {
+        let value: unknown = {};
+        for (let i = 0; i < 25; i += 1) {
+          value = { value };
+        }
+        last.extra = value;
+      },
+    ],
+    [
+      "header-version",
+      () => {
+        header.version = 2;
+      },
+    ],
+    [
+      "header-parent",
+      () => {
+        header.parentSession = "/foreign";
+      },
+    ],
+    [
+      "header-id",
+      () => {
+        header.id = h.context.sessionId;
+      },
+    ],
+    [
+      "header-oversize",
+      () => {
+        header.extra = "x".repeat(4096);
+      },
+    ],
+    [
+      "record-oversize",
+      () => {
+        last.message.content = [{ text: "x".repeat(64 * 1024), type: "text" }];
+      },
+    ],
+    [
+      "file-oversize",
+      () => {
+        bytes = `${"x".repeat(512 * 1024 + 1)}\n`;
+      },
+    ],
+  ]);
+  mutateEnvelope.get(scenario)?.();
   if (scenario === "record-count") {
     bytes = "{}\n".repeat(2049);
   }
@@ -548,7 +627,7 @@ it.each([
     entries.pop();
   }
   if (bytes === undefined) {
-    bytes = entries.map((e) => JSON.stringify(e)).join("\n") + "\n";
+    bytes = `${entries.map((e) => JSON.stringify(e)).join("\n")}\n`;
   }
   await writeFile(h.file, bytes);
   expect(await resolveModel(h)).toBeUndefined();
@@ -561,36 +640,38 @@ it("uses only the latest completed assistant, ignoring later selection, usage an
     message: { ...assistant.message, responseModel: "not-the-model-field" },
   };
   const entries: Record<string, unknown>[] = [header, selection, last];
-  entries.push({
-    ...last,
-    id: "latest",
-    message: {
-      ...last.message,
-      model: "last-model",
-      provider: "last-provider",
-      stopReason: "toolUse",
+  entries.push(
+    {
+      ...last,
+      id: "latest",
+      message: {
+        ...last.message,
+        model: "last-model",
+        provider: "last-provider",
+        stopReason: "toolUse",
+      },
+      parentId: last.id,
     },
-    parentId: last.id,
-  });
-  entries.push({
-    id: "later-selection",
-    modelId: "selected-model",
-    parentId: "latest",
-    provider: "selected-provider",
-    timestamp: last.timestamp,
-    type: "model_change",
-  });
-  entries.push({
-    id: "usage",
-    kind: "cache_warm",
-    model: "usage-model",
-    parentId: "later-selection",
-    provider: "usage-provider",
-    timestamp: last.timestamp,
-    type: "usage",
-    usage: last.message.usage,
-  });
-  await h.save(entries.map((e) => JSON.stringify(e)).join("\n") + "\n");
+    {
+      id: "later-selection",
+      modelId: "selected-model",
+      parentId: "latest",
+      provider: "selected-provider",
+      timestamp: last.timestamp,
+      type: "model_change",
+    },
+    {
+      id: "usage",
+      kind: "cache_warm",
+      model: "usage-model",
+      parentId: "later-selection",
+      provider: "usage-provider",
+      timestamp: last.timestamp,
+      type: "usage",
+      usage: last.message.usage,
+    },
+  );
+  await h.save(`${entries.map((e) => JSON.stringify(e)).join("\n")}\n`);
   expect(await resolveModel(h)).toMatchObject({ model: "last-model", provider: "last-provider" });
 });
 it.each([
@@ -675,7 +756,7 @@ it("keeps one operation gate occupied after logical timeout, including absence p
   expect(await resolveModel(h)).toMatchObject({ model: "child-actual" });
   const secondFile = join(secondRoot, "run-0", "session.jsonl");
   await mkdir(join(secondRoot, "run-0"));
-  await writeFile(secondFile, h.entries.map((e) => JSON.stringify(e)).join("\n") + "\n");
+  await writeFile(secondFile, `${h.entries.map((e) => JSON.stringify(e)).join("\n")}\n`);
   await h.emit("subagent:async-complete", {
     ...h.complete,
     results: [
@@ -714,7 +795,7 @@ it.each([
   const h = await fixture();
   await h.emit(
     "subagent:async-started",
-    scenario === "escape" ? { ...h.start, sessionRoot: h.root + "/../" + executorId } : h.start,
+    scenario === "escape" ? { ...h.start, sessionRoot: `${h.root}/../${executorId}` } : h.start,
   );
   await h.save();
   const moved = join(h.base, "moved");

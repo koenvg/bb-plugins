@@ -22,9 +22,9 @@ export const PI_CHANNEL_RECORDING_KEY = "bbChannel";
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
 export const NO_REQUEST_TIMEOUT = 0;
-const STDERR_TAIL_BYTES = 4_096;
-const SIGTERM_GRACE_MS = 4_000;
-const SIGKILL_ESCALATION_MS = 4_000;
+const STDERR_TAIL_BYTES = 4096;
+const SIGTERM_GRACE_MS = 4000;
+const SIGKILL_ESCALATION_MS = 4000;
 
 export interface PiRpcResponse {
   id?: string;
@@ -171,9 +171,9 @@ export class PiRpcChild {
       threadId: args.recordThreadId,
     });
     this.channelRecorder = createChannelRecorder(args.recordThreadId);
-    const stdout = this.child.stdout;
-    const stderr = this.child.stderr;
-    this.child.stdin?.on("error", () => undefined);
+    const { stdout } = this.child;
+    const { stderr } = this.child;
+    this.child.stdin?.on("error", () => {});
     if (stdout) {
       experimental_readBoundedLines({
         input: stdout,
@@ -318,7 +318,7 @@ export class PiRpcChild {
   }
 
   private writeStdin(line: string): void {
-    const stdin = this.child.stdin;
+    const { stdin } = this.child;
     if (!stdin || stdin.destroyed) {
       return;
     }

@@ -29,7 +29,7 @@ it("keeps a live thread's final viewer result after other threads fill the prese
   try {
     const threadId = "thr_cache_original";
     const first = await harness.startThread(threadId);
-    const providerThreadId = (first.result as { providerThreadId: string }).providerThreadId;
+    const { providerThreadId } = first.result as { providerThreadId: string };
     await Array.fromAsync(
       Array.from({ length: 64 }, (_, index) => index),
       async (index) => {
@@ -57,7 +57,7 @@ it("keeps a live thread's final viewer result after other threads fill the prese
     const deltas = harness.deltasOf(threadId).slice(since);
     expect(deltas.some(nativeComplete)).toBe(true);
     expect(deltas.some(finalCapture)).toBe(true);
-    const state = parseViewState(deltas.filter(finalCapture).at(-1)?.payload);
+    const state = parseViewState(deltas.findLast(finalCapture)?.payload);
     expect(state?.rows.find((row) => row.runId === "owned-run-1")).toMatchObject({
       capture: { finalOutput: "Owned final answer", status: "captured" },
       state: "complete",

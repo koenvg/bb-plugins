@@ -58,7 +58,14 @@ const durationRow = function durationRow(
 };
 
 const rank = function rank(a: StatsDurationRow, b: StatsDurationRow): number {
-  return b.milliseconds - a.milliseconds || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  const durationOrder = b.milliseconds - a.milliseconds;
+  if (durationOrder) {
+    return durationOrder;
+  }
+  if (a.id < b.id) {
+    return -1;
+  }
+  return a.id > b.id ? 1 : 0;
 };
 
 export const aggregateTaskStats = function aggregateTaskStats(
@@ -106,11 +113,11 @@ export const aggregateTaskStats = function aggregateTaskStats(
     canceledCount,
     interrupted: {
       count: interrupted.length,
-      ...(includeInterrupted ? { tasks: interrupted.sort(rank) } : {}),
+      ...(includeInterrupted ? { tasks: interrupted.toSorted(rank) } : {}),
     },
     slowest: eligible
       .map(({ task, duration }) => durationRow(task, duration.milliseconds))
-      .sort(rank)
+      .toSorted(rank)
       .slice(0, 5),
     summary: measures(eligible.map(({ duration }) => duration.milliseconds)),
     unavailableCompletedCount,

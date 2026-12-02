@@ -46,7 +46,7 @@ const state = snapshot(alpha, beta);
 type View = ReturnType<typeof render>;
 const tab = (view: View, name: string) => view.getByRole("tab", { name });
 const open = function open(view: View, name: string) {
-  fireEvent.click(view.getByRole("button", { name: new RegExp(`${name}.*Entry`) }));
+  fireEvent.click(view.getByRole("button", { name: new RegExp(`${name}.*Entry`, "u") }));
 };
 const agents = function agents(view: View) {
   fireEvent.click(tab(view, "Agents"));
@@ -113,9 +113,9 @@ it("closes only views, selects the preceding tab and preserves inactive selectio
   expect(selected(view)).toEqual(["Alpha"]);
   expect(document.activeElement).toBe(tab(view, "Alpha"));
   expect(view.getByRole("article").textContent).toContain("Task for Alpha");
-  expect(view.queryByRole("button", { name: /stop|abort|resume|retry|spawn/i })).toBeNull();
+  expect(view.queryByRole("button", { name: /stop|abort|resume|retry|spawn/iu })).toBeNull();
   agents(view);
-  expect(view.getAllByRole("button", { name: /Entry/ })).toHaveLength(2);
+  expect(view.getAllByRole("button", { name: /Entry/u })).toHaveLength(2);
 });
 
 it("keeps task, conversation, tool disclosure and numeric scroll through hidden polls", () => {
@@ -131,7 +131,9 @@ it("keeps task, conversation, tool disclosure and numeric scroll through hidden 
   const tool =
     reader.querySelector<HTMLDetailsElement>(".pi-subagents-tool") ??
     missingValue("Expected a non-null value");
-  task.open = conversation.open = tool.open = true;
+  tool.open = true;
+  conversation.open = true;
+  task.open = true;
   reader.scrollTop = 321;
   agents(view);
   open(view, "Beta");
@@ -264,7 +266,7 @@ it.each(["open", "activate", "close", "list-key"])(
       fireEvent.click(view.getByRole("button", { name: "Close Alpha tab" }));
     }
     if (action === "list-key") {
-      fireEvent.keyDown(view.getByRole("button", { name: /Alpha.*Entry/ }), { key: "ArrowDown" });
+      fireEvent.keyDown(view.getByRole("button", { name: /Alpha.*Entry/u }), { key: "ArrowDown" });
     }
     view.rerender(<SubagentsView state={state} target="Beta" />);
     expect(selected(view)).toEqual([
@@ -284,7 +286,7 @@ it.each([null, "foreground", "nested"])(
     );
     const view = render(<SubagentsView state={rows} target={target} />);
     expect(selected(view)).toEqual(["Agents"]);
-    expect(view.getByRole("alert").textContent).toMatch(/invalid|unavailable/);
+    expect(view.getByRole("alert").textContent).toMatch(/invalid|unavailable/u);
     open(view, "nested");
     expect(selected(view)).toEqual(["nested"]);
     expect(view.getByRole("article").textContent).toContain("Task for nested");
@@ -453,9 +455,10 @@ it("gives every viewer unique ARIA relationships, including a row literally name
   const ids = tabs.map((node) => node.id);
   expect(new Set(ids).size).toBe(4);
   for (const node of tabs) {
-    const panel = document.getElementById(
-      node.getAttribute("aria-controls") ?? missingValue("Expected a non-null value"),
-    );
+    const panelId = node.getAttribute("aria-controls") ?? missingValue("Expected a non-null value");
+    const panel = view
+      .getAllByRole("tabpanel", { hidden: true })
+      .find((item) => item.id === panelId);
     expect(panel?.getAttribute("aria-labelledby")).toBe(node.id);
     expect(panel?.hidden).toBe(node.getAttribute("aria-selected") !== "true");
   }

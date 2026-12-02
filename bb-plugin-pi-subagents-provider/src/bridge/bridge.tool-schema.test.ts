@@ -1,10 +1,12 @@
 import { fail as missingValue } from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import path2 from "node:path";
 import type { JsonValue } from "@get-bb/plugin-sdk";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FULL_PERMISSION_OPTIONS, startFakePiBridge } from "./test-support.js";
 import type { FakePiBridgeHarness } from "./test-support.js";
+
+const { join } = path2;
 
 let harness: FakePiBridgeHarness;
 let dumpPath: string;
@@ -66,7 +68,7 @@ it("carries descriptions, unions, constants, integers, and closed objects into t
     threadId: "thr_schema",
   });
   expect(existsSync(dumpPath)).toBe(true);
-  const registered = readFileSync(dumpPath, "utf8")
+  const registered = readFileSync(dumpPath, "utf-8")
     .split("\n")
     .filter(Boolean)
     .map(

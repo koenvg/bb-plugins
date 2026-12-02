@@ -191,7 +191,7 @@ export class PiRpcSession {
   private lastCompactionEndDelivery: Promise<void> = Promise.resolve();
   private deliveryChain: Promise<void> = Promise.resolve();
   private readonly inputs = new PiSessionInputs(() => {
-    const child = this.child;
+    const { child } = this;
     if (!child || child.exited) {
       return null;
     }
@@ -264,7 +264,7 @@ export class PiRpcSession {
     );
   }
   async inspectSubagent(target: CaptureTarget, requestId: string): Promise<unknown> {
-    const child = this.child;
+    const { child } = this;
     if (!this.subagentCurrent(target)) {
       throw new Error("Inspection session replaced");
     }
@@ -305,7 +305,7 @@ export class PiRpcSession {
   }
 
   private async spawnAndVerify(): Promise<PiSessionConstructionOutcome> {
-    const onExtensionUiRequest = this.options.onExtensionUiRequest;
+    const { onExtensionUiRequest } = this.options;
     let child: ReturnType<typeof spawnPiSessionChild>;
     const channel = new PiSessionChannel((message) => child.sendChannel(message));
     child = spawnPiSessionChild(this.options, {
@@ -353,11 +353,11 @@ export class PiRpcSession {
     if (wanted && (state.model?.provider !== wanted.provider || state.model?.id !== wanted.id)) {
       return {
         error: new Error(
-          `Pi did not start with model "${wanted.provider}/${wanted.id}"` +
-            (state.model?.id
+          `Pi did not start with model "${wanted.provider}/${wanted.id}"${
+            state.model?.id
               ? ` (it chose "${String(state.model.provider)}/${String(state.model.id)}")`
-              : "") +
-            ". Check that the provider is authenticated.",
+              : ""
+          }. Check that the provider is authenticated.`,
         ),
         ok: false,
       };
@@ -391,7 +391,7 @@ export class PiRpcSession {
 
   speedCommand(action: string): PiInputDispatch {
     const duringTurn = this.isProcessing;
-    const processingGeneration = this.processingGeneration;
+    const { processingGeneration } = this;
     const dispatch = this.runSpeedCommand(action).then(() => ({
       consumed: Promise.resolve(),
       settled: Promise.resolve(
@@ -434,10 +434,10 @@ export class PiRpcSession {
   }
 
   private dispatchPrompt(text: string, images?: ImageContent[]): PiInputDispatch {
-    const child = this.child;
+    const { child } = this;
     if (this.closed || !child || child.exited) {
       const consumed = Promise.reject(new Error("No active Pi session"));
-      void consumed.catch(() => undefined);
+      void consumed.catch(() => {});
       return { consumed, settled: Promise.resolve(null) };
     }
     this.processingGeneration += 1;
@@ -537,7 +537,7 @@ export class PiRpcSession {
   async closeGracefully(timeoutMs: number): Promise<string | undefined> {
     this.inspections.dispose();
     this.sessionModels.dispose();
-    const child = this.child;
+    const { child } = this;
     this.inputs.rejectPending("Pi session closed before input was consumed");
     this.closed = true;
     this.releasePiManualCompactionWaiters();
@@ -545,10 +545,8 @@ export class PiRpcSession {
       return this.lastKnownLeafId ?? undefined;
     }
     const deadline = Date.now() + timeoutMs;
-    await child
-      .request({ type: "abort" }, Math.max(1, Math.floor(timeoutMs / 2)))
-      .catch(() => undefined);
-    await this.refreshLeafId(Math.max(1, deadline - Date.now())).catch(() => undefined);
+    await child.request({ type: "abort" }, Math.max(1, Math.floor(timeoutMs / 2))).catch(() => {});
+    await this.refreshLeafId(Math.max(1, deadline - Date.now())).catch(() => {});
     child.closeGracefully();
     this.nativeRunActive = false;
     this.isCompacting = false;
@@ -583,8 +581,8 @@ export class PiRpcSession {
         sessionFilePath: args.sourceFile,
       },
       () => Promise.resolve({ content: "fork helper has no tools", isError: true }),
-      () => undefined,
-      () => undefined,
+      () => {},
+      () => {},
     );
     try {
       await session.start();
@@ -662,6 +660,42 @@ export class PiRpcSession {
     }
   }
 
+  private trackOverflowRecovery(event: PiRpcEvent): void {
+    const run = this.runs.get(this.agentRunsStarted);
+    if (!run || event.type !== "compaction_end" || event.reason !== "overflow") {
+      return;
+    }
+    if (event.willRetry === true && run.end) {
+      run.overflowRecovered = true;
+    }
+    if (event.willRetry !== false) {
+      return;
+    }
+    const messages = run?.end?.messages;
+    const assistant = Array.isArray(messages)
+      ? [...messages]
+          .toReversed()
+          .find(
+            (message: unknown): message is Record<string, unknown> =>
+              typeof message === "object" &&
+              message !== null &&
+              "role" in message &&
+              message.role === "assistant",
+          )
+      : undefined;
+    if (
+      assistant?.stopReason !== "length" &&
+      assistant?.stopReason !== "error" &&
+      assistant?.stopReason !== "aborted"
+    ) {
+      return;
+    }
+    if (event.aborted === true) {
+      run.recoveryError = "Automatic context compaction was interrupted";
+    } else if (typeof event.errorMessage === "string") {
+      run.recoveryError = event.errorMessage.trim() || "Automatic context compaction failed";
+    }
+  }
   private handleEvent(raw: Record<string, unknown>): void {
     if (typeof raw.type !== "string") {
       return;
@@ -727,45 +761,10 @@ export class PiRpcSession {
       });
       return;
     }
-    const run = this.runs.get(this.agentRunsStarted);
-    const messages = run?.end?.messages;
-    const assistant = Array.isArray(messages)
-      ? [...messages]
-          .reverse()
-          .find(
-            (message: unknown): message is Record<string, unknown> =>
-              typeof message === "object" &&
-              message !== null &&
-              "role" in message &&
-              message.role === "assistant",
-          )
-      : undefined;
-    if (
-      run?.end &&
-      event.type === "compaction_end" &&
-      event.reason === "overflow" &&
-      event.willRetry === true
-    ) {
-      run.overflowRecovered = true;
-    }
-    if (
-      run &&
-      event.type === "compaction_end" &&
-      event.reason === "overflow" &&
-      event.willRetry === false &&
-      (assistant?.stopReason === "length" ||
-        assistant?.stopReason === "error" ||
-        assistant?.stopReason === "aborted")
-    ) {
-      if (event.aborted === true) {
-        run.recoveryError = "Automatic context compaction was interrupted";
-      } else if (typeof event.errorMessage === "string") {
-        run.recoveryError = event.errorMessage.trim() || "Automatic context compaction failed";
-      }
-    }
+    this.trackOverflowRecovery(event);
     if (event.type === "turn_end" || event.type === "compaction_end") {
       const delivery = this.deliverInOrder(async () => {
-        await this.refreshContextUsage().catch(() => undefined);
+        await this.refreshContextUsage().catch(() => {});
         this.onEvent(event);
       });
       if (event.type === "compaction_end" && event.reason === "manual") {
@@ -781,7 +780,7 @@ export class PiRpcSession {
 
   private deliverInOrder(deliver: () => void | Promise<void>): Promise<void> {
     const next = this.deliveryChain.then(deliver, deliver);
-    this.deliveryChain = next.catch(() => undefined);
+    this.deliveryChain = next.catch(() => {});
     return this.deliveryChain;
   }
 
@@ -899,7 +898,7 @@ export class PiRpcSession {
   }
 
   private async refreshLeafId(timeoutMs = CHANNEL_REQUEST_TIMEOUT_MS): Promise<void> {
-    const child = this.child;
+    const { child } = this;
     if (!child || child.exited) {
       return;
     }
@@ -912,7 +911,7 @@ export class PiRpcSession {
   }
 
   private async refreshContextUsage(): Promise<void> {
-    const child = this.child;
+    const { child } = this;
     if (!child || child.exited) {
       return;
     }
@@ -941,7 +940,7 @@ export class PiRpcSession {
       });
       return;
     }
-    const child = this.child;
+    const { child } = this;
     if (message.kind === "tool-call" && child) {
       const id = String(message.id);
       const toolName = String(message.toolName);

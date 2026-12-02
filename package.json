@@ -14,6 +14,7 @@
     "test:browser-lifecycle": "bun test scripts/browser-fixture-runner.test.mjs scripts/browser-preview-servers.test.mjs",
     "test:browser": "bun run --cwd bb-plugin-compose-chat test:browser && bun run --cwd bb-plugin-markdown-reader test:browser && bun run --cwd bb-plugin-codex-quota test:browser && bun run --cwd bb-plugin-pi-subagents-provider test:browser",
     "lint": "oxlint",
+    "lint:api-contracts": "node scripts/lint-api-contracts.mjs && node --test scripts/lint-api-contracts.test.mjs",
     "lint:fix": "oxlint --fix",
     "format": "oxfmt --write",
     "format:check": "oxfmt --check",
@@ -30,8 +31,12 @@
     "bun": "1.4.4"
   },
   "devDependencies": {
+    "@typescript-eslint/parser": "8.74.0",
+    "eslint": "10.16.0",
+    "eslint-plugin-unicorn": "80.0.0",
     "oxfmt": "0.71.0",
     "oxlint": "1.86.0",
+    "typescript": "5.9.3",
     "ultracite": "8.1.0"
   },
   "overrides": {

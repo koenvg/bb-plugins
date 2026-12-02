@@ -40,34 +40,48 @@ export const describeIndicator = function describeIndicator(
     return thread.indicatorLabel;
   }
   switch (thread.indicator) {
-    case "none":
+    case "none": {
       return null;
-    case "queued-waiting":
+    }
+    case "queued-waiting": {
       return "Queued message waiting";
-    case "queued-failed":
+    }
+    case "queued-failed": {
       return "Queued message failed";
-    case "waiting-for-input":
+    }
+    case "waiting-for-input": {
       return "Thread needs user input";
-    case "unread-error":
+    }
+    case "unread-error": {
       return "Unread thread error";
-    case "unread-success":
+    }
+    case "unread-success": {
       return "Unread thread success";
-    case "runtime":
+    }
+    case "runtime": {
       return `Thread ${thread.runtimeStatus}`;
-    case "background-agent":
+    }
+    case "background-agent": {
       return "Background agent running";
-    case "background-command":
+    }
+    case "background-command": {
       return "Background command running";
-    case "workflow":
+    }
+    case "workflow": {
       return "Workflow running";
-    case "plan-mode":
+    }
+    case "plan-mode": {
       return "Plan mode";
-    case "working-draft":
+    }
+    case "working-draft": {
       return "Working with an unsent draft";
-    case "draft":
+    }
+    case "draft": {
       return "Unsent draft";
-    default:
+    }
+    default: {
       return `Thread status: ${thread.runtimeStatus || thread.status || "idle"}`;
+    }
   }
 };
 

@@ -1,11 +1,10 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { experimental_scanPublicSdkOnly } from "@get-bb/plugin-sdk/testing";
 
-const root = fileURLToPath(new URL(".", import.meta.url));
-const manifest = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
+const root = import.meta.dirname;
+const manifest = JSON.parse(readFileSync(new URL("package.json", import.meta.url), "utf-8"));
 
 describe("standalone packaging", () => {
   it.each([
@@ -25,7 +24,7 @@ describe("standalone packaging", () => {
         "--eval",
         `console.log(Bun.semver.satisfies(${JSON.stringify(version)}, ${JSON.stringify(manifest.engines[engine])}));`,
       ],
-      { encoding: "utf8" },
+      { encoding: "utf-8" },
     );
     expect(JSON.parse(output)).toBe(admitted);
   });
@@ -33,19 +32,19 @@ describe("standalone packaging", () => {
   it("uses public packages and keeps cross-package imports fixture-only", () => {
     const result = experimental_scanPublicSdkOnly(root, {
       allow: [
-        /^@earendil-works\/pi-(ai|coding-agent)(?:\/providers\/all)?$/,
+        /^@earendil-works\/pi-(?:ai|coding-agent)(?:\/providers\/all)?$/u,
         // The native failure fixture uses this exported Pi 1.1.0 transport.
-        /^@earendil-works\/pi-ai\/api\/openai-codex-responses$/,
-        /^@get-bb\/plugin-sdk\/provider-bridge\/testing$/,
-        /^@get-bb\/plugin-sdk\/testing\/app$/,
-        /^react-dom\/client$/,
-        /^@get-bb\/plugin-sdk-runtime\/(?:host|provider-bridge|process)$/,
-        /^typebox$/,
-        /^@testing-library\/react$/,
-        /^@playwright\/test$/,
-        /^vitest(?:\/config)?$/,
-        /^react(?:\/jsx-runtime)?$/,
-        /^esbuild$/,
+        /^@earendil-works\/pi-ai\/api\/openai-codex-responses$/u,
+        /^@get-bb\/plugin-sdk\/provider-bridge\/testing$/u,
+        /^@get-bb\/plugin-sdk\/testing\/app$/u,
+        /^react-dom\/client$/u,
+        /^@get-bb\/plugin-sdk-runtime\/(?:host|provider-bridge|process)$/u,
+        /^typebox$/u,
+        /^@testing-library\/react$/u,
+        /^@playwright\/test$/u,
+        /^vitest(?:\/config)?$/u,
+        /^react(?:\/jsx-runtime)?$/u,
+        /^esbuild$/u,
       ],
     });
     expect(
@@ -72,8 +71,8 @@ describe("standalone packaging", () => {
   });
 
   it("keeps the provider SDK available when development packages are omitted", () => {
-    expect(manifest.devDependencies["@get-bb/plugin-sdk"]).toMatch(/^\d+\.\d+\.\d+$/);
-    expect(manifest.devDependencies["bb-app"]).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(manifest.devDependencies["@get-bb/plugin-sdk"]).toMatch(/^\d+\.\d+\.\d+$/u);
+    expect(manifest.devDependencies["bb-app"]).toMatch(/^\d+\.\d+\.\d+$/u);
     expect(manifest.dependencies["@get-bb/plugin-sdk"]).toBeUndefined();
     expect(manifest.dependencies["@get-bb/plugin-sdk-runtime"]).toBe(
       `npm:@get-bb/plugin-sdk@${manifest.devDependencies["@get-bb/plugin-sdk"]}`,
@@ -87,7 +86,7 @@ describe("standalone packaging", () => {
       manifest.devDependencies;
     expect(speedPackage).toBe("file:vendor/koenvg-pi-openai-codex-speed-0.1.0.tgz");
     for (const value of Object.values({ ...manifest.dependencies, ...otherDevDependencies })) {
-      expect(String(value)).not.toMatch(/^(workspace:|file:|link:)/);
+      expect(String(value)).not.toMatch(/^(?:workspace:|file:|link:)/u);
     }
     expect(manifest.scripts.postinstall).toBeUndefined();
   });

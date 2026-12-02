@@ -37,7 +37,7 @@ const parseSettlementReport = function parseSettlementReport(
 };
 
 const CHANNEL_REQUEST_TIMEOUT_MS = 30_000;
-const AGENT_REPORT_TIMEOUT_MS = 5_000;
+const AGENT_REPORT_TIMEOUT_MS = 5000;
 
 interface ChannelReply {
   resolve: (result: unknown) => void;
@@ -50,7 +50,7 @@ const createDeferred = function createDeferred(): {
   reject: (error: Error) => void;
 } {
   const { promise, resolve, reject } = Promise.withResolvers<void>();
-  void promise.catch(() => undefined);
+  void promise.catch(() => null);
   return { promise, reject, resolve };
 };
 

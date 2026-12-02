@@ -25,6 +25,7 @@ const rootScripts = [
   "test:review",
   "test:sdk",
   "lint",
+  "lint:api-contracts",
   "format:check",
 ];
 const rootIds = rootScripts.map((script) => `root:${script}`);
@@ -150,7 +151,7 @@ test("root and root-only review run the same checks, never plugin suites", (t) =
   assert.equal(summary.passed, true);
   assert.deepEqual(
     summary.results.map((commandResult) => commandResult.exitCode),
-    [0, 0, 0, 0, 0, 0, 0],
+    rootIds.map(() => 0),
   );
   assert.ok(result.stdout.includes(f.evidence));
 });
@@ -213,7 +214,11 @@ test("multiple exact failures preserve test, typecheck and later package outcome
   ]);
   assert.deepEqual(
     f.json("summary.json").results.map(({ exitCode, signal, error }) => [exitCode, signal, error]),
-    [0, 0, 0, 0, 0, 31, 0, 42, 43, 0, 57].map((code) => [code, null, null]),
+    [...rootIds.map((id) => (id === "root:lint" ? 31 : 0)), 42, 43, 0, 57].map((code) => [
+      code,
+      null,
+      null,
+    ]),
   );
 });
 
@@ -221,9 +226,11 @@ test("missing scripts fail without fabricating an exit or skipping later checks"
   const f = fixture(t, {}, ["root:lint", "bb-plugin-alpha:test"]);
   assert.equal(review(f, [packages[0]]).status, 1);
   const summary = f.json("summary.json");
-  for (const index of [5, 7]) {
-    assert.equal(summary.results[index].exitCode, null);
-    assert.match(summary.results[index].error, /Missing script/u);
+  for (const id of ["root:lint", "bb-plugin-alpha:test"]) {
+    const result = summary.results.find((item) => item.id === id);
+    assert.ok(result);
+    assert.equal(result.exitCode, null);
+    assert.match(result.error, /Missing script/u);
   }
   assert.deepEqual(f.trace(), [
     ...rootIds.filter((id) => id !== "root:lint"),

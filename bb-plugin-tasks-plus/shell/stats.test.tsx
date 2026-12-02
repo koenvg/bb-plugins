@@ -227,7 +227,8 @@ describe("Stats in the production shell", () => {
 
   it("holds detail Back to Stats until the pending description save succeeds", async () => {
     const task =
-      tasks.find((task) => task.key === "LAB-9") ?? missingValue("Expected a non-null value");
+      tasks.find((candidateTask) => candidateTask.key === "LAB-9") ??
+      missingValue("Expected a non-null value");
     const subPath = `stats?project=${task.projectId}`;
     let resolve!: (value: unknown) => void;
     const save = (() => {
@@ -283,9 +284,9 @@ describe("Stats in the production shell", () => {
     [0, "0s"],
     [5, "<1s"],
     [1000, "1s"],
-    [90000, "1.5m"],
-    [5400000, "1.5h"],
-    [100800000, "1d 4h"],
+    [90_000, "1.5m"],
+    [5_400_000, "1.5h"],
+    [100_800_000, "1d 4h"],
   ] as const)("formats %s without conflating zero and missing", (value, expected) => {
     expect(formatStatsDuration(value)).toBe(expected);
   });

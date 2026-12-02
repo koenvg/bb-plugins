@@ -178,7 +178,9 @@ describe("save-before-switch with remembered browse scope", () => {
           }),
         ),
       );
-      if (source !== "host") {
+      if (source === "host") {
+        expect(slot.inspection.navigateCalls).toEqual([]);
+      } else {
         expect(slot.inspection.navigateCalls).toEqual([
           {
             method: "toPluginPanel",
@@ -190,8 +192,6 @@ describe("save-before-switch with remembered browse scope", () => {
         // Even a successful navigation request must not write scope prematurely.
         expect(window.localStorage.getItem(BROWSE_PREFERENCE_STORAGE_KEY)).toBe(storedBefore);
         slot.lifecycle.rerender(<Panel subPath={target} />);
-      } else {
-        expect(slot.inspection.navigateCalls).toEqual([]);
       }
       await slot.findByRole("button", { name: "New task" });
       expect(slot.queryByRole("textbox", { name: "Task title" })).toBeNull();

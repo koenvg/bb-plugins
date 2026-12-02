@@ -149,6 +149,19 @@ export const createCaptureQueue = function createCaptureQueue(options: {
     }
     return undefined;
   };
+  const failureStatus = function failureStatus(
+    message: string,
+  ): "timeout" | "unsupported" | "unavailable" {
+    if (/timed out|in time/iu.test(message)) {
+      return "timeout";
+    }
+    const lowerMessage = message.toLowerCase();
+    if (lowerMessage.includes("unsupported") || lowerMessage.includes("capability")) {
+      return "unsupported";
+    }
+    return "unavailable";
+  };
+
   const start = function start() {
     const work = Promise.withResolvers<void>();
     inFlight = work.promise;
@@ -218,11 +231,7 @@ export const createCaptureQueue = function createCaptureQueue(options: {
             capture = {
               capturedAt: now(),
               reason: message.slice(0, 500),
-              status: /timed out|in time/i.test(message)
-                ? "timeout"
-                : /unsupported|capability/i.test(message)
-                  ? "unsupported"
-                  : "unavailable",
+              status: failureStatus(message),
             };
           } finally {
             clearTimeout(timeout);

@@ -216,7 +216,7 @@ describe("duration transport invariants", () => {
   it.each([
     { milliseconds: -1 },
     { milliseconds: Infinity },
-    { milliseconds: NaN },
+    { milliseconds: Number.NaN },
     { interrupted: true },
     { statisticsEligible: false },
     { reason: "canceled" },

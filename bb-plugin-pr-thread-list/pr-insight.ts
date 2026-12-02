@@ -61,6 +61,25 @@ const readMergeQueue = function readMergeQueue(value: unknown): MergeQueue | nul
   return position !== null && isQueueState(entry?.state) ? { position, state: entry.state } : null;
 };
 
+const readCheckCounts = function readCheckCounts(
+  checks: Record<string, unknown>,
+  reviewers: Record<string, unknown>,
+) {
+  const failedChecks = count(checks.failed);
+  const passedChecks = count(checks.passed);
+  const runningChecks = count(checks.running);
+  const pendingReviews = count(reviewers.pending);
+  if (
+    failedChecks === null ||
+    passedChecks === null ||
+    runningChecks === null ||
+    pendingReviews === null
+  ) {
+    return null;
+  }
+  return { failedChecks, passedChecks, pendingReviews, runningChecks };
+};
+
 export const readSummary = function readSummary(value: unknown, now: number): PrSummary | null {
   const summary = record(value);
   const pr = record(summary?.pr);
@@ -74,23 +93,17 @@ export const readSummary = function readSummary(value: unknown, now: number): Pr
     return null;
   }
   if (pr.state === "open" || pr.state === "draft") {
-    const updatedAt = typeof summary.updatedAt === "string" ? Date.parse(summary.updatedAt) : NaN;
+    const updatedAt =
+      typeof summary.updatedAt === "string" ? Date.parse(summary.updatedAt) : Number.NaN;
     if (!(now - updatedAt <= MAX_OPEN_AGE_MS)) {
       return null;
     }
   }
-  const failedChecks = count(checks.failed);
-  const passedChecks = count(checks.passed);
-  const runningChecks = count(checks.running);
-  const pendingReviews = count(reviewers.pending);
-  if (
-    failedChecks === null ||
-    passedChecks === null ||
-    runningChecks === null ||
-    pendingReviews === null
-  ) {
+  const counts = readCheckCounts(checks, reviewers);
+  if (counts === null) {
     return null;
   }
+  const { failedChecks, passedChecks, runningChecks, pendingReviews } = counts;
   const blockers = Array.isArray(summary.blockers) ? summary.blockers : [];
   return {
     blockers: blockers.filter(isBlocker),

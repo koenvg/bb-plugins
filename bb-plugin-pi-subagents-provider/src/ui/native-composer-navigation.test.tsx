@@ -197,7 +197,7 @@ it("opens the overview for a current BB total-count aggregate badge", async () =
   (header.lastElementChild ?? missingValue("Expected header.lastElementChild")).textContent =
     String(roots.length);
   const { openTab } = await mount();
-  await waitFor(() => expect(header.hasAttribute("data-pi-subagents-navigation")).toBe(true));
+  await waitFor(() => expect(Object.hasOwn(header.dataset, "piSubagentsNavigation")).toBe(true));
   fireEvent.click(header);
   expect(openTab).toHaveBeenCalledExactlyOnceWith({
     params: { overview: true },
@@ -235,7 +235,7 @@ it.each(["singleton", "aggregate", "narrow"] as const)(
       vi.fn(() => true),
       list,
     );
-    await waitFor(() => expect(header.hasAttribute("data-pi-subagents-navigation")).toBe(true));
+    await waitFor(() => expect(Object.hasOwn(header.dataset, "piSubagentsNavigation")).toBe(true));
     fireEvent.click(header);
     expect(openTab).toHaveBeenCalledExactlyOnceWith({
       params:
@@ -271,7 +271,7 @@ it("still rejects malformed latest state when older valid data fills the window"
   );
   await waitFor(() => expect(list).toHaveResolved());
   await act(async () => {});
-  expect(header.hasAttribute("data-pi-subagents-navigation")).toBe(false);
+  expect(Object.hasOwn(header.dataset, "piSubagentsNavigation")).toBe(false);
   fireEvent.click(header);
   expect(openTab).not.toHaveBeenCalled();
 });
@@ -375,7 +375,7 @@ describe("native composer navigation", () => {
   });
 
   it("reports a declined open on the existing element without retrying", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
     const { card, header } = fixture();
     const text = card.textContent;
     const { openTab } = await mount(
@@ -461,7 +461,7 @@ describe("native composer navigation", () => {
       vi.fn(() => true),
       list,
     );
-    const signal = (list.mock.calls[0] as unknown as [{ signal: AbortSignal }])[0].signal;
+    const [{ signal }] = list.mock.calls[0] as unknown as [{ signal: AbortSignal }];
     await view.behavior.setComposerScope({ kind: "thread", threadId: "thread-2" });
     expect(signal.aborted).toBe(true);
     await act(async () => {
@@ -548,7 +548,7 @@ describe("native composer navigation", () => {
       fireEvent.click(header);
       expect(list).not.toHaveBeenCalled();
       expect(openTab).not.toHaveBeenCalled();
-      expect(header.hasAttribute("data-pi-subagents-navigation")).toBe(false);
+      expect(Object.hasOwn(header.dataset, "piSubagentsNavigation")).toBe(false);
       expect(card.getAttribute("aria-label")).toBe("Background agents");
       expect(original).not.toContain("data-pi-subagents-navigation");
     },
@@ -575,7 +575,7 @@ describe("native composer navigation", () => {
           : (roots[0] ?? missingValue("Expected roots[0]"));
       observations = [
         ...roots,
-        { ...bodyRoot, id: "other-session/" + bodyRoot.runId, sessionId: "other-session" },
+        { ...bodyRoot, id: `other-session/${bodyRoot.runId}`, sessionId: "other-session" },
       ];
     }
     const original = card.outerHTML;
@@ -598,14 +598,18 @@ describe("native composer navigation", () => {
     async (name, value, target) => {
       const { card, header } = fixture("narrow");
       const { openTab, list } = await mount();
-      await waitFor(() => expect(header.hasAttribute("data-pi-subagents-navigation")).toBe(true));
+      await waitFor(() =>
+        expect(Object.hasOwn(header.dataset, "piSubagentsNavigation")).toBe(true),
+      );
       const element =
         target === "body"
           ? (card.querySelector<HTMLElement>("#thread-background-commands-card-body") ??
             missingValue("Expected a non-null value"))
           : header;
       element.setAttribute(name, value);
-      await waitFor(() => expect(header.hasAttribute("data-pi-subagents-navigation")).toBe(false));
+      await waitFor(() =>
+        expect(Object.hasOwn(header.dataset, "piSubagentsNavigation")).toBe(false),
+      );
       expect(header.hasAttribute("aria-description")).toBe(false);
       expect(element.getAttribute(name)).toBe(value);
       expect(openTab).not.toHaveBeenCalled();

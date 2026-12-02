@@ -51,7 +51,7 @@ it("clears request ownership if sending throws", async () => {
 });
 
 it("waits for readiness, including a ready report received before the wait", async () => {
-  const channel = new PiSessionChannel(() => undefined);
+  const channel = new PiSessionChannel(() => {});
   const ready = channel.awaitReady(100);
   channel.handle({ kind: "ready" });
   await ready;
@@ -60,7 +60,7 @@ it("waits for readiness, including a ready report received before the wait", asy
 });
 
 it("times out readiness without leaving its timer active", async () => {
-  const channel = new PiSessionChannel(() => undefined);
+  const channel = new PiSessionChannel(() => {});
   const ready = expect(channel.awaitReady(100)).rejects.toThrow(
     "pi extension did not report ready in time",
   );
@@ -71,7 +71,7 @@ it("times out readiness without leaving its timer active", async () => {
 });
 
 it("preserves leaf report order whether reports precede or follow events", async () => {
-  const channel = new PiSessionChannel(() => undefined);
+  const channel = new PiSessionChannel(() => {});
   channel.handle({ kind: "agent-end-leaf", leafId: "first" });
   channel.handle({ kind: "agent-end-leaf", leafId: null });
   await expect(channel.takeAgentEndLeaf()).resolves.toBe("first");
@@ -83,7 +83,7 @@ it("preserves leaf report order whether reports precede or follow events", async
 });
 
 it("bounds a missing leaf wait and accepts the next event's report", async () => {
-  const channel = new PiSessionChannel(() => undefined);
+  const channel = new PiSessionChannel(() => {});
   const leaf = channel.takeAgentEndLeaf();
   await vi.advanceTimersByTimeAsync(5000);
   await expect(leaf).resolves.toBeNull();
@@ -94,7 +94,7 @@ it("bounds a missing leaf wait and accepts the next event's report", async () =>
 });
 
 it("disposes all waits and isolates a replacement child generation", async () => {
-  const old = new PiSessionChannel(() => undefined);
+  const old = new PiSessionChannel(() => {});
   const error = new Error("child exited");
   const request = expect(old.request({ method: "fork" })).rejects.toBe(error);
   const ready = expect(old.awaitReady(100)).rejects.toBe(error);

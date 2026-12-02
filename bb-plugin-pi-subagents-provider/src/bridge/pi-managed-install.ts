@@ -21,7 +21,7 @@ export const resolvePiManagedInstallRoot = function resolvePiManagedInstallRoot(
     const installRoot = path.join(path.dirname(path.dirname(launcher)), "install");
     const marker = managedInstallMarkerSchema.safeParse(
       JSON.parse(
-        readFileSync(path.join(installRoot, "managed-install.json"), "utf8").replace(/^﻿/u, ""),
+        readFileSync(path.join(installRoot, "managed-install.json"), "utf-8").replace(/^﻿/u, ""),
       ),
     );
     return marker.success ? installRoot : null;

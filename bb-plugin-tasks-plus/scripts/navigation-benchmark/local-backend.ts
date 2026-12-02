@@ -29,7 +29,7 @@ export const createLocalBackend = function createLocalBackend(owner: string, cou
   const fixture: NavigationFixture = createFixture(owner, count);
   const project = store.tasks.createProject({ id: id(1), ...fixture.project, color: "blue" });
   const labelIds = new Map<string, string>();
-  fixture.labels.forEach((label, i) => {
+  for (const [i, label] of fixture.labels.entries()) {
     const stored = store.tasks.createLabel({
       color: label.color,
       id: id(10 + i),
@@ -37,8 +37,8 @@ export const createLocalBackend = function createLocalBackend(owner: string, cou
       projectId: project.id,
     });
     labelIds.set(label.id, stored.id);
-  });
-  fixture.tasks.forEach((task, i) => {
+  }
+  for (const [i, task] of fixture.tasks.entries()) {
     const stored = store.tasks.createTask({
       description: task.description,
       dueDate: task.dueDate,
@@ -59,7 +59,7 @@ export const createLocalBackend = function createLocalBackend(owner: string, cou
       }
       store.tasks.addTaskLabel(stored.id, labelId);
     }
-  });
+  }
   bb.storage
     .database()
     .prepare("UPDATE tasks SET created_at = ?, updated_at = ?")
@@ -75,7 +75,7 @@ export const createLocalBackend = function createLocalBackend(owner: string, cou
       if (!Object.hasOwn(tasksRpcContract, method)) {
         throw new Error("Unknown RPC");
       }
-      if (!/^(get|list|sidebar)/.test(method) && method !== "updateTask") {
+      if (!/^(?:get|list|sidebar)/u.test(method) && method !== "updateTask") {
         throw new Error("Lab blocks mutation/dispatch/notification");
       }
       if (method === "getTaskByKey" && (input as { taskKey: string }).taskKey === failRead) {

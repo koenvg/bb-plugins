@@ -19,7 +19,7 @@ declare global {
     lab: typeof lab;
   }
 }
-if (process.env.NODE_ENV !== "production" || typeof React.act !== "undefined") {
+if (process.env.NODE_ENV !== "production" || React.act !== undefined) {
   throw new Error("Production React is required");
 }
 const fixture: NavigationFixture = await fetch("/fixture.json").then((response) => response.json());
@@ -55,8 +55,7 @@ const NativeHost = ({ subPath, ticketVisible }: { subPath: string; ticketVisible
     </div>
   );
 };
-let slot: ReturnType<typeof createLocalHost>;
-slot = createLocalHost({
+const slot: ReturnType<typeof createLocalHost> = createLocalHost({
   panel,
   async rpc(method, input) {
     const response = await fetch(`/api/v1/plugins/tasks-plus/rpc/${method}`, {
@@ -97,7 +96,7 @@ const badgeRoots = adapter.getSnapshot().map((target) => {
 adapter.setNavigationReady(true);
 const read = () => {
   const state = readFullTicket(document, readNativeTicket);
-  const task = fixture.tasks.find((task) => task.key === state.detailKey);
+  const task = fixture.tasks.find((candidateTask) => candidateTask.key === state.detailKey);
   return { ...state, rendered: Boolean(task && qualifiesContent(state, task)) };
 };
 const lab = {
@@ -115,7 +114,7 @@ const lab = {
   },
   fixture,
   async invalidate(key: string) {
-    const task = fixture.tasks.find((task) => task.key === key);
+    const task = fixture.tasks.find((candidateTask) => candidateTask.key === key);
     if (!task) {
       throw new Error(`Unknown fixture task ${key}`);
     }

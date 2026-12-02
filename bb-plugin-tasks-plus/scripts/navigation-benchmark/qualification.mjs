@@ -113,7 +113,7 @@ export const installQualificationObservers = function installQualificationObserv
   };
   const onConnection = (name) => () => {
     if (!disposed) {
-      ledger.invalidate("connection-" + name);
+      ledger.invalidate(`connection-${name}`);
     }
   };
   class ObservedSocket extends OriginalSocket {
@@ -148,7 +148,7 @@ export const installQualificationObservers = function installQualificationObserv
       } catch {
         ledger.coverageError("Unparsed task lookup input.");
       }
-    } else if (method && !/^(get|list|sidebar)/.test(method)) {
+    } else if (method && !/^(?:get|list|sidebar)/u.test(method)) {
       ledger.mutation(method);
     }
     let response;

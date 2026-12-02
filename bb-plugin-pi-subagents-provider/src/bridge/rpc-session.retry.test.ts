@@ -11,7 +11,7 @@ it("exhausts the initial construction and eight transient-auth retries determini
     })),
   );
   const discardFailedAttempt = vi.fn();
-  const waitBeforeRetry = vi.fn(() => Promise.try(() => undefined));
+  const waitBeforeRetry = vi.fn(() => Promise.try(() => {}));
 
   await expect(
     runPiTransientAuthConstruction({

@@ -61,7 +61,7 @@ export const ShortcutProvider = ({
         return;
       }
       for (const handlers of registrations.current) {
-        const owner = handlers.current.owner;
+        const { owner } = handlers.current;
         if (owner) {
           const root = owner.rootRef.current;
           const unfocused = document.activeElement === document.body;

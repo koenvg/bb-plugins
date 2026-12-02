@@ -7,7 +7,7 @@ import { createTasksStore } from "./store";
 
 const legacySchema = readFileSync(
   new URL("../test-fixtures/pre-comment-removal.sql", import.meta.url),
-  "utf8",
+  "utf-8",
 );
 
 const legacyDatabase = function legacyDatabase() {

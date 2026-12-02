@@ -1,17 +1,30 @@
-import { EventEmitter } from "node:events";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import path from "node:path";
+
+const { join } = path;
 
 /** Owned, model-free fixture for the Pi 1.0.0 widget wire and pi-subagents 0.75.0 public RPC v1. */
 export const fakePackageRpc = function fakePackageRpc(session, sendWidget) {
-  const bus = new EventEmitter();
+  const handlersByName = new Map();
   const events = {
     emit(name, value) {
-      bus.emit(name, value);
+      for (const handler of handlersByName.get(name) ?? []) {
+        handler(value);
+      }
     },
     on(name, handler) {
-      bus.on(name, handler);
-      return () => bus.off(name, handler);
+      const registered = (payload) => handler(payload);
+      handlersByName.set(name, [...(handlersByName.get(name) ?? []), registered]);
+      return () => {
+        const remaining = (handlersByName.get(name) ?? []).filter(
+          (candidate) => candidate !== registered,
+        );
+        if (remaining.length) {
+          handlersByName.set(name, remaining);
+        } else {
+          handlersByName.delete(name);
+        }
+      };
     },
   };
   const modelFixture = process.env.FAKE_PI_SESSION_MODEL === "1";
@@ -28,7 +41,7 @@ export const fakePackageRpc = function fakePackageRpc(session, sendWidget) {
       maxChildrenPerNode: 8,
       maxDepth: 3,
       maxRuns: 20,
-      maxSerializedBytes: 32768,
+      maxSerializedBytes: 32_768,
       maxStringLength: 160,
     },
     generatedAt: Date.now(),
@@ -37,7 +50,7 @@ export const fakePackageRpc = function fakePackageRpc(session, sendWidget) {
     runs,
     version: 1,
   });
-  bus.on("subagents:rpc:v1:request", (request) => {
+  events.on("subagents:rpc:v1:request", (request) => {
     if (!["ping", "status"].includes(request.method)) {
       throw new Error("Fixture forbids non-read RPC");
     }
@@ -51,7 +64,7 @@ export const fakePackageRpc = function fakePackageRpc(session, sendWidget) {
     if (process.env.FAKE_PI_SUBAGENT_BAD_VERSION === "1") {
       data.version = 2;
     }
-    events.emit("subagents:rpc:v1:reply:" + request.requestId, {
+    events.emit(`subagents:rpc:v1:reply:${request.requestId}`, {
       data,
       method: request.method,
       requestId: request.requestId,
@@ -62,7 +75,7 @@ export const fakePackageRpc = function fakePackageRpc(session, sendWidget) {
   return {
     events,
     inspect(message) {
-      const [, requestId, asyncId, childId] = message.split(/\s+/);
+      const [, requestId, asyncId, childId] = message.split(/\s+/u);
       const run = runs.find((r) => r.id === asyncId);
       const reply = {
         asyncId,
@@ -84,7 +97,7 @@ export const fakePackageRpc = function fakePackageRpc(session, sendWidget) {
         method: "setWidget",
         type: "extension_ui_request",
         widgetKey: "subagent-inspect",
-        widgetLines: ["PI_SUBAGENT_INSPECT_JSON:" + JSON.stringify(reply)],
+        widgetLines: [`PI_SUBAGENT_INSPECT_JSON:${JSON.stringify(reply)}`],
       });
       sendWidget({
         method: "setWidget",
@@ -109,8 +122,7 @@ export const fakePackageRpc = function fakePackageRpc(session, sendWidget) {
           updatedAt: start,
         },
       ];
-      const root =
-        session().sessionFile.replace(/\.jsonl$/, "") + "/22222222-2222-4222-8222-222222222222";
+      const root = `${session().sessionFile.replace(/\.jsonl$/u, "")}/22222222-2222-4222-8222-222222222222`;
       if (modelFixture) {
         mkdirSync(root, { mode: 0o700, recursive: true });
       }
@@ -135,7 +147,7 @@ export const fakePackageRpc = function fakePackageRpc(session, sendWidget) {
         method: "setWidget",
         type: "extension_ui_request",
         widgetKey: "subagent-async",
-        widgetLines: ["PI_SUBAGENT_ASYNC_JSON:" + JSON.stringify(snapshot())],
+        widgetLines: [`PI_SUBAGENT_ASYNC_JSON:${JSON.stringify(snapshot())}`],
       });
       if (process.env.FAKE_PI_SUBAGENT_HOLD !== "1") {
         setTimeout(
@@ -182,7 +194,7 @@ export const fakePackageRpc = function fakePackageRpc(session, sendWidget) {
                 ];
                 writeFileSync(
                   file,
-                  entries.map((entry) => JSON.stringify(entry)).join("\n") + "\n",
+                  `${entries.map((entry) => JSON.stringify(entry)).join("\n")}\n`,
                   { mode: 0o600 },
                 );
                 const now = Date.now();
@@ -205,10 +217,8 @@ export const fakePackageRpc = function fakePackageRpc(session, sendWidget) {
                   timestamp: now,
                 };
                 events.emit("subagent:async-complete", completion);
-                events.emit("subagent:async-complete", completion);
               }, 1600);
             } else {
-              events.emit("subagent:async-complete", { asyncId: runId });
               events.emit("subagent:async-complete", { asyncId: runId });
             }
           },

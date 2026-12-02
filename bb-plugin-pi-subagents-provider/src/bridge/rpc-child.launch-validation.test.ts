@@ -5,7 +5,7 @@ const channels = vi.hoisted(() => ({ opened: vi.fn() }));
 vi.mock("./bridge-channel.js", () => ({
   PiBridgeChannel: function PiBridgeChannel() {
     channels.opened();
-    return { close: () => undefined };
+    return { close: () => null };
   },
 }));
 
@@ -25,9 +25,9 @@ it.each(["not-json", "[1]", "{}"])(
           args: [],
           cwd: process.cwd(),
           env: process.env,
-          onChannelMessage: () => undefined,
-          onEvent: () => undefined,
-          onExit: () => undefined,
+          onChannelMessage: () => {},
+          onEvent: () => {},
+          onExit: () => {},
           recordThreadId: null,
         }),
     ).toThrow();

@@ -5,14 +5,14 @@ import { isActive, needsAttention } from "./row-cues";
 export type AttentionTab = "attention" | "inflight";
 export type Tab = AttentionTab | "all";
 
-const PROBLEMS: readonly BlockerCode[] = [
+const PROBLEMS: ReadonlySet<BlockerCode> = new Set([
   "conflicts",
   "checks_failed",
   "checks_waiting",
   "changes_requested",
   "unresolved_threads",
-];
-const WAITING: readonly BlockerCode[] = ["checks_running", "review_required"];
+]);
+const WAITING: ReadonlySet<BlockerCode> = new Set(["checks_running", "review_required"]);
 
 export const threadsWithActiveDescendant = function threadsWithActiveDescendant(
   threads: readonly PluginSidebarThread[],
@@ -53,12 +53,12 @@ const attentionReason = function attentionReason(
   if (pr.mergeQueue) {
     return pr.mergeQueue.state === "failed" ? "urgent" : null;
   }
-  if (pr.blockers.some((code) => PROBLEMS.includes(code))) {
+  if (pr.blockers.some((code) => PROBLEMS.has(code))) {
     return "urgent";
   }
   if (
     pr.state === "open" &&
-    (pr.runningChecks > 0 || pr.blockers.some((code) => WAITING.includes(code)))
+    (pr.runningChecks > 0 || pr.blockers.some((code) => WAITING.has(code)))
   ) {
     return null;
   }

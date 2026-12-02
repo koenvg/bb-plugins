@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PluginNavPanelProps } from "@get-bb/plugin-sdk/app";
 import { useProjects } from "./data.js";
-import { useTasksNavigation } from "./routes.js";
+import { isBrowseRoute, useTasksNavigation } from "./routes.js";
 import type { ResolvedTasksRoute, TasksNavigation, TasksRoute } from "./routes.js";
 import { storeViewMode } from "./view-preference.js";
 import { BrowseEntryState, useBrowseRoute } from "./browse-entry.js";
@@ -40,26 +40,45 @@ const RouteOutlet = ({
   noProjects: boolean;
 }) => {
   switch (route.kind) {
-    case "entry":
+    case "entry": {
       return null;
+    }
     case "all":
-    case "active":
+    case "active": {
       return <BrowseWorkspace key={route.kind} route={route} noProjects={noProjects} />;
-    case "stats":
+    }
+    case "stats": {
       return <StatsView key={route.projectId ?? "all"} projectId={route.projectId} />;
-    case "manage":
+    }
+    case "manage": {
       return <ManagePanel />;
-    case "task":
+    }
+    case "task": {
       return <DetailView taskKey={route.taskKey} />;
-    case "project":
-      return route.view === "board" && boardUsable ? (
-        <BoardView projectId={route.projectId} />
-      ) : route.view === "board" ? (
-        <ListView key={route.projectId} projectId={route.projectId} />
-      ) : (
-        <BrowseWorkspace key={route.projectId} route={route} noProjects={noProjects} />
-      );
+    }
+    case "project": {
+      if (route.view === "board" && boardUsable) {
+        return <BoardView projectId={route.projectId} />;
+      }
+      if (route.view === "board") {
+        return <ListView key={route.projectId} projectId={route.projectId} />;
+      }
+      return <BrowseWorkspace key={route.projectId} route={route} noProjects={noProjects} />;
+    }
+    default: {
+      return;
+    }
   }
+};
+
+const pagerScopeFor = function pagerScopeFor(route: TasksRoute | null) {
+  if (route === null) {
+    return null;
+  }
+  return {
+    projectId:
+      route.kind === "project" || route.kind === "stats" ? (route.projectId ?? null) : null,
+  };
 };
 
 const TasksAppShellContent = ({ subPath: requestedSubPath }: PluginNavPanelProps) => {
@@ -110,9 +129,7 @@ const TasksAppShellContent = ({ subPath: requestedSubPath }: PluginNavPanelProps
   const noProjects = !projects.isLoading && projects.error === null && projects.data?.length === 0;
   // A selected browse editor must accept clearing before inventory can replace
   // its outlet. Stale/failed inventory is never evidence of project removal.
-  const hasBrowseSelection =
-    (route.kind === "all" || route.kind === "active" || route.kind === "project") &&
-    route.taskKey !== undefined;
+  const hasBrowseSelection = isBrowseRoute(route) && route.taskKey !== undefined;
   const newTaskProjectId = route.kind === "project" ? route.projectId : null;
 
   const [helpOpen, setHelpOpen] = useState(false);
@@ -121,15 +138,21 @@ const TasksAppShellContent = ({ subPath: requestedSubPath }: PluginNavPanelProps
   usePanelIntents(
     useCallback((intent: PanelIntent) => {
       switch (intent) {
-        case "new-task":
+        case "new-task": {
           setNewTaskOpen(true);
           break;
-        case "help":
+        }
+        case "help": {
           setHelpOpen(true);
           break;
-        case "switch-project":
+        }
+        case "switch-project": {
           setProjectSwitcherOpen(true);
           break;
+        }
+        default: {
+          return;
+        }
       }
     }, []),
   );
@@ -148,6 +171,24 @@ const TasksAppShellContent = ({ subPath: requestedSubPath }: PluginNavPanelProps
   });
 
   const handleGo = navigation.go;
+  let content = <RouteOutlet route={route} boardUsable={boardUsable} noProjects={noProjects} />;
+  if (route.kind === "entry") {
+    content = <BrowseEntryState projects={projects} />;
+  } else if (noProjects && !hasBrowseSelection && isBrowseRoute(route)) {
+    content = (
+      <EmptyState
+        icon="ListTodo"
+        title="No projects yet"
+        description="Create a project to start tracking tasks and dispatching work to agents."
+        action={
+          <Button size="sm" onClick={() => setNewProjectOpen(true)}>
+            <Icon name="Plus" className="size-3.5" />
+            New project
+          </Button>
+        }
+      />
+    );
+  }
   return (
     <TaskCommandProvider taskKey={route.kind === "task" ? route.taskKey : null} rootRef={mainRef}>
       <div className="relative flex h-full min-h-0 bg-background text-foreground">
@@ -160,44 +201,13 @@ const TasksAppShellContent = ({ subPath: requestedSubPath }: PluginNavPanelProps
           <TasksTopbar
             route={route}
             projects={projects}
-            pagerScope={
-              lastBrowseRoute === null
-                ? null
-                : {
-                    projectId:
-                      lastBrowseRoute.kind === "project" || lastBrowseRoute.kind === "stats"
-                        ? (lastBrowseRoute.projectId ?? null)
-                        : null,
-                  }
-            }
+            pagerScope={pagerScopeFor(lastBrowseRoute)}
             onNavigate={handleGo}
             onNewTask={() => setNewTaskOpen(true)}
             onNewProject={() => setNewProjectOpen(true)}
             onBack={backFromTask}
           />
-          <div className="min-h-0 flex-1 overflow-auto">
-            {route.kind === "entry" ? (
-              <BrowseEntryState projects={projects} />
-            ) : noProjects &&
-              !hasBrowseSelection &&
-              route.kind !== "task" &&
-              route.kind !== "manage" &&
-              route.kind !== "stats" ? (
-              <EmptyState
-                icon="ListTodo"
-                title="No projects yet"
-                description="Create a project to start tracking tasks and dispatching work to agents."
-                action={
-                  <Button size="sm" onClick={() => setNewProjectOpen(true)}>
-                    <Icon name="Plus" className="size-3.5" />
-                    New project
-                  </Button>
-                }
-              />
-            ) : (
-              <RouteOutlet route={route} boardUsable={boardUsable} noProjects={noProjects} />
-            )}
-          </div>
+          <div className="min-h-0 flex-1 overflow-auto">{content}</div>
         </main>
         {newTaskOpen ? (
           <NewTaskDialog open onOpenChange={setNewTaskOpen} projectId={newTaskProjectId} />

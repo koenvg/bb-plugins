@@ -22,8 +22,8 @@ it("qualifies public state with the owning plugin rather than the provider ID", 
   const { VIEW_KIND, VIEW_EXTENSION_KIND } = await import("./subagents-contract.js");
   const { piProviderDeclaration } = await import("./declaration.js");
   const { readFileSync } = await import("node:fs");
-  const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-  const pluginId = manifest.name.replace(/^bb-plugin-/, "");
+  const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf-8"));
+  const pluginId = manifest.name.replace(/^bb-plugin-/u, "");
   expect(piProviderDeclaration().id).toBe("pi-subagents");
   expect(pluginId).toBe("pi-subagents-provider");
   expect(VIEW_EXTENSION_KIND).toBe(`${pluginId}/${VIEW_KIND}`);

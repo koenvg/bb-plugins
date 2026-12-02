@@ -9,7 +9,7 @@ import type {
   TaskStatus,
 } from "../shared/contract.js";
 
-export type { TaskPriority, TaskStatus };
+export type { TaskPriority, TaskStatus } from "../shared/contract.js";
 
 export type TaskThreadLiveStatus = (typeof TASK_THREAD_LIVE_STATUSES)[number];
 

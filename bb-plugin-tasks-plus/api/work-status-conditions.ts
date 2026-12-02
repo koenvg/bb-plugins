@@ -16,6 +16,45 @@ const KNOWN = new Set([
   "blocked",
 ]);
 
+const readMergeEvidence = function readMergeEvidence(
+  fields: Record<string, unknown>,
+  add: (applies: boolean, code: string) => void,
+) {
+  const observations: string[] = [];
+  let unsupported = false;
+  const decisions: readonly (readonly [string, readonly unknown[]])[] = [
+    ["mergeable", ["MERGEABLE", "CONFLICTING"]],
+    ["mergeStateStatus", ["BEHIND", "BLOCKED", "CLEAN", "DIRTY", "DRAFT", "HAS_HOOKS", "UNSTABLE"]],
+    ["reviewDecision", [null, "APPROVED", "CHANGES_REQUESTED", "REVIEW_REQUIRED"]],
+  ];
+  for (const [field, known] of decisions) {
+    if (!(field in fields)) {
+      continue;
+    }
+    const decision = fields[field];
+    observations.push(`${field}: ${JSON.stringify(decision)}`);
+    if (!known.includes(decision)) {
+      unsupported = true;
+    }
+  }
+  add(fields.mergeable === "CONFLICTING" || fields.mergeStateStatus === "DIRTY", "conflicts");
+  add(fields.reviewDecision === "CHANGES_REQUESTED", "changes_requested");
+  add(fields.reviewDecision === "REVIEW_REQUIRED", "review_required");
+  add(fields.mergeStateStatus === "BEHIND", "behind");
+  add(fields.mergeStateStatus === "BLOCKED" || fields.mergeStateStatus === "UNSTABLE", "blocked");
+  add(fields.mergeStateStatus === "DRAFT", "draft");
+  if ("unresolvedThreads" in fields) {
+    const count = fields.unresolvedThreads;
+    observations.push(`unresolvedThreads: ${JSON.stringify(count)}`);
+    if (typeof count !== "number" || !Number.isSafeInteger(count) || count < 0) {
+      unsupported = true;
+    } else {
+      add(count > 0, "unresolved_threads");
+    }
+  }
+  return { observations, unsupported };
+};
+
 /** Producer counts and additive decisions must agree before an empty blocker list is useful. */
 export const normalizeConditions = function normalizeConditions(
   fields: Record<string, unknown>,
@@ -29,7 +68,6 @@ export const normalizeConditions = function normalizeConditions(
   reason?: Reason;
 } {
   const conditions = new Set(value.blockers);
-  const observations: string[] = [];
   let reason: Reason = value.blockers.some((code) => !KNOWN.has(code))
     ? "unsupported_conditions"
     : undefined;
@@ -51,35 +89,9 @@ export const normalizeConditions = function normalizeConditions(
     reason = "contradictory_evidence";
   }
 
-  const decisions: readonly (readonly [string, readonly unknown[]])[] = [
-    ["mergeable", ["MERGEABLE", "CONFLICTING"]],
-    ["mergeStateStatus", ["BEHIND", "BLOCKED", "CLEAN", "DIRTY", "DRAFT", "HAS_HOOKS", "UNSTABLE"]],
-    ["reviewDecision", [null, "APPROVED", "CHANGES_REQUESTED", "REVIEW_REQUIRED"]],
-  ];
-  for (const [field, known] of decisions) {
-    if (!(field in fields)) {
-      continue;
-    }
-    const decision = fields[field];
-    observations.push(`${field}: ${JSON.stringify(decision)}`);
-    if (!known.includes(decision)) {
-      reason = "unsupported_conditions";
-    }
-  }
-  add(fields.mergeable === "CONFLICTING" || fields.mergeStateStatus === "DIRTY", "conflicts");
-  add(fields.reviewDecision === "CHANGES_REQUESTED", "changes_requested");
-  add(fields.reviewDecision === "REVIEW_REQUIRED", "review_required");
-  add(fields.mergeStateStatus === "BEHIND", "behind");
-  add(fields.mergeStateStatus === "BLOCKED" || fields.mergeStateStatus === "UNSTABLE", "blocked");
-  add(fields.mergeStateStatus === "DRAFT", "draft");
-  if ("unresolvedThreads" in fields) {
-    const count = fields.unresolvedThreads;
-    observations.push(`unresolvedThreads: ${JSON.stringify(count)}`);
-    if (typeof count !== "number" || !Number.isSafeInteger(count) || count < 0) {
-      reason = "unsupported_conditions";
-    } else {
-      add(count > 0, "unresolved_threads");
-    }
+  const { observations, unsupported } = readMergeEvidence(fields, add);
+  if (unsupported) {
+    reason = "unsupported_conditions";
   }
   if (value.pr.state === "open" && conditions.has("draft")) {
     reason = "contradictory_evidence";
@@ -90,13 +102,14 @@ export const normalizeConditions = function normalizeConditions(
   if (queue && queue.state !== "unknown" && queue.state !== "failed") {
     conditions.add(`queue_${queue.state}`);
   }
+  const ready = value.pr.state === "open" && !queue && conditions.size === 0;
+  let readiness: "unknown" | "ready" | "blocked" = "unknown";
+  if (!reason) {
+    readiness = ready ? "ready" : "blocked";
+  }
   return {
-    conditions: [...conditions].sort(),
-    readiness: reason
-      ? "unknown"
-      : value.pr.state === "open" && !queue && conditions.size === 0
-        ? "ready"
-        : "blocked",
+    conditions: [...conditions].toSorted(),
+    readiness,
     ...(queue ? { queue } : {}),
     ...(observations.length ? { mergeObservations: observations } : {}),
     ...(reason ? { reason } : {}),

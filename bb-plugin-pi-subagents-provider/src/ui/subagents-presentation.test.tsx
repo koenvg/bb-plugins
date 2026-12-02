@@ -162,7 +162,7 @@ it("keeps raw task attribution in Task and separates execution from capture gaps
   const execution = within(second).getByLabelText("Execution state: complete");
   const gap = within(second).getByText("Capture unavailable");
   expect(execution.textContent).toBe("complete");
-  expect(execution.getAttribute("data-state")).toBe("complete");
+  expect(execution.dataset.state).toBe("complete");
   expect(
     (
       execution.querySelector(".pi-subagents-state-dot") ??
@@ -278,7 +278,7 @@ it("retains repeated-label readers and disclosures across row and tab actions, a
   expect(within(reopened).getByRole("region", { name: "Final output" }).textContent).toBe(
     "Final outputLayout inspection complete.",
   );
-  expect(view.queryByRole("button", { name: /spawn|stop|retry|resume|steer/i })).toBeNull();
+  expect(view.queryByRole("button", { name: /spawn|stop|retry|resume|steer/iu })).toBeNull();
 });
 
 it("promotes the empty workflow's child while preserving its capture gap and execution state", () => {
@@ -287,7 +287,7 @@ it("promotes the empty workflow's child while preserving its capture gap and exe
   const child = nav.getByRole("button", {
     name: "delegate Foreground step · task unavailable Entry 2 Child 1 running",
   });
-  expect(nav.queryByRole("button", { name: /review workflow/ })).toBeNull();
+  expect(nav.queryByRole("button", { name: /review workflow/u })).toBeNull();
   expect(nav.getAllByRole("button")[0]).toBe(child);
   expect(
     (child.closest("li") ?? missingValue('Expected child.closest("li")')).style.paddingInlineStart,

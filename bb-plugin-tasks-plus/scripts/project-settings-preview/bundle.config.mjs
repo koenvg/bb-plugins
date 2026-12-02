@@ -7,7 +7,7 @@ export default defineConfig({
     emptyOutDir: true,
     lib: {
       cssFileName: "preview",
-      entry: fileURLToPath(new URL("./preview.tsx", import.meta.url)),
+      entry: fileURLToPath(new URL("preview.tsx", import.meta.url)),
       fileName: () => "preview.js",
       formats: ["es"],
     },
@@ -22,12 +22,12 @@ export default defineConfig({
       generateBundle() {
         this.emitFile({
           fileName: "index.html",
-          source: readFileSync(new URL("./index.html", import.meta.url), "utf8"),
+          source: readFileSync(new URL("index.html", import.meta.url), "utf-8"),
           type: "asset",
         });
         this.emitFile({
           fileName: "table.html",
-          source: readFileSync(new URL("./index.html", import.meta.url), "utf8"),
+          source: readFileSync(new URL("index.html", import.meta.url), "utf-8"),
           type: "asset",
         });
       },

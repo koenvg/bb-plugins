@@ -9,6 +9,6 @@ export const usePortalScopeProps = function usePortalScopeProps(): {
   return {
     "data-bb-plugin-root": "",
     "data-bb-portaled-overlay": "",
-    ...(pluginId !== undefined ? { "data-bb-plugin": pluginId } : {}),
+    ...(pluginId === undefined ? {} : { "data-bb-plugin": pluginId }),
   };
 };

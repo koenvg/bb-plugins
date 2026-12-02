@@ -3,7 +3,7 @@ import { fail as missingValue } from "node:assert/strict";
 import { fireEvent, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import path from "node:path";
 import type { TaskDependencyRef } from "../shared/contract.js";
 import { rpcInput } from "../test-fixtures.js";
 import {
@@ -13,6 +13,8 @@ import {
   tasks,
   registerWorkspaceTestLifecycle,
 } from "./browse-workspace.test-support.js";
+
+const { join } = path;
 
 registerWorkspaceTestLifecycle();
 

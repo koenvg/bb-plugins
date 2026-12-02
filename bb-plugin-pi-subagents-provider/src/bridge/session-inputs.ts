@@ -62,7 +62,7 @@ export class PiSessionInputs {
       resolve: resolvePromise,
     };
     this.pending.push(pending);
-    void consumed.catch(() => undefined);
+    void consumed.catch(() => {});
     return {
       acceptLocally: () => pending.resolve(),
       acknowledge: (error) => this.acknowledge(pending, error),

@@ -25,8 +25,7 @@ it("preserves both maximum-length activity fields and legacy version-1 activity"
     false,
   );
   const state = view.snapshot();
-  const activity =
-    'Last observed activity: "' + "界".repeat(160) + '" · Reported tool: ' + "工".repeat(160);
+  const activity = `Last observed activity: "${"界".repeat(160)}" · Reported tool: ${"工".repeat(160)}`;
   expect(state).toMatchObject({
     availability: "available",
     omitted: 0,
@@ -108,7 +107,7 @@ it("foreground partial/final rows use published indices, not positions, and pres
     runId: "fg",
   };
   v.foreground(owner, details, false);
-  const id = (v.snapshot().rows[0] ?? missingValue("Expected v.snapshot().rows[0]")).id;
+  const { id } = v.snapshot().rows[0] ?? missingValue("Expected v.snapshot().rows[0]");
   v.foreground(owner, details, true);
   expect(v.snapshot().rows).toHaveLength(1);
   expect(v.snapshot().rows[0]).toMatchObject({
@@ -222,7 +221,7 @@ it("preserves foreground enrichment when newer detail lacks it, and isolates ses
     runId: "r",
   };
   v.foreground(owner, details, true);
-  const id = (v.snapshot().rows[0] ?? missingValue("Expected v.snapshot().rows[0]")).id;
+  const { id } = v.snapshot().rows[0] ?? missingValue("Expected v.snapshot().rows[0]");
   const model = { capturedAt: 2, model: "child-model", provider: "child-provider" };
   clock = 10;
   v.foreground(owner, { ...details, results: [{ agent: "a", exitCode: 0, index: 0 }] }, true);

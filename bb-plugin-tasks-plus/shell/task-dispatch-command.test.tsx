@@ -21,7 +21,10 @@ const command =
   TASKS_COMMANDS.find(({ id }) => id === "task-dispatch") ??
   missingValue("Expected a non-null value");
 const available = () => command.isAvailable?.(context);
-const run = () => act(() => void command.run(context));
+const run = () =>
+  act(() => {
+    void command.run(context);
+  });
 const project = {
   color: "blue",
   createdAt: "2026-07-15T00:00:00.000Z",
@@ -118,7 +121,7 @@ const trigger = function trigger(slot: ReturnType<typeof fixture>["slot"]) {
   return properties(slot).getByRole("button", { name: "Choose dispatch preset" });
 };
 const choose = async function choose(slot: ReturnType<typeof fixture>["slot"], name = "Worker") {
-  const item = await slot.findByRole("menuitem", { name: new RegExp(`^${name}`) });
+  const item = await slot.findByRole("menuitem", { name: new RegExp(`^${name}`, "u") });
   fireEvent.keyDown(item, { key: "Enter" });
 };
 
@@ -163,7 +166,7 @@ describe("dispatch task command", () => {
       await waitFor(() => expect(available()).toBe(true));
       fireEvent.keyDown(document, { key: "F9" });
       run();
-      const first = await slot.findByRole("menuitem", { name: /^Worker/ });
+      const first = await slot.findByRole("menuitem", { name: /^Worker/u });
       await waitFor(() => expect(document.activeElement).toBe(first));
       expect(slot.getAllByRole("menu")).toHaveLength(1);
       expect(calls).toEqual([]);
@@ -412,7 +415,7 @@ describe("dispatch task command", () => {
     await ready(slot);
     await waitFor(() => expect(available()).toBe(true));
     fireEvent.keyDown(window, { key: "d" });
-    const item = await slot.findByRole("menuitem", { name: /^Worker/ });
+    const item = await slot.findByRole("menuitem", { name: /^Worker/u });
     expect(calls).toEqual([]);
     fireEvent.keyDown(item, { key: "Escape" });
     await waitFor(() => expect(slot.queryByRole("menu")).toBeNull());

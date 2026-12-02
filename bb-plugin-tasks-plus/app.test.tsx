@@ -183,7 +183,7 @@ it("blocks webhook actions until repaired and confirms only the selected deletio
       },
     },
   );
-  expect(await slot.findByText(/saved webhook configuration is invalid/i)).toBeDefined();
+  expect(await slot.findByText(/saved webhook configuration is invalid/iu)).toBeDefined();
   expect(slot.queryByRole("button", { name: "Add webhook" })).toBeNull();
   blocked = false;
   await slot.behavior.emitRealtime("webhooks:changed", {});
@@ -243,7 +243,7 @@ it("renames only the selected duplicate, preserving the draft on error and resto
   const dialog = within(slot.getByRole("dialog", { name: "Rename webhook" }));
   expect(dialog.getByText((second ?? missingValue("Expected second")).id)).toBeDefined();
   expect(dialog.queryByText((first ?? missingValue("Expected first")).id)).toBeNull();
-  const field = dialog.getByRole<HTMLInputElement>("textbox", { name: /Name/ });
+  const field = dialog.getByRole<HTMLInputElement>("textbox", { name: /Name/u });
   expect(field.value).toBe("Release alerts");
   expect(dialog.getAllByRole("textbox")).toHaveLength(1);
   fireEvent.change(field, { target: { value: "Discard me" } });
@@ -253,7 +253,7 @@ it("renames only the selected duplicate, preserving the draft on error and resto
 
   act(() => trigger.click());
   const reopened = within(slot.getByRole("dialog", { name: "Rename webhook" }));
-  const name = reopened.getByRole<HTMLInputElement>("textbox", { name: /Name/ });
+  const name = reopened.getByRole<HTMLInputElement>("textbox", { name: /Name/u });
   expect(name.value).toBe("Release alerts");
   fireEvent.change(name, { target: { value: "Release digest" } });
   fireEvent.click(reopened.getByRole("button", { name: "Save name" }));
@@ -264,7 +264,7 @@ it("renames only the selected duplicate, preserving the draft on error and resto
     }),
   ]);
   await act(() => Promise.try(() => save({ code: "storage_error", ok: false })));
-  expect(reopened.getByRole("alert").textContent).toMatch(/Try again/);
+  expect(reopened.getByRole("alert").textContent).toMatch(/Try again/u);
   expect(name.value).toBe("Release digest");
   fireEvent.click(reopened.getByRole("button", { name: "Save name" }));
   (second ?? missingValue("Expected second")).name = "Release digest";

@@ -39,11 +39,11 @@ it("keeps catalog reads out of native Ticket navigation and shares picker demand
   });
   expect(catalogReads).toBe(0);
   fireEvent.click(slot.getByRole("button", { name: "Add blocker" }));
-  await slot.findByRole("option", { name: /TSK-2/ });
+  await slot.findByRole("option", { name: /TSK-2/u });
   expect(catalogReads).toBe(1);
   fireEvent.keyDown(slot.getByRole("combobox"), { key: "Escape" });
   await waitFor(() => expect(slot.queryByRole("combobox")).toBeNull());
   fireEvent.click(slot.getByRole("button", { name: "Add blocked task" }));
-  await slot.findByRole("option", { name: /TSK-3/ });
+  await slot.findByRole("option", { name: /TSK-3/u });
   expect(catalogReads).toBe(1);
 });

@@ -4,8 +4,8 @@ import type { Project, Folder, Task, Preset, Label } from "../shared/contract";
 import { CliError } from "./common";
 import type { TasksDomain } from "./common";
 
-const TASK_KEY_PATTERN = /^([A-Z][A-Z0-9]{0,9})-(\d+)$/;
-const BB_PROJECT_ID_PATTERN = /^proj_[A-Za-z0-9_-]+$/;
+const TASK_KEY_PATTERN = /^(?<prefix>[A-Z][A-Z0-9]{0,9})-(?<number>\d+)$/u;
+const BB_PROJECT_ID_PATTERN = /^proj_[A-Za-z0-9_-]+$/u;
 
 const normalizePrefix = function normalizePrefix(value: string): string {
   return value.trim().toUpperCase();
@@ -22,7 +22,7 @@ const bbProjectIdHint = function bbProjectIdHint(
   projects: readonly Project[],
 ): string {
   const linked = projects.filter((project) => project.linkedBbProjectId === address);
-  const first = linked[0];
+  const [first] = linked;
   if (linked.length === 1 && first) {
     return `${address} is a bb project id; its tracker project is ${first.prefix} — re-run with --project ${first.prefix}`;
   }
@@ -112,9 +112,9 @@ const resolveFolder = async function resolveFolder(
   domain: TasksDomain,
   address: string,
 ): Promise<Folder> {
-  const folders = tasksRpcContract.listFolders.output.parse(
+  const { folders } = tasksRpcContract.listFolders.output.parse(
     await domain.listFolders(tasksRpcContract.listFolders.input.parse(null)),
-  ).folders;
+  );
   const normalizedId = address.trim().toUpperCase();
   const byId = folders.find((folder) => folder.id === normalizedId);
   if (byId) {
@@ -206,9 +206,9 @@ const resolveMachineId = async function resolveMachineId(
   domain: TasksDomain,
   address: string,
 ): Promise<string> {
-  const machines = tasksRpcContract.listMachines.output.parse(
+  const { machines } = tasksRpcContract.listMachines.output.parse(
     await domain.listMachines(tasksRpcContract.listMachines.input.parse({})),
-  ).machines;
+  );
   const normalized = address.trim().toLocaleLowerCase();
   const matches = machines.filter(
     (machine) => machine.id === address.trim() || machine.name.toLocaleLowerCase() === normalized,

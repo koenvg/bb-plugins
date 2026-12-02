@@ -1,9 +1,11 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { handleLine } from "./bridge.js";
 import { FULL_PERMISSION_OPTIONS, startFakePiBridge } from "./test-support.js";
 import type { FakePiBridgeHarness } from "./test-support.js";
+
+const { join } = path;
 
 let harness: FakePiBridgeHarness;
 let nextId = 2000;
@@ -157,7 +159,7 @@ it("answers an interaction error as cancelled", async () => {
   const interaction = await waitForInteractionRequest(threadId);
   handleLine(
     JSON.stringify({
-      error: { code: -32000, message: "interaction cancelled" },
+      error: { code: -32_000, message: "interaction cancelled" },
       id: interaction.id,
       jsonrpc: "2.0",
     }),
@@ -183,7 +185,7 @@ it("cancels a pending dialog when the thread is stopped mid-prompt", async () =>
     threadId,
   });
   expect(stopResponse.result).toMatchObject({ ok: true });
-  const response = JSON.parse(readFileSync(uiLogPath, "utf8"));
+  const response = JSON.parse(readFileSync(uiLogPath, "utf-8"));
   expect(response).toMatchObject({
     cancelled: true,
     id: interaction.params.payload.data.requestId,

@@ -266,7 +266,6 @@ export const TasksEditor = ({
     if (!root) {
       return;
     }
-    let editor: Editor;
     const upload = async (file: File) => {
       const handler = uploadRef.current;
       if (!handler || !file.type.startsWith("image/")) {
@@ -324,7 +323,7 @@ export const TasksEditor = ({
         return false;
       },
     };
-    editor = new Editor({
+    const editor = new Editor({
       autofocus: false,
       content: initialValueRef.current,
       editable: true,
@@ -378,7 +377,7 @@ export const TasksEditor = ({
     });
     editorRef.current = editor;
     const last = editor.state.doc.lastChild;
-    const paragraph = editor.state.schema.nodes.paragraph;
+    const { paragraph } = editor.state.schema.nodes;
     if (paragraph && last && last.type.isLeaf) {
       editor.view.dispatch(
         editor.state.tr.insert(editor.state.doc.content.size, paragraph.create()),
@@ -423,7 +422,7 @@ export const TasksEditor = ({
       publishFormatting();
     }
     const refreshMentionPosition = () => {
-      const current = mentionRef.current;
+      const { current } = mentionRef;
       if (!current?.items.length) {
         return;
       }
@@ -449,8 +448,8 @@ export const TasksEditor = ({
       if (!(event.target instanceof Element)) {
         return;
       }
-      const pill = event.target.closest("[data-thread-mention]");
-      const threadId = pill?.getAttribute("data-thread-mention");
+      const pill = event.target.closest<HTMLElement>("[data-thread-mention]");
+      const threadId = pill?.dataset.threadMention;
       if (threadId && openThreadRef.current) {
         event.preventDefault();
         openThreadRef.current(threadId);
@@ -554,7 +553,7 @@ export const TasksEditor = ({
               )}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
-                const current = editorRef.current;
+                const { current } = editorRef;
                 if (!current) {
                   return;
                 }

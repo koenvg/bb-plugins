@@ -63,7 +63,9 @@ const command = function command(id: string) {
 };
 
 const run = function run(id: string) {
-  act(() => void command(id).run(context));
+  act(() => {
+    void command(id).run(context);
+  });
 };
 
 describe("tasks palette commands", () => {

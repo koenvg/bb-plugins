@@ -51,9 +51,11 @@ export const mentionWrapper = function mentionWrapper(
     ...[taskAttachment, retainedAttachment].flatMap((a) => [a.id, a.fileName]),
   ];
   // Remove long values first so short values cannot alter a description.
-  return values
-    .sort((a, b) => b.length - a.length)
-    .reduce((text, value) => text.replaceAll(value, ""), context);
+  let remainder = context;
+  for (const value of values.toSorted((a, b) => b.length - a.length)) {
+    remainder = remainder.replaceAll(value, "");
+  }
+  return remainder;
 };
 
 export const createAgentContextFixture = function createAgentContextFixture() {
@@ -71,7 +73,7 @@ export const createAgentContextFixture = function createAgentContextFixture() {
   registerTasksCli(bb, store, { name: "Tasks", version: "0.1.2" });
   registerDelegation(bb, store);
   registerMentions(bb, store);
-  const provider = harness.registrations.mentionProviders[0];
+  const [provider] = harness.registrations.mentionProviders;
   if (!provider) {
     throw new Error("task mention provider was not registered");
   }
@@ -82,10 +84,9 @@ export const createAgentContextFixture = function createAgentContextFixture() {
     name: "Context fixture",
     prefix: "CTX",
   });
-  const description =
-    "\n    Keep this scope restriction and [spec](https://example.test/spec).\n\n" +
-    "Complete user requirement. ".repeat(100) +
-    "Do not deploy.\n";
+  const description = `\n    Keep this scope restriction and [spec](https://example.test/spec).\n\n${"Complete user requirement. ".repeat(
+    100,
+  )}Do not deploy.\n`;
   const task = store.tasks.createTask({
     description,
     dueDate: "2026-10-20",
@@ -135,10 +136,8 @@ export const createAgentContextFixture = function createAgentContextFixture() {
     threadId: "thr_prior_sentinel",
     title: "Prior thread sentinel",
   });
-  const presetInstructions =
-    "\n" + "Preserve preset restriction. ".repeat(50) + "No unrelated changes.\n";
-  const extraInstructions =
-    "\n" + "Preserve explicit restriction. ".repeat(50) + "Run the relevant checks.\n";
+  const presetInstructions = `\n${"Preserve preset restriction. ".repeat(50)}No unrelated changes.\n`;
+  const extraInstructions = `\n${"Preserve explicit restriction. ".repeat(50)}Run the relevant checks.\n`;
   const preset = store.tasks.createPreset({
     baseBranch: null,
     builtin: false,

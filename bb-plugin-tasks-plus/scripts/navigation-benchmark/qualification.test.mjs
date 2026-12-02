@@ -150,7 +150,7 @@ test("settle waits for current reads, excludes later reads and clears completed 
   const confirm = (key) =>
     bodies[key].resolve({
       ok: true,
-      result: { task: { key, updatedAt: key.toLowerCase() + "1" } },
+      result: { task: { key, updatedAt: `${key.toLowerCase()}1` } },
     });
   try {
     assert.deepEqual(await installed.settle(), []);

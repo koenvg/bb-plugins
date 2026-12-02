@@ -5,10 +5,12 @@ import { threadDeltaSchema } from "@get-bb/plugin-sdk/provider-bridge";
 import { startFakePiBridge, FULL_PERMISSION_OPTIONS } from "./test-support.js";
 import type { FakePiBridgeHarness } from "./test-support.js";
 import { readFileSync, realpathSync } from "node:fs";
-import { join } from "node:path";
+import path2 from "node:path";
 import { parseViewState, VIEW_EXTENSION_KIND, VIEW_KIND } from "../subagents-contract.js";
 import type { ViewRow } from "../subagents-contract.js";
 import { restoreViewHistory } from "../view-history.js";
+
+const { join } = path2;
 
 let harness: FakePiBridgeHarness | undefined;
 afterEach(async () => {
@@ -30,7 +32,7 @@ const start = async function start(hold = false) {
       : {}),
   });
   const response = await harness.startThread("thr_owned");
-  const providerThreadId = (response.result as { providerThreadId: string }).providerThreadId;
+  const { providerThreadId } = response.result as { providerThreadId: string };
   await harness.request(1001, "turn/start", {
     clientRequestId: "creq_ab23456789",
     input: [{ mentions: [], text: "/observe-background", type: "text" }],
@@ -161,7 +163,7 @@ it("assembles background activity after parent idle and settles once with the sa
   expect(final.events.filter((e) => e.type === "turn/started")).toHaveLength(1);
   expect(final.events.filter((e) => e.type === "turn/completed")).toHaveLength(1);
   expect(h.readProcessLog().spawned).toHaveLength(1);
-}, 15000);
+}, 15_000);
 it("defers a native start requested between parent text deltas without splitting the parent", async () => {
   vi.stubEnv("FAKE_PI_STREAM_SUBAGENT_INTERLEAVE", "1");
   const { harness: h } = await start();
@@ -181,7 +183,7 @@ it("defers a native start requested between parent text deltas without splitting
   expect(new Set(items.map((i) => i.id)).size).toBe(1);
   expect(items.filter((i) => i.status === "completed")).toHaveLength(1);
   expect(events.filter((e) => e.type === "turn/started")).toHaveLength(1);
-}, 15000);
+}, 15_000);
 it.each(["release", "exit", "replacement"])(
   "clears native work as unknown on %s without a child relaunch",
   async (reason) => {
@@ -210,7 +212,7 @@ it.each(["release", "exit", "replacement"])(
     ).toContain("unknown");
     expect(h.readProcessLog().spawned).toHaveLength(reason === "replacement" ? 2 : 1);
   },
-  15000,
+  15_000,
 );
 it.each(["FAKE_PI_SUBAGENT_FOREIGN", "FAKE_PI_SUBAGENT_BAD_VERSION"])(
   "rejects %s but leaves ordinary Pi turns intact",
@@ -229,24 +231,23 @@ it.each(["FAKE_PI_SUBAGENT_FOREIGN", "FAKE_PI_SUBAGENT_BAD_VERSION"])(
     expect(assembled(h).items).toEqual([]);
     expect(assembled(h).events.filter((e) => e.type === "turn/completed")).toHaveLength(1);
   },
-  15000,
+  15_000,
 );
 it("captures final detail as persistent public extension state without another parent turn", async () => {
   const { harness: h, providerThreadId } = await start();
   // Each owned process has a new Pi session, while this thread retains older rows.
   const sessionId = JSON.parse(
-    readFileSync(join(h.sessionDir, `${providerThreadId}.jsonl`), "utf8").split("\n")[0] ??
+    readFileSync(join(h.sessionDir, `${providerThreadId}.jsonl`), "utf-8").split("\n")[0] ??
       missingValue("Expected a non-null value"),
   ).id as string;
   await h.waitForDelta("thr_owned", (d) => nativeStatus(d) === "completed");
   const terminalAt = h.deltasOf("thr_owned").findIndex((d) => nativeStatus(d) === "completed");
   await h.waitForDelta("thr_owned", (d) => hasOwnedFinalCapture(d, sessionId), terminalAt + 1);
   const final =
-    h
-      .deltasOf("thr_owned")
-      .filter((d) => d.kind === "extension.state")
-      .at(-1) ?? missingValue("Expected a non-null value");
-  const row = parseViewState(JSON.parse(JSON.stringify(final.payload)))?.rows.find(
+    h.deltasOf("thr_owned").findLast((d) => d.kind === "extension.state") ??
+    missingValue("Expected a non-null value");
+  const savedPayload = JSON.stringify(final.payload);
+  const row = parseViewState(JSON.parse(savedPayload))?.rows.find(
     (r) => r.sessionId === sessionId && r.runId === "owned-run-1" && r.source === "background",
   );
   expect(final.extensionKind).toBe(VIEW_EXTENSION_KIND);
@@ -268,9 +269,8 @@ it("captures final detail as persistent public extension state without another p
     threadId: "thr_owned",
   });
   const published = h.deltasOf("thr_owned").filter((d) => d.kind === "extension.state");
-  const persisted = restoreViewHistory(
-    [...published].reverse().map((d) => JSON.parse(JSON.stringify(d.payload))),
-  );
+  const savedHistory = published.toReversed().map((delta) => JSON.stringify(delta.payload));
+  const persisted = restoreViewHistory(savedHistory.map((payload) => JSON.parse(payload)));
   expect(
     persisted?.rows.find((r) => r.id === (row ?? missingValue("Expected row")).id)?.capture
       ?.finalOutput,
@@ -282,7 +282,7 @@ it("captures final detail as persistent public extension state without another p
       (e) => e.type === "thread/extensionState/updated" && e.kind === VIEW_EXTENSION_KIND,
     ),
   ).toBe(true);
-}, 15000);
+}, 15_000);
 it.each(["FAKE_PI_INSPECTION_MISSING", "FAKE_PI_INSPECTION_UNSUPPORTED"])(
   "keeps known completion despite %s",
   async (flag) => {
@@ -302,7 +302,7 @@ it.each(["FAKE_PI_INSPECTION_MISSING", "FAKE_PI_INSPECTION_UNSUPPORTED"])(
       (assembled(h).items.at(-1) ?? missingValue("Expected assembled(h).items.at(-1)")).status,
     ).toBe("completed");
   },
-  15000,
+  15_000,
 );
 
 const rowFrom = (d: Record<string, unknown>) =>
@@ -330,8 +330,7 @@ it("enriches an already-captured terminal child through the scripted Pi channel 
     h
       .deltasOf("thr_owned")
       .map(rowFrom)
-      .filter((r) => r?.capture?.resolvedModel)
-      .at(-1) ?? missingValue("Expected a non-null value");
+      .findLast((r) => r?.capture?.resolvedModel) ?? missingValue("Expected a non-null value");
   expect(captured.capture).toMatchObject({
     finalOutput: "Owned final answer",
     resolvedModel: {
@@ -344,4 +343,4 @@ it("enriches an already-captured terminal child through the scripted Pi channel 
   expect(assembled(h).events.filter((e) => e.type === "turn/started")).toHaveLength(1);
   expect(assembled(h).items.filter((i) => i.status === "completed")).toHaveLength(1);
   expect(h.readProcessLog().spawned).toHaveLength(1);
-}, 15000);
+}, 15_000);

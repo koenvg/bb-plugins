@@ -15,7 +15,7 @@ export const waitForMarkerFile = async function waitForMarkerFile(path) {
 // The generated extension runs its real shared controller against this HTTP/auth seam.
 const state = () =>
   process.env.FAKE_PI_SPEED_STATE
-    ? JSON.parse(readFileSync(process.env.FAKE_PI_SPEED_STATE, "utf8"))
+    ? JSON.parse(readFileSync(process.env.FAKE_PI_SPEED_STATE, "utf-8"))
     : { tiers: ["priority"] };
 
 export const fakeSpeedRuntime = function fakeSpeedRuntime(models, emit) {
@@ -102,7 +102,7 @@ export const fakeSpeedRuntime = function fakeSpeedRuntime(models, emit) {
         registered ?? {
           id: "openai-codex",
           stream() {
-            return undefined;
+            return;
           },
           streamSimple(model, context, options) {
             if (state().nativeGuardFailure === "account-changed") {
@@ -112,7 +112,9 @@ export const fakeSpeedRuntime = function fakeSpeedRuntime(models, emit) {
           },
         },
       getRegisteredNativeProvider: () => registered,
-      getRegisteredProviderConfig: () => undefined,
+      getRegisteredProviderConfig: () => {
+        return;
+      },
       isUsingOAuth: () => !state().missingAuth,
       refresh() {
         return Promise.try(() => {
@@ -152,7 +154,7 @@ export const fakeSpeedRuntime = function fakeSpeedRuntime(models, emit) {
         emit({ id: "speed-notification", message, method: "notify", type: "extension_ui_request" });
       },
       setStatus() {
-        return undefined;
+        return;
       },
     },
   };

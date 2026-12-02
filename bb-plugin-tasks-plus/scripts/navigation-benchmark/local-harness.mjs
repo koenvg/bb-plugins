@@ -2,15 +2,15 @@
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
 import { mkdir, readFile, writeFile, symlink } from "node:fs/promises";
-import { resolve, dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import path2 from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { fixtureDigest } from "./fixture.mjs";
 import { runLocalHarness } from "./local-lifecycle.mjs";
 import { measureLocalNavigation } from "./local-measurement.mjs";
 
-const here = dirname(fileURLToPath(import.meta.url));
+const { resolve, join } = path2;
+const here = import.meta.dirname;
 const repo = resolve(here, "../../..");
 const tasks = join(repo, "bb-plugin-tasks-plus");
 const quota = join(repo, "bb-plugin-codex-quota");
@@ -18,14 +18,83 @@ const requireQuota = createRequire(join(quota, "package.json"));
 const { build } = requireQuota("esbuild");
 const { compile } = requireQuota("@tailwindcss/node");
 const { Scanner } = requireQuota("@tailwindcss/oxide");
+/** @type {typeof import("@playwright/test")} */
 const { chromium } = requireQuota("@playwright/test");
-const phase = process.argv[2];
+const [phase] = process.argv.slice(2);
 if (!["preview", "latency", "profile"].includes(phase) || !process.argv[3]) {
   throw new Error("Usage: node local-harness.mjs preview|latency|profile NEW_OUTPUT_DIR");
 }
 const output = resolve(process.argv[3]);
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
-const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8" }).trim();
+const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf-8" }).trim();
+
+const readSupportedSdkVersions = async function readSupportedSdkVersions() {
+  const versions = Object.fromEntries(
+    await Promise.all(
+      [tasks, quota].map(async (root) => [
+        root,
+        JSON.parse(
+          await readFile(join(root, "node_modules/@get-bb/plugin-sdk/package.json"), "utf-8"),
+        ).version,
+      ]),
+    ),
+  );
+  const supportedSdkVersion = "0.6.157";
+  for (const [root, version] of Object.entries(versions)) {
+    if (version !== supportedSdkVersion) {
+      throw new Error(
+        `Actual SDK mismatch in ${root}: expected ${supportedSdkVersion}, got ${version}`,
+      );
+    }
+  }
+  return versions;
+};
+
+const writeProductionBundle = async function writeProductionBundle(write) {
+  const browserBuild = await build({
+    alias: {
+      "@get-bb/plugin-sdk": join(tasks, "node_modules/@get-bb/plugin-sdk/dist/index.js"),
+      "@get-bb/plugin-sdk/app": join(tasks, "node_modules/@get-bb/plugin-sdk/dist/app.js"),
+      "@get-bb/plugin-sdk/internal/plugin-app-collector": join(
+        tasks,
+        "node_modules/@get-bb/plugin-sdk/dist/internal/plugin-app-collector.js",
+      ),
+      react: join(tasks, "node_modules/react"),
+      "react-dom": join(tasks, "node_modules/react-dom"),
+    },
+    bundle: true,
+    define: { "process.env.NODE_ENV": '"production"' },
+    entryPoints: [join(here, "local-ui.tsx")],
+    format: "esm",
+    jsx: "automatic",
+    metafile: true,
+    minify: true,
+    outfile: join(output, "app.js"),
+    platform: "browser",
+    target: "chrome120",
+    tsconfig: join(tasks, "tsconfig.json"),
+  });
+  const browserInputs = Object.keys(browserBuild.metafile.inputs);
+  if (
+    !browserInputs.some((name) => name.endsWith("/react.production.js")) ||
+    !browserInputs.some((name) => name.endsWith("/react-dom-client.production.js")) ||
+    browserInputs.some(
+      (name) =>
+        name.includes("/testing/app.js") ||
+        name.endsWith("/react.development.js") ||
+        name.endsWith("/react-dom-client.development.js"),
+    )
+  ) {
+    throw new Error("Production React dependency graph gate failed");
+  }
+  await write("browser-build.json", {
+    buildMode: "production",
+    inputs: browserInputs,
+    metafile: browserBuild.metafile,
+    minify: true,
+  });
+};
+
 try {
   await runLocalHarness({
     execute: async ({ ledger, resources, evidence, write, saveLedger }) => {
@@ -40,24 +109,7 @@ try {
       let page;
       let cdp;
       const { consoleErrors, requests, blocked } = evidence;
-      const versions = Object.fromEntries(
-        await Promise.all(
-          [tasks, quota].map(async (root) => [
-            root,
-            JSON.parse(
-              await readFile(join(root, "node_modules/@get-bb/plugin-sdk/package.json"), "utf8"),
-            ).version,
-          ]),
-        ),
-      );
-      const supportedSdkVersion = "0.6.157";
-      for (const [root, version] of Object.entries(versions)) {
-        if (version !== supportedSdkVersion) {
-          throw new Error(
-            `Actual SDK mismatch in ${root}: expected ${supportedSdkVersion}, got ${version}`,
-          );
-        }
-      }
+      const versions = await readSupportedSdkVersions();
       await mkdir(join(output, "data"), { mode: 0o700 });
       process.env.TMPDIR = join(output, "data");
       await symlink(join(tasks, "node_modules"), join(output, "node_modules"), "dir");
@@ -72,14 +124,15 @@ try {
         tsconfig: join(tasks, "tsconfig.json"),
       });
       // Resolve external backend dependencies from this owned checkout, not the evidence directory.
-      const file2 = await readFile(join(output, "backend.mjs"), "utf8");
+      const file2 = await readFile(join(output, "backend.mjs"), "utf-8");
       const backendSource = file2.replaceAll(
         'from "@get-bb/plugin-sdk/testing"',
         `from ${JSON.stringify(join(tasks, "node_modules/@get-bb/plugin-sdk/dist/testing/index.js"))}`,
       );
       await writeFile(join(output, "backend.mjs"), backendSource);
       const module = await import(join(output, "backend.mjs"));
-      resources.backend = backend = module.createLocalBackend("bbp60-navigation-lab");
+      backend = module.createLocalBackend("bbp60-navigation-lab");
+      resources.backend = backend;
       ledger.database = backend.databasePath;
       await saveLedger();
       // Confirm every fixture read through the schema-validating SDK boundary.
@@ -89,49 +142,8 @@ try {
       });
       backend.calls.length = 0;
       await write("fixture.json", backend.fixture);
-      const browserBuild = await build({
-        alias: {
-          "@get-bb/plugin-sdk": join(tasks, "node_modules/@get-bb/plugin-sdk/dist/index.js"),
-          "@get-bb/plugin-sdk/app": join(tasks, "node_modules/@get-bb/plugin-sdk/dist/app.js"),
-          "@get-bb/plugin-sdk/internal/plugin-app-collector": join(
-            tasks,
-            "node_modules/@get-bb/plugin-sdk/dist/internal/plugin-app-collector.js",
-          ),
-          react: join(tasks, "node_modules/react"),
-          "react-dom": join(tasks, "node_modules/react-dom"),
-        },
-        bundle: true,
-        define: { "process.env.NODE_ENV": '"production"' },
-        entryPoints: [join(here, "local-ui.tsx")],
-        format: "esm",
-        jsx: "automatic",
-        metafile: true,
-        minify: true,
-        outfile: join(output, "app.js"),
-        platform: "browser",
-        target: "chrome120",
-        tsconfig: join(tasks, "tsconfig.json"),
-      });
-      const browserInputs = Object.keys(browserBuild.metafile.inputs);
-      if (
-        !browserInputs.some((name) => name.endsWith("/react.production.js")) ||
-        !browserInputs.some((name) => name.endsWith("/react-dom-client.production.js")) ||
-        browserInputs.some(
-          (name) =>
-            name.includes("/testing/app.js") ||
-            name.endsWith("/react.development.js") ||
-            name.endsWith("/react-dom-client.development.js"),
-        )
-      ) {
-        throw new Error("Production React dependency graph gate failed");
-      }
-      await write("browser-build.json", {
-        buildMode: "production",
-        inputs: browserInputs,
-        metafile: browserBuild.metafile,
-        minify: true,
-      });
-      const file3 = await readFile(join(quota, "scripts/preview.css"), "utf8");
+      await writeProductionBundle(write);
+      const file3 = await readFile(join(quota, "scripts/preview.css"), "utf-8");
       const cssSource = file3.replace(':where([data-bb-plugin="codex-quota"])', ":where(body)");
       const css = await compile(cssSource, {
         base: join(quota, "scripts"),
@@ -147,9 +159,9 @@ try {
           { base: join(quota, "src"), negated: false, pattern: "**/*.{ts,tsx}" },
         ],
       });
-      const styles =
-        css.build(scanner.scan()) +
-        `\n:root{--background:white;--foreground:#242424;--muted:#f2f2f2;--muted-foreground:#666;--border:#ddd;--border-hairline:#e5e5e5;--input:#bbb;--popover:white;--popover-foreground:#242424;--primary:#242424;--primary-foreground:white;--card:white;--card-foreground:#242424;--accent:#eee;--accent-foreground:#242424;--ring:#777;--radius:6px;--destructive:#a22;--bb-sidebar-row-height:34px;}*{box-sizing:border-box}body{margin:0;font:13px/1.43 system-ui;background:white;color:#242424}button,input{font:inherit}button{cursor:pointer}button[data-nav-item]{background:transparent;border:0}[data-sidebar="menu-button"]>svg[data-icon-root]{width:16px;height:16px;flex:none}.lab-ticket[hidden]{display:none!important}body>div:not(.lab-sidebar){margin-left:180px;height:900px}.lab-sidebar{position:absolute;inset:0 auto 0 0;width:180px;padding:12px;background:#fafafa;border-right:1px solid #ddd;display:flex;flex-direction:column;justify-content:space-between}.lab-workspace{display:grid;grid-template-columns:580px minmax(0,1fr);height:900px}.lab-list{height:100%;min-width:0;overflow:hidden}.lab-ticket{height:100%;min-width:0;overflow:hidden;border-left:1px solid #ddd;display:flex;flex-direction:column}.lab-ticket>header{height:34px;padding:8px;border-bottom:1px solid #ddd}.lab-ticket>div{flex:1;min-height:0}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}`;
+      const styles = `${css.build(
+        scanner.scan(),
+      )}\n:root{--background:white;--foreground:#242424;--muted:#f2f2f2;--muted-foreground:#666;--border:#ddd;--border-hairline:#e5e5e5;--input:#bbb;--popover:white;--popover-foreground:#242424;--primary:#242424;--primary-foreground:white;--card:white;--card-foreground:#242424;--accent:#eee;--accent-foreground:#242424;--ring:#777;--radius:6px;--destructive:#a22;--bb-sidebar-row-height:34px;}*{box-sizing:border-box}body{margin:0;font:13px/1.43 system-ui;background:white;color:#242424}button,input{font:inherit}button{cursor:pointer}button[data-nav-item]{background:transparent;border:0}[data-sidebar="menu-button"]>svg[data-icon-root]{width:16px;height:16px;flex:none}.lab-ticket[hidden]{display:none!important}body>div:not(.lab-sidebar){margin-left:180px;height:900px}.lab-sidebar{position:absolute;inset:0 auto 0 0;width:180px;padding:12px;background:#fafafa;border-right:1px solid #ddd;display:flex;flex-direction:column;justify-content:space-between}.lab-workspace{display:grid;grid-template-columns:580px minmax(0,1fr);height:900px}.lab-list{height:100%;min-width:0;overflow:hidden}.lab-ticket{height:100%;min-width:0;overflow:hidden;border-left:1px solid #ddd;display:flex;flex-direction:column}.lab-ticket>header{height:34px;padding:8px;border-bottom:1px solid #ddd}.lab-ticket>div{flex:1;min-height:0}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}`;
       await write("lab.css", styles);
       const productionCss = await readFile(join(output, "app.css"));
       const appBytes = await readFile(join(output, "app.js"));
@@ -188,10 +200,10 @@ try {
         mode: phase,
         node: process.version,
         productionCssDigest: hash(productionCss),
-        react: JSON.parse(await readFile(join(tasks, "node_modules/react/package.json"), "utf8"))
+        react: JSON.parse(await readFile(join(tasks, "node_modules/react/package.json"), "utf-8"))
           .version,
         reactDom: JSON.parse(
-          await readFile(join(tasks, "node_modules/react-dom/package.json"), "utf8"),
+          await readFile(join(tasks, "node_modules/react-dom/package.json"), "utf-8"),
         ).version,
         sdk: versions,
         sourceCommit: git("rev-parse", "HEAD"),
@@ -201,7 +213,7 @@ try {
               git("ls-files", "bb-plugin-tasks-plus", "bb-plugin-codex-quota")
                 .split("\n")
                 .map(async (name) =>
-                  Buffer.concat([Buffer.from(name + "\0"), await readFile(join(repo, name))]),
+                  Buffer.concat([Buffer.from(`${name}\0`), await readFile(join(repo, name))]),
                 ),
             ),
           ),
@@ -210,7 +222,7 @@ try {
       };
       evidence.provenance = provenance;
       let signalIndex = backend.harness.realtimeSignals.length;
-      resources.server = server = createServer(async (req, res) => {
+      server = createServer(async (req, res) => {
         try {
           if (req.headers.host !== ledger.server?.host) {
             return res.writeHead(403).end();
@@ -220,7 +232,7 @@ try {
             let text = "";
             for await (const chunk of req) {
               text += chunk;
-              if (text.length > 262144) {
+              if (text.length > 262_144) {
                 throw new Error("Body too large");
               }
             }
@@ -232,30 +244,25 @@ try {
               .end(JSON.stringify({ ok: true, result, signals }));
           }
           const files = {
-            "/": "index.html",
-            "/app.css": "app.css",
-            "/app.js": "app.js",
-            "/fixture.json": "fixture.json",
-            "/lab.css": "lab.css",
+            "/": { contentType: "text/html", file: "index.html" },
+            "/app.css": { contentType: "text/css", file: "app.css" },
+            "/app.js": { contentType: "text/javascript", file: "app.js" },
+            "/fixture.json": { contentType: "application/json", file: "fixture.json" },
+            "/lab.css": { contentType: "text/css", file: "lab.css" },
           };
-          if (req.method !== "GET" || !files[path]) {
+          const asset = files[path];
+          if (req.method !== "GET" || !asset) {
             return res.writeHead(403).end();
           }
           const bytes =
             path === "/"
               ? '<!doctype html><html><head><meta charset="utf-8"><title>Owned Tasks navigation lab</title><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/lab.css"></head><body><script type="module" src="/app.js"></script></body></html>'
-              : await readFile(join(output, files[path]));
+              : await readFile(join(output, asset.file));
           res
             .writeHead(200, {
               "Content-Security-Policy":
                 "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'none'",
-              "Content-Type": path.endsWith(".js")
-                ? "text/javascript"
-                : path.endsWith(".css")
-                  ? "text/css"
-                  : path.endsWith(".json")
-                    ? "application/json"
-                    : "text/html",
+              "Content-Type": asset.contentType,
             })
             .end(bytes);
         } catch (error) {
@@ -264,11 +271,12 @@ try {
             .end(JSON.stringify({ error: error.message, ok: false }));
         }
       });
+      resources.server = server;
       await (() => {
-        const { promise, resolve, reject } = Promise.withResolvers();
+        const { promise, resolve: resolvePromise, reject } = Promise.withResolvers();
         try {
           server.once("error", reject);
-          server.listen(0, "127.0.0.1", resolve);
+          server.listen(0, "127.0.0.1", resolvePromise);
         } catch (setupError) {
           reject(setupError);
         }
@@ -277,7 +285,8 @@ try {
       const endpoint = `http://127.0.0.1:${server.address().port}`;
       ledger.server = { endpoint, host: new URL(endpoint).host, pid: process.pid };
       await saveLedger();
-      resources.browserServer = browserServer = await chromium.launchServer({ headless: true });
+      browserServer = await chromium.launchServer({ headless: true });
+      resources.browserServer = browserServer;
       ledger.browser = {
         args: browserServer.process().spawnargs,
         contextId: randomUUID(),
@@ -285,12 +294,14 @@ try {
         pid: browserServer.process().pid,
       };
       await saveLedger();
-      resources.browser = browser = await chromium.connect(browserServer.wsEndpoint());
-      resources.context = context = await browser.newContext({
+      browser = await chromium.connect(browserServer.wsEndpoint());
+      resources.browser = browser;
+      context = await browser.newContext({
         serviceWorkers: "block",
         timezoneId: "UTC",
         viewport: { height: 900, width: 1440 },
       });
+      resources.context = context;
       await context.route("**/*", (route) =>
         Promise.try(() => {
           const url = new URL(route.request().url());
@@ -301,13 +312,14 @@ try {
           return route.continue();
         }),
       );
-      resources.page = page = await context.newPage();
+      page = await context.newPage();
+      resources.page = page;
       page.on("pageerror", (error) => consoleErrors.push(error.message));
       page.on("request", (request) =>
         requests.push({ method: request.method(), url: request.url() }),
       );
       const loadedResponse = page.waitForResponse(
-        (response) => response.url() === endpoint + "/app.js",
+        (response) => response.url() === `${endpoint}/app.js`,
       );
       await page.goto(endpoint);
       const result2 = await loadedResponse;
@@ -315,7 +327,7 @@ try {
       if (hash(loadedBundle) !== hash(appBytes)) {
         throw new Error("Loaded/served/disk bundle mismatch");
       }
-      await page.waitForFunction(() => Boolean(window.lab), null, { timeout: 30000 });
+      await page.waitForFunction(() => Boolean(window.lab), null, { timeout: 30_000 });
       await page.waitForSelector('[data-task-key="BENCH-1"] [data-nav-item]');
       await page.locator('[data-task-key="BENCH-1"] [data-nav-item]').click();
       await page.waitForFunction(
@@ -334,9 +346,12 @@ try {
       await page.screenshot({ path: join(output, "early-ui.png") });
       const visibleOrder = await page
         .locator("[data-task-key]")
-        .evaluateAll((rows) => rows.map((row) => row.getAttribute("data-task-key")));
+        .evaluateAll((rows) => rows.map((row) => row.dataset.taskKey ?? null));
       const start = visibleOrder.indexOf(backend.fixture.warmKeys[0]);
-      if (start < 0 || backend.fixture.warmKeys.some((key, i) => visibleOrder[start + i] !== key)) {
+      if (
+        start === -1 ||
+        backend.fixture.warmKeys.some((key, i) => visibleOrder[start + i] !== key)
+      ) {
         throw new Error("Warm fixture is not consecutive in actual visible order");
       }
       await write("visible-order.json", visibleOrder);
@@ -345,10 +360,11 @@ try {
       provenance.endpoint = endpoint;
       await write("provenance.json", provenance);
       if (consoleErrors.length) {
-        throw new Error("UI errors: " + consoleErrors.join("; "));
+        throw new Error(`UI errors: ${consoleErrors.join("; ")}`);
       }
       if (phase !== "preview") {
-        resources.cdp = cdp = await context.newCDPSession(page);
+        cdp = await context.newCDPSession(page);
+        resources.cdp = cdp;
         await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
         const move = await measureLocalNavigation({
           cdp,
@@ -389,9 +405,9 @@ try {
           );
           await page.evaluate(() =>
             (() => {
-              const { promise, resolve, reject } = Promise.withResolvers();
+              const { promise, resolve: resolvePromise, reject } = Promise.withResolvers();
               try {
-                requestAnimationFrame(() => requestAnimationFrame(resolve));
+                requestAnimationFrame(() => requestAnimationFrame(resolvePromise));
               } catch (setupError) {
                 reject(setupError);
               }
@@ -440,9 +456,9 @@ try {
           );
           await page.evaluate(() =>
             (() => {
-              const { promise, resolve, reject } = Promise.withResolvers();
+              const { promise, resolve: resolvePromise, reject } = Promise.withResolvers();
               try {
-                requestAnimationFrame(() => requestAnimationFrame(resolve));
+                requestAnimationFrame(() => requestAnimationFrame(resolvePromise));
               } catch (setupError) {
                 reject(setupError);
               }
@@ -471,7 +487,7 @@ try {
           const input = page.getByRole("textbox", { name: "Task title" });
           await input.click();
           backend.control({ saveDelay: 350 });
-          await input.fill(backend.fixture.tasks[2].title + " pending");
+          await input.fill(`${backend.fixture.tasks[2].title} pending`);
           const saveStart = Date.now();
           await page.locator('[data-task-key="BENCH-4"] [data-nav-item]').click();
           await page.waitForFunction(
@@ -486,7 +502,7 @@ try {
           backend.control({ failSave: true, saveDelay: 0 });
           await page
             .getByRole("textbox", { name: "Task title" })
-            .fill(backend.fixture.tasks[3].title + " failed draft");
+            .fill(`${backend.fixture.tasks[3].title} failed draft`);
           await page.locator('[data-task-key="BENCH-5"] [data-nav-item]').click();
           await page.getByRole("button", { exact: true, name: "Retry save" }).waitFor();
           const rowKey = await page.locator('[data-selected="true"]').getAttribute("data-task-key");
@@ -522,7 +538,7 @@ try {
         throw new Error("Unexpected external network attempt");
       }
       if (consoleErrors.length) {
-        throw new Error("UI errors: " + consoleErrors.join("; "));
+        throw new Error(`UI errors: ${consoleErrors.join("; ")}`);
       }
     },
     output,

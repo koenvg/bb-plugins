@@ -67,21 +67,7 @@ export const createProbe = function createProbe({
   let armed = null;
   let active = null;
   let disposed = false;
-  let dateCalls = 0;
-  let dateMs = 0;
-  const originalDate = Date.prototype.toLocaleDateString;
   const observers = [];
-  if (mode === "profile") {
-    Date.prototype.toLocaleDateString = function toLocaleDateString(...args) {
-      const start = win.performance.now();
-      try {
-        return originalDate.apply(this, args);
-      } finally {
-        dateCalls += 1;
-        dateMs += win.performance.now() - start;
-      }
-    };
-  }
   const collect = function collect(type, target) {
     if (!win.PerformanceObserver?.supportedEntryTypes.includes(type)) {
       return false;
@@ -212,9 +198,6 @@ export const createProbe = function createProbe({
         target.push(...observer.takeRecords().map(resourceEntry));
         observer.disconnect();
       }
-      if (mode === "profile") {
-        Date.prototype.toLocaleDateString = originalDate;
-      }
     },
     export() {
       return Object.fromEntries([
@@ -223,7 +206,7 @@ export const createProbe = function createProbe({
         ["samples", [...samples]],
         ["longTasks", longTasksSupported ? [...longTasks] : null],
         ["requests", resourcesSupported ? [...requests] : null],
-        ["dateWork", mode === "profile" ? { calls: dateCalls, durationMs: dateMs } : null],
+        ["dateWork", null],
       ]);
     },
     samples,
