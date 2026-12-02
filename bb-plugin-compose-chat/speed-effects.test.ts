@@ -137,6 +137,44 @@ describe("SDK settings delivery to native speed decorations", () => {
       }
     }
   }
+  it("includes the joined new-thread footer when bb--composer wraps the form", async () => {
+    document.body.innerHTML = `<div data-app-composer>
+      <div data-composer-box>
+        <div data-bb-plugin-root data-bb-plugin="bb--composer">
+          <form data-promptbox>
+            <button aria-label="Provider, model and reasoning"><span title="Codex (Fast mode)">Model</span></button>
+          </form>
+        </div>
+      </div>
+      <div data-new-thread-footer>
+        <button type="button" data-promptbox-project-control>No project</button>
+      </div>
+    </div>`;
+    requireFixtureValue(
+      document.querySelector<HTMLElement>("form[data-promptbox]"),
+    ).getBoundingClientRect = () => new DOMRect(20, 20, 700, 128);
+    requireFixtureValue(
+      document.querySelector<HTMLElement>("[data-new-thread-footer]"),
+    ).getBoundingClientRect = () => new DOMRect(20, 148, 700, 32);
+    const app = await loadPluginApp(appDefinition);
+    const scripts = await mountPluginContentScripts(app, { pluginId: "compose-chat" });
+    const slot = renderSlot(
+      app.appOverlays[0],
+      {},
+      { settings: { electricMotion: false, speedBorder: "Glow" } },
+    );
+    try {
+      await waitFor(() => expect(components.glow).toHaveBeenCalled());
+      const frame = requireFixtureValue(
+        document.querySelector<HTMLElement>(".compose-speed-frame"),
+      );
+      expect(frame.style.height).toBe("160px");
+    } finally {
+      slot.lifecycle.unmount();
+      await scripts.lifecycle.dispose();
+    }
+  });
+
   it("honors Off from the SDK settings hook", async () => {
     document.body.innerHTML =
       '<div data-app-composer><div data-follow-up-composer><form data-promptbox><button aria-label="Provider, model and reasoning"><span title="Codex (Ultrafast mode)">Model</span></button></form></div></div>';

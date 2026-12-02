@@ -36,9 +36,9 @@
 :root[data-compose-chat="active"]
   [data-app-composer]
   [data-follow-up-composer]:not(:has([data-promptbox-compact]))
-  > form[data-promptbox] {
+  form[data-promptbox] {
   border: 0;
-  border-radius: inherit;
+  border-radius: var(--compose-radius);
   background: transparent;
   box-shadow: none;
 }
@@ -55,7 +55,11 @@
    immediate form/footer pair; banners and environment fields stay outside. */
 :root[data-compose-chat="active"]
   [data-app-composer]:not(:has([data-follow-up-composer]))
-  form[data-promptbox]:has(+ div [data-promptbox-project-control]) {
+  form[data-promptbox]:has(+ div [data-promptbox-project-control]),
+:root[data-compose-chat="active"]
+  [data-app-composer]:not(:has([data-follow-up-composer]))
+  [data-composer-box]:has(+ div [data-promptbox-project-control])
+  form[data-promptbox] {
   border-end-start-radius: 0;
   border-end-end-radius: 0;
   box-shadow: var(--compose-shadow-top, 0 -4px 16px -8px var(--compose-shadow-color));
@@ -64,6 +68,10 @@
 :root[data-compose-chat="active"]
   [data-app-composer]:not(:has([data-follow-up-composer]))
   form[data-promptbox]
+  + div:has([data-promptbox-project-control]),
+:root[data-compose-chat="active"]
+  [data-app-composer]:not(:has([data-follow-up-composer]))
+  [data-composer-box]:has(form[data-promptbox])
   + div:has([data-promptbox-project-control]) {
   border: 1px solid var(--compose-line);
   border-top: 0;
@@ -85,7 +93,7 @@
 :root[data-compose-chat="active"]
   [data-app-composer]
   [data-follow-up-composer]:not(:has([data-promptbox-compact]))
-  > form[data-promptbox]:focus-within {
+  form[data-promptbox]:focus-within {
   outline: none;
 }
 

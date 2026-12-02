@@ -125,6 +125,22 @@ const cases = [
     touch: true,
     width: 1440,
   },
+  {
+    height: 1046,
+    layout: "expanded",
+    name: "wrapped-expanded",
+    theme: "light",
+    width: 1440,
+    wrapped: true,
+  },
+  {
+    height: 1046,
+    layout: "new",
+    name: "wrapped-new-thread",
+    theme: "light",
+    width: 1440,
+    wrapped: true,
+  },
 ] satisfies {
   name: string;
   width: number;
@@ -136,6 +152,7 @@ const cases = [
   disabled?: boolean;
   long?: boolean;
   split?: string;
+  wrapped?: boolean;
   screenshot?: string;
 }[];
 
@@ -162,6 +179,9 @@ for (const entry of cases) {
       }
       if (entry.split) {
         params.set("split", entry.split);
+      }
+      if (entry.wrapped) {
+        params.set("wrapped", "1");
       }
       const response = await page.goto(`/tests/preview.html?${params}`);
       expect(response?.ok()).toBe(true);

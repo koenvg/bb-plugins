@@ -183,13 +183,24 @@ export const runChecks = function runChecks() {
         "expanded frame owns the soft shadow",
         sharedShadow !== "none" && formShadow === "none",
       );
+      check(
+        "expanded inner form has no duplicate border",
+        getComputedStyle(form).borderTopWidth === "0px" &&
+          getComputedStyle(form).borderBottomWidth === "0px",
+      );
     } else {
       check("standalone composer has a soft shadow", formShadow !== "none");
     }
     if (mode === "new") {
+      const composerSlot = form.closest("[data-composer-box]") || form;
+      const newFooter = composerSlot.nextElementSibling;
+      const footerStyle = getComputedStyle(newFooter);
+      check("joined footer has an outward soft shadow", footerStyle.boxShadow !== "none");
       check(
-        "joined footer has an outward soft shadow",
-        getComputedStyle(form.nextElementSibling).boxShadow !== "none",
+        "joined footer shares the outer border without a top seam",
+        footerStyle.borderTopWidth === "0px" &&
+          footerStyle.borderBottomWidth === "1px" &&
+          footerStyle.marginTop === "0px",
       );
     }
     check(
