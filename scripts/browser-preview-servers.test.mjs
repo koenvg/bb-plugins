@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
 import { fileURLToPath } from "node:url";
@@ -48,7 +48,7 @@ const previews = [
     path: "/",
   },
 ];
-const start = function start(preview, parent, port, flags, preload, runtime) {
+const start = function start(preview, parent, port, flags, preload, runtime, extraEnv) {
   const args = flags ?? [];
   const env = { ...process.env, TEMP: parent, TMP: parent, TMPDIR: parent };
   delete env.BB_FIXTURE_RUN_DIR;
@@ -62,6 +62,9 @@ const start = function start(preview, parent, port, flags, preload, runtime) {
   }
   if (runtime) {
     env.BB_PLAYWRIGHT_RUNTIME = runtime;
+  }
+  if (extraEnv) {
+    Object.assign(env, extraEnv);
   }
   const child = spawn(
     process.execPath,
@@ -708,3 +711,57 @@ test("tasks-plus drains a pending transform before closing its watcher", async (
     await rm(moduleDirectory, { force: true, recursive: true });
   }
 }, 25_000);
+
+test("tasks-plus serves isolated project settings fixture from BB_FIXTURE_RUN_DIR without Vite reloads", async () => {
+  const parent = await mkdtemp(join(tmpdir(), "tasks-project-settings-contract-"));
+  const runDir = join(parent, "run");
+  const isolatedDir = join(runDir, "project-settings-preview");
+  const preview = previews.find((runningPreview) => runningPreview.name === "tasks-plus");
+  const publicDir = join(repository, "bb-plugin-tasks-plus/public/project-settings-preview");
+  const readPublicDir = async () => {
+    try {
+      return await readdir(publicDir);
+    } catch (error) {
+      if (error.code === "ENOENT") {
+        return null;
+      }
+      throw error;
+    }
+  };
+  const beforePublic = await readPublicDir();
+  await mkdir(runDir, { recursive: true });
+  const owner = start(preview, parent, "0", [], undefined, undefined, {
+    BB_FIXTURE_RUN_DIR: runDir,
+  });
+  try {
+    const origin = await owner.ready();
+    const missing = await fetch(`${origin}/project-settings-preview/table.html`);
+    assert.equal(missing.status, 404);
+    await mkdir(isolatedDir, { recursive: true });
+    await writeFile(join(runDir, "secret.txt"), "do not serve");
+    await writeFile(join(isolatedDir, "table.html"), "<!doctype html><title>isolated</title>");
+    await writeFile(join(isolatedDir, "preview.js"), "console.log('isolated');");
+    const html = await fetch(`${origin}/project-settings-preview/table.html?check=1`);
+    assert.equal(html.status, 200);
+    assert.equal(html.headers.get("content-type"), "text/html; charset=utf-8");
+    assert.equal(html.headers.get("cache-control"), "no-store");
+    assert.equal(await html.text(), "<!doctype html><title>isolated</title>");
+    const head = await fetch(`${origin}/project-settings-preview/table.html`, { method: "HEAD" });
+    assert.equal(head.status, 200);
+    assert.equal(await head.text(), "");
+    const script = await fetch(`${origin}/project-settings-preview/preview.js`);
+    assert.equal(script.status, 200);
+    assert.equal(script.headers.get("content-type"), "text/javascript; charset=utf-8");
+    assert.equal(await script.text(), "console.log('isolated');");
+    const post = await fetch(`${origin}/project-settings-preview/table.html`, { method: "POST" });
+    assert.equal(post.status, 404);
+    const escape = await fetch(`${origin}/project-settings-preview/..%2fsecret.txt`);
+    assert.equal(escape.status, 404);
+    await delay(200);
+    assert.doesNotMatch(owner.output(), /page reload/u);
+    assert.deepEqual(await readPublicDir(), beforePublic);
+  } finally {
+    await owner.stop();
+    await rm(parent, { force: true, recursive: true });
+  }
+}, 20_000);

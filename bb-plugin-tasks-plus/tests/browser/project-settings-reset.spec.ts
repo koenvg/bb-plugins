@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
 import { querySnapshotStorageKey } from "../../shell/query-snapshot";
+import { requireProjectSettingsFixtureDir } from "../project-settings-fixture";
 
 const snapshotKeys = ["projects", "folders", "sidebar-summary"].map(querySnapshotStorageKey);
 const unrelated = {
@@ -21,6 +22,8 @@ test.beforeAll(() => {
       fileURLToPath(
         new URL("../../scripts/project-settings-preview/bundle.config.mjs", import.meta.url),
       ),
+      "--outDir",
+      requireProjectSettingsFixtureDir(),
     ],
     { stdio: "pipe" },
   );

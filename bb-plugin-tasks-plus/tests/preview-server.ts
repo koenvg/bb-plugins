@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 import { createServer as createViteServer, DevEnvironment } from "vite";
 import type { ViteDevServer } from "vite";
 import { reportPreviewReady } from "../../scripts/browser-fixture-runner.mjs";
+import { projectSettingsFixtureDir, serveProjectSettingsFixture } from "./project-settings-fixture";
 
 const { join } = path;
 
@@ -32,7 +33,6 @@ try {
     environments: {
       client: {
         dev: {
-          // Keep file watching, but don't send reloads when parallel tests rebuild public assets.
           createEnvironment: (name, config) => new DevEnvironment(name, config, { hot: false }),
         },
       },
@@ -45,7 +45,27 @@ try {
     },
   });
   cancellation.signal.throwIfAborted();
-  http.on("request", vite.middlewares);
+  const { middlewares } = vite;
+  const projectSettingsDir = projectSettingsFixtureDir();
+  http.on("request", (request, response) => {
+    if (!projectSettingsDir) {
+      middlewares(request, response);
+      return;
+    }
+    void serveProjectSettingsFixture(projectSettingsDir, request, response).then(
+      (handled) => {
+        if (!handled) {
+          middlewares(request, response);
+        }
+      },
+      () => {
+        if (!response.headersSent) {
+          response.statusCode = 500;
+        }
+        response.end();
+      },
+    );
+  });
   await (() => {
     const { promise, resolve, reject } = Promise.withResolvers<void>();
     try {
