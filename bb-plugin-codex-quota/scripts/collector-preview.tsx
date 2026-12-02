@@ -7,6 +7,16 @@ import { HistoryReadinessPanel } from "../src/history/history-view.js";
 import type { HistoryReadiness } from "../src/history/history-contract.js";
 import { requireFixtureValue } from "../src/require-fixture-value.test-support.js";
 
+const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+};
+
 const missing: HistoryReadiness = {
   collector: "missing",
   reason: "not-configured",
@@ -55,11 +65,11 @@ const Preview = () => {
         history={
           <HistoryReadinessPanel
             selection={{ generation: 1, hostId }}
-            read={async () => history}
+            read={() => Promise.resolve(history)}
             onOpenThread={(threadId) => {
               document.body.dataset.openedThread = threadId;
             }}
-            importCall={async ({ command }) => {
+            importCall={fixtureReply(({ command }) => {
               document.body.dataset.importAction = command.action;
               return {
                 configuration: {
@@ -93,133 +103,141 @@ const Preview = () => {
                       },
                 reason: "ok",
               };
-            }}
-            control={async ({ action, confirmation }) => {
-              if (confirmation) {
-                document.body.dataset.legacyConfirmation = JSON.stringify(confirmation);
-              }
-              document.body.dataset.collectorActions = String(
-                Number(document.body.dataset.collectorActions ?? "0") + 1,
-              );
-              history = {
-                collection: {
-                  attribution: {
-                    backlog: false,
-                    discovery: "complete",
-                    grades: [{ events: 1, grade: "exact-thread", totalTokens: 5 }],
-                    threads: [
+            })}
+            control={({ action, confirmation }) => {
+              try {
+                if (confirmation) {
+                  document.body.dataset.legacyConfirmation = JSON.stringify(confirmation);
+                }
+                document.body.dataset.collectorActions = String(
+                  Number(document.body.dataset.collectorActions ?? "0") + 1,
+                );
+                history = {
+                  collection: {
+                    attribution: {
+                      backlog: false,
+                      discovery: "complete",
+                      grades: [{ events: 1, grade: "exact-thread", totalTokens: 5 }],
+                      threads: [
+                        {
+                          events: 1,
+                          label: "Synthetic verified thread",
+                          state: "available",
+                          threadId: "thr_synthetic",
+                          totalTokens: 5,
+                        },
+                      ],
+                      truncated: false,
+                    },
+                    backlog: true,
+                    conflictingEntries: 1,
+                    enabled:
+                      action !== "pause" &&
+                      action !== "prepare-legacy" &&
+                      action !== "retire-legacy",
+                    firstObservedAt: "2026-10-01T00:00:00.000Z",
+                    invalidRecords: 2,
+                    pauseCount: 1,
+                    truncated: false,
+                    unconfirmedEvents: 3,
+                    workspaces: [
                       {
-                        events: 1,
-                        label: "Synthetic verified thread",
-                        state: "available",
-                        threadId: "thr_synthetic",
-                        totalTokens: 5,
+                        events: 2,
+                        totalTokens: Number.MAX_SAFE_INTEGER,
+                        workspace: "/synthetic/shared-workspace/" + "long-path-".repeat(16),
                       },
                     ],
-                    truncated: false,
                   },
-                  backlog: true,
-                  conflictingEntries: 1,
-                  enabled:
-                    action !== "pause" && action !== "prepare-legacy" && action !== "retire-legacy",
-                  firstObservedAt: "2026-10-01T00:00:00.000Z",
-                  invalidRecords: 2,
-                  pauseCount: 1,
-                  truncated: false,
-                  unconfirmedEvents: 3,
-                  workspaces: [
-                    {
-                      events: 2,
-                      totalTokens: Number.MAX_SAFE_INTEGER,
-                      workspace: "/synthetic/shared-workspace/" + "long-path-".repeat(16),
-                    },
-                  ],
-                },
-                collector: "compatible-v1",
-                health: {
-                  compactFrom: "2026-06-22T00:00:00.000Z",
-                  detailFrom: "2026-08-17T12:00:00.000Z",
-                  legacyLogsPending: true,
-                  pending: true,
-                  recoveryGaps: [
-                    { end: "2026-10-01T12:00:00.000Z", start: "2026-06-22T00:00:00.000Z" },
-                  ],
-                  state: "recovered",
-                },
-                reason: "ok",
-                state: "available",
-                storage: "compatible",
-                writer: "observed",
-              };
-              if (previewState === "healthy" || previewState === "maintenance") {
-                history.health = {
-                  ...requireFixtureValue(history.health),
-                  legacyLogsPending: previewState === "maintenance",
-                  pending: previewState === "maintenance",
-                  recoveryGaps: [],
-                  state: previewState,
-                };
-              }
-              if (
-                history.health &&
-                (legacyPhase || action === "prepare-legacy" || action === "retire-legacy")
-              ) {
-                const phase =
-                  action === "prepare-legacy"
-                    ? "awaiting-confirmation"
-                    : action === "retire-legacy"
-                      ? "ingesting"
-                      : legacyPhase;
-                if (
-                  [
-                    "required",
-                    "awaiting-confirmation",
-                    "ingesting",
-                    "retaining",
-                    "complete",
-                    "blocked",
-                  ].includes(requireFixtureValue(phase))
-                ) {
-                  history.health.legacyRetirement = {
-                    phase: phase as NonNullable<
-                      NonNullable<HistoryReadiness["health"]>["legacyRetirement"]
-                    >["phase"],
-                    ...(phase === "awaiting-confirmation"
-                      ? {
-                          expiresAt: new Date(now + 15 * 60000).toISOString(),
-                          token: "00000000-0000-4000-8000-000000000123",
-                        }
-                      : {}),
-                    ...(phase === "blocked" ? { reason: "source-changed" as const } : {}),
-                  };
-                  if (phase === "blocked") {
-                    history.state = "unavailable";
-                    history.reason = "retirement-incomplete";
-                  }
-                  requireFixtureValue(history.collection).enabled = false;
-                  history.health.legacyLogsPending = phase !== "complete";
-                }
-              }
-              if (previewState === "unavailable" || previewState === "incompatible") {
-                history = {
                   collector: "compatible-v1",
-                  reason:
-                    previewState === "incompatible"
-                      ? "storage-incompatible"
-                      : "storage-unavailable",
-                  state: "unavailable",
-                  storage: previewState === "incompatible" ? "incompatible" : "unavailable",
-                  writer: "unconfirmed",
+                  health: {
+                    compactFrom: "2026-06-22T00:00:00.000Z",
+                    detailFrom: "2026-08-17T12:00:00.000Z",
+                    legacyLogsPending: true,
+                    pending: true,
+                    recoveryGaps: [
+                      { end: "2026-10-01T12:00:00.000Z", start: "2026-06-22T00:00:00.000Z" },
+                    ],
+                    state: "recovered",
+                  },
+                  reason: "ok",
+                  state: "available",
+                  storage: "compatible",
+                  writer: "observed",
                 };
+                if (previewState === "healthy" || previewState === "maintenance") {
+                  history.health = {
+                    ...requireFixtureValue(history.health),
+                    legacyLogsPending: previewState === "maintenance",
+                    pending: previewState === "maintenance",
+                    recoveryGaps: [],
+                    state: previewState,
+                  };
+                }
+                if (
+                  history.health &&
+                  (legacyPhase || action === "prepare-legacy" || action === "retire-legacy")
+                ) {
+                  const phase =
+                    action === "prepare-legacy"
+                      ? "awaiting-confirmation"
+                      : action === "retire-legacy"
+                        ? "ingesting"
+                        : legacyPhase;
+                  if (
+                    [
+                      "required",
+                      "awaiting-confirmation",
+                      "ingesting",
+                      "retaining",
+                      "complete",
+                      "blocked",
+                    ].includes(requireFixtureValue(phase))
+                  ) {
+                    history.health.legacyRetirement = {
+                      phase: phase as NonNullable<
+                        NonNullable<HistoryReadiness["health"]>["legacyRetirement"]
+                      >["phase"],
+                      ...(phase === "awaiting-confirmation"
+                        ? {
+                            expiresAt: new Date(now + 15 * 60000).toISOString(),
+                            token: "00000000-0000-4000-8000-000000000123",
+                          }
+                        : {}),
+                      ...(phase === "blocked" ? { reason: "source-changed" as const } : {}),
+                    };
+                    if (phase === "blocked") {
+                      history.state = "unavailable";
+                      history.reason = "retirement-incomplete";
+                    }
+                    requireFixtureValue(history.collection).enabled = false;
+                    history.health.legacyLogsPending = phase !== "complete";
+                  }
+                }
+                if (previewState === "unavailable" || previewState === "incompatible") {
+                  history = {
+                    collector: "compatible-v1",
+                    reason:
+                      previewState === "incompatible"
+                        ? "storage-incompatible"
+                        : "storage-unavailable",
+                    state: "unavailable",
+                    storage: previewState === "incompatible" ? "incompatible" : "unavailable",
+                    writer: "unconfirmed",
+                  };
+                }
+                return Promise.resolve(history);
+              } catch (error) {
+                return Promise.reject(error);
               }
-              return history;
             }}
           />
         }
       >
         <AccountActivity
           selection={{ generation: 1, hostId }}
-          read={async () => ({ reason: "unsupported", snapshot: null, state: "unavailable" })}
+          read={() =>
+            Promise.resolve({ reason: "unsupported", snapshot: null, state: "unavailable" })
+          }
         />
       </QuotaDashboard>
     </>

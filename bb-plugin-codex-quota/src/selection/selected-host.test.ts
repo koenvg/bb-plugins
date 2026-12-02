@@ -1,6 +1,17 @@
+import { setTimeout } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
 import { createFakePluginHost, makeHostResponse } from "@get-bb/plugin-sdk/testing";
 import plugin from "../plugin/server.js";
+
+const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+};
 
 const feeds = [
   {
@@ -55,11 +66,11 @@ const feeds = [
 ] as const;
 
 const deferred = function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => {
-    resolve = done;
+  let resolvePending!: (value: T) => void;
+  const promise = new Promise<T>((resolve) => {
+    resolvePending = resolve;
   });
-  return { promise, resolve };
+  return { promise, resolve: resolvePending };
 };
 
 type Failure =
@@ -88,13 +99,13 @@ const unavailable = function unavailable(method: string, reason: Failure) {
 };
 
 const setup = async function setup(result: unknown) {
-  let call = async (): Promise<unknown> => result;
+  let call = (): Promise<unknown> => Promise.resolve(result);
   const { bb, harness } = createFakePluginHost({
     experimental_callHostRpc: () => call(),
     pluginId: "codex-quota",
     sdk: {
       hosts: {
-        get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }),
+        get: fixtureReply(({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId })),
       },
     },
   });
@@ -140,18 +151,19 @@ describe.each(feeds)("selected-host $method guards", ({ method, extra, result })
     const { harness, generation } = await setup(result);
     try {
       const calls = harness.inspection.sdk.calls.length;
-      for (const invalid of [
+      await [
         { hostId: "" },
         { hostId: "h".repeat(129) },
         { generation: -1 },
         { generation: 1.5 },
         { generation: 1_000_000_001 },
         { source: "/private" },
-      ]) {
+      ].reduce(async (previous, invalid) => {
+        await previous;
         await expect(
           harness.behavior.callRpc(method, { generation, hostId: "host_a", ...extra, ...invalid }),
         ).rejects.toThrow();
-      }
+      }, Promise.resolve());
       expect(harness.experimental_hostRpcCalls).toHaveLength(0);
       expect(harness.inspection.sdk.calls).toHaveLength(calls);
     } finally {
@@ -195,10 +207,13 @@ describe.each(feeds)("selected-host $method guards", ({ method, extra, result })
     const { harness, generation } = await setup(result);
     try {
       let checks = 0;
-      harness.inspection.sdk.stub("hosts.get", async () => {
-        checks += 1;
-        return stage === "before" || checks === 2 ? host : makeHostResponse({ id: "host_a" });
-      });
+      harness.inspection.sdk.stub(
+        "hosts.get",
+        fixtureReply(() => {
+          checks += 1;
+          return stage === "before" || checks === 2 ? host : makeHostResponse({ id: "host_a" });
+        }),
+      );
       expect(
         await harness.behavior.callRpc(method, { generation, hostId: "host_a", ...extra }),
       ).toEqual(unavailable(method, "host-offline"));
@@ -213,12 +228,14 @@ describe.each(feeds)("selected-host $method guards", ({ method, extra, result })
     async (failure) => {
       const secret = "private-credential-sentinel";
       const { harness, generation, setCall } = await setup(result);
-      setCall(async () => {
-        if (failure === "transport failure") {
-          throw new Error(secret);
-        }
-        return { ...result, raw: secret };
-      });
+      setCall(
+        fixtureReply(() => {
+          if (failure === "transport failure") {
+            throw new Error(secret);
+          }
+          return { ...result, raw: secret };
+        }),
+      );
       try {
         const observed = await harness.behavior.callRpc(method, {
           generation,
@@ -264,7 +281,7 @@ describe.each(feeds)("selected-host $method guards", ({ method, extra, result })
         return result;
       });
       const pending = harness.behavior.callRpc(method, { generation, hostId: "host_a", ...extra });
-      let deadline: ReturnType<typeof setTimeout> | undefined;
+      const deadline = new AbortController();
       try {
         await entered.promise;
         if (change === "dispose") {
@@ -282,9 +299,7 @@ describe.each(feeds)("selected-host $method guards", ({ method, extra, result })
         expect(
           await Promise.race([
             pending,
-            new Promise((resolve) => {
-              deadline = setTimeout(() => resolve("still waiting for adapter"), 250);
-            }),
+            setTimeout(250, "still waiting for adapter", { signal: deadline.signal }),
           ]),
         ).toEqual(unavailable(method, "selection-changed"));
         expect(harness.experimental_hostRpcCalls).toHaveLength(stage === "enrollment" ? 0 : 1);
@@ -292,7 +307,7 @@ describe.each(feeds)("selected-host $method guards", ({ method, extra, result })
           expect(harness.experimental_hostRpcCalls[0]?.signal?.aborted).toBe(true);
         }
       } finally {
-        clearTimeout(deadline);
+        deadline.abort();
         held.resolve(undefined);
         await pending;
         await harness.lifecycle.dispose();

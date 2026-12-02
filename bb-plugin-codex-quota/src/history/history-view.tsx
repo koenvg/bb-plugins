@@ -96,13 +96,14 @@ export const HistoryReadinessPanel = ({
       .then(() => (valid() ? readRef.current(input) : null))
       .then((value) => {
         const parsed = historyReadinessSchema.safeParse(value);
-        if (valid()) {
-          setObservation({
-            attempt,
-            key,
-            view: parsed.success ? parsed.data : historyUnavailable("unsupported"),
-          });
+        if (!valid()) {
+          return;
         }
+        return setObservation({
+          attempt,
+          key,
+          view: parsed.success ? parsed.data : historyUnavailable("unsupported"),
+        });
       })
       .catch(() => {
         if (valid()) {
@@ -136,7 +137,7 @@ export const HistoryReadinessPanel = ({
           return;
         }
         const parsed = historyReadinessSchema.safeParse(value);
-        setObservation({
+        return setObservation({
           attempt,
           key,
           view: parsed.success ? parsed.data : historyUnavailable("unsupported"),

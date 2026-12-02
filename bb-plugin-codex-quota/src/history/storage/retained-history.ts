@@ -65,7 +65,8 @@ export const withRetainedHistory = async function withRetainedHistory<T>(
       }
       await safeDirectory(dataDir);
       await safeDirectory(directory);
-      if ((await readdir(directory)).length) {
+      const directoryEntries = await readdir(directory);
+      if (directoryEntries.length) {
         throw new RetainedHistoryError("storage-unavailable");
       }
       signal.throwIfAborted();

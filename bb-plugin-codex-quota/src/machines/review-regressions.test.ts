@@ -4,7 +4,12 @@ import { createFakePluginHost, makeHostResponse } from "@get-bb/plugin-sdk/testi
 import plugin from "../plugin/server.js";
 import { createReportCache } from "./report-cache.js";
 import { combineReports } from "./combined-report.js";
-import { memorySummaries, recordedFixture, reportsFixture } from "./machines.test-support.js";
+import {
+  memorySummaries,
+  recordedFixture,
+  reportsFixture,
+  resolveSyncFixture,
+} from "./machines.test-support.js";
 import { latestStart } from "../history/calendar/calendar-time.js";
 import { calendarReportSchema } from "../history/calendar/calendar-contract.js";
 import type { CalendarQuery } from "../history/calendar/calendar-contract.js";
@@ -41,7 +46,8 @@ it("keeps token detail from active machines when another has no recorded tokens"
 it("physically removes expired summaries and indices after restart", async () => {
   const storage = memorySummaries();
   await createReportCache(storage, () => now).save("host_one", recordedFixture(query, now));
-  expect((await storage.list()).length).toBe(2);
+  const entries = await storage.list();
+  expect(entries.length).toBe(2);
   const restarted = createReportCache(storage, () => Date.UTC(2027, 9, 1));
   expect(await restarted.read("host_one", query)).toBeNull();
   expect(await storage.list()).toEqual([]);
@@ -87,8 +93,8 @@ it.each([false, true])(
           return recordedFixture(input as CalendarQuery, Date.now());
         }
         if (method === "collectorControl") {
-          await new Promise<void>((done) => {
-            finish = done;
+          await new Promise<void>((resolve) => {
+            finish = resolve;
           });
           if (failure) {
             throw new Error("Synthetic failure");
@@ -106,11 +112,20 @@ it.each([false, true])(
       pluginId: "codex-quota",
       sdk: {
         hosts: {
-          get: async () =>
-            makeHostResponse({ id: "host_one", status: connected ? "connected" : "disconnected" }),
-          list: async () => [
-            makeHostResponse({ id: "host_one", status: connected ? "connected" : "disconnected" }),
-          ],
+          get: () =>
+            resolveSyncFixture(() =>
+              makeHostResponse({
+                id: "host_one",
+                status: connected ? "connected" : "disconnected",
+              }),
+            ),
+          list: () =>
+            resolveSyncFixture(() => [
+              makeHostResponse({
+                id: "host_one",
+                status: connected ? "connected" : "disconnected",
+              }),
+            ]),
         },
       },
     });
@@ -344,19 +359,21 @@ it("caps model dollars again across machines and withholds unsafe sums without l
   expect(unsafe.totalTokens).toBe(1200);
 });
 it("exposes a strict saved-only report RPC without host dispatch", async () => {
-  const call = vi.fn(async ({ input }: { input: unknown }) =>
-    recordedFixture(input as CalendarQuery, Date.now()),
+  const call = vi.fn((request: { input: unknown }) =>
+    resolveSyncFixture(() => recordedFixture(request.input as CalendarQuery, Date.now())),
   );
   const { bb, harness } = createFakePluginHost({
     experimental_callHostRpc: call,
     pluginId: "codex-quota",
     sdk: {
       hosts: {
-        get: async ({ hostId }) => makeHostResponse({ id: hostId, status: "connected" }),
-        list: async () => [
-          makeHostResponse({ id: "host_one", status: "connected" }),
-          makeHostResponse({ id: "host_two", status: "connected" }),
-        ],
+        get: (input) =>
+          resolveSyncFixture(() => makeHostResponse({ id: input.hostId, status: "connected" })),
+        list: () =>
+          resolveSyncFixture(() => [
+            makeHostResponse({ id: "host_one", status: "connected" }),
+            makeHostResponse({ id: "host_two", status: "connected" }),
+          ]),
       },
     },
   });

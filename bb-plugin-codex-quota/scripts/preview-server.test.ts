@@ -44,9 +44,12 @@ test("owned preview shutdown and occupied-port failure preserve other receipts",
     const response = await fetch(`${base}/calendar.html`);
     expect(response.status).toBe(200);
     expect(response.headers.get("content-security-policy")).toContain("connect-src 'none'");
-    expect((await fetch(`${base}/package.json`)).status).toBe(404);
-    expect((await fetch(`${base}/native-usage-fixture.mjs`)).status).toBe(404);
-    expect((await readdir(root)).sort()).toEqual([
+    const response2 = await fetch(`${base}/package.json`);
+    expect(response2.status).toBe(404);
+    const response3 = await fetch(`${base}/native-usage-fixture.mjs`);
+    expect(response3.status).toBe(404);
+    const directoryEntries = await readdir(root);
+    expect(directoryEntries.sort()).toEqual([
       "activity.html",
       "activity.js",
       "app.css",
@@ -73,14 +76,16 @@ test("owned preview shutdown and occupied-port failure preserve other receipts",
       errors += data.toString();
     });
     conflict.stdout.resume();
-    expect((await conflictClosed)[0]).not.toBe(0);
+    const result = await conflictClosed;
+    expect(result[0]).not.toBe(0);
     expect(errors).toContain("EADDRINUSE");
-    expect((await fetch(`${base}/activity.html`)).status).toBe(200);
-    expect((await readdir(parent)).sort()).toEqual(
-      [root.split(/[\\/]/).at(-1), "historical.png"].sort(),
-    );
+    const response4 = await fetch(`${base}/activity.html`);
+    expect(response4.status).toBe(200);
+    const directoryEntries2 = await readdir(parent);
+    expect(directoryEntries2.sort()).toEqual([root.split(/[\\/]/).at(-1), "historical.png"].sort());
     server.kill("SIGTERM");
-    expect((await closed)[0]).toBe(0);
+    const result2 = await closed;
+    expect(result2[0]).toBe(0);
     expect(await readdir(parent)).toEqual(["historical.png"]);
     expect(await readFile(historical, "utf8")).toBe("keep");
   } finally {

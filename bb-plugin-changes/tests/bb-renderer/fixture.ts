@@ -85,11 +85,9 @@ export const rendererFixture = function rendererFixture(threadId: string, enviro
   return {
     calls,
     deferNextContext() {
-      let release!: () => void;
-      nextContextDelay = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      return () => release();
+      const { promise, resolve } = Promise.withResolvers<void>();
+      nextContextDelay = promise;
+      return () => resolve();
     },
     failNextContext(code: "read" | "stale") {
       nextContextError = {

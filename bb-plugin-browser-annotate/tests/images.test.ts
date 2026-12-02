@@ -18,7 +18,8 @@ describe("image store", () => {
 
     expect(path).toBe(join(root, "thr", "a.jpg"));
     expect([...(await readFile(path))]).toEqual([1, 2, 3]);
-    expect((await stat(path)).mode & 0o777).toBe(0o600);
+    const fileInfo = await stat(path);
+    expect(fileInfo.mode & 0o777).toBe(0o600);
     expect(await images.exists(path)).toBe(true);
     await images.remove(path);
     expect(await images.exists(path)).toBe(false);

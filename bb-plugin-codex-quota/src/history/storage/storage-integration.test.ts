@@ -35,9 +35,10 @@ type UsageRecord = z.infer<typeof usageRecordSchema>;
 
 const roots: string[] = [];
 afterEach(async () => {
-  for (const root of roots.splice(0)) {
+  await roots.splice(0).reduce(async (previous, root) => {
+    await previous;
     await rm(root, { force: true, recursive: true });
-  }
+  }, Promise.resolve());
 });
 const now = Date.parse("2026-10-01T12:00:00.000Z");
 const record = (n = 1, provenance: "observed" | "imported" = "observed") => ({
@@ -125,7 +126,7 @@ const fixture = async function fixture() {
       bodyRead: () => {
         reads += 1;
       },
-      collector: async () => "compatible-v1",
+      collector: () => Promise.resolve("compatible-v1"),
       maintenanceRows: 1,
       now: () => now,
     });
@@ -310,16 +311,18 @@ test.each(["newer", "wal"] as const)(
     const { readFile, readdir } = await import("node:fs/promises");
     const before = await readFile(f.path);
     const control = await readFile(join(f.directory, "collector-control-v1.json"));
-    const factory = (await import("./history-storage.js")).loadHistoryStorage;
+    const result = await import("./history-storage.js");
+    const factory = result.loadHistoryStorage;
     let opens = 0;
     const real = requireFixtureValue(await factory());
     const host = createHostHistory({
       agentDir: () => join(f.root, "agent"),
       now: () => now,
-      storage: async () => (path, readonly) => {
-        opens += 1;
-        return real(path, readonly);
-      },
+      storage: () =>
+        Promise.resolve((path, readonly) => {
+          opens += 1;
+          return real(path, readonly);
+        }),
     });
     const ready = await host.read(f.context);
     expect(ready.storage).toBe(kind === "newer" ? "incompatible" : "unavailable");
@@ -334,7 +337,8 @@ test.each(["newer", "wal"] as const)(
     if (kind === "wal") {
       expect(await readFile(`${f.path}-wal`, "utf-8")).toBe("owned-unsettled-wal");
     }
-    expect((await readdir(f.directory)).some((name) => name.includes("quarantine"))).toBe(false);
+    const directoryEntries = await readdir(f.directory);
+    expect(directoryEntries.some((name) => name.includes("quarantine"))).toBe(false);
   },
 );
 
@@ -488,9 +492,8 @@ test.each(
     } else {
       const { createHash } = await import("node:crypto");
       const hash = (s: string) => createHash("sha256").update(s).digest("hex");
-      const normalized = (await import("../collection/usage-record.js")).usageRecordSchema.parse(
-        original,
-      );
+      const result = await import("../collection/usage-record.js");
+      const normalized = result.usageRecordSchema.parse(original);
       const {
         eventId: _id,
         providerSessionKey: _key,
@@ -598,17 +601,14 @@ it("does not start transcript work while a version-1 ownership backfill is incom
       total: 1,
     },
   });
-  expect(
-    (
-      await host.controlImport(
-        {
-          action: "configure",
-          configuration: { bbRoot: source, ordinaryRoots: [], workspaces: [workspace] },
-        },
-        context,
-      )
-    ).reason,
-  ).toBe("ok");
+  const result = await host.controlImport(
+    {
+      action: "configure",
+      configuration: { bbRoot: source, ordinaryRoots: [], workspaces: [workspace] },
+    },
+    context,
+  );
+  expect(result.reason).toBe("ok");
   const start = await host.controlImport({ action: "start" }, context);
   expect(start.reason).toBe("metadata-incomplete");
   expect(f.reads()).toBe(0);
@@ -635,17 +635,17 @@ test.each(["foreign-table", "partial-history"] as const)(
     f.db.close();
     const { readFile } = await import("node:fs/promises");
     const before = await readFile(f.path);
-    const real = requireFixtureValue(
-      await (await import("./history-storage.js")).loadHistoryStorage(),
-    );
+    const result = await import("./history-storage.js");
+    const real = requireFixtureValue(await result.loadHistoryStorage());
     const opens: boolean[] = [];
     const host = createHostHistory({
       agentDir: () => join(f.root, "agent"),
       now: () => now,
-      storage: async () => (path, readonly) => {
-        opens.push(!!readonly);
-        return real(path, readonly);
-      },
+      storage: () =>
+        Promise.resolve((path, readonly) => {
+          opens.push(!!readonly);
+          return real(path, readonly);
+        }),
     });
     expect(await host.read(f.context)).toMatchObject({
       reason: "storage-incompatible",
@@ -743,14 +743,11 @@ it("expires import-only storage on status and readiness checks without capture c
   const view = await history.read(f.context);
   expect(view.writer).toBe("unconfirmed");
   expect(view.health?.compactFrom).toBe("2026-09-22T00:00:00.000Z");
-  expect(
-    (
-      await history.controlImport(
-        { action: "status" },
-        { ...f.context, hostId: "host-one", knownWorkspaces: [] },
-      )
-    ).reason,
-  ).toBe("not-configured");
+  const result = await history.controlImport(
+    { action: "status" },
+    { ...f.context, hostId: "host-one", knownWorkspaces: [] },
+  );
+  expect(result.reason).toBe("not-configured");
   expect(reads).toBe(0);
   const db = requireFixtureValue(await openHistoryDatabase(f.path));
   try {
@@ -806,20 +803,18 @@ test.each(
     const before = await readFile(f.path);
     const files = await readdir(f.directory);
     const control = await readFile(join(f.directory, "collector-control-v1.json"));
-    expect((await f.make().read(f.context)).storage, damage).toBe("incompatible");
-    expect(
-      (
-        await f
-          .make()
-          .controlImport(
-            { action: "status" },
-            { ...f.context, hostId: "host-one", knownWorkspaces: ["/original"] },
-          )
-      ).reason,
-      damage,
-    ).toBe("storage-incompatible");
+    const storedValue = await f.make().read(f.context);
+    expect(storedValue.storage, damage).toBe("incompatible");
+    const result = await f
+      .make()
+      .controlImport(
+        { action: "status" },
+        { ...f.context, hostId: "host-one", knownWorkspaces: ["/original"] },
+      );
+    expect(result.reason, damage).toBe("storage-incompatible");
     // Compare every SQLite byte without deep object equality's Buffer overhead.
-    expect((await readFile(f.path)).equals(before), damage).toBe(true);
+    const contents = await readFile(f.path);
+    expect(contents.equals(before), damage).toBe(true);
     expect(await readdir(f.directory), damage).toEqual(files);
     expect(await readFile(join(f.directory, "collector-control-v1.json")), damage).toEqual(control);
   },
@@ -828,7 +823,8 @@ test.each(
 test.each(["absent", "empty"])(
   "does not open or create sidecars for WAL-mode storage with %s WAL",
   async (wal) => {
-    for (const layout of ["foreign", "valid", "partial"]) {
+    await ["foreign", "valid", "partial"].reduce(async (previous, layout) => {
+      await previous;
       const f = await fixture();
       if (layout === "foreign") {
         f.db.exec("CREATE TABLE foreign_records(value TEXT); PRAGMA user_version=1");
@@ -846,30 +842,28 @@ test.each(["absent", "empty"])(
       const { readFile, readdir } = await import("node:fs/promises");
       const before = await readFile(f.path);
       const files = await readdir(f.directory);
-      const real = requireFixtureValue(
-        await (await import("./history-storage.js")).loadHistoryStorage(),
-      );
+      const result2 = await import("./history-storage.js");
+      const real = requireFixtureValue(await result2.loadHistoryStorage());
       let opens = 0;
       const history = createHostHistory({
         agentDir: () => join(f.root, "agent"),
-        storage: async () => (path, readonly) => {
-          opens += 1;
-          return real(path, readonly);
-        },
+        storage: () =>
+          Promise.resolve((path, readonly) => {
+            opens += 1;
+            return real(path, readonly);
+          }),
       });
-      expect((await history.read(f.context)).storage, layout).toBe("unavailable");
-      expect(
-        (
-          await history.controlImport(
-            { action: "status" },
-            { ...f.context, hostId: "host-one", knownWorkspaces: [] },
-          )
-        ).reason,
-        layout,
-      ).toBe("storage-unavailable");
+      const storedValue = await history.read(f.context);
+      expect(storedValue.storage, layout).toBe("unavailable");
+      const result = await history.controlImport(
+        { action: "status" },
+        { ...f.context, hostId: "host-one", knownWorkspaces: [] },
+      );
+      expect(result.reason, layout).toBe("storage-unavailable");
       expect(opens, layout).toBe(0);
-      expect((await readFile(f.path)).equals(before), layout).toBe(true);
+      const contents = await readFile(f.path);
+      expect(contents.equals(before), layout).toBe(true);
       expect(await readdir(f.directory), layout).toEqual(files);
-    }
+    }, Promise.resolve());
   },
 );

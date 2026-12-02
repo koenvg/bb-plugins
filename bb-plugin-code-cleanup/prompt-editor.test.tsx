@@ -158,7 +158,8 @@ describe("Markdown prompt editor in its dialog", () => {
     expect(view.inspection.rpcCalls.some((c) => c.method === "setPrompt")).toBe(false);
     await userEvent.click(reset);
     await userEvent.click(screen.getByRole("button", { name: "Confirm reset" }));
-    expect((await screen.findByRole("alert")).textContent).toContain("reset failed");
+    const byRole = await screen.findByRole("alert");
+    expect(byRole.textContent).toContain("reset failed");
     expect(editor.value).toBe("Unsaved\n");
     fail = false;
     await userEvent.click(reset);

@@ -9,7 +9,7 @@ import {
 } from "@get-bb/plugin-sdk/testing/app";
 import { footerFixture } from "./footer-fixture.test-support.js";
 import { makeHostResponse } from "@get-bb/plugin-sdk/testing";
-import { accountsFixture } from "../machines/machines.test-support.js";
+import { accountsFixture, resolveSyncFixture } from "../machines/machines.test-support.js";
 import type { QuotaStatus } from "../quota/contract.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
@@ -17,15 +17,19 @@ const app = await loadPluginApp(() => import("../plugin/app.js"));
 const disposers: (() => void | Promise<void>)[] = [];
 afterEach(async () => {
   cleanup();
-  for (const dispose of disposers.splice(0).reverse()) {
-    await act(dispose);
-  }
+  await disposers
+    .splice(0)
+    .reverse()
+    .reduce(async (previous, dispose) => {
+      await previous;
+      await act(dispose);
+    }, Promise.resolve());
   document.body.replaceChildren();
   vi.restoreAllMocks();
 });
 const options = {
-  rpc: { selection: async () => ({ generation: 0, hostId: null }) },
-  sdk: { hosts: { list: async () => [] } },
+  rpc: { selection: () => Promise.resolve({ generation: 0, hostId: null }) },
+  sdk: { hosts: { list: () => Promise.resolve([]) } },
 };
 const mountRefresh = function mountRefresh(config: Parameters<typeof renderSlot>[2]) {
   const owner = renderSlot(
@@ -116,7 +120,11 @@ describe("Codex quota footer integration", () => {
       const { button, sidebar } = footerFixture();
       const scripts = await mountPluginContentScripts(app, { pluginId: "codex-quota" });
       disposers.push(() => scripts.lifecycle.dispose());
-      const config = { rpc: { machineAccountsV2: async () => accountResult(fresh(percentage)) } };
+      const config = {
+        rpc: {
+          machineAccountsV2: () => resolveSyncFixture(() => accountResult(fresh(percentage))),
+        },
+      };
       mountRefresh(config);
       renderSlot(footerSlot, {}, config);
       await waitFor(() =>
@@ -136,9 +144,11 @@ describe("Codex quota footer integration", () => {
           name: "Quota",
         }),
       ).toBe(button);
-      await act(async () => {
-        button.focus();
-      });
+      await act(() =>
+        resolveSyncFixture(() => {
+          button.focus();
+        }),
+      );
       expect(within(document.body).getByRole("tooltip").textContent).toMatch(/My Mac/);
       fireEvent.keyDown(document, { key: "Escape" });
       expect(within(document.body).queryByRole("tooltip")).toBeNull();
@@ -165,7 +175,7 @@ describe("Codex quota footer integration", () => {
       if (reason === "host-offline") {
         data.machines[0].status = "disconnected";
       }
-      const config = { rpc: { machineAccountsV2: async () => data } };
+      const config = { rpc: { machineAccountsV2: () => Promise.resolve(data) } };
       mountRefresh(config);
       renderSlot(footerSlot, {}, config);
       await waitFor(() =>
@@ -187,7 +197,7 @@ describe("Codex quota footer integration", () => {
           }),
         ).toBe(button);
       }
-      await act(async () => button.focus());
+      await act(() => resolveSyncFixture(() => button.focus()));
       const tooltip = within(document.body).getByRole("tooltip");
       expect(within(tooltip).getByText(`${state} · ${explanation}`).textContent).toBe(
         `${state} · ${explanation}`,
@@ -239,7 +249,7 @@ describe("Codex quota footer integration", () => {
     );
     expect(api).toHaveBeenCalledTimes(2);
     expect(button.querySelector("[data-codex-quota-badge] > [title]")?.textContent).toBe("72%");
-    await act(async () => button.focus());
+    await act(() => resolveSyncFixture(() => button.focus()));
     expect(within(document.body).getByRole("tooltip").textContent).toContain(
       "stale · Allowance refresh failed",
     );
@@ -253,11 +263,11 @@ describe("Codex quota footer integration", () => {
     const initial = Date.now();
     const clock = vi.spyOn(Date, "now").mockReturnValue(initial);
     const timers = vi.spyOn(globalThis, "setInterval");
-    let resolve!: (value: ReturnType<typeof accountResult>) => void;
+    let resolvePending!: (value: ReturnType<typeof accountResult>) => void;
     const api = vi.fn(
       () =>
-        new Promise<ReturnType<typeof accountResult>>((done) => {
-          resolve = done;
+        new Promise<ReturnType<typeof accountResult>>((resolve) => {
+          resolvePending = resolve;
         }),
     );
     const config = { rpc: { machineAccountsV2: api } };
@@ -267,11 +277,13 @@ describe("Codex quota footer integration", () => {
     const icon = render(<Battery />);
     renderSlot(app.navPanels[0], { subPath: "" }, config);
     await waitFor(() => expect(api).toHaveBeenCalledTimes(1));
-    await act(async () => {
-      resolve(accountResult(fresh(72)));
-    });
+    await act(() =>
+      resolveSyncFixture(() => {
+        resolvePending(accountResult(fresh(72)));
+      }),
+    );
     expect(button.querySelector("[data-codex-quota-badge] > [title]")?.textContent).toBe("72%");
-    await act(async () => button.focus());
+    await act(() => resolveSyncFixture(() => button.focus()));
     let tooltip = within(document.body).getByRole("tooltip");
     expect(within(tooltip).getByText("72%").textContent).toBe("72%");
     expect(tooltip.textContent).not.toMatch(/\bok\b|refresh failed|sign-in required|Observation/);
@@ -332,7 +344,7 @@ describe("Codex quota footer integration", () => {
       provider: "antigravity",
       quota: fresh(99),
     });
-    const config = { rpc: { machineAccountsV2: async () => data } };
+    const config = { rpc: { machineAccountsV2: () => Promise.resolve(data) } };
     mountRefresh(config);
     renderSlot(footerSlot, {}, config);
     await waitFor(() =>
@@ -355,7 +367,7 @@ describe("Codex quota footer integration", () => {
         name: "Quota",
       }),
     ).toBe(button);
-    await act(async () => button.focus());
+    await act(() => resolveSyncFixture(() => button.focus()));
     const tooltip = within(document.body).getByRole("tooltip");
     expect(within(tooltip).queryByText("Partial")).toBeNull();
     expect(within(tooltip).queryByText("Shared account")).toBeNull();
@@ -370,24 +382,28 @@ describe("Codex quota footer integration", () => {
     const { button } = footerFixture();
     const scripts = await mountPluginContentScripts(app, { pluginId: "codex-quota" });
     disposers.push(() => scripts.lifecycle.dispose());
-    let resolve!: (value: ReturnType<typeof accountResult>) => void;
+    let resolvePending!: (value: ReturnType<typeof accountResult>) => void;
     const old = vi.fn(
       () =>
-        new Promise<ReturnType<typeof accountResult>>((done) => {
-          resolve = done;
+        new Promise<ReturnType<typeof accountResult>>((resolve) => {
+          resolvePending = resolve;
         }),
     );
     const owner = mountRefresh({ rpc: { machineAccountsV2: old } });
     renderSlot(footerSlot, {}, options);
     await waitFor(() => expect(old).toHaveBeenCalledTimes(1));
     owner.lifecycle.unmount();
-    mountRefresh({ rpc: { machineAccountsV2: async () => accountResult(fresh(25)) } });
+    mountRefresh({
+      rpc: { machineAccountsV2: () => resolveSyncFixture(() => accountResult(fresh(25))) },
+    });
     await waitFor(() =>
       expect(button.querySelector("[data-codex-quota-badge] > [title]")?.textContent).toBe("25%"),
     );
-    await act(async () => {
-      resolve(accountResult(fresh(88)));
-    });
+    await act(() =>
+      resolveSyncFixture(() => {
+        resolvePending(accountResult(fresh(88)));
+      }),
+    );
     expect(button.querySelector("[data-codex-quota-badge] > [title]")?.textContent).toBe("25%");
   });
   it.each([6 * 60_000, 86_400_001])(
@@ -396,7 +412,7 @@ describe("Codex quota footer integration", () => {
       const initial = Date.now();
       const clock = vi.spyOn(Date, "now").mockReturnValue(initial);
       const owner = mountRefresh({
-        rpc: { machineAccountsV2: async () => accountResult(fresh(72)) },
+        rpc: { machineAccountsV2: () => resolveSyncFixture(() => accountResult(fresh(72))) },
       });
       const Battery = app.icons[0].component;
       const icon = render(<Battery />);

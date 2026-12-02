@@ -4,6 +4,16 @@ import { HistoryReadinessPanel } from "../src/history/history-view.js";
 import type { ImportView } from "../src/history/import/import-contract.js";
 import { requireFixtureValue } from "../src/require-fixture-value.test-support.js";
 
+function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+}
+
 const view: ImportView = {
   configuration: {
     bbRoot: "/synthetic/custom-bb-root",
@@ -42,17 +52,19 @@ createRoot(requireFixtureValue(document.getElementById("root"))).render(
     history={
       <HistoryReadinessPanel
         selection={{ generation: 1, hostId: "synthetic-host" }}
-        read={async () => ({
-          collector: "missing",
-          reason: "not-configured",
-          state: "not-configured",
-          storage: "compatible",
-          writer: "unconfirmed",
-        })}
-        importCall={async (input) => {
+        read={() =>
+          Promise.resolve({
+            collector: "missing",
+            reason: "not-configured",
+            state: "not-configured",
+            storage: "compatible",
+            writer: "unconfirmed",
+          })
+        }
+        importCall={fixtureReply((input) => {
           document.body.dataset.action = input.command.action;
           return view;
-        }}
+        })}
       />
     }
   />,

@@ -70,18 +70,20 @@ export const prepareNativeUsageFixture = async function prepareNativeUsageFixtur
       },
       signal: new AbortController().signal,
     };
-    for (let i = 0; i < 30; i += 1) {
+    const settlePreparation = async function settlePreparation(remaining: number): Promise<void> {
       const result = await requireFixtureValue(history.prepare)(context);
       if (result.state !== "available") {
         throw new Error(result.reason);
       }
       if (!result.ingestionPending && !result.attribution.backlog) {
-        break;
+        return;
       }
-      if (i === 29) {
+      if (remaining === 1) {
         throw new Error("Native usage fixture did not settle");
       }
-    }
+      await settlePreparation(remaining - 1);
+    };
+    await settlePreparation(30);
     const query: CalendarQuery = {
       group: "workspace",
       includeUncertain: true,
@@ -89,20 +91,22 @@ export const prepareNativeUsageFixture = async function prepareNativeUsageFixtur
       startDate: "2026-09-02",
       timezone: "UTC",
     };
-    const reports = [];
-    for (const group of ["workspace", "thread"] as const) {
-      for (const startDate of ["2026-09-02", "2026-08-03"]) {
-        const report = await history.report(
-          { ...query, group, includeUncertain: group === "workspace", startDate },
-          context,
-        );
-        if (report.state === "unavailable") {
-          throw new Error(report.reason);
-        }
-        reports.push(report);
+    const readReport = async function readReport(group: CalendarQuery["group"], startDate: string) {
+      const report = await history.report(
+        { ...query, group, includeUncertain: group === "workspace", startDate },
+        context,
+      );
+      if (report.state === "unavailable") {
+        throw new Error(report.reason);
       }
-    }
-    return reports;
+      return report;
+    };
+    return [
+      await readReport("workspace", "2026-09-02"),
+      await readReport("workspace", "2026-08-03"),
+      await readReport("thread", "2026-09-02"),
+      await readReport("thread", "2026-08-03"),
+    ];
   } finally {
     history.dispose();
     await rm(root, { force: true, recursive: true });

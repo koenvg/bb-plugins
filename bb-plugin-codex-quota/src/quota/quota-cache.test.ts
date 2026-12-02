@@ -15,11 +15,11 @@ const snapshot = (time = start): QuotaSnapshot => ({
 const success = (time = start) => ({ snapshot: snapshot(time), status: "ok" as const });
 
 const delayed = function delayed<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => {
-    resolve = done;
+  let resolvePending!: (value: T) => void;
+  const promise = new Promise<T>((resolve) => {
+    resolvePending = resolve;
   });
-  return { promise, resolve };
+  return { promise, resolve: resolvePending };
 };
 
 describe("host-owned account cache", () => {
@@ -33,15 +33,15 @@ describe("host-owned account cache", () => {
       calls += 1;
       return first.promise;
     };
-    const a1 = cache.read("account-a", loadA, async () => active, true);
-    const a2 = cache.read("account-a", loadA, async () => active, true);
+    const a1 = cache.read("account-a", loadA, () => Promise.resolve(active), true);
+    const a2 = cache.read("account-a", loadA, () => Promise.resolve(active), true);
     expect(calls).toBe(1);
     active = "account-b";
     now += 10;
     const b = await cache.read(
       "account-b",
-      async () => success(start + 10),
-      async () => active,
+      () => Promise.resolve(success(start + 10)),
+      () => Promise.resolve(active),
     );
     expect(b.state).toBe("fresh");
     first.resolve(success());
@@ -51,10 +51,8 @@ describe("host-owned account cache", () => {
     expect(old2.snapshot).toBeNull();
     const again = await cache.read(
       "account-b",
-      async () => {
-        throw new Error("should be cached");
-      },
-      async () => active,
+      () => Promise.reject(new Error("should be cached")),
+      () => Promise.resolve(active),
     );
     expect(again.snapshot?.observedAt).toBe(new Date(start + 10).toISOString());
     expect(JSON.stringify([old1, old2, b, again])).not.toContain("account-b");
@@ -65,8 +63,8 @@ describe("host-owned account cache", () => {
     expect(
       await cache.read(
         "account-a",
-        async () => success(),
-        async () => null,
+        () => Promise.resolve(success()),
+        () => Promise.resolve(null),
       ),
     ).toEqual({
       reason: "identity-unavailable",
@@ -78,15 +76,12 @@ describe("host-owned account cache", () => {
   it("transitions at five minutes without a failed refresh and expires after 24 hours", async () => {
     let now = start;
     const cache = new QuotaCache(() => now);
-    expect(
-      (
-        await cache.read(
-          "a",
-          async () => success(),
-          async () => "a",
-        )
-      ).state,
-    ).toBe("fresh");
+    const storedValue = await cache.read(
+      "a",
+      () => Promise.resolve(success()),
+      () => Promise.resolve("a"),
+    );
+    expect(storedValue.state).toBe("fresh");
     now += 299_999;
     expect(cache.peek("a").state).toBe("fresh");
     now += 1;
@@ -100,14 +95,14 @@ describe("host-owned account cache", () => {
     const cache = new QuotaCache(() => now);
     await cache.read(
       "a",
-      async () => success(),
-      async () => "a",
+      () => Promise.resolve(success()),
+      () => Promise.resolve("a"),
     );
     now += 300_001;
     const stale = await cache.read(
       "a",
-      async () => ({ snapshot: null, status: "network" as const }),
-      async () => "a",
+      () => Promise.resolve({ snapshot: null, status: "network" as const }),
+      () => Promise.resolve("a"),
     );
     expect(stale).toEqual({ reason: "network", snapshot: snapshot(), state: "stale" });
     expect(new QuotaCache(() => now).peek("a")).toEqual({
@@ -121,14 +116,14 @@ describe("host-owned account cache", () => {
     const cache = new QuotaCache(() => now);
     await cache.read(
       "a",
-      async () => success(),
-      async () => "a",
+      () => Promise.resolve(success()),
+      () => Promise.resolve("a"),
     );
     now += 31_000;
     const failed = await cache.read(
       "a",
-      async () => ({ snapshot: null, status: "network" as const }),
-      async () => "a",
+      () => Promise.resolve({ snapshot: null, status: "network" as const }),
+      () => Promise.resolve("a"),
       true,
     );
     expect(failed).toEqual({ reason: "network", snapshot: snapshot(), state: "stale" });
@@ -141,7 +136,7 @@ describe("host-owned account cache", () => {
     const pending = cache.read(
       "a",
       () => inFlight.promise,
-      async () => "a",
+      () => Promise.resolve("a"),
       false,
       controller.signal,
     );
@@ -158,16 +153,16 @@ describe("host-owned account cache", () => {
     let now = start;
     const cache = new QuotaCache(() => now);
     let calls = 0;
-    const load = async () => {
+    const load = () => {
       calls += 1;
-      return success(now);
+      return Promise.resolve(success(now));
     };
-    await cache.read("a", load, async () => "a");
+    await cache.read("a", load, () => Promise.resolve("a"));
     now += 10_000;
-    await cache.read("a", load, async () => "a", true);
+    await cache.read("a", load, () => Promise.resolve("a"), true);
     expect(calls).toBe(1);
     now += 20_000;
-    await cache.read("a", load, async () => "a", true);
+    await cache.read("a", load, () => Promise.resolve("a"), true);
     expect(calls).toBe(2);
     expect(cache.peek("a").snapshot?.observedAt).toBe(new Date(now).toISOString());
   });

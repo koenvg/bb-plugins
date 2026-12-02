@@ -3,13 +3,23 @@ import { ActivityRequestState } from "./activity-request-state.js";
 import { normalizeActivity } from "./activity.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
+function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+}
+
 const time = Date.UTC(2026, 3, 23, 12);
 const snapshot = requireFixtureValue(normalizeActivity({ stats: { lifetime_tokens: 12 } }, time));
 const fresh = { reason: "ok" as const, snapshot, state: "fresh" as const };
 describe("activity-only browser request state", () => {
   it("coalesces requests and recalculates expiry without network", async () => {
     let now = time;
-    const read = vi.fn(async () => fresh);
+    const read = vi.fn(() => Promise.resolve(fresh));
     const store = new ActivityRequestState(read, () => now);
     store.open({ generation: 1, hostId: "a" });
     await Promise.all([store.refresh(), store.refresh(true)]);
@@ -28,12 +38,12 @@ describe("activity-only browser request state", () => {
     let now = time;
     let fail = false;
     const store = new ActivityRequestState(
-      async () => {
+      fixtureReply(() => {
         if (fail) {
           throw new Error("private");
         }
         return fresh;
-      },
+      }),
       () => now,
     );
     store.open({ generation: 1, hostId: "a" });
@@ -68,7 +78,7 @@ describe("activity-only browser request state", () => {
   });
   it("limits manual retries and rejects raw/unsupported output", async () => {
     let now = time;
-    const read = vi.fn(async () => ({ ...fresh, raw: "private" }));
+    const read = vi.fn(fixtureReply(() => ({ ...fresh, raw: "private" })));
     const store = new ActivityRequestState(read, () => now);
     store.open({ generation: 1, hostId: "a" });
     await store.refresh(true);
@@ -84,10 +94,8 @@ describe("activity-only browser request state", () => {
     "does not dispatch a cancelled queued read, reopened=%s",
     async (reopen) => {
       const read = vi.fn(
-        async (
-          _input: { hostId: string; generation: number; refresh: boolean },
-          _signal: AbortSignal,
-        ) => fresh,
+        (_input: { hostId: string; generation: number; refresh: boolean }, _signal: AbortSignal) =>
+          Promise.resolve(fresh),
       );
       const store = new ActivityRequestState(read, () => time);
       store.open({ generation: 1, hostId: "a" });

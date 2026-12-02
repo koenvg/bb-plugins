@@ -22,10 +22,11 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
 const fixtures: { root: string; db: HistoryDatabase }[] = [];
 afterEach(async () => {
-  for (const f of fixtures.splice(0)) {
+  await fixtures.splice(0).reduce(async (previous, f) => {
+    await previous;
     f.db.close();
     await rm(f.root, { force: true, recursive: true });
-  }
+  }, Promise.resolve());
 });
 const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp23-maintenance-"));
@@ -105,7 +106,8 @@ it("does not prune a daily source until bounded ingestion reaches its stable com
   expect(collectionView(f.db, true, false).workspaces[0].totalTokens).toBe(15);
   expect(f.db.prepare("SELECT count(*) AS n FROM usage_events").get()).toMatchObject({ n: 0 });
   await writeFile(join(f.root, "events-v1.jsonl"), JSON.stringify(event(1)) + "\n");
-  expect((await pruneCollectorLogs(f.db, f.root, now, signal)).legacyLogsPending).toBe(true);
+  const result = await pruneCollectorLogs(f.db, f.root, now, signal);
+  expect(result.legacyLogsPending).toBe(true);
   expect(await readFile(join(f.root, "events-v1.jsonl"), "utf8")).toContain("000000000001");
   expect(collectorLogNames(f.db, now).length).toBeLessThanOrEqual(124);
 });

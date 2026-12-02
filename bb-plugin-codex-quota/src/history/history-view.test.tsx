@@ -5,6 +5,16 @@ import { HistoryReadinessPanel } from "./history-view.js";
 import { QuotaDashboard } from "../quota/quota-view.js";
 import type { HistoryReadiness, HistoryRequest } from "./history-contract.js";
 
+function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+}
+
 const missing: HistoryReadiness = {
   collector: "missing",
   reason: "not-configured",
@@ -55,12 +65,12 @@ describe("visible history readiness independent from quota", () => {
         history={
           <HistoryReadinessPanel
             selection={{ generation: 1, hostId: "host_a" }}
-            read={async () => ({
+            read={fixtureReply(() => ({
               ...missing,
               reason: "storage-unavailable",
               state: "unavailable",
               storage: "unavailable",
-            })}
+            }))}
           />
         }
       />,
@@ -93,29 +103,35 @@ describe("visible history readiness independent from quota", () => {
     view.rerender(
       <HistoryReadinessPanel selection={{ generation: 3, hostId: "host_a" }} read={read} />,
     );
-    await act(async () => {
-      complete({
-        ...missing,
-        collector: "incompatible",
-        reason: "collector-incompatible",
-        state: "unavailable",
-      });
-    });
+    await act(
+      fixtureReply(() => {
+        complete({
+          ...missing,
+          collector: "incompatible",
+          reason: "collector-incompatible",
+          state: "unavailable",
+        });
+      }),
+    );
     expect(screen.queryByText(/Collector is incompatible/)).toBeNull();
     expect(screen.getByText(/Collector: missing/)).toBeTruthy();
   });
   it("does not request quota or create a polling timer when checking readiness", async () => {
     const intervals = vi.spyOn(globalThis, "setInterval");
-    const read = vi.fn(async () => missing);
+    const read = vi.fn(() => Promise.resolve(missing));
     let view!: ReturnType<typeof render>;
-    await act(async () => {
-      view = render(
-        <HistoryReadinessPanel selection={{ generation: 1, hostId: "host_a" }} read={read} />,
-      );
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Check readiness" }));
-    });
+    await act(
+      fixtureReply(() => {
+        view = render(
+          <HistoryReadinessPanel selection={{ generation: 1, hostId: "host_a" }} read={read} />,
+        );
+      }),
+    );
+    await act(
+      fixtureReply(() => {
+        fireEvent.click(screen.getByRole("button", { name: "Check readiness" }));
+      }),
+    );
     expect(read).toHaveBeenCalledTimes(2);
     expect(intervals).not.toHaveBeenCalled();
     view.unmount();
@@ -124,24 +140,26 @@ describe("visible history readiness independent from quota", () => {
   it.each(["healthy", "maintenance", "recovered"] as const)(
     "shows bounded %s storage status and unavailable expired classes",
     async (state) => {
-      const read = vi.fn(async () => ({
-        collector: "compatible-v1",
-        health: {
-          compactFrom: "2026-06-22T00:00:00.000Z",
-          detailFrom: "2026-08-17T12:00:00.000Z",
-          legacyLogsPending: true,
-          pending: state === "maintenance",
-          recoveryGaps:
-            state === "recovered"
-              ? [{ end: "2026-10-01T12:00:00.000Z", start: "2026-06-22T00:00:00.000Z" }]
-              : [],
-          state,
-        },
-        reason: "ok",
-        state: "available",
-        storage: "compatible",
-        writer: "unconfirmed",
-      }));
+      const read = vi.fn(
+        fixtureReply(() => ({
+          collector: "compatible-v1",
+          health: {
+            compactFrom: "2026-06-22T00:00:00.000Z",
+            detailFrom: "2026-08-17T12:00:00.000Z",
+            legacyLogsPending: true,
+            pending: state === "maintenance",
+            recoveryGaps:
+              state === "recovered"
+                ? [{ end: "2026-10-01T12:00:00.000Z", start: "2026-06-22T00:00:00.000Z" }]
+                : [],
+            state,
+          },
+          reason: "ok",
+          state: "available",
+          storage: "compatible",
+          writer: "unconfirmed",
+        })),
+      );
       render(<HistoryReadinessPanel selection={{ generation: 1, hostId: "host_a" }} read={read} />);
       const summary = await screen.findByText("Storage health and retention");
       expect(summary.closest("details")?.open).toBe(false);

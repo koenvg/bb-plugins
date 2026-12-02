@@ -57,15 +57,16 @@ try {
     signal,
   };
   // Public handler installs and pauses only this isolated fixture. No Pi session runs.
-  assert.equal(
-    (await current.default.handlers.collectorControl({ action: "install" }, context)).state,
-    "available",
+  const controlResult = await current.default.handlers.collectorControl(
+    { action: "install" },
+    context,
   );
-  assert.equal(
-    (await current.default.handlers.collectorControl({ action: "pause" }, context)).collection
-      .enabled,
-    false,
+  assert.equal(controlResult.state, "available");
+  const controlResult2 = await current.default.handlers.collectorControl(
+    { action: "pause" },
+    context,
   );
+  assert.equal(controlResult2.collection.enabled, false);
   const db = await current.openHistoryDatabase(path);
   assert.equal(db.prepare("PRAGMA user_version").get().user_version, 5);
   for (const table of [

@@ -1,4 +1,12 @@
-import { test, expect, sizes, viewport, jsonEvidence } from "./fixtures.js";
+import {
+  test,
+  expect,
+  sizes,
+  viewport,
+  jsonEvidence,
+  repeatUntil,
+  runInOrder,
+} from "./fixtures.js";
 import { chart, rows, axFacts, pointAtDate, calls } from "./calendar-driver.js";
 import { tooltipDefinitions, verifyTooltip } from "./proof.js";
 import { requireFixtureValue } from "../../src/require-fixture-value.test-support.js";
@@ -8,8 +16,8 @@ for (const width of sizes) {
     test(`named keyboard chart ${scope} ${width}px`, async ({ page }, info) => {
       await viewport(page, width);
       await page.goto(`/native-usage.html?scope=${scope}`);
-      const receipts = [];
-      for (const metric of ["tokens", "cost", "tokens"] as const) {
+      const receipts: unknown[] = [];
+      await runInOrder(["tokens", "cost", "tokens"] as const, async (metric) => {
         if (scope === "host") {
           await page.getByRole("combobox", { name: "Report metric" }).selectOption(metric);
         } else {
@@ -64,14 +72,15 @@ for (const width of sizes) {
         const date = page.locator(".calendar-tooltip time");
         await page.keyboard.press("ArrowRight");
         await expect(date).toHaveAttribute("datetime", /2026-/);
-        for (let step = 0; step < 30; step += 1) {
+        await repeatUntil(30, async () => {
           if ((await date.getAttribute("datetime")) === dailyRows[0][0]) {
-            break;
+            return true;
           }
           const before = await date.getAttribute("datetime");
           await page.keyboard.press("ArrowLeft");
           await expect(date).not.toHaveAttribute("datetime", requireFixtureValue(before));
-        }
+          return false;
+        });
         await expect(date).toHaveAttribute("datetime", dailyRows[0][0]);
         await page.keyboard.press("ArrowRight");
         await expect(date).toHaveAttribute("datetime", dailyRows[1][0]);
@@ -79,16 +88,19 @@ for (const width of sizes) {
         await expect(date).toHaveAttribute("datetime", dailyRows[0][0]);
         const keyboardDate = dailyRows[0][0];
         await page.keyboard.press("Home");
-        for (let index = 0; index < 30; index += 1) {
-          await expect(date).toHaveAttribute("datetime", dailyRows[index][0]);
-          await expect(page.locator(".calendar-tooltip")).toHaveAttribute(
-            "aria-label",
-            `${dailyRows[index][0]}: ${dailyRows[index][1]}`,
-          );
-          if (index < 29) {
-            await page.keyboard.press("ArrowRight");
-          }
-        }
+        await runInOrder(
+          Array.from({ length: 30 }, (_, index) => index),
+          async (index) => {
+            await expect(date).toHaveAttribute("datetime", dailyRows[index][0]);
+            await expect(page.locator(".calendar-tooltip")).toHaveAttribute(
+              "aria-label",
+              `${dailyRows[index][0]}: ${dailyRows[index][1]}`,
+            );
+            if (index < 29) {
+              await page.keyboard.press("ArrowRight");
+            }
+          },
+        );
         await page.keyboard.press("End");
         await expect(date).toHaveAttribute("datetime", dailyRows[29][0]);
         await page.keyboard.press("Home");
@@ -143,7 +155,7 @@ for (const width of sizes) {
           pointerDate,
           table,
         });
-      }
+      });
       await jsonEvidence(info, "chart-accessibility.json", {
         limits: "Synthetic Chromium only. No screen-reader speech or installed BB host check.",
         receipts,
@@ -162,12 +174,12 @@ for (const width of sizes) {
       await chart(page);
       const daily = await rows(page);
       if (state === "model-totals") {
-        for (const button of await page
-          .getByRole("group", { exact: true, name: "Models" })
-          .getByRole("button")
-          .all()) {
-          await button.click();
-        }
+        await runInOrder(
+          await page.getByRole("group", { exact: true, name: "Models" }).getByRole("button").all(),
+          async (button) => {
+            await button.click();
+          },
+        );
         await expect(
           page.getByRole("group", { exact: true, name: "Daily recorded values" }).locator("output"),
         ).toContainText("All model series hidden. Recorded usage is not zero.");
@@ -179,23 +191,29 @@ for (const width of sizes) {
       await surface.focus();
       await page.keyboard.press("Home");
       const date = page.locator(".calendar-tooltip time");
-      for (let index = 0; index < 30; index += 1) {
-        await expect(date).toHaveAttribute("datetime", daily[index][0]);
-        await expect(page.locator(".calendar-tooltip")).toHaveAttribute(
-          "aria-label",
-          `${daily[index][0]}: ${daily[index][1]}`,
-        );
-        if (index < 29) {
-          await page.keyboard.press("ArrowRight");
-        }
-      }
-      for (let index = 28; index >= 0; index -= 1) {
-        await page.keyboard.press("ArrowLeft");
-        await expect(date).toHaveAttribute("datetime", daily[index][0]);
-      }
+      await runInOrder(
+        Array.from({ length: 30 }, (_, index) => index),
+        async (index) => {
+          await expect(date).toHaveAttribute("datetime", daily[index][0]);
+          await expect(page.locator(".calendar-tooltip")).toHaveAttribute(
+            "aria-label",
+            `${daily[index][0]}: ${daily[index][1]}`,
+          );
+          if (index < 29) {
+            await page.keyboard.press("ArrowRight");
+          }
+        },
+      );
+      await runInOrder(
+        Array.from({ length: 29 }, (_, index) => 28 - index),
+        async (index) => {
+          await page.keyboard.press("ArrowLeft");
+          await expect(date).toHaveAttribute("datetime", daily[index][0]);
+        },
+      );
       await page.keyboard.press("End");
       await expect(date).toHaveAttribute("datetime", daily[29][0]);
-      for (const key of ["Enter", "Space"]) {
+      await runInOrder(["Enter", "Space"], async (key) => {
         await page.keyboard.press("Home");
         await page.keyboard.press(key);
         await expect(page.locator(".calendar-tooltip")).toHaveAttribute("data-sticky", "true");
@@ -205,10 +223,10 @@ for (const width of sizes) {
         );
         await page.keyboard.press("Escape");
         await expect(page.locator(".calendar-tooltip")).not.toBeVisible();
-      }
-      const pointer = [];
-      for (const position of ["top", "baseline"] as const) {
-        for (const index of [0, 14, 29]) {
+      });
+      const pointer: unknown[] = [];
+      await runInOrder(["top", "baseline"] as const, async (position) => {
+        await runInOrder([0, 14, 29], async (index) => {
           await page.keyboard.press(index === 29 ? "Home" : "End");
           const fromDate = await date.getAttribute("datetime");
           await page.mouse.move(0, 0);
@@ -238,8 +256,8 @@ for (const width of sizes) {
             fromDate,
           );
           pointer.push({ date: daily[index][0], definitions, fromDate, position });
-        }
-      }
+        });
+      });
       const axis = await surface.evaluate((svg) => ({
         bounds: svg.getBoundingClientRect().toJSON(),
         ticks: Array.from(svg.querySelectorAll('[data-ts-key^="x-tick-label:"]'), (node) => ({

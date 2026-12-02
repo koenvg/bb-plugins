@@ -36,29 +36,37 @@ try {
   let calls = 0;
   let fail = false;
   let switchDuringRead = false;
-  globalThis.fetch = async (url, init) => {
-    assert.equal(init.method, "GET");
-    if (url === "https://chatgpt.com/backend-api/wham/usage") {
-      return new Response(JSON.stringify({ rate_limit: { primary_window: { used_percent: 20 } } }));
-    }
-    assert.equal(url, "https://chatgpt.com/backend-api/wham/profiles/me");
-    assert.equal(init.redirect, "error");
-    calls += 1;
-    if (switchDuringRead) {
-      writeAuth("synthetic-account-b");
-    }
-    return fail
-      ? new Response("synthetic-private-error", { status: 500 })
-      : new Response(
-          JSON.stringify({
-            email: "synthetic-private@example.invalid",
-            stats: {
-              daily_usage_buckets: [{ start_date: "2026-04-20", tokens: 12 }],
-              lifetime_tokens: 123,
-              peak_daily_tokens: 42,
-            },
-          }),
+  globalThis.fetch = (url, init) => {
+    try {
+      assert.equal(init.method, "GET");
+      if (url === "https://chatgpt.com/backend-api/wham/usage") {
+        return Promise.resolve(
+          new Response(JSON.stringify({ rate_limit: { primary_window: { used_percent: 20 } } })),
         );
+      }
+      assert.equal(url, "https://chatgpt.com/backend-api/wham/profiles/me");
+      assert.equal(init.redirect, "error");
+      calls += 1;
+      if (switchDuringRead) {
+        writeAuth("synthetic-account-b");
+      }
+      return Promise.resolve(
+        fail
+          ? new Response("synthetic-private-error", { status: 500 })
+          : new Response(
+              JSON.stringify({
+                email: "synthetic-private@example.invalid",
+                stats: {
+                  daily_usage_buckets: [{ start_date: "2026-04-20", tokens: 12 }],
+                  lifetime_tokens: 123,
+                  peak_daily_tokens: 42,
+                },
+              }),
+            ),
+      );
+    } catch (error) {
+      return Promise.reject(error);
+    }
   };
   const { default: entry } = await import("../dist/host.js");
   harness = experimental_createHostEntryHarness(entry);
@@ -76,7 +84,8 @@ try {
   assert.equal(stale.state, "stale");
   assert.equal(stale.reason, "service");
   assert.equal(stale.snapshot.observedAt, observedAt);
-  assert.equal((await harness.experimental_call("quota", {})).state, "fresh");
+  const response = await harness.experimental_call("quota", {});
+  assert.equal(response.state, "fresh");
   now += 30_000;
   fail = false;
   switchDuringRead = true;

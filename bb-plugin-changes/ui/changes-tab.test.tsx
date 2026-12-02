@@ -47,97 +47,100 @@ vi.mock("@pierre/diffs", async (importOriginal) => {
   };
 });
 
-vi.mock("@pierre/diffs/react", async () => ({
-  FileDiff: ({
-    fileDiff,
-    options,
-    lineAnnotations = [],
-    renderAnnotation,
-    renderHeaderPrefix,
-    renderHeaderMetadata,
-    renderCustomHeader,
-  }: {
-    fileDiff: FileDiffMetadata;
-    options: {
-      diffStyle?: string;
-      collapsed?: boolean;
-      onPostRender?: (node: HTMLElement) => void;
-      stickyHeader?: boolean;
-      overflow?: string;
-      onGutterUtilityClick?: (range: SelectedLineRange) => void;
-    };
-    lineAnnotations?: DiffLineAnnotation<unknown>[];
-    renderAnnotation?: (annotation: DiffLineAnnotation<unknown>) => ReactNode;
-    renderHeaderPrefix?: () => ReactNode;
-    renderHeaderMetadata?: () => ReactNode;
-    renderCustomHeader?: () => ReactNode;
-  }) => (
-    <div
-      ref={(element: HTMLDivElement | null) => {
-        if (element === null) {
-          return;
-        }
-        const root = element.shadowRoot ?? element.attachShadow({ mode: "open" });
-        if (!root.firstChild && renderCustomHeader === undefined) {
-          root.innerHTML = "<div data-diffs-header><div data-title></div></div>";
-          requireFixtureValue(root.querySelector("[data-title]")).textContent = fileDiff.name;
-        }
-        options.onPostRender?.(element);
-      }}
-      data-testid="file-diff"
-      data-path={fileDiff.name}
-      data-additions={fileDiff.additionLines.join("")}
-      data-diff-style={options.diffStyle}
-      data-collapsed={String(options.collapsed ?? false)}
-      data-sticky={String(options.stickyHeader)}
-      data-overflow={options.overflow}
-      data-header-mode={renderCustomHeader === undefined ? "default" : "custom"}
-      data-prefix-renderer={String(renderHeaderPrefix !== undefined)}
-      data-metadata-renderer={String(renderHeaderMetadata !== undefined)}
-      data-partial={String(fileDiff.isPartial)}
-    >
-      {renderCustomHeader !== undefined ? (
-        renderCustomHeader()
-      ) : (
-        <>
-          {renderHeaderPrefix?.()}
-          {fileDiff.prevName !== undefined && <span>{fileDiff.prevName}</span>}
-          <span>{fileDiff.name}</span>
-          {renderHeaderMetadata?.()}
-        </>
-      )}
-      <pre aria-label="After contents">{fileDiff.additionLines.join("")}</pre>
-      {(["additions", "deletions"] as const).flatMap((side) =>
-        [1, 2, 3].map((line) => (
-          <button
-            key={`${side}${line}`}
-            type="button"
-            onClick={() => options.onGutterUtilityClick?.({ end: line, side, start: line })}
+vi.mock("@pierre/diffs/react", async () => {
+  const React = await import("react");
+  return {
+    FileDiff: ({
+      fileDiff,
+      options,
+      lineAnnotations = [],
+      renderAnnotation,
+      renderHeaderPrefix,
+      renderHeaderMetadata,
+      renderCustomHeader,
+    }: {
+      fileDiff: FileDiffMetadata;
+      options: {
+        diffStyle?: string;
+        collapsed?: boolean;
+        onPostRender?: (node: HTMLElement) => void;
+        stickyHeader?: boolean;
+        overflow?: string;
+        onGutterUtilityClick?: (range: SelectedLineRange) => void;
+      };
+      lineAnnotations?: DiffLineAnnotation<unknown>[];
+      renderAnnotation?: (annotation: DiffLineAnnotation<unknown>) => ReactNode;
+      renderHeaderPrefix?: () => ReactNode;
+      renderHeaderMetadata?: () => ReactNode;
+      renderCustomHeader?: () => ReactNode;
+    }) => (
+      <div
+        ref={(element: HTMLDivElement | null) => {
+          if (element === null) {
+            return;
+          }
+          const root = element.shadowRoot ?? element.attachShadow({ mode: "open" });
+          if (!root.firstChild && renderCustomHeader === undefined) {
+            root.innerHTML = "<div data-diffs-header><div data-title></div></div>";
+            requireFixtureValue(root.querySelector("[data-title]")).textContent = fileDiff.name;
+          }
+          options.onPostRender?.(element);
+        }}
+        data-testid="file-diff"
+        data-path={fileDiff.name}
+        data-additions={fileDiff.additionLines.join("")}
+        data-diff-style={options.diffStyle}
+        data-collapsed={String(options.collapsed ?? false)}
+        data-sticky={String(options.stickyHeader)}
+        data-overflow={options.overflow}
+        data-header-mode={renderCustomHeader === undefined ? "default" : "custom"}
+        data-prefix-renderer={String(renderHeaderPrefix !== undefined)}
+        data-metadata-renderer={String(renderHeaderMetadata !== undefined)}
+        data-partial={String(fileDiff.isPartial)}
+      >
+        {renderCustomHeader !== undefined ? (
+          renderCustomHeader()
+        ) : (
+          <>
+            {renderHeaderPrefix?.()}
+            {fileDiff.prevName !== undefined && <span>{fileDiff.prevName}</span>}
+            <span>{fileDiff.name}</span>
+            {renderHeaderMetadata?.()}
+          </>
+        )}
+        <pre aria-label="After contents">{fileDiff.additionLines.join("")}</pre>
+        {(["additions", "deletions"] as const).flatMap((side) =>
+          [1, 2, 3].map((line) => (
+            <button
+              key={`${side}${line}`}
+              type="button"
+              onClick={() => options.onGutterUtilityClick?.({ end: line, side, start: line })}
+            >
+              + {side} {line}
+            </button>
+          )),
+        )}
+        {lineAnnotations.map((annotation, index) => (
+          <div
+            key={index}
+            data-testid="line-annotation"
+            data-side={annotation.side}
+            data-line={annotation.lineNumber}
           >
-            + {side} {line}
-          </button>
-        )),
-      )}
-      {lineAnnotations.map((annotation, index) => (
-        <div
-          key={index}
-          data-testid="line-annotation"
-          data-side={annotation.side}
-          data-line={annotation.lineNumber}
-        >
-          {renderAnnotation?.(annotation)}
-        </div>
-      ))}
-    </div>
-  ),
-  VirtualizerContext: (await import("react")).createContext(undefined),
-}));
+            {renderAnnotation?.(annotation)}
+          </div>
+        ))}
+      </div>
+    ),
+    VirtualizerContext: React.createContext(undefined),
+  };
+});
 
-const VisibleAtOnce = function VisibleAtOnce(callback: IntersectionObserverCallback) {
+const VisibleAtOnce = function VisibleAtOnce(notifyIntersection: IntersectionObserverCallback) {
   return {
     disconnect: () => undefined,
     observe(target: Element) {
-      callback(
+      notifyIntersection(
         [{ isIntersecting: true, target } as IntersectionObserverEntry],
         this as unknown as IntersectionObserver,
       );
@@ -397,12 +400,14 @@ describe("Changes raster review", () => {
     let count = 0;
     const value = changes([file("logo.png", { binary: true, status: "added" })], { imageBasis });
     const slot = renderTab({
-      getChanges: () =>
-        (count += 1) === 1
-          ? value
-          : new Promise((resolve) => {
-              finish = resolve;
-            }),
+      getChanges: () => {
+        if ((count += 1) === 1) {
+          return value;
+        }
+        const { promise, resolve } = Promise.withResolvers<ChangesResult>();
+        finish = resolve;
+        return promise;
+      },
       getImage: () => ({
         content: "iVBORw0KGgoAAAAA",
         kind: "ready",
@@ -419,7 +424,7 @@ describe("Changes raster review", () => {
     fireEvent.click(slot.getByRole("button", { name: "Refresh" }));
     expect(slot.queryByRole("img", { name: /^After:/ })).toBeNull();
     expect(revoke).toHaveBeenCalledWith("blob:changes");
-    await act(async () => finish?.(value));
+    await act(() => Promise.try(() => finish?.(value)));
     await slot.findByRole("img", { name: "After: logo.png (Live working tree (at read time))" });
     fireEvent.click(slot.getByRole("button", { name: "Collapse logo.png" }));
     expect(slot.queryByRole("img", { name: /^After:/ })).toBeNull();
@@ -546,8 +551,11 @@ describe("far-away diffs", () => {
     await selectFile();
     comeNear();
     const diff = within(slot.getByRole("region", { name: path }));
-    expect((await diff.findByTestId("file-diff")).textContent).toContain("target B");
-    await act(async () => oldPatch.resolve({ kind: "ok", patches: { [path]: PATCH_A } }));
+    const renderedDiff = await diff.findByTestId("file-diff");
+    expect(renderedDiff.textContent).toContain("target B");
+    await act(() =>
+      Promise.try(() => oldPatch.resolve({ kind: "ok", patches: { [path]: PATCH_A } })),
+    );
     expect(diff.getByTestId("file-diff").textContent).toContain("target B");
     expect(callsTo(slot, "getPatches")).toHaveLength(2);
   });
@@ -647,7 +655,7 @@ describe("Changes tab", () => {
         patchCalls += 1;
         return patchCalls === 1
           ? { kind: "ok", patches: Object.fromEntries(paths.map((path) => [path, PATCH_A])) }
-          : new Promise<PatchesResult>(() => {});
+          : Promise.withResolvers<PatchesResult>().promise;
       },
     });
     await slot.findByTestId("file-diff");
@@ -691,7 +699,8 @@ describe("Changes tab", () => {
 
   it("switches every file to split view", async () => {
     const slot = renderTab();
-    expect((await slot.findByTestId("file-diff")).dataset.diffStyle).toBe("unified");
+    const byTestId = await slot.findByTestId("file-diff");
+    expect(byTestId.dataset.diffStyle).toBe("unified");
 
     fireEvent.click(slot.getByRole("button", { name: "Split view" }));
 
@@ -713,7 +722,7 @@ describe("Changes tab", () => {
 
     expect(await slot.findByRole("button", { name: "Refreshing…" })).toBeTruthy();
     expect(slot.getByTestId("file-diff")).toBeTruthy();
-    await act(async () => release(changes([])));
+    await act(() => Promise.try(() => release(changes([]))));
     expect(await slot.findByText("No changes")).toBeTruthy();
   });
 
@@ -984,7 +993,7 @@ describe("open file", () => {
   it.each([
     ["Binary file", { binary: true }, undefined],
     ["Diff too large", { loadMode: "too_large" }, undefined],
-    ["Loading diff…", {}, () => new Promise<PatchesResult>(() => {})],
+    ["Loading diff…", {}, () => Promise.withResolvers<PatchesResult>().promise],
     ["patch denied", {}, () => ({ kind: "error", message: "patch denied" })],
     ["Diff not available", {}, () => ({ kind: "ok", patches: { "src/a.ts": "not a patch" } })],
   ] satisfies [string, Partial<ChangedFile>, Handlers["getPatches"]][])(
@@ -1017,7 +1026,7 @@ describe("open file", () => {
   it.each([
     ["Binary file", { binary: true }, undefined],
     ["Diff too large", { loadMode: "too_large" }, undefined],
-    ["Loading diff…", {}, () => new Promise<PatchesResult>(() => {})],
+    ["Loading diff…", {}, () => Promise.withResolvers<PatchesResult>().promise],
     ["patch denied", {}, () => ({ kind: "error", message: "patch denied" })],
     ["Diff not available", {}, () => ({ kind: "ok", patches: { "src/new.ts": "not a patch" } })],
   ] satisfies [string, Partial<ChangedFile>, Handlers["getPatches"]][])(
@@ -1030,7 +1039,8 @@ describe("open file", () => {
           ]),
         getPatches,
       });
-      expect((await slot.findByText(notice)).textContent).toBe(notice);
+      const byText = await slot.findByText(notice);
+      expect(byText.textContent).toBe(notice);
       const open = slot.getByRole("button", { name: "Open src/new.ts in file viewer" });
       expect(open.previousElementSibling?.textContent).toBe("src/old.ts → src/new.ts");
       expect(open.previousElementSibling?.getAttribute("title")).toBe("src/old.ts → src/new.ts");
@@ -1821,7 +1831,7 @@ describe("file outline", () => {
   });
 
   it.each([
-    ["while loading", () => new Promise<ChangesResult>(() => {})],
+    ["while loading", () => Promise.withResolvers<ChangesResult>().promise],
     ["on a load error", () => ({ kind: "error", message: "boom" }) as ChangesResult],
     ["without a git repository", () => ({ kind: "no_git" }) as ChangesResult],
     ["when nothing changed", () => changes([])],
@@ -1970,13 +1980,13 @@ describe("file outline", () => {
     const NAV_HEIGHT = 60;
     let resizeCallbacks: ResizeObserverCallback[] = [];
 
-    const FakeResizeObserver = function FakeResizeObserver(callback: ResizeObserverCallback) {
+    const FakeResizeObserver = function FakeResizeObserver(notifyResize: ResizeObserverCallback) {
       return {
         disconnect() {
-          resizeCallbacks = resizeCallbacks.filter((registered) => registered !== callback);
+          resizeCallbacks = resizeCallbacks.filter((registered) => registered !== notifyResize);
         },
         observe() {
-          resizeCallbacks.push(callback);
+          resizeCallbacks.push(notifyResize);
         },
       };
     };
@@ -1989,8 +1999,8 @@ describe("file outline", () => {
 
     const resize = function resize() {
       act(() => {
-        for (const callback of resizeCallbacks) {
-          callback([], {} as ResizeObserver);
+        for (const onResize of resizeCallbacks) {
+          onResize([], {} as ResizeObserver);
         }
       });
     };
@@ -2068,7 +2078,7 @@ describe("file outline", () => {
 
       act(() => openChanges(panel, threadId, { kind: "uncommitted" }, "src/z.ts"));
       expect(getChanges).toHaveBeenLastCalledWith({ target: { kind: "uncommitted" }, threadId });
-      await act(async () => finish(changes([file("src/a.ts"), file("src/z.ts")])));
+      await act(() => Promise.try(() => finish(changes([file("src/a.ts"), file("src/z.ts")]))));
       const area = requireFixtureValue(
         slot.container.querySelector<HTMLElement>("[data-diff-scroll-area]"),
       );
@@ -2095,7 +2105,7 @@ describe("file outline", () => {
       await slot.findByRole("navigation", { name: "Files" });
       expect(row(slot, "a.ts")).toBeTruthy();
 
-      await act(async () => openChanges(panel, threadId, target, "src/z.ts"));
+      await act(() => Promise.try(() => openChanges(panel, threadId, target, "src/z.ts")));
       expect(getChanges.mock.calls).toEqual([[{ target, threadId }], [{ target, threadId }]]);
       const area = requireFixtureValue(
         slot.container.querySelector<HTMLElement>("[data-diff-scroll-area]"),
@@ -2223,9 +2233,9 @@ describe("file outline", () => {
     it("keeps the clicked file marked when a queued measurement sees clamped scroll", async () => {
       const frames = new Map<number, FrameRequestCallback>();
       let nextFrame = 0;
-      vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+      vi.spyOn(window, "requestAnimationFrame").mockImplementation((runQueuedFrame) => {
         nextFrame += 1;
-        frames.set(nextFrame, callback);
+        frames.set(nextFrame, runQueuedFrame);
         return nextFrame;
       });
       vi.spyOn(window, "cancelAnimationFrame").mockImplementation((frame) => {
@@ -2247,9 +2257,9 @@ describe("file outline", () => {
       expect(row(slot, "b.ts").getAttribute("aria-current")).toBe("true");
 
       act(() => {
-        for (const [id, callback] of frames) {
+        for (const [id, runFrame] of frames) {
           frames.delete(id);
-          callback(0);
+          runFrame(0);
         }
       });
       expect(row(slot, "b.ts").getAttribute("aria-current")).toBe("true");
@@ -2328,10 +2338,11 @@ describe("Changes text context", () => {
       let finishContext!: () => void;
       const slot = renderTab({
         getChanges: () => value,
-        getTextContext: (input) =>
-          new Promise((resolve) => {
-            finishContext = () => resolve(ready(input));
-          }),
+        getTextContext: (input) => {
+          const { promise, resolve } = Promise.withResolvers<TextContextResult>();
+          finishContext = () => resolve(ready(input));
+          return promise;
+        },
       });
       await slot.findByText("Loading context…");
       const refresh = slot.getByRole("button", { name: "Refresh" });
@@ -2350,13 +2361,15 @@ describe("Changes text context", () => {
       }
       const expectedFocus = destination === "Refresh" ? refresh : document.body;
       expect(document.activeElement).toBe(expectedFocus);
-      await act(async () => finishContext());
+      await act(() => Promise.try(finishContext));
       await waitFor(() =>
         expect(slot.getByLabelText("After contents").textContent).toBe("prefix\nnew\nsuffix\n"),
       );
       expect(slot.getByTestId("file-diff").getAttribute("data-partial")).toBe("false");
       await act(async () => {
-        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        const { promise, resolve } = Promise.withResolvers<void>();
+        requestAnimationFrame(() => resolve());
+        await promise;
       });
       expect(document.activeElement).toBe(expectedFocus);
       expect((slot.getByRole("textbox", { name: "Comment" }) as HTMLTextAreaElement).value).toBe(
@@ -2389,10 +2402,11 @@ describe("Changes text context", () => {
       let finishContext!: () => void;
       const slot = renderTab({
         getChanges: () => value,
-        getTextContext: (input) =>
-          new Promise((resolve) => {
-            finishContext = () => resolve(ready(input));
-          }),
+        getTextContext: (input) => {
+          const { promise, resolve } = Promise.withResolvers<TextContextResult>();
+          finishContext = () => resolve(ready(input));
+          return promise;
+        },
       });
       await slot.findByText("Loading context…");
       fireEvent.click(slot.getByRole("button", { name: "+ additions 2" }));
@@ -2413,7 +2427,7 @@ describe("Changes text context", () => {
       activeControl(active).focus();
       active.setSelectionRange(2, 6, "backward");
 
-      await act(async () => finishContext());
+      await act(() => Promise.try(finishContext));
       const remounted = slot.getByDisplayValue("Active draft") as HTMLTextAreaElement;
       expect(remounted).not.toBe(active);
       await waitFor(() => expect(document.activeElement).toBe(activeControl(remounted)));
@@ -2452,37 +2466,41 @@ describe("Changes text context", () => {
     let finishContext!: (result: TextContextResult) => void;
     let captured!: Omit<Snapshot, "generation">;
     const slot = renderTab({
-      getChanges: () =>
-        (loads += 1) === 1
-          ? changes([file("src/a.ts")], { imageBasis })
-          : new Promise((resolve) => {
-              finishChanges = resolve;
-            }),
-      getPatches: () =>
-        (patchLoads += 1) === 1
-          ? { kind: "ok", patches: { "src/a.ts": patch } }
-          : new Promise((resolve) => {
-              finishPatch = resolve;
-            }),
+      getChanges: () => {
+        if ((loads += 1) === 1) {
+          return changes([file("src/a.ts")], { imageBasis });
+        }
+        const { promise, resolve } = Promise.withResolvers<ChangesResult>();
+        finishChanges = resolve;
+        return promise;
+      },
+      getPatches: () => {
+        if ((patchLoads += 1) === 1) {
+          return { kind: "ok", patches: { "src/a.ts": patch } };
+        }
+        const { promise, resolve } = Promise.withResolvers<PatchesResult>();
+        finishPatch = resolve;
+        return promise;
+      },
       getTextContext: (input) => {
         captured = input;
-        return new Promise((resolve) => {
-          finishContext = resolve;
-        });
+        const { promise, resolve } = Promise.withResolvers<TextContextResult>();
+        finishContext = resolve;
+        return promise;
       },
     });
     await slot.findByText("Loading context…");
     fireEvent.click(slot.getByRole("button", { name: "Refresh" }));
     expect(slot.queryByText("Loading context…")).toBeNull();
-    await act(async () => finishContext(ready(captured)));
+    await act(() => Promise.try(() => finishContext(ready(captured))));
     expect(slot.getByLabelText("After contents").textContent).toBe("new\n");
-    await act(async () => finishChanges(changes([file("src/a.ts")], { imageBasis })));
+    await act(() => Promise.try(() => finishChanges(changes([file("src/a.ts")], { imageBasis }))));
     expect(callsTo(slot, "getTextContext")).toHaveLength(1);
     expect(slot.getByLabelText("After contents").textContent).toBe("new\n");
-    await act(async () => finishPatch({ kind: "ok", patches: { "src/a.ts": patch } }));
+    await act(() => Promise.try(() => finishPatch({ kind: "ok", patches: { "src/a.ts": patch } })));
     await slot.findByText("Loading context…");
     expect(callsTo(slot, "getTextContext")).toHaveLength(2);
-    await act(async () => finishContext(ready(captured)));
+    await act(() => Promise.try(() => finishContext(ready(captured))));
     expect(slot.getByLabelText("After contents").textContent).toBe("prefix\nnew\nsuffix\n");
   });
 });

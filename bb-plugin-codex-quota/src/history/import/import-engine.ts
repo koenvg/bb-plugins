@@ -35,10 +35,18 @@ const cycle = async function cycle(db: HistoryDatabase, g: Generation, o: Import
         "SELECT * FROM import_candidates WHERE generation=? AND state='pending' ORDER BY path LIMIT ?",
       )
       .all(g.id, Math.min(budget.rows, 32)) as Candidate[];
-    for (const c of rows) {
+    const readHeaders = async function readHeaders(index: number): Promise<void> {
+      const candidate = rows[index];
+      if (!candidate) {
+        return;
+      }
       o.signal.throwIfAborted();
-      await header(db, g, f, c, o);
+      await header(db, g, f, candidate, o);
       await yieldWork();
+      await readHeaders(index + 1);
+    };
+    if (rows.length > 0) {
+      await readHeaders(0);
     }
     if (rows.length < Math.min(budget.rows, 32)) {
       g.phase = "read";

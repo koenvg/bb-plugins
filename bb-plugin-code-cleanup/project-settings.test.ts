@@ -6,9 +6,14 @@ import { requireFixtureValue } from "./require-fixture-value.test-support.js";
 
 const hosts: ReturnType<typeof createFakePluginHost>["harness"][] = [];
 afterEach(async () => {
-  while (hosts.length) {
+  async function disposeNext(): Promise<void> {
+    if (!hosts.length) {
+      return;
+    }
     await requireFixtureValue(hosts.pop()).lifecycle.dispose();
+    await disposeNext();
   }
+  await disposeNext();
 });
 
 describe("project settings", () => {

@@ -15,10 +15,7 @@ interface DiffPatchResult {
 type SendResult = Awaited<ReturnType<BbPluginApi["sdk"]["threads"]["send"]>>;
 
 const deferred = function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => {
-    resolve = done;
-  });
+  const { promise, resolve } = Promise.withResolvers<T>();
   return { promise, resolve };
 };
 
@@ -100,7 +97,7 @@ interface Calls {
   status: unknown[];
   branches: unknown[];
   diffFiles: unknown[];
-  diffPatch: unknown[];
+  diffPatch: { keys: string[] }[];
   send: unknown[];
 }
 
@@ -133,29 +130,30 @@ const setup = async function setup(
     pluginId: "changes",
     sdk: {
       environments: {
-        get: async ({ environmentId }) => ({
-          baseBranch: null,
-          branchName: null,
-          createdAt: 0,
-          defaultBranch: null,
-          environmentProviderId: null,
-          environmentProviderInstanceKey: null,
-          environmentProviderSelection: null,
-          hostId: "host-1",
-          hostLifecycle: "active",
-          id: environmentId,
-          isGitRepo: true,
-          isWorktree: false,
-          lifecycle: { phase: "active", retireAt: null, teardown: null },
-          managed: false,
-          mergeBaseBranch: null,
-          name: null,
-          path: "/w",
-          projectId: "project-1",
-          status: "ready",
-          updatedAt: 0,
-          workspaceProvisionType: "unmanaged",
-        }),
+        get: (input) =>
+          Promise.try(() => ({
+            baseBranch: null,
+            branchName: null,
+            createdAt: 0,
+            defaultBranch: null,
+            environmentProviderId: null,
+            environmentProviderInstanceKey: null,
+            environmentProviderSelection: null,
+            hostId: "host-1",
+            hostLifecycle: "active",
+            id: input.environmentId,
+            isGitRepo: true,
+            isWorktree: false,
+            lifecycle: { phase: "active", retireAt: null, teardown: null },
+            managed: false,
+            mergeBaseBranch: null,
+            name: null,
+            path: "/w",
+            projectId: "project-1",
+            status: "ready",
+            updatedAt: 0,
+            workspaceProvisionType: "unmanaged",
+          })),
       },
       plugins: {
         callRpc: async ({ pluginId, method, input, outputSchema }) => {
@@ -253,18 +251,21 @@ const setup = async function setup(
         },
       },
       threads: {
-        get: async ({ threadId }) =>
-          makeThreadResponse({
-            environmentId: options.environmentId === undefined ? "env-1" : options.environmentId,
-            id: threadId,
+        get: (input) =>
+          Promise.try(() =>
+            makeThreadResponse({
+              environmentId: options.environmentId === undefined ? "env-1" : options.environmentId,
+              id: input.threadId,
+            }),
+          ),
+        send: (args) =>
+          Promise.try(() => {
+            calls.send.push(args);
+            if (options.send instanceof Error) {
+              throw options.send;
+            }
+            return options.send ?? { delivery: "sent" as const, ok: true as const };
           }),
-        send: async (args) => {
-          calls.send.push(args);
-          if (options.send instanceof Error) {
-            throw options.send;
-          }
-          return options.send ?? { delivery: "sent" as const, ok: true as const };
-        },
       },
     },
   });
@@ -294,17 +295,18 @@ describe("getTextContext", () => {
   const patch = "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -2 +2 @@\n-old\n+new\n";
   const request = { basis, file, patch, threadId: "thr-1" };
   const readArgs: Record<string, unknown>[] = [];
-  const read = async (args: unknown) => {
-    const input = args as Record<string, unknown>;
-    readArgs.push(input);
-    const content = input.target === "commit" ? "prefix\nold\nsuffix\n" : "prefix\nnew\nsuffix\n";
-    return {
-      content,
-      contentEncoding: "utf8" as const,
-      path: String(input.path),
-      sizeBytes: Buffer.byteLength(content),
-    };
-  };
+  const read = (args: unknown) =>
+    Promise.try(() => {
+      const input = args as Record<string, unknown>;
+      readArgs.push(input);
+      const content = input.target === "commit" ? "prefix\nold\nsuffix\n" : "prefix\nnew\nsuffix\n";
+      return {
+        content,
+        contentEncoding: "utf8" as const,
+        path: String(input.path),
+        sizeBytes: Buffer.byteLength(content),
+      };
+    });
   beforeEach(() => {
     readArgs.length = 0;
   });
@@ -316,17 +318,18 @@ describe("getTextContext", () => {
   it.each(["all", "uncommitted", "branch_committed", "commit"])(
     "reads the captured %s revisions",
     async (kind) => {
-      const reader = async (args: unknown) => {
-        const input = args as Record<string, unknown>;
-        readArgs.push(input);
-        const content = readArgs.length === 1 ? "prefix\nold\nsuffix\n" : "prefix\nnew\nsuffix\n";
-        return {
-          content: Buffer.from(content).toString("base64"),
-          contentEncoding: "base64" as const,
-          path: "a.txt",
-          sizeBytes: Buffer.byteLength(content),
-        };
-      };
+      const reader = (args: unknown) =>
+        Promise.try(() => {
+          const input = args as Record<string, unknown>;
+          readArgs.push(input);
+          const content = readArgs.length === 1 ? "prefix\nold\nsuffix\n" : "prefix\nnew\nsuffix\n";
+          return {
+            content: Buffer.from(content).toString("base64"),
+            contentEncoding: "base64" as const,
+            path: "a.txt",
+            sizeBytes: Buffer.byteLength(content),
+          };
+        });
       const { harness } = await setup({ diffFile: reader });
       const target = kind === "commit" ? { kind, sha: "c".repeat(40) } : { kind };
       const result = textContextResultSchema.parse(
@@ -377,10 +380,11 @@ describe("getTextContext", () => {
   it.each(["added", "untracked", "deleted"])("does not read the absent %s side", async (status) => {
     const content = status === "deleted" ? "old\n" : "new\n";
     const { harness } = await setup({
-      diffFile: async (args) => {
-        readArgs.push(args as Record<string, unknown>);
-        return { content, contentEncoding: "utf8", path: "a.txt", sizeBytes: 4 };
-      },
+      diffFile: (args) =>
+        Promise.try(() => {
+          readArgs.push(args as Record<string, unknown>);
+          return { content, contentEncoding: "utf8", path: "a.txt", sizeBytes: 4 };
+        }),
     });
     const p =
       status === "deleted"
@@ -407,10 +411,11 @@ describe("getTextContext", () => {
   });
   it("checks environment ownership again after reading both sides", async () => {
     const options = {
-      diffFile: async (args: unknown) => {
-        options.environmentId = "env-moved";
-        return read(args);
-      },
+      diffFile: (args: unknown) =>
+        Promise.try(() => {
+          options.environmentId = "env-moved";
+          return read(args);
+        }),
       environmentId: "env-1",
     };
     const { harness } = await setup(options);
@@ -499,10 +504,11 @@ describe("getImage", () => {
   ])("pins %s %s", async (kind, side, expected) => {
     const calls: unknown[] = [];
     const { harness } = await setup({
-      diffFile: async (args) => {
-        calls.push(args);
-        return { content: "iVBORw0KGgoAAAAA", contentEncoding: "base64", sizeBytes: 12 };
-      },
+      diffFile: (args) =>
+        Promise.try(() => {
+          calls.push(args);
+          return { content: "iVBORw0KGgoAAAAA", contentEncoding: "base64", sizeBytes: 12 };
+        }),
     });
     const result = await harness.callRpc("getImage", {
       basis: {
@@ -530,10 +536,11 @@ describe("getImage", () => {
   ])("does not read absent %s %s", async (status, side) => {
     const calls: unknown[] = [];
     const { harness } = await setup({
-      diffFile: async (args) => {
-        calls.push(args);
-        throw new Error("not called");
-      },
+      diffFile: (args) =>
+        Promise.try(() => {
+          calls.push(args);
+          throw new Error("not called");
+        }),
     });
     expect(
       await harness.callRpc("getImage", {
@@ -559,10 +566,11 @@ describe("getImage", () => {
   it("reads a copied image from its previous path", async () => {
     const calls: unknown[] = [];
     const { harness } = await setup({
-      diffFile: async (args) => {
-        calls.push(args);
-        return { content: "iVBORw0KGgoAAAAA", contentEncoding: "base64", sizeBytes: 12 };
-      },
+      diffFile: (args) =>
+        Promise.try(() => {
+          calls.push(args);
+          return { content: "iVBORw0KGgoAAAAA", contentEncoding: "base64", sizeBytes: 12 };
+        }),
     });
     await harness.callRpc("getImage", {
       basis: { environmentId: "env-1", headSha, mergeBaseRef, target: { kind: "all" } },
@@ -579,10 +587,11 @@ describe("getImage", () => {
     async (path) => {
       const calls: unknown[] = [];
       const { harness } = await setup({
-        diffFile: async (args) => {
-          calls.push(args);
-          throw new Error("not called");
-        },
+        diffFile: (args) =>
+          Promise.try(() => {
+            calls.push(args);
+            throw new Error("not called");
+          }),
       });
       expect(
         await harness.callRpc("getImage", {
@@ -1051,7 +1060,7 @@ describe("getPatches", () => {
       path,
       truncated: false,
     }));
-    const { harness } = await setup({
+    const { harness, calls } = await setup({
       diffFiles: { ...AVAILABLE_FILES, files, outcome: "available" },
       diffPatch: { outcome: "available", patches },
     });
@@ -1065,6 +1074,10 @@ describe("getPatches", () => {
       kind: "ok",
       patches: Object.fromEntries(patches.map(({ path, patch }) => [path, patch])),
     });
+    expect(calls.diffPatch.map(({ keys }) => keys.length)).toEqual([50, 1]);
+    expect(calls.diffPatch.flatMap(({ keys }) => keys.map((key) => JSON.parse(key)[3]))).toEqual(
+      files.map(({ path }) => path),
+    );
   });
   it.each([
     [
@@ -1244,9 +1257,10 @@ describe("viewed marks", () => {
 
   it("returns a storage error as an error result", async () => {
     const { harness, kv } = await setup();
-    kv.set = async () => {
-      throw new Error("disk full");
-    };
+    kv.set = () =>
+      Promise.try(() => {
+        throw new Error("disk full");
+      });
 
     const result = await harness.callRpc("updateViewed", {
       remove: [],

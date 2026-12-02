@@ -1,23 +1,17 @@
 // @vitest-environment node
 import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import type { Annotation } from "../lib/annotation";
 import plugin from "../server";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString("base64");
-const disposers: (() => Promise<void>)[] = [];
-afterEach(async () => {
-  for (const dispose of disposers.splice(0)) {
-    await dispose();
-  }
-});
 
 const setup = function setup() {
   const { bb, harness } = createFakePluginHost({ pluginId: "browser-annotate" });
-  disposers.push(() => harness.lifecycle.dispose());
+  onTestFinished(() => harness.lifecycle.dispose());
   plugin(bb);
   const call = <T = unknown>(method: string, input: unknown) =>
     harness.behavior.callRpc(method, input) as Promise<T>;
@@ -187,11 +181,8 @@ describe("annotation mention provider", () => {
       }
 
       expect(await call("clearResolved", { threadId: "thr" })).toEqual({ removed: [sent.id] });
-      expect(
-        (await call<Annotation[]>("listForThread", { threadId: "thr" })).map(
-          (found: { id: string }) => found.id,
-        ),
-      ).toEqual([kept.id]);
+      const response = await call<Annotation[]>("listForThread", { threadId: "thr" });
+      expect(response.map((found: { id: string }) => found.id)).toEqual([kept.id]);
       expect(existsSync(image.path)).toBe(true);
     },
   );
@@ -200,7 +191,8 @@ describe("annotation mention provider", () => {
     const { call, provider } = setup();
     const unsent = await call<Annotation>("create", createInput);
     const probe = await call<Annotation>("create", { ...createInput, number: 2 });
-    const image = requireFixtureValue((await provider.resolve(probe.id)).experimental_images)[0];
+    const resolvedValue = await provider.resolve(probe.id);
+    const image = requireFixtureValue(resolvedValue.experimental_images)[0];
     if (image.type !== "localImage") {
       throw new Error("Expected a local image.");
     }

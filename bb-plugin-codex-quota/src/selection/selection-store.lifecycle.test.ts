@@ -3,6 +3,16 @@ import { QuotaSelectionStore } from "./selection-store.js";
 import type { QuotaApi, Selection } from "./selection-store.js";
 import type { QuotaStatus } from "../quota/contract.js";
 
+const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+};
+
 const fresh = (): QuotaStatus => ({
   reason: "ok",
   snapshot: {
@@ -18,12 +28,13 @@ const fresh = (): QuotaStatus => ({
 });
 const fixture = function fixture() {
   let selection: Selection = { generation: 1, hostId: "host_a" };
-  const read = vi.fn<QuotaApi["read"]>(async () => fresh());
+  const read = vi.fn<QuotaApi["read"]>(fixtureReply(() => fresh()));
   const api: QuotaApi = {
     read,
-    selectHost: async ({ hostId }) =>
-      (selection = { generation: selection.generation + 1, hostId }),
-    selection: async () => selection,
+    selectHost: fixtureReply(
+      ({ hostId }) => (selection = { generation: selection.generation + 1, hostId }),
+    ),
+    selection: () => Promise.resolve(selection),
   };
   return { api, read };
 };
@@ -77,9 +88,7 @@ describe("app-window quota refresh lifetime", () => {
       const stop = store.start(api);
       await vi.advanceTimersByTimeAsync(0);
       if (outcome === "reject") {
-        api.selectHost = async () => {
-          throw new Error("selection rejected");
-        };
+        api.selectHost = () => Promise.reject(new Error("selection rejected"));
       }
       await store.selectHost(api, null);
       await vi.advanceTimersByTimeAsync(59_999);
@@ -125,18 +134,18 @@ describe("app-window quota refresh lifetime", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(store.getSnapshot().view.snapshot?.bindingRemainingPercent).toBe(42);
     expect(read.mock.calls).toEqual([[{ generation: 1, hostId: "host_a", refresh: false }]]);
-    let resolve!: (result: QuotaStatus) => void;
+    let resolvePending!: (result: QuotaStatus) => void;
     read.mockImplementationOnce(
       () =>
-        new Promise((done) => {
-          resolve = done;
+        new Promise((resolve) => {
+          resolvePending = resolve;
         }),
     );
     await vi.advanceTimersByTimeAsync(60_000);
     expect(read.mock.calls[1]).toEqual([{ generation: 1, hostId: "host_a", refresh: true }]);
     await vi.advanceTimersByTimeAsync(120_000);
     expect(read).toHaveBeenCalledTimes(2);
-    resolve(fresh());
+    resolvePending(fresh());
     await vi.advanceTimersByTimeAsync(59_999);
     expect(read).toHaveBeenCalledTimes(2);
     await vi.advanceTimersByTimeAsync(1);
@@ -147,7 +156,7 @@ describe("app-window quota refresh lifetime", () => {
   it("checks selection without reading quota when no host is selected", async () => {
     vi.useFakeTimers();
     const { api, read } = fixture();
-    api.selection = async () => ({ generation: 0, hostId: null });
+    api.selection = () => Promise.resolve({ generation: 0, hostId: null });
     const store = new QuotaSelectionStore();
     const stop = store.start(api);
     await vi.advanceTimersByTimeAsync(120_000);
@@ -164,18 +173,20 @@ describe("app-window quota refresh lifetime", () => {
       const attempts: number[] = [];
       const initial = Date.now();
       let recover = false;
-      read.mockImplementation(async () => {
-        attempts.push(Date.now() - initial);
-        if (recover) {
-          return fresh();
-        }
-        if (failure === "rejected") {
-          throw new Error("transport failure");
-        }
-        return failure === "stale"
-          ? { ...fresh(), reason: "network", state: "stale" }
-          : { reason: "network", snapshot: null, state: "unavailable" };
-      });
+      read.mockImplementation(
+        fixtureReply(() => {
+          attempts.push(Date.now() - initial);
+          if (recover) {
+            return fresh();
+          }
+          if (failure === "rejected") {
+            throw new Error("transport failure");
+          }
+          return failure === "stale"
+            ? { ...fresh(), reason: "network", state: "stale" }
+            : { reason: "network", snapshot: null, state: "unavailable" };
+        }),
+      );
       const store = new QuotaSelectionStore();
       const stop = store.start(api);
       await vi.advanceTimersByTimeAsync(720_000);
@@ -217,17 +228,17 @@ describe("app-window quota refresh lifetime", () => {
     const store = new QuotaSelectionStore();
     const stop = store.start(api);
     await vi.advanceTimersByTimeAsync(30_000);
-    let resolve!: (result: QuotaStatus) => void;
+    let resolvePending!: (result: QuotaStatus) => void;
     read.mockImplementationOnce(
       () =>
-        new Promise((done) => {
-          resolve = done;
+        new Promise((resolve) => {
+          resolvePending = resolve;
         }),
     );
     const manual = store.refresh(api, true);
     const duplicate = store.refresh(api, true);
     expect(read).toHaveBeenCalledTimes(2);
-    resolve(fresh());
+    resolvePending(fresh());
     await Promise.all([manual, duplicate]);
     await vi.advanceTimersByTimeAsync(59_999);
     expect(read).toHaveBeenCalledTimes(2);
@@ -244,15 +255,15 @@ describe("app-window quota refresh lifetime", () => {
       let release!: () => void;
       if (phase === "selection") {
         api.selection = () =>
-          new Promise((done) => {
-            release = () => done({ generation: 1, hostId: "host_a" });
+          new Promise((resolve) => {
+            release = () => resolve({ generation: 1, hostId: "host_a" });
           });
       }
       if (phase === "read") {
         read.mockImplementationOnce(
           () =>
-            new Promise((done) => {
-              release = () => done(fresh());
+            new Promise((resolve) => {
+              release = () => resolve(fresh());
             }),
         );
       }
@@ -262,8 +273,8 @@ describe("app-window quota refresh lifetime", () => {
       let selecting: Promise<void> | undefined;
       if (phase === "selectHost") {
         api.selectHost = () =>
-          new Promise((done) => {
-            release = () => done({ generation: 2, hostId: "host_b" });
+          new Promise((resolve) => {
+            release = () => resolve({ generation: 2, hostId: "host_b" });
           });
         selecting = store.selectHost(api, "host_b");
       }
@@ -298,8 +309,8 @@ describe("app-window quota refresh lifetime", () => {
     let release!: (result: QuotaStatus) => void;
     first.read.mockImplementationOnce(
       () =>
-        new Promise((done) => {
-          release = done;
+        new Promise((resolve) => {
+          release = resolve;
         }),
     );
     const store = new QuotaSelectionStore();
@@ -326,9 +337,7 @@ describe("app-window quota refresh lifetime", () => {
     const store = new QuotaSelectionStore();
     const stop = store.start(api);
     await vi.advanceTimersByTimeAsync(0);
-    api.selection = async () => {
-      throw new Error("selection unavailable");
-    };
+    api.selection = () => Promise.reject(new Error("selection unavailable"));
     await vi.advanceTimersByTimeAsync(180_000);
     expect(read).toHaveBeenCalledTimes(1);
     expect(store.getSnapshot().view.state).toBe("stale");
@@ -358,7 +367,7 @@ describe("app-window quota refresh lifetime", () => {
     const store = new QuotaSelectionStore();
     const stop = store.start(api);
     await vi.advanceTimersByTimeAsync(180_000);
-    api.selection = async () => ({ generation: 2, hostId: "host_b" });
+    api.selection = () => Promise.resolve({ generation: 2, hostId: "host_b" });
     read.mockResolvedValue(fresh());
     await store.resume();
     expect(read.mock.calls[3]).toEqual([{ generation: 2, hostId: "host_b", refresh: false }]);

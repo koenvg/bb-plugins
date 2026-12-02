@@ -42,13 +42,9 @@ const fixture = async function fixture(clock = now) {
   const history = createHostHistory({ now: () => clock });
   const harness = experimental_createHostEntryHarness(
     createQuotaHostEntry({
-      auth: async () => {
-        throw new Error("Money report must not read auth");
-      },
+      auth: () => Promise.reject(new Error("Money report must not read auth")),
       history,
-      read: async () => {
-        throw new Error("Money report must not read quota");
-      },
+      read: () => Promise.reject(new Error("Money report must not read quota")),
     }),
     { experimental_paths: { dataDir, tempDir: join(root, "temp") } },
   );

@@ -122,8 +122,8 @@ try {
       await page.close();
     }
   })();
-  for (const width of [960, 320]) {
-    for (const codec of ["vp9", "vp8"]) {
+  async function checkViewport(width) {
+    async function checkCodec(codec) {
       const context = await browser.newContext({ viewport: { height: 900, width } });
       const page = await context.newPage();
       const errors = [];
@@ -141,8 +141,7 @@ try {
         await page.getByRole("button", { name: "Load after video" }).click();
         const videos = page.locator("video");
         await expect(videos).toHaveCount(2);
-        const colors = [];
-        for (let index = 0; index < 2; index += 1) {
+        async function samplePlayback(index) {
           const video = videos.nth(index);
           assert(
             await video.evaluate(
@@ -153,18 +152,18 @@ try {
           await video.focus();
           await video.press("Space");
           await expect.poll(() => video.evaluate((node) => node.currentTime)).toBeGreaterThan(0);
-          colors.push(
-            await video.evaluate((node) => {
-              const canvas = document.createElement("canvas");
-              canvas.width = 1;
-              canvas.height = 1;
-              const context = canvas.getContext("2d");
-              context.drawImage(node, 0, 0, 1, 1);
-              return [...context.getImageData(0, 0, 1, 1).data];
-            }),
-          );
+          const color = await video.evaluate((node) => {
+            const canvas = document.createElement("canvas");
+            canvas.width = 1;
+            canvas.height = 1;
+            const context = canvas.getContext("2d");
+            context.drawImage(node, 0, 0, 1, 1);
+            return [...context.getImageData(0, 0, 1, 1).data];
+          });
           await video.press("Space");
+          return color;
         }
+        const colors = [await samplePlayback(0), await samplePlayback(1)];
         assert(colors[0][0] > 200 && colors[0][2] < 30, "Before revision decodes red");
         assert(colors[1][2] > 200 && colors[1][0] < 30, "After revision decodes blue");
         assert(
@@ -192,7 +191,11 @@ try {
         await context.close();
       }
     }
+    await checkCodec("vp9");
+    await checkCodec("vp8");
   }
+  await checkViewport(960);
+  await checkViewport(320);
 } catch (error) {
   failure = error;
   report.error = String(error);

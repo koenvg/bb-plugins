@@ -9,6 +9,16 @@ import type { PluginRpcTestHandlers } from "@get-bb/plugin-sdk/testing/app";
 import type { ProjectState, PromptResult, SettingsContract } from "./rpc";
 import { requireFixtureValue } from "./require-fixture-value.test-support.js";
 
+const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+};
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -26,13 +36,13 @@ const state = function state(projectId: string, prompt: string | null = source):
   };
 };
 const deferred = function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: Error) => void;
-  const promise = new Promise<T>((ok, fail) => {
-    resolve = ok;
-    reject = fail;
+  let resolvePending!: (value: T) => void;
+  let rejectPending!: (error: Error) => void;
+  const promise = new Promise<T>((resolve, reject) => {
+    resolvePending = resolve;
+    rejectPending = reject;
   });
-  return { promise, reject, resolve };
+  return { promise, reject: rejectPending, resolve: resolvePending };
 };
 const mount = async function mount(
   overrides: Partial<PluginRpcTestHandlers<SettingsContract>> = {},
@@ -144,12 +154,14 @@ describe("project-bound native prompt dialog", () => {
   it("retains invalid exact text without writing", async () => {
     const client = await mount();
     await open(client.trigger);
-    for (const text of ["", " \n\t", "x".repeat(4097)]) {
+    await ["", " \n\t", "x".repeat(4097)].reduce(async (previous, text) => {
+      await previous;
       await edit(text);
       await userEvent.click(screen.getByRole("button", { name: "Save" }));
-      expect((await screen.findByRole("alert")).textContent).toContain("nonblank");
+      const byRole = await screen.findByRole("alert");
+      expect(byRole.textContent).toContain("nonblank");
       expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe(text);
-    }
+    }, Promise.resolve());
     expect(client.writes()).toEqual([]);
   });
 
@@ -206,8 +218,9 @@ describe("project-bound native prompt dialog", () => {
     expect((screen.getByRole("button", { name: "Cancel" }) as HTMLButtonElement).disabled).toBe(
       true,
     );
-    await act(async () => pending.reject(new Error("offline")));
-    expect((await screen.findByRole("alert")).textContent).toContain("offline");
+    await act(fixtureReply(() => pending.reject(new Error("offline"))));
+    const byRole = await screen.findByRole("alert");
+    expect(byRole.textContent).toContain("offline");
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Draft");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -282,7 +295,7 @@ describe("project-bound native prompt dialog", () => {
     await waitFor(() =>
       expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe(factory),
     );
-    await act(async () => late.resolve(state("proj_a")));
+    await act(fixtureReply(() => late.resolve(state("proj_a"))));
     expect(screen.getByRole("dialog").textContent).toContain("Cleanup guidance for Beta");
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe(factory);
   });
@@ -347,7 +360,7 @@ describe("project-bound native prompt dialog", () => {
     fireEvent.click(modal);
     expect(screen.getByRole("dialog")).toBe(modal);
     expect(client.writes()).toHaveLength(1);
-    await act(async () => gate.resolve({ state: state("proj_a", null), status: "saved" }));
+    await act(fixtureReply(() => gate.resolve({ state: state("proj_a", null), status: "saved" })));
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe(factory);
     expect(screen.getByRole("dialog")).toBe(modal);
   });
@@ -365,10 +378,12 @@ describe("project-bound native prompt dialog", () => {
       await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
       await open(client.trigger);
       await screen.findByRole("textbox");
-      await act(async () =>
-        outcome === "resolve"
-          ? late.resolve(state("proj_a", "Late old text"))
-          : late.reject(new Error("Late old failure")),
+      await act(
+        fixtureReply(() =>
+          outcome === "resolve"
+            ? late.resolve(state("proj_a", "Late old text"))
+            : late.reject(new Error("Late old failure")),
+        ),
       );
       expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe(
         "Reopened current text",
@@ -424,9 +439,11 @@ describe("project-bound native prompt dialog", () => {
     vi.spyOn(HTMLElement.prototype, "getClientRects").mockReturnValue({ length: 1 } as DOMRectList);
     expect(fireEvent.keyDown(title, { key: "Tab" })).toBe(false);
     expect(document.activeElement).toBe(title);
-    await act(async () => {
-      gate.resolve({ state: state("proj_a", "External prompt"), status: "conflict" });
-    });
+    await act(
+      fixtureReply(() => {
+        gate.resolve({ state: state("proj_a", "External prompt"), status: "conflict" });
+      }),
+    );
     await within(dialog).findByText(/Prompt conflict/);
     expect(document.activeElement).toBe(title);
     await userEvent.tab();

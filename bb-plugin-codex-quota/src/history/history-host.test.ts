@@ -28,13 +28,9 @@ describe("host-local readiness", () => {
   it("does not create storage, install an extension, use auth, or fetch on a quota-only read", async () => {
     const { root, paths, history } = await fixture();
     const entry = createQuotaHostEntry({
-      auth: async () => {
-        throw new Error("must not authenticate");
-      },
+      auth: () => Promise.reject(new Error("must not authenticate")),
       history,
-      read: async () => {
-        throw new Error("must not fetch");
-      },
+      read: () => Promise.reject(new Error("must not fetch")),
     });
     const harness = experimental_createHostEntryHarness(entry, { experimental_paths: paths });
     expect(await harness.experimental_call("historyReadiness", null)).toEqual({
@@ -51,13 +47,14 @@ describe("host-local readiness", () => {
 
   it("uses fixed missing-capability diagnostics and leaves quota independently callable", async () => {
     const { paths } = await fixture();
-    const history = createHostHistory({ agentDir: () => "/not-used", storage: async () => null });
+    const history = createHostHistory({
+      agentDir: () => "/not-used",
+      storage: () => Promise.resolve(null),
+    });
     const entry = createQuotaHostEntry({
-      auth: async () => ({ status: "auth-required" }),
+      auth: () => Promise.resolve({ status: "auth-required" }),
       history,
-      read: async () => {
-        throw new Error("not called");
-      },
+      read: () => Promise.reject(new Error("not called")),
     });
     const harness = experimental_createHostEntryHarness(entry, { experimental_paths: paths });
     expect(await harness.experimental_call("historyReadiness", null)).toEqual({
@@ -104,7 +101,7 @@ describe("host-local readiness", () => {
 
   it("reports collector runtime incompatibility without hiding compatible storage", async () => {
     const { context } = await fixture();
-    const history = createHostHistory({ collector: async () => "incompatible" });
+    const history = createHostHistory({ collector: () => Promise.resolve("incompatible") });
     expect(await history.read(context)).toEqual({
       collector: "incompatible",
       reason: "collector-incompatible",
@@ -126,11 +123,9 @@ describe("host-local readiness", () => {
       },
     });
     const entry = createQuotaHostEntry({
-      auth: async () => ({ status: "auth-required" }),
+      auth: () => Promise.resolve({ status: "auth-required" }),
       history,
-      read: async () => {
-        throw new Error("not called");
-      },
+      read: () => Promise.reject(new Error("not called")),
     });
     const harness = experimental_createHostEntryHarness(entry, { experimental_paths: paths });
     const pending = harness.experimental_call("historyReadiness", null);

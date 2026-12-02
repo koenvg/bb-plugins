@@ -51,7 +51,9 @@ export const createImportHandler = function createImportHandler(deps: Dependenci
           }
           const knownWorkspaces: string[] = [];
           if (command.action === "configure" || command.action === "start") {
-            for (let offset = 0; offset < 200; offset += 50) {
+            const collectWorkspaces = async function collectWorkspaces(
+              offset: number,
+            ): Promise<void> {
               const page = await deps.sdk.environments.list({ limit: 50, offset, signal });
               signal.throwIfAborted();
               for (const env of page) {
@@ -59,10 +61,11 @@ export const createImportHandler = function createImportHandler(deps: Dependenci
                   knownWorkspaces.push(env.path);
                 }
               }
-              if (page.length < 50) {
-                break;
+              if (page.length >= 50 && offset < 150) {
+                await collectWorkspaces(offset + 50);
               }
-            }
+            };
+            await collectWorkspaces(0);
           }
           signal.throwIfAborted();
           return deps.call(hostId, signal, { command, hostId, knownWorkspaces });

@@ -7,6 +7,16 @@ import type { CalendarQuery } from "./calendar-contract.js";
 import { QuotaDashboard } from "../../quota/quota-view.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
 
+function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+}
+
 const now = Date.parse("2026-10-01T12:00:00Z");
 afterEach(cleanup);
 it("puts the remaining allowance before the chart", () => {
@@ -48,7 +58,7 @@ it.each([true, false])(
       <CalendarReportPanel
         selection={{ generation: 1, hostId: "host_a" }}
         now={now}
-        read={async ({ query }) => {
+        read={fixtureReply(({ query }) => {
           const dates = { startDate: query.startDate, timezone: query.timezone };
           return calendarSnapshot({
             ...dates,
@@ -56,7 +66,7 @@ it.each([true, false])(
             includeUncertain,
             scope: query.scope,
           });
-        }}
+        })}
       />,
     );
     if (includeUncertain) {
@@ -71,7 +81,7 @@ it("removes secondary reports and instruction text from the primary view", async
     <CalendarReportPanel
       selection={{ generation: 1, hostId: "host_a" }}
       now={now}
-      read={async ({ query }) => calendarSnapshot(query)}
+      read={fixtureReply(({ query }) => calendarSnapshot(query))}
     />,
   );
   await screen.findByRole("group", { name: "Daily recorded values" });
@@ -113,7 +123,9 @@ it("puts a background-free refresh icon after the allowance heading", () => {
 
 it("gives both native dropdowns inset, centred decorative arrows without changing selection", async () => {
   const onHostChange = vi.fn();
-  const read = vi.fn(async ({ query }: { query: CalendarQuery }) => calendarSnapshot(query));
+  const read = vi.fn(
+    fixtureReply(({ query }: { query: CalendarQuery }) => calendarSnapshot(query)),
+  );
   render(
     <>
       <QuotaDashboard

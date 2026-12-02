@@ -22,7 +22,8 @@ const backupDirectory = async function backupDirectory(path) {
         throw new Error("Backup directory must not be a symbolic link.");
       }
       const actual = await realpath(ancestor);
-      if (!(await lstat(actual)).isDirectory()) {
+      const fileInfo = await lstat(actual);
+      if (!fileInfo.isDirectory()) {
         throw new Error("Backup parent is not a directory.");
       }
       return resolve(actual, ...missing);

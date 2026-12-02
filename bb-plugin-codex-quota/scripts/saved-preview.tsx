@@ -4,6 +4,16 @@ import type { CalendarQuery } from "../src/history/calendar/calendar-contract.js
 import { accountsFixture, reportsFixture } from "../src/machines/machines.test-support.js";
 import { requireFixtureValue } from "../src/require-fixture-value.test-support.js";
 
+const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+};
+
 const now = Date.parse("2026-10-01T12:00:00Z");
 const RealDate = Date;
 globalThis.Date = class extends RealDate {
@@ -23,8 +33,8 @@ window.addEventListener("error", (event) => errors.push(event.message));
 window.addEventListener("unhandledrejection", (event) => errors.push(String(event.reason)));
 const gate = function gate() {
   let release!: () => void;
-  const promise = new Promise<void>((done) => {
-    release = done;
+  const promise = new Promise<void>((resolve) => {
+    release = resolve;
   });
   return { promise, release };
 };
@@ -99,10 +109,10 @@ const ObservedPanel = (props: { subPath: string }) => {
 };
 const options = {
   rpc: {
-    machineAccountsV2: async () => {
+    machineAccountsV2: fixtureReply(() => {
       events.push({ event: "accounts-request" });
       return accountsFixture(now);
-    },
+    }),
     machinePreparation: async () => {
       events.push({ event: "preparation-request" });
       await preparation.promise;

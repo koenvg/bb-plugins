@@ -135,9 +135,8 @@ export const createReportCache = function createReportCache(
   return {
     pruneMachines(ids: Set<string>) {
       return serial(async () => {
-        const hosts = new Set(
-          (await storage.list(prefix)).map((key) => key.slice(prefix.length).split("/")[0]),
-        );
+        const entries = await storage.list(prefix);
+        const hosts = new Set(entries.map((key) => key.slice(prefix.length).split("/")[0]));
         for (const hostId of hosts) {
           if (!ids.has(hostId)) {
             await removeHost(hostId);
@@ -208,7 +207,8 @@ export const createReportCache = function createReportCache(
         }
         const root = `${prefix}${hostId}/`;
         const key = digest(parsed.query);
-        const old = (await pruneHost(hostId)).map((value) => value.key);
+        const retained = await pruneHost(hostId);
+        const old = retained.map((value) => value.key);
         if (!admit()) {
           return;
         }

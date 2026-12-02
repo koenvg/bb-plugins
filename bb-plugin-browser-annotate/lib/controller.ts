@@ -68,7 +68,12 @@ export const createAnnotateController = function createAnnotateController(deps: 
   };
 
   const pins = async function pins(): Promise<PagePin[]> {
-    loadedPins = url ? (await rpc.call("listForUrl", { threadId, url })).map(toPin) : [];
+    if (url) {
+      const annotations = await rpc.call("listForUrl", { threadId, url });
+      loadedPins = annotations.map(toPin);
+    } else {
+      loadedPins = [];
+    }
     return visible();
   };
 
@@ -186,11 +191,15 @@ export const createAnnotateController = function createAnnotateController(deps: 
   };
 
   const unsubscribe = page.onMessage((data) => {
-    void enqueue(() => handle(data)).catch((error) => {
-      if (!disposed) {
-        deps.onError(error);
+    void (async () => {
+      try {
+        await enqueue(() => handle(data));
+      } catch (error) {
+        if (!disposed) {
+          deps.onError(error);
+        }
       }
-    });
+    })();
   });
 
   return {

@@ -85,28 +85,37 @@ it.each(["day", "model", "overflow", "prior"])(
   },
 );
 
-const inspectRemovedSpeedFeature = async function inspectRemovedSpeedFeature(
-  folder: string,
-): Promise<void> {
-  for (const entry of await readdir(folder, { withFileTypes: true })) {
+const sourcePaths = async function* sourcePaths(folder: string): AsyncGenerator<string> {
+  const entries = await readdir(folder, { withFileTypes: true });
+  for (const entry of entries) {
     const path = join(folder, entry.name);
     if (entry.isDirectory()) {
-      await inspectRemovedSpeedFeature(path);
-    } else if (/\.(?:ts|tsx)$/u.test(path) && !path.includes(".test.")) {
-      const source = await readFile(path, "utf8");
-      expect(source, path).not.toMatch(
-        /\b(?:SpeedMode|SpeedTokens|SpeedEvidence|SpeedTotals|normalizeSpeed|normalTokens|sumSpeed|withSpeed|recordSpeed|jointModels)\b/,
-      );
+      yield* sourcePaths(path);
+    } else if (/\.(?:ts|tsx)$/u.test(path)) {
+      yield path;
     }
   }
 };
 
 it("keeps the removed feature API absent from runtime modules", async () => {
   const root = resolve(import.meta.dirname, "..");
-  for (const path of ["history/usage-speed.ts", "history/calendar/speed-totals.tsx"]) {
-    await expect(readFile(join(root, path), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
+  await expect(readFile(join(root, "history/usage-speed.ts"), "utf8")).rejects.toMatchObject({
+    code: "ENOENT",
+  });
+  await expect(
+    readFile(join(root, "history/calendar/speed-totals.tsx"), "utf8"),
+  ).rejects.toMatchObject({
+    code: "ENOENT",
+  });
+  for await (const path of sourcePaths(root)) {
+    if (path.includes(".test.")) {
+      continue;
+    }
+    const source = await readFile(path, "utf8");
+    expect(source, path).not.toMatch(
+      /\b(?:SpeedMode|SpeedTokens|SpeedEvidence|SpeedTotals|normalizeSpeed|normalTokens|sumSpeed|withSpeed|recordSpeed|jointModels)\b/,
+    );
   }
-  await inspectRemovedSpeedFeature(root);
 });
 it("combines aligned offline dates and does not deduplicate equal reports from separate machines", () => {
   const query = {
@@ -138,24 +147,16 @@ it("combines aligned offline dates and does not deduplicate equal reports from s
 it("keeps native-private imports inside history", async () => {
   const root = resolve(import.meta.dirname, "..");
   const history = resolve(root, "history");
-  const inspect = async function inspect(folder: string): Promise<void> {
-    for (const entry of await readdir(folder, { withFileTypes: true })) {
-      const path = join(folder, entry.name);
-      if (entry.isDirectory()) {
-        await inspect(path);
-        continue;
-      }
-      if (!/\.(?:ts|tsx)$/u.test(path) || path.startsWith(history + "/")) {
-        continue;
-      }
-      const source = await readFile(path, "utf8");
-      for (const match of source.matchAll(
-        /(?:from\s*|import\s*\()?["']([^"']+native\/[^"']+)["']/gu,
-      )) {
-        const target = resolve(dirname(path), match[1]);
-        expect(target.startsWith(join(history, "native")), path).toBe(false);
-      }
+  for await (const path of sourcePaths(root)) {
+    if (path.startsWith(history + "/")) {
+      continue;
     }
-  };
-  await inspect(root);
+    const source = await readFile(path, "utf8");
+    for (const match of source.matchAll(
+      /(?:from\s*|import\s*\()?["']([^"']+native\/[^"']+)["']/gu,
+    )) {
+      const target = resolve(dirname(path), match[1]);
+      expect(target.startsWith(join(history, "native")), path).toBe(false);
+    }
+  }
 });

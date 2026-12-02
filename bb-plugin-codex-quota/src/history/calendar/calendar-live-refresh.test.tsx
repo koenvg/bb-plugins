@@ -2,14 +2,15 @@
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { dashboardFixture } from "../../machines/app.test-support.js";
-import { reportsFixture } from "../../machines/machines.test-support.js";
+import { reportsFixture, resolveSyncFixture } from "../../machines/machines.test-support.js";
 import type { CalendarQuery } from "./calendar-contract.js";
 
 const flush = async () => {
   await act(async () => {
-    for (let n = 0; n < 20; n += 1) {
+    await Array.from({ length: 20 }).reduce(async (previous) => {
+      await previous;
       await Promise.resolve();
-    }
+    }, Promise.resolve());
   });
 };
 afterEach(() => {
@@ -63,21 +64,25 @@ it("ages the last report while preparation is stopped, supports manual reread, a
     reason: "storage-unavailable",
     state: "unavailable",
   });
-  f.machineReports.mockImplementation(async (input) =>
-    reportsFixture((input as { query: CalendarQuery }).query, Date.now()),
+  f.machineReports.mockImplementation((input) =>
+    resolveSyncFixture(() => reportsFixture((input as { query: CalendarQuery }).query, Date.now())),
   );
   const page = f.page();
   const q = within(page.container);
   await flush();
   expect(q.getByText(/History preparation stopped/)).toBeTruthy();
   expect(q.getByRole("group", { name: "Daily recorded values" })).toBeTruthy();
-  await act(async () => {
-    vi.advanceTimersByTime(300_000);
-  });
+  await act(() =>
+    resolveSyncFixture(() => {
+      vi.advanceTimersByTime(300_000);
+    }),
+  );
   expect(q.queryByText(/Recorded values are out of date/)).toBeNull();
-  await act(async () => {
-    vi.advanceTimersByTime(1_000);
-  });
+  await act(() =>
+    resolveSyncFixture(() => {
+      vi.advanceTimersByTime(1_000);
+    }),
+  );
   expect(q.getByText(/Recorded values are out of date/)).toBeTruthy();
   fireEvent.click(q.getByRole("button", { name: "Refresh chart" }));
   await flush();
@@ -87,9 +92,11 @@ it("ages the last report while preparation is stopped, supports manual reread, a
   expect(f.machineReports).toHaveBeenCalledTimes(2);
   page.lifecycle.unmount();
   const calls = page.inspection.rpcCalls.length;
-  await act(async () => {
-    vi.advanceTimersByTime(300_000);
-  });
+  await act(() =>
+    resolveSyncFixture(() => {
+      vi.advanceTimersByTime(300_000);
+    }),
+  );
   fireEvent(document, new Event("visibilitychange"));
   fireEvent(window, new Event("focus"));
   await flush();

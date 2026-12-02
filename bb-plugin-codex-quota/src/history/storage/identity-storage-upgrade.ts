@@ -15,6 +15,11 @@ type Result =
 
 const unavailable = (reason: string): Result => ({ reason, state: "unavailable" });
 
+const matchesPathType = async (name: string, folder: boolean) => {
+  const stat = await lstat(name);
+  return !stat.isSymbolicLink() && (folder ? stat.isDirectory() : stat.isFile());
+};
+
 /** Offline, explicit schema-only operation. The caller must back up before applying. */
 export const upgradeRetainedIdentityStorage = async function upgradeRetainedIdentityStorage(
   context: { dataDir: string; signal: AbortSignal; apply?: boolean },
@@ -28,15 +33,12 @@ export const upgradeRetainedIdentityStorage = async function upgradeRetainedIden
     }
     const directory = join(dataDir, "history");
     const path = join(directory, "usage-v1.sqlite");
-    for (const [name, folder] of [
-      [dataDir, true],
-      [directory, true],
-      [path, false],
-    ] as const) {
-      const stat = await lstat(name);
-      if (stat.isSymbolicLink() || (folder ? !stat.isDirectory() : !stat.isFile())) {
-        return unavailable("storage-incompatible");
-      }
+    if (
+      !(await matchesPathType(dataDir, true)) ||
+      !(await matchesPathType(directory, true)) ||
+      !(await matchesPathType(path, false))
+    ) {
+      return unavailable("storage-incompatible");
     }
     const factory = await (deps.storage ?? loadHistoryStorage)();
     signal.throwIfAborted();

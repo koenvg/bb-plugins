@@ -11,7 +11,15 @@ export const abortable = function abortable<T>(
       signal.removeEventListener("abort", abort);
       resolve(value);
     };
-    task.then(finish, () => finish(fallback));
+    void (async () => {
+      let value: T;
+      try {
+        value = await task;
+      } catch {
+        value = fallback;
+      }
+      finish(value);
+    })();
     if (signal.aborted) {
       resolve(fallback);
       return;

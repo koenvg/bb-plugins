@@ -27,9 +27,7 @@ try {
   process.env.ANTIGRAVITY_CLI_HOME = join(root, "absent-antigravity");
   mkdirSync(join(root, "agent"));
   process.env.PI_CODING_AGENT_DIR = join(root, "agent");
-  globalThis.fetch = async () => {
-    throw new Error("Network forbidden");
-  };
+  globalThis.fetch = () => Promise.reject(new Error("Network forbidden"));
   const artifact = join(root, "host.mjs");
   copyFileSync(process.argv[2] ?? new URL("../dist/host.js", import.meta.url), artifact);
   const bundle = await import(pathToFileURL(artifact).href);
@@ -43,11 +41,12 @@ try {
         leases += 1;
         let released = false;
         return {
-          async dispose() {
+          dispose() {
             if (!released) {
               released = true;
               leases -= 1;
             }
+            return Promise.resolve();
           },
         };
       },
@@ -57,16 +56,19 @@ try {
   };
   const setup = async (name) => {
     const ctx = context(name);
-    assert.equal(
-      (await bundle.default.handlers.collectorControl({ action: "install" }, ctx)).state,
-      "available",
+    const controlResult = await bundle.default.handlers.collectorControl(
+      { action: "install" },
+      ctx,
     );
+    assert.equal(controlResult.state, "available");
     await bundle.default.handlers.collectorControl({ action: "pause" }, ctx);
     return ctx;
   };
   if (!process.argv[3] || process.argv[3] === "partial") {
-    for (const version of [2, 3, 4]) {
-      for (const damage of ["compact", "owner", "retention"]) {
+    await [2, 3, 4].reduce(async (previous, version) => {
+      await previous;
+      await ["compact", "owner", "retention"].reduce(async (previous, damage) => {
+        await previous;
         const ctx = await setup(`partial-${version}-${damage}`);
         const path = pathFor(ctx);
         const db = await bundle.openHistoryDatabase(path);
@@ -85,28 +87,24 @@ try {
         const directory = join(ctx.experimental_paths.dataDir, "history");
         const files = readdirSync(directory);
         const control = readFileSync(join(directory, "collector-control-v1.json"));
-        assert.equal(
-          (await bundle.default.handlers.historyReadiness(null, ctx)).storage,
-          "incompatible",
+        const readiness = await bundle.default.handlers.historyReadiness(null, ctx);
+        assert.equal(readiness.storage, "incompatible");
+        const importResult = await bundle.default.handlers.historicalImport(
+          { command: { action: "status" }, hostId: "host-proof", knownWorkspaces: [] },
+          ctx,
         );
-        assert.equal(
-          (
-            await bundle.default.handlers.historicalImport(
-              { command: { action: "status" }, hostId: "host-proof", knownWorkspaces: [] },
-              ctx,
-            )
-          ).reason,
-          "storage-incompatible",
-        );
+        assert.equal(importResult.reason, "storage-incompatible");
         assert.deepEqual(readFileSync(path), before);
         assert.deepEqual(readdirSync(directory), files);
         assert.deepEqual(readFileSync(join(directory, "collector-control-v1.json")), control);
-      }
-    }
+      }, Promise.resolve());
+    }, Promise.resolve());
   }
   if (!process.argv[3] || process.argv[3] === "wal") {
-    for (const mode of ["absent", "empty"]) {
-      for (const layout of ["valid", "foreign"]) {
+    await ["absent", "empty"].reduce(async (previous, mode) => {
+      await previous;
+      await ["valid", "foreign"].reduce(async (previous, layout) => {
+        await previous;
         const ctx = await setup(`wal-${mode}-${layout}`);
         const path = pathFor(ctx);
         const db = await bundle.openHistoryDatabase(path);
@@ -125,23 +123,17 @@ try {
         const before = readFileSync(path);
         const directory = join(ctx.experimental_paths.dataDir, "history");
         const files = readdirSync(directory);
-        assert.equal(
-          (await bundle.default.handlers.historyReadiness(null, ctx)).storage,
-          "unavailable",
+        const readiness = await bundle.default.handlers.historyReadiness(null, ctx);
+        assert.equal(readiness.storage, "unavailable");
+        const importResult = await bundle.default.handlers.historicalImport(
+          { command: { action: "status" }, hostId: "host-proof", knownWorkspaces: [] },
+          ctx,
         );
-        assert.equal(
-          (
-            await bundle.default.handlers.historicalImport(
-              { command: { action: "status" }, hostId: "host-proof", knownWorkspaces: [] },
-              ctx,
-            )
-          ).reason,
-          "storage-unavailable",
-        );
+        assert.equal(importResult.reason, "storage-unavailable");
         assert.deepEqual(readFileSync(path), before);
         assert.deepEqual(readdirSync(directory), files);
-      }
-    }
+      }, Promise.resolve());
+    }, Promise.resolve());
   }
   if (!process.argv[3] || process.argv[3] === "overlap") {
     const ctx = await setup("overlap");
@@ -229,19 +221,20 @@ try {
         { command, hostId: "host-proof", knownWorkspaces: [workspace] },
         ctx,
       );
-    assert.equal(
-      (
-        await call({
-          action: "configure",
-          configuration: { bbRoot: source, ordinaryRoots: [], workspaces: [workspace] },
-        })
-      ).reason,
-      "ok",
-    );
+    const response = await call({
+      action: "configure",
+      configuration: { bbRoot: source, ordinaryRoots: [], workspaces: [workspace] },
+    });
+    assert.equal(response.reason, "ok");
     let view = await call({ action: "start" });
-    for (let n = 0; view.generation?.state === "stopped" && n < 12; n += 1) {
+    async function finishImport(remaining) {
+      if (remaining === 0 || view.generation?.state !== "stopped") {
+        return;
+      }
       view = await call({ action: "resume" });
+      await finishImport(remaining - 1);
     }
+    await finishImport(12);
     assert.equal(view.generation.state, "completed");
     assert.equal(view.generation.records, 0);
     assert.equal(view.generation.omissions, 1);

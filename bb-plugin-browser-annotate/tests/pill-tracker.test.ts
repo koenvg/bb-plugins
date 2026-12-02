@@ -5,10 +5,12 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 const setup = function setup() {
-  const remove = vi.fn(async () => ({}));
-  const clearResolved = vi.fn(async (): Promise<{ removed: string[] }> => ({
-    removed: ["a", "b"],
-  }));
+  const remove = vi.fn(() => Promise.resolve({}));
+  const clearResolved = vi.fn((): Promise<{ removed: string[] }> =>
+    Promise.resolve({
+      removed: ["a", "b"],
+    }),
+  );
   const hidden = new Set<string>();
   const tracker = createPillTracker({
     clearResolved,

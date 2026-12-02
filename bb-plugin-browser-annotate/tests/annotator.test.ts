@@ -10,6 +10,16 @@ import { createHiddenPins } from "../lib/hidden-pins";
 import { createPillTracker } from "../lib/pill-tracker";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
+const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+};
+
 type TestWindow = Window & { __bbBrowserAnnotate?: AnnotatorApi };
 const win = window as TestWindow;
 
@@ -80,8 +90,8 @@ beforeEach(() => {
   link.getBoundingClientRect = () => rectOf(100, 200, 80, 30);
   hitTarget = link;
   document.elementFromPoint = vi.fn(() => hitTarget);
-  vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
-    callback(0);
+  vi.spyOn(window, "requestAnimationFrame").mockImplementation((onFrame) => {
+    onFrame(0);
     return 1;
   });
   Object.defineProperty(window, "innerWidth", { configurable: true, value: 1440 });
@@ -245,13 +255,13 @@ describe("submission capture lifecycle", () => {
     let listener: ((data: unknown) => void) | undefined;
     const captured: { visibility: string; pins: string[] }[] = [];
     const controller = createAnnotateController({
-      capture: async () => {
+      capture: fixtureReply(() => {
         captured.push({
           pins: [...shadow().querySelectorAll(".pin")].map((pin) => pin.textContent),
           visibility: host().style.visibility,
         });
         return { base64: "capture", height: 900, width: 1440 };
-      },
+      }),
       isHidden: hidden.has,
       onError: (error) => {
         throw error;
@@ -271,27 +281,25 @@ describe("submission capture lifecycle", () => {
         },
       },
       pills: () => ({ insert: () => {}, remove: () => {} }),
-      render: async () => "JPEG",
+      render: () => Promise.resolve("JPEG"),
       rpc: {
-        call: async (method: string, input: CreateInput) => {
+        call: fixtureReply((method: string, input: CreateInput) => {
           if (method === "create") {
             const created = { ...input, id: "b", label: "2 · a", urlKey: url };
             annotations.push(created);
             return created;
           }
           return annotations;
-        },
+        }),
       } as unknown as AnnotationsRpc,
       tabId: "tab",
       threadId: "thr",
     });
     const unsubscribe = hidden.subscribe(() => void controller.applyHidden());
     const tracker = createPillTracker({
-      clearResolved: async () => ({ removed: [] }),
+      clearResolved: () => Promise.resolve({ removed: [] }),
       hide: hidden.hide,
-      remove: async () => {
-        throw new Error("Must not delete a queued capture");
-      },
+      remove: () => Promise.reject(new Error("Must not delete a queued capture")),
       show: hidden.show,
     });
     try {

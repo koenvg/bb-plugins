@@ -29,21 +29,26 @@ export type { AuthState };
 let runtimePromise: ReturnType<typeof ModelRuntime.create> | undefined;
 
 const runtime = function runtime() {
-  runtimePromise ??= ModelRuntime.create({
-    allowModelNetwork: false,
-    authPath: join(getAgentDir(), "auth.json"),
-    refreshOnCreate: false,
-  })
-    .then((model) => {
+  if (!runtimePromise) {
+    const loading = ModelRuntime.create({
+      allowModelNetwork: false,
+      authPath: join(getAgentDir(), "auth.json"),
+      refreshOnCreate: false,
+    }).then((model) => {
       // The provider and registered static loader must come from the same Pi AI module instance.
       // This overrides only this private runtime, not Pi's global provider configuration.
       model.registerNativeProvider(openaiCodexProvider());
       return model;
-    })
-    .catch((error: unknown) => {
-      runtimePromise = undefined;
-      throw error;
     });
+    runtimePromise = (async () => {
+      try {
+        return await loading;
+      } catch (error) {
+        runtimePromise = undefined;
+        throw error;
+      }
+    })();
+  }
   return runtimePromise;
 };
 

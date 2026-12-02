@@ -136,8 +136,9 @@ it("keeps a missing native model unknown without discarding a real Pi model name
   const root = await mkdtemp(join(tmpdir(), "model-totals-fixture-"));
   try {
     const base = new URL("../../../fixtures/", import.meta.url);
+    const contents = await readFile(new URL("native-legacy-usage.jsonl", base), "utf8");
     const native =
-      (await readFile(new URL("native-legacy-usage.jsonl", base), "utf8"))
+      contents
         .trim()
         .split("\n")
         .map((line) => {
@@ -148,10 +149,8 @@ it("keeps a missing native model unknown without discarding a real Pi model name
           return JSON.stringify(value);
         })
         .join("\n") + "\n";
-    const pi = (await readFile(new URL("pi-legacy-usage.jsonl", base), "utf8")).replaceAll(
-      '"model":"synthetic"',
-      '"model":"unavailable"',
-    );
+    const contents2 = await readFile(new URL("pi-legacy-usage.jsonl", base), "utf8");
+    const pi = contents2.replaceAll('"model":"synthetic"', '"model":"unavailable"');
     await writeFile(join(root, "native-legacy-usage.jsonl"), native);
     await writeFile(join(root, "pi-legacy-usage.jsonl"), pi);
     const reports = await prepareNativeUsageFixture(root);

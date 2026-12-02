@@ -2,6 +2,16 @@ import { describe, expect, it, vi } from "vitest";
 import { normalizeQuota } from "./quota.js";
 import { fetchNormalizedQuota } from "../account/feasibility.js";
 
+function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+}
+
 const observedAt = Date.UTC(2026, 3, 23, 12);
 const { signal } = new AbortController();
 const token = "synthetic-secret-do-not-return";
@@ -137,11 +147,12 @@ describe("bounded quota GET", () => {
   ])(
     "projects paid credits from WHAM %j without changing quota windows",
     async (credits, expected) => {
-      const get = async () =>
+      const get = fixtureReply(() =>
         Response.json({
           credits,
           rate_limit: { primary_window: { used_percent: 35 } },
-        });
+        }),
+      );
       const result = await fetchNormalizedQuota(token, signal, get, observedAt);
       expect(result.snapshot?.bindingRemainingPercent).toBe(65);
       expect(result.snapshot?.credits).toEqual(expected);
@@ -161,12 +172,13 @@ describe("bounded quota GET", () => {
       const result = await fetchNormalizedQuota(
         token,
         signal,
-        async () =>
+        fixtureReply(() =>
           Response.json({
             credits,
             rate_limit: null,
             rate_limit_reset_credits: { available_count: count },
           }),
+        ),
         observedAt,
       );
       if (expected === null) {
@@ -187,7 +199,7 @@ describe("bounded quota GET", () => {
   );
   it("returns only normalized values and fixed status on request failures", async () => {
     const response = Response.json({ rate_limit: { primary_window: { used_percent: 35 } } });
-    const get = vi.fn(async (_url: string, _init: RequestInit) => response);
+    const get = vi.fn((_url: string, _init: RequestInit) => Promise.resolve(response));
     const success = await fetchNormalizedQuota(token, signal, get, observedAt);
     expect(success.status).toBe("ok");
     expect(success.snapshot?.bindingRemainingPercent).toBe(65);
@@ -196,22 +208,30 @@ describe("bounded quota GET", () => {
       "https://chatgpt.com/backend-api/wham/usage",
       expect.objectContaining({ method: "GET", signal }),
     );
-    for (const [failure, status] of [
-      [new Response("denied", { status: 401 }), "auth-expired"],
-      [new Response("down", { status: 503 }), "service"],
-      [new Response("{}"), "unsupported"],
-      [new Response("x".repeat(65_537)), "unsupported"],
-    ] as const) {
-      const result = await fetchNormalizedQuota(token, signal, async () => failure, observedAt);
+    await (
+      [
+        [new Response("denied", { status: 401 }), "auth-expired"],
+        [new Response("down", { status: 503 }), "service"],
+        [new Response("{}"), "unsupported"],
+        [new Response("x".repeat(65_537)), "unsupported"],
+      ] as const
+    ).reduce(async (previous, [failure, status]) => {
+      await previous;
+      const result = await fetchNormalizedQuota(
+        token,
+        signal,
+        () => Promise.resolve(failure),
+        observedAt,
+      );
       expect(result).toEqual({ snapshot: null, status });
-    }
+    }, Promise.resolve());
     expect(
       await fetchNormalizedQuota(
         token,
         signal,
-        async () => {
+        fixtureReply(() => {
           throw new Error(token);
-        },
+        }),
         observedAt,
       ),
     ).toEqual({ snapshot: null, status: "network" });

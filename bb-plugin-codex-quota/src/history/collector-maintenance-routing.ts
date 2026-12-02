@@ -112,7 +112,7 @@ export const createCollectorMaintenance = function createCollectorMaintenance(de
         signal.addEventListener("abort", canceled, { once: true });
         void work.then((result) => {
           signal.removeEventListener("abort", canceled);
-          resolve(result);
+          return resolve(result);
         });
         if (signal.aborted) {
           canceled();

@@ -45,9 +45,7 @@ try {
   mkdirSync(agent);
   mkdirSync(dataDir);
   process.env.PI_CODING_AGENT_DIR = agent;
-  globalThis.fetch = async () => {
-    throw new Error("Network forbidden");
-  };
+  globalThis.fetch = () => Promise.reject(new Error("Network forbidden"));
   const artifact = join(root, "host.mjs");
   copyFileSync(new URL("../dist/host.js", import.meta.url), artifact);
   const bundled = await import(pathToFileURL(artifact).href);
@@ -57,10 +55,11 @@ try {
     lifecycle: { signal },
     signal,
   };
-  assert.equal(
-    (await bundled.default.handlers.collectorControl({ action: "install" }, context)).state,
-    "available",
+  const controlResult = await bundled.default.handlers.collectorControl(
+    { action: "install" },
+    context,
   );
+  assert.equal(controlResult.state, "available");
   const event = (n, key, claim = null) =>
     Object.fromEntries([
       ["version", 1],
@@ -121,22 +120,33 @@ try {
     3,
   );
   assert.equal(view.collection.workspaces[0].totalTokens, 9);
+  const databasePath = join(dataDir, "history/usage-v1.sqlite");
+  const readPayload = (db) =>
+    db.prepare("SELECT payload FROM usage_events WHERE event_id=?").get(records[0].eventId).payload;
+  const initialDb = await bundled.openHistoryDatabase(databasePath, true);
+  let originalPayload;
+  try {
+    originalPayload = readPayload(initialDb);
+    assert.equal(originalPayload, JSON.stringify(records[0]));
+  } finally {
+    initialDb.close();
+  }
   view = await bundled.default.handlers.historyReadiness({ identities: batch(2, []) }, context);
   assert.equal(view.collection.attribution.threads[0].label, "Unavailable thread thr_a");
   assert.equal(view.collection.attribution.threads[0].totalTokens, 6);
   const reopened = await import(pathToFileURL(artifact).href + "?reload=1");
   view = await reopened.default.handlers.historyReadiness({ identities: batch(2, []) }, context);
   assert.equal(view.collection.attribution.threads[0].totalTokens, 6);
-  const db = await reopened.openHistoryDatabase(join(dataDir, "history/usage-v1.sqlite"), true);
-  assert.equal(
-    db.prepare("SELECT workspace FROM identity_usage LIMIT 1").get().workspace,
-    "/original",
-  );
-  assert.equal(
-    db.prepare("SELECT payload FROM usage_events WHERE event_id=?").get(records[0].eventId).payload,
-    JSON.stringify(records[0]),
-  );
-  db.close();
+  const db = await reopened.openHistoryDatabase(databasePath, true);
+  try {
+    assert.equal(
+      db.prepare("SELECT workspace FROM identity_usage LIMIT 1").get().workspace,
+      "/original",
+    );
+    assert.equal(readPayload(db), originalPayload);
+  } finally {
+    db.close();
+  }
   view = await reopened.default.handlers.historyReadiness(
     { identities: batch(3, [{ ...rows[0], threadId: "thr_b" }]) },
     context,
@@ -157,18 +167,20 @@ try {
     { ...rows[0], threadId: "thr_b" },
     { ...rows[0], providerIdentity: "provider-c", threadId: "thr_c" },
   ];
-  for (let generation = 4; generation <= 10; generation += 1) {
+  await Array.from({ length: 7 }, (_, index) => index + 4).reduce(async (previous, generation) => {
+    await previous;
     view = await reopened.default.handlers.historyReadiness(
       { identities: batch(generation, stable) },
       context,
     );
-  }
+  }, Promise.resolve());
   assert.equal(view.collection.attribution.backlog, false);
   assert.equal(
     view.collection.attribution.threads.find((r) => r.threadId === "thr_c").totalTokens,
     3000,
   );
-  for (let generation = 11; generation <= 16; generation += 1) {
+  await Array.from({ length: 6 }, (_, index) => index + 11).reduce(async (previous, generation) => {
+    await previous;
     view = await reopened.default.handlers.historyReadiness(
       {
         identities: batch(
@@ -183,7 +195,7 @@ try {
       view.collection.attribution.threads.find((r) => r.threadId === "thr_c").totalTokens,
       3000,
     );
-  }
+  }, Promise.resolve());
   assert.equal(
     view.collection.attribution.threads.find((r) => r.threadId === "thr_c").label,
     "Updated title",
@@ -207,7 +219,10 @@ try {
     },
     context,
   );
-  for (let n = 0; view.collection.attribution.backlog && n < 10; n += 1) {
+  async function finishDiscovery(remaining) {
+    if (remaining === 0 || !view.collection.attribution.backlog) {
+      return;
+    }
     view = await reopened.default.handlers.historyReadiness(
       {
         identities: batch(17, [
@@ -223,7 +238,9 @@ try {
       },
       context,
     );
+    await finishDiscovery(remaining - 1);
   }
+  await finishDiscovery(10);
   assert.equal(view.collection.attribution.backlog, false);
   assert.ok(
     !view.collection.attribution.threads.some(
@@ -234,11 +251,8 @@ try {
     view.collection.attribution.grades.find((r) => r.grade === "workspace-only").totalTokens,
     3003,
   );
-  assert.equal(
-    (await reopened.default.handlers.historyReadiness(null, context)).collection.attribution
-      .discovery,
-    "unknown",
-  );
+  const readiness = await reopened.default.handlers.historyReadiness(null, context);
+  assert.equal(readiness.collection.attribution.discovery, "unknown");
   console.log(
     "Packaged identity: real SQLite, complete-batch verification, distinct Pi/provider IDs, multiple identities, workspace-only claims, missing labels, durable reload, immutable workspace/payload and conflict exclusions passed. Node",
     process.versions.node,

@@ -5,9 +5,14 @@ import { requireFixtureValue } from "./require-fixture-value.test-support.js";
 
 const hosts: ReturnType<typeof createFakePluginHost>["harness"][] = [];
 afterEach(async () => {
-  while (hosts.length) {
+  const disposeNext = async function disposeNext(): Promise<void> {
+    if (!hosts.length) {
+      return;
+    }
     await requireFixtureValue(hosts.pop()).lifecycle.dispose();
-  }
+    await disposeNext();
+  };
+  await disposeNext();
 });
 
 const setup = async function setup() {
@@ -15,12 +20,12 @@ const setup = async function setup() {
     pluginId: "code-cleanup",
     sdk: {
       projects: {
-        list: async () =>
-          [
+        list: () =>
+          Promise.resolve([
             { id: "proj_a", kind: "standard", name: "A" },
             { id: "proj_b", kind: "standard", name: "B" },
             { id: "proj_personal", kind: "personal", name: "Personal" },
-          ] as never,
+          ] as never),
       },
     },
   });
@@ -33,58 +38,66 @@ describe("project management CLI", () => {
   it("opts in only one standard project, preserves its override across disable and reload", async () => {
     const host = await setup();
     const cli = host.harness.behavior.runCli;
-    expect((await cli(["show", "--project", "proj_a"])).stdout).toContain("disabled");
-    expect((await cli(["enable", "--project", "proj_a"])).exitCode).toBe(0);
-    expect(
-      (await cli(["prompt", "set", "--project", "proj_a", "--text", "Custom policy"])).exitCode,
-    ).toBe(0);
-    expect((await cli(["show", "--project", "proj_a"])).stdout).toMatch(
-      /enabled.*custom|custom.*enabled/s,
-    );
-    expect((await cli(["show", "--project", "proj_b"])).stdout).toContain("disabled");
-    expect((await cli(["disable", "--project", "proj_a"])).exitCode).toBe(0);
+    const result = await cli(["show", "--project", "proj_a"]);
+    expect(result.stdout).toContain("disabled");
+    const result2 = await cli(["enable", "--project", "proj_a"]);
+    expect(result2.exitCode).toBe(0);
+    const result3 = await cli(["prompt", "set", "--project", "proj_a", "--text", "Custom policy"]);
+    expect(result3.exitCode).toBe(0);
+    const result4 = await cli(["show", "--project", "proj_a"]);
+    expect(result4.stdout).toMatch(/enabled.*custom|custom.*enabled/s);
+    const result5 = await cli(["show", "--project", "proj_b"]);
+    expect(result5.stdout).toContain("disabled");
+    const result6 = await cli(["disable", "--project", "proj_a"]);
+    expect(result6.exitCode).toBe(0);
     const replacement = await host.harness.lifecycle.reload(plugin);
     hosts.pop();
     hosts.push(replacement.harness);
-    expect(
-      (await replacement.harness.behavior.runCli(["show", "--project", "proj_a"])).stdout,
-    ).toMatch(/disabled.*custom|custom.*disabled/s);
-    expect(
-      (await replacement.harness.behavior.runCli(["enable", "--project", "proj_a"])).exitCode,
-    ).toBe(0);
-    expect(
-      (await replacement.harness.behavior.runCli(["prompt", "reset", "--project", "proj_a"]))
-        .exitCode,
-    ).toBe(0);
-    expect(
-      (await replacement.harness.behavior.runCli(["show", "--project", "proj_a"])).stdout,
-    ).toMatch(/enabled.*default|default.*enabled/s);
+    const result7 = await replacement.harness.behavior.runCli(["show", "--project", "proj_a"]);
+    expect(result7.stdout).toMatch(/disabled.*custom|custom.*disabled/s);
+    const result8 = await replacement.harness.behavior.runCli(["enable", "--project", "proj_a"]);
+    expect(result8.exitCode).toBe(0);
+    const result9 = await replacement.harness.behavior.runCli([
+      "prompt",
+      "reset",
+      "--project",
+      "proj_a",
+    ]);
+    expect(result9.exitCode).toBe(0);
+    const result10 = await replacement.harness.behavior.runCli(["show", "--project", "proj_a"]);
+    expect(result10.stdout).toMatch(/enabled.*default|default.*enabled/s);
   });
 
   it("rejects unknown and personal projects and does not modify saved state", async () => {
     const host = await setup();
     const cli = host.harness.behavior.runCli;
-    for (const id of ["missing", "proj_personal"]) {
-      expect((await cli(["enable", "--project", id])).exitCode).toBe(1);
-      expect((await cli(["prompt", "set", "--project", id, "--text", "bad"])).exitCode).toBe(1);
-    }
-    expect((await cli(["show", "--project", "proj_a"])).stdout).toContain("disabled");
+    await ["missing", "proj_personal"].reduce(async (previous, id) => {
+      await previous;
+      const result = await cli(["enable", "--project", id]);
+      expect(result.exitCode).toBe(1);
+      const result2 = await cli(["prompt", "set", "--project", id, "--text", "bad"]);
+      expect(result2.exitCode).toBe(1);
+    }, Promise.resolve());
+    const result = await cli(["show", "--project", "proj_a"]);
+    expect(result.stdout).toContain("disabled");
   });
 
   it("rejects blank, oversized, or malformed input without replacing a valid override", async () => {
     const host = await setup();
     const cli = host.harness.behavior.runCli;
-    expect((await cli(["prompt", "set", "--project", "proj_a", "--text", "Good"])).exitCode).toBe(
-      0,
-    );
-    for (const text of ["  \n  ", "x".repeat(4097)]) {
-      expect((await cli(["prompt", "set", "--project", "proj_a", "--text", text])).exitCode).toBe(
-        1,
-      );
-    }
-    expect((await cli(["prompt", "set", "--project", "proj_a"])).exitCode).toBe(1);
-    expect((await cli(["enable", "--project", "proj_a", "--garbage"])).exitCode).toBe(1);
-    expect((await cli(["show", "--project", "proj_a"])).stdout).toMatch(/custom/);
+    const result = await cli(["prompt", "set", "--project", "proj_a", "--text", "Good"]);
+    expect(result.exitCode).toBe(0);
+    await ["  \n  ", "x".repeat(4097)].reduce(async (previous, text) => {
+      await previous;
+      const result = await cli(["prompt", "set", "--project", "proj_a", "--text", text]);
+      expect(result.exitCode).toBe(1);
+    }, Promise.resolve());
+    const result2 = await cli(["prompt", "set", "--project", "proj_a"]);
+    expect(result2.exitCode).toBe(1);
+    const result3 = await cli(["enable", "--project", "proj_a", "--garbage"]);
+    expect(result3.exitCode).toBe(1);
+    const result4 = await cli(["show", "--project", "proj_a"]);
+    expect(result4.stdout).toMatch(/custom/);
     // The original exact value remains in the host database.
     const row = host.bb.storage
       .database()
@@ -107,14 +120,15 @@ describe("project management CLI", () => {
       "prompt set",
       "prompt reset",
     ]);
-    for (const args of [
+    await [
       ["prompt", "set", "--help"],
       ["show", "--help"],
       ["enablement", "reset", "--help"],
-    ]) {
+    ].reduce(async (previous, args) => {
+      await previous;
       const result = await host.harness.behavior.runCli(args);
       expect(result.exitCode).toBe(0);
       expect(result.stdout).toContain("--project");
-    }
+    }, Promise.resolve());
   });
 });

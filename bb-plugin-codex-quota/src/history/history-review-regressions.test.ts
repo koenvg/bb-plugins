@@ -14,10 +14,11 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
 const fixtures: { root: string; db?: HistoryDatabase }[] = [];
 afterEach(async () => {
-  for (const fixture of fixtures.splice(0)) {
+  await fixtures.splice(0).reduce(async (previous, fixture) => {
+    await previous;
     fixture.db?.close();
     await rm(fixture.root, { force: true, recursive: true });
-  }
+  }, Promise.resolve());
 });
 const start = "2026-09-30T00:00:00.000Z";
 const end = "2026-10-01T00:00:00.000Z";
@@ -290,7 +291,8 @@ it("keeps a conservative open pause after corrupt recovery, reopen and later exp
   const recovered = await history.read(context);
   expect(recovered.collection).toMatchObject({ enabled: false, pauseCount: 1 });
   history = createHostHistory({ agentDir: () => agentDir, now: () => clock });
-  expect((await history.read(context)).collection).toMatchObject({ enabled: false, pauseCount: 1 });
+  const storedValue = await history.read(context);
+  expect(storedValue.collection).toMatchObject({ enabled: false, pauseCount: 1 });
   const later = {
     end: "2026-10-05T00:00:00.000Z",
     start: "2026-10-04T00:00:00.000Z",

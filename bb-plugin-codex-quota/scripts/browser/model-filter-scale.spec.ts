@@ -62,8 +62,14 @@ for (const scenario of [
     await model.click();
     await expect(model).toHaveAttribute("aria-pressed", "false");
     await expect(ticks).toHaveText(scenario.filteredTicks);
-    await expect.poll(async () => (await bars(page)).length).toBe(1);
-    const remaining = (await bars(page))[0];
+    await expect
+      .poll(async () => {
+        const items = await bars(page);
+        return items.length;
+      })
+      .toBe(1);
+    const result = await bars(page);
+    const remaining = result[0];
     expect(remaining.key).toBe(initial[0].key);
     expect(remaining.height / initial[0].height).toBeCloseTo(scenario.growth, 2);
     expect(await rows(page)).toEqual(daily);

@@ -3,6 +3,16 @@ import { createFakePluginHost, makeHostResponse } from "@get-bb/plugin-sdk/testi
 import plugin from "../plugin/server.js";
 import { historyReadinessSchema, historyRequestSchema } from "./history-contract.js";
 
+const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+};
+
 const readiness = {
   collector: "missing",
   reason: "not-configured",
@@ -12,17 +22,16 @@ const readiness = {
 } as const;
 
 const setup = async function setup(
-  call = async (_args: {
-    hostId: string;
-    method: string;
-    signal?: AbortSignal;
-  }): Promise<unknown> => readiness,
+  call = (_args: { hostId: string; method: string; signal?: AbortSignal }): Promise<unknown> =>
+    Promise.resolve(readiness),
 ) {
   const host = createFakePluginHost({
     experimental_callHostRpc: call,
     pluginId: "codex-quota",
     sdk: {
-      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
+      hosts: {
+        get: fixtureReply(({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId })),
+      },
     },
   });
   await plugin(host.bb);
@@ -63,8 +72,11 @@ describe("bounded selected-host history routing", () => {
         hostId: "host_b",
       }),
     ).toMatchObject({ reason: "foreign-host" });
-    harness.inspection.sdk.stub("hosts.get", async ({ hostId }: { hostId: string }) =>
-      makeHostResponse({ id: hostId, status: "disconnected" }),
+    harness.inspection.sdk.stub(
+      "hosts.get",
+      fixtureReply(({ hostId }: { hostId: string }) =>
+        makeHostResponse({ id: hostId, status: "disconnected" }),
+      ),
     );
     expect(
       await harness.behavior.callRpc("historyReadiness", {
@@ -76,11 +88,13 @@ describe("bounded selected-host history routing", () => {
     await harness.lifecycle.dispose();
   });
   it("routes only to the selected host and returns a small scalar result", async () => {
-    const harness = await setup(async ({ hostId, method }) => {
-      expect(hostId).toBe("host_a");
-      expect(method).toBe("historyReadiness");
-      return readiness;
-    });
+    const harness = await setup(
+      fixtureReply(({ hostId, method }) => {
+        expect(hostId).toBe("host_a");
+        expect(method).toBe("historyReadiness");
+        return readiness;
+      }),
+    );
     const selection = (await harness.behavior.callRpc("selectHost", { hostId: "host_a" })) as {
       generation: number;
     };
@@ -148,9 +162,7 @@ describe("bounded selected-host history routing", () => {
   });
   it("cannot return a raw body, error or credential from a failed host", async () => {
     const secret = "private-error-and-credential";
-    const harness = await setup(async () => {
-      throw new Error(secret);
-    });
+    const harness = await setup(() => Promise.reject(new Error(secret)));
     const a = (await harness.behavior.callRpc("selectHost", { hostId: "host_a" })) as {
       generation: number;
     };
@@ -163,12 +175,17 @@ describe("bounded selected-host history routing", () => {
     await harness.lifecycle.dispose();
   });
   it("rechecks enrollment and connection after receiving readiness", async () => {
-    const harness = await setup(async () => {
-      harness.inspection.sdk.stub("hosts.get", async ({ hostId }: { hostId: string }) =>
-        makeHostResponse({ id: hostId, status: "disconnected" }),
-      );
-      return readiness;
-    });
+    const harness = await setup(
+      fixtureReply(() => {
+        harness.inspection.sdk.stub(
+          "hosts.get",
+          fixtureReply(({ hostId }: { hostId: string }) =>
+            makeHostResponse({ id: hostId, status: "disconnected" }),
+          ),
+        );
+        return readiness;
+      }),
+    );
     const selected = (await harness.behavior.callRpc("selectHost", { hostId: "host_a" })) as {
       generation: number;
     };
@@ -182,13 +199,14 @@ describe("bounded selected-host history routing", () => {
   });
   it("enforces malformed-input rejection through the registered RPC boundary", async () => {
     const harness = await setup();
-    for (const input of [
+    await [
       { generation: 0, hostId: "../host" },
       { generation: -1, hostId: "host_a" },
       { generation: 0, hostId: "host_a", source: "/private" },
-    ]) {
+    ].reduce(async (previous, input) => {
+      await previous;
       await expect(harness.behavior.callRpc("historyReadiness", input)).rejects.toThrow();
-    }
+    }, Promise.resolve());
     expect(harness.experimental_hostRpcCalls).toHaveLength(0);
     await harness.lifecycle.dispose();
   });
@@ -207,7 +225,8 @@ describe("bounded selected-host history routing", () => {
       start();
       return delayed;
     });
-    for (const action of ["install", "repair", "pause", "resume"]) {
+    await ["install", "repair", "pause", "resume"].reduce(async (previous, action) => {
+      await previous;
       expect(
         await harness.behavior.callRpc("collectorControl", {
           action,
@@ -215,7 +234,7 @@ describe("bounded selected-host history routing", () => {
           hostId: "host_a",
         }),
       ).toMatchObject({ reason: "no-selection" });
-    }
+    }, Promise.resolve());
     const selected = (await harness.behavior.callRpc("selectHost", { hostId: "host_a" })) as {
       generation: number;
     };

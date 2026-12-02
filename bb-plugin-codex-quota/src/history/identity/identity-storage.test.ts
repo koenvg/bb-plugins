@@ -23,10 +23,11 @@ import { requireFixtureValue } from "../../require-fixture-value.test-support.js
 
 const fixtures: { root: string; db: HistoryDatabase }[] = [];
 afterEach(async () => {
-  for (const { root, db } of fixtures.splice(0)) {
+  await fixtures.splice(0).reduce(async (previous, { root, db }) => {
+    await previous;
     db.close();
     await rm(root, { force: true, recursive: true });
-  }
+  }, Promise.resolve());
 });
 const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp19-identity-"));

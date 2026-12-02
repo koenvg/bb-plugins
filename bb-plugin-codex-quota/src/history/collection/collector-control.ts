@@ -62,7 +62,8 @@ export const readControlRecord = async function readControlRecord(
   }
 };
 export const readControl = async function readControl(directory: string): Promise<boolean | null> {
-  return (await readControlRecord(directory))?.enabled ?? null;
+  const controlRecord = await readControlRecord(directory);
+  return controlRecord?.enabled ?? null;
 };
 /** Canonical read safety for both readiness and asset-independent reports. */
 export const readHistoryControl = async function readHistoryControl(
@@ -177,12 +178,15 @@ export const replaceExistingCollector = async function replaceExistingCollector(
   }
   const check = async (asset: "repairable-existing" | "compatible") => {
     signal.throwIfAborted();
-    for (const path of [dataDir, directory, agentDir]) {
+    const checkDirectory = async (path: string) => {
       const stat = await lstat(path);
       if (!stat.isDirectory() || stat.isSymbolicLink()) {
         throw new Error("Collector path unavailable");
       }
-    }
+    };
+    await checkDirectory(dataDir);
+    await checkDirectory(directory);
+    await checkDirectory(agentDir);
     if (
       (await inspectCollectorAsset(agentDir, dataDir, true)) !== asset ||
       JSON.stringify(await readControlRecord(directory)) !== JSON.stringify(current)

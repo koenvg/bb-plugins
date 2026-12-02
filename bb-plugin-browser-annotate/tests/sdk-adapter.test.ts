@@ -44,27 +44,35 @@ describe("withoutAnnotationPill", () => {
 });
 
 const fakeSdk = function fakeSdk() {
-  const captureTab = vi.fn(async () => ({
-    base64: "AAA",
-    height: 1800,
-    mimeType: "image/jpeg" as const,
-    width: 2880,
-  }));
-  const listTabs = vi.fn(async ({ instanceId }: { instanceId: string }) => ({
-    tabs: instanceId === "win-2" ? [{ tabId: "tab-1" }] : [],
-  }));
+  const captureTab = vi.fn(() =>
+    Promise.resolve({
+      base64: "AAA",
+      height: 1800,
+      mimeType: "image/jpeg" as const,
+      width: 2880,
+    }),
+  );
+  const listTabs = vi.fn((input: { instanceId: string }) => {
+    try {
+      return Promise.resolve({ tabs: input.instanceId === "win-2" ? [{ tabId: "tab-1" }] : [] });
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  });
   const sdk = {
     experimental_desktopBrowsers: {
       captureTab,
-      listInstances: vi.fn(async () => ({
-        instances: [
-          { generation: "g1", hostId: "host-1", instanceId: "win-1", label: "1" },
-          { generation: "g2", hostId: "host-1", instanceId: "win-2", label: "2" },
-        ],
-      })),
+      listInstances: vi.fn(() =>
+        Promise.resolve({
+          instances: [
+            { generation: "g1", hostId: "host-1", instanceId: "win-1", label: "1" },
+            { generation: "g2", hostId: "host-1", instanceId: "win-2", label: "2" },
+          ],
+        }),
+      ),
       listTabs,
     },
-    hosts: { list: vi.fn(async () => [{ id: "host-1" }]) },
+    hosts: { list: vi.fn(() => Promise.resolve([{ id: "host-1" }])) },
   };
   return { captureTab, listTabs, sdk };
 };
@@ -86,6 +94,19 @@ describe("createTabCapturer", () => {
       tabId: "tab-1",
       threadId: "thr",
     });
+  });
+
+  it("checks windows in order and stops before the next host after a match", async () => {
+    const { sdk, listTabs } = fakeSdk();
+    sdk.hosts.list.mockResolvedValue([{ id: "host-1" }, { id: "host-2" }]);
+    listTabs.mockRejectedValueOnce(new Error("window closed"));
+
+    await createTabCapturer(sdk as never).capture({ tabId: "tab-1", threadId: "thr" });
+
+    expect(sdk.experimental_desktopBrowsers.listInstances.mock.calls).toEqual([
+      [{ hostId: "host-1" }],
+    ]);
+    expect(listTabs.mock.calls.map(([input]) => input.instanceId)).toEqual(["win-1", "win-2"]);
   });
 
   it("fails clearly when no window has the tab", async () => {

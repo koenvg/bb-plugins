@@ -84,14 +84,11 @@ const fixture = async function fixture() {
       now: () => Date.parse("2026-10-03T00:00:00Z"),
       signal: new AbortController().signal,
     });
-  expect(
-    (
-      await run({
-        action: "configure",
-        configuration: { bbRoot: sources, ordinaryRoots: [ordinary], workspaces: [workspace] },
-      })
-    ).reason,
-  ).toBe("ok");
+  const result2 = await run({
+    action: "configure",
+    configuration: { bbRoot: sources, ordinaryRoots: [ordinary], workspaces: [workspace] },
+  });
+  expect(result2.reason).toBe("ok");
   return {
     branch,
     chained,
@@ -101,9 +98,14 @@ const fixture = async function fixture() {
         action: "start",
         ...(includeUncertain ? { includeUncertain } : {}),
       });
-      for (let i = 0; i < 30 && result.generation?.state === "stopped"; i += 1) {
+      const resumeImport = async function resumeImport(remaining: number): Promise<void> {
+        if (remaining === 0 || result.generation?.state !== "stopped") {
+          return;
+        }
         result = await run({ action: "resume" });
-      }
+        await resumeImport(remaining - 1);
+      };
+      await resumeImport(30);
       expect(result.generation?.state, JSON.stringify(result)).toBe("completed");
       return requireFixtureValue(result.generation);
     },
@@ -189,7 +191,8 @@ it.each([false, true])(
           .prepare("SELECT captured_cost FROM usage_compact WHERE accepted=1 ORDER BY event_id")
           .all(),
       ).toEqual(Array.from({ length: 3 }, () => ({ captured_cost: 0.02 })));
-      for (const estimate of [false, false, true]) {
+      await [false, false, true].reduce(async (previous, estimate) => {
+        await previous;
         await f.reopen();
         const repeat = await f.completeImport(estimate);
         expect(repeat.id).not.toBe(first.id);
@@ -203,7 +206,7 @@ it.each([false, true])(
             .all(repeat.id),
         ).toEqual(inherited);
         expect(f.db.prepare("SELECT * FROM usage_uncertain").all()).toEqual([]);
-      }
+      }, Promise.resolve());
     } finally {
       await f.dispose();
     }

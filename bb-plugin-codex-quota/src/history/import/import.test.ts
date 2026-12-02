@@ -136,9 +136,14 @@ it("does not admit unresolved live overlap after detail expiry and reopen", asyn
     expect(f.db.prepare("SELECT count(*) AS n FROM usage_events").get()).toEqual({ n: 0 });
     await f.run({ action: "configure", configuration: f.config });
     let v = await f.run({ action: "start" });
-    for (let n = 0; v.generation?.state === "stopped" && n < 12; n += 1) {
+    const resumeImport = async function resumeImport(remaining: number): Promise<void> {
+      if (remaining === 0 || v.generation?.state !== "stopped") {
+        return;
+      }
       v = await f.run({ action: "resume" });
-    }
+      await resumeImport(remaining - 1);
+    };
+    await resumeImport(12);
     expect(v.generation).toMatchObject({
       diagnostics: ["unresolved-overlap"],
       omissions: 1,
@@ -191,9 +196,14 @@ it.each(["missing", "invalid", "empty", "canceled"])(
       if (kind === "canceled") {
         view = await f.run({ action: "cancel" });
       } else {
-        for (let n = 0; view.generation?.state === "stopped" && n < 12; n += 1) {
+        const resumeImport = async function resumeImport(remaining: number): Promise<void> {
+          if (remaining === 0 || view.generation?.state !== "stopped") {
+            return;
+          }
           view = await f.run({ action: "resume" });
-        }
+          await resumeImport(remaining - 1);
+        };
+        await resumeImport(12);
       }
       const query = {
         end: "2026-10-02T00:00:00Z",
@@ -242,8 +252,10 @@ it.each(["missing", "invalid", "empty", "canceled"])(
 it("status and configuration never consume transcript bytes; missing roots are explicit", async () => {
   const f = await fixture();
   try {
-    expect((await f.run({ action: "status" })).reason).toBe("not-configured");
-    expect((await f.run({ action: "configure", configuration: f.config })).reason).toBe("ok");
+    const result = await f.run({ action: "status" });
+    expect(result.reason).toBe("not-configured");
+    const result2 = await f.run({ action: "configure", configuration: f.config });
+    expect(result2.reason).toBe("ok");
     await f.run({ action: "status" });
     expect(f.reads()).toBe(0);
   } finally {
@@ -260,10 +272,16 @@ it("persists frozen progress and runs only on explicit resume, with no partial t
     const reads = f.reads();
     await f.run({ action: "status" });
     expect(f.reads()).toBe(reads);
-    expect((await f.run({ action: "start" })).reason).toBe("unfinished-generation");
-    for (let i = 0; i < 10 && v.generation?.state !== "completed"; i += 1) {
+    const result = await f.run({ action: "start" });
+    expect(result.reason).toBe("unfinished-generation");
+    const finishImport = async function finishImport(remaining: number): Promise<void> {
+      if (remaining === 0 || v.generation?.state === "completed") {
+        return;
+      }
       v = await f.run({ action: "resume" });
-    }
+      await finishImport(remaining - 1);
+    };
+    await finishImport(10);
     expect(v.generation?.state).toBe("completed");
     expect(f.db.prepare("SELECT total_tokens FROM workspace_totals").get()).toEqual({
       total_tokens: 5,
@@ -271,63 +289,58 @@ it("persists frozen progress and runs only on explicit resume, with no partial t
     expect(JSON.stringify(f.db.prepare("SELECT payload FROM usage_events").all())).not.toContain(
       "PRIVATE_PROMPT_TOOL_SECRET",
     );
-    expect((await f.run({ action: "configure", configuration: f.config })).reason).toBe("ok");
+    const result2 = await f.run({ action: "configure", configuration: f.config });
+    expect(result2.reason).toBe("ok");
   } finally {
     f.db.close();
   }
 });
 const finish = async function finish(f: Awaited<ReturnType<typeof fixture>>, options = {}) {
   let v = await f.run({ action: "resume" }, options);
-  for (let i = 0; i < 30 && v.generation?.state === "stopped"; i += 1) {
+  const resumeImport = async function resumeImport(remaining: number): Promise<void> {
+    if (remaining === 0 || v.generation?.state !== "stopped") {
+      return;
+    }
     v = await f.run({ action: "resume" }, options);
-  }
+    await resumeImport(remaining - 1);
+  };
+  await resumeImport(30);
   return v;
 };
 const start = async function start(
   f: Awaited<ReturnType<typeof fixture>>,
   configuration = f.config,
 ) {
-  expect((await f.run({ action: "configure", configuration })).reason).toBe("ok");
+  const result = await f.run({ action: "configure", configuration });
+  expect(result.reason).toBe("ok");
   return f.run({ action: "start" });
 };
 it("rejects missing roots, unknown workspaces and host/path collisions without bytes", async () => {
   const f = await fixture();
   try {
-    expect(
-      (
-        await f.run({
-          action: "configure",
-          configuration: { ...f.config, bbRoot: join(f.root, "missing") },
-        })
-      ).reason,
-    ).toBe("invalid-configuration");
+    const result = await f.run({
+      action: "configure",
+      configuration: { ...f.config, bbRoot: join(f.root, "missing") },
+    });
+    expect(result.reason).toBe("invalid-configuration");
     const adjacent = join(f.root, "workspace-other");
     await mkdir(adjacent);
-    expect(
-      (
-        await f.run({
-          action: "configure",
-          configuration: { ...f.config, workspaces: [adjacent] },
-        })
-      ).reason,
-    ).toBe("invalid-configuration");
+    const result2 = await f.run({
+      action: "configure",
+      configuration: { ...f.config, workspaces: [adjacent] },
+    });
+    expect(result2.reason).toBe("invalid-configuration");
     await start(f);
-    expect(
-      (
-        await executeImport(f.db, "host-b", { action: "resume" }, [f.workspace], {
-          signal: new AbortController().signal,
-        })
-      ).reason,
-    ).toBe("foreign-host");
+    const result3 = await executeImport(f.db, "host-b", { action: "resume" }, [f.workspace], {
+      signal: new AbortController().signal,
+    });
+    expect(result3.reason).toBe("foreign-host");
     expect(f.reads()).toBe(0);
-    expect(
-      (
-        await f.run({
-          action: "configure",
-          configuration: { ...f.config, bbRoot: f.root },
-        })
-      ).reason,
-    ).toBe("unfinished-generation");
+    const result4 = await f.run({
+      action: "configure",
+      configuration: { ...f.config, bbRoot: f.root },
+    });
+    expect(result4.reason).toBe("unfinished-generation");
   } finally {
     f.db.close();
   }
@@ -377,7 +390,8 @@ it("omits wrong-workspace, invalid headers and malformed UTF-8 records with cont
   }
 });
 it("freezes identities at header verification and omits replaced or truncated sources on resume", async () => {
-  for (const replace of [false, true]) {
+  await [false, true].reduce(async (previous, replace) => {
+    await previous;
     const f = await fixture();
     try {
       await start(f);
@@ -395,7 +409,7 @@ it("freezes identities at header verification and omits replaced or truncated so
     } finally {
       f.db.close();
     }
-  }
+  }, Promise.resolve());
 });
 it("bounds oversized UTF-8 records, preserves original values and accepts distinct equal-valued entries", async () => {
   const f = await fixture();
@@ -584,7 +598,8 @@ it("supports owning-host workspace aliases but never retargets roots after freez
     const alias = join(f.root, "workspace-alias");
     await symlink(f.workspace, alias);
     await start(f, { ...f.config, workspaces: [alias] });
-    const saved = (await f.run({ action: "status" })).generation;
+    const result = await f.run({ action: "status" });
+    const saved = result.generation;
     await rename(f.sources, f.sources + "-old");
     await mkdir(f.sources);
     const old = f.reads();
@@ -594,7 +609,8 @@ it("supports owning-host workspace aliases but never retargets roots after freez
     expect(v.generation?.diagnostics).toContain("source-changed");
     expect(f.reads()).toBe(old);
     await f.run({ action: "cancel" });
-    expect((await f.run({ action: "resume" })).reason).toBe("no-generation");
+    const result2 = await f.run({ action: "resume" });
+    expect(result2.reason).toBe("no-generation");
   } finally {
     f.db.close();
   }
@@ -649,7 +665,8 @@ it("paginates frozen BB identities and bounds ordinary discovery without scannin
       });
     }
     await start(f, { ...f.config, ordinaryRoots: [ordinary] });
-    expect((await f.run({ action: "status" })).generation?.candidates).toBe(100);
+    const result = await f.run({ action: "status" });
+    expect(result.generation?.candidates).toBe(100);
     acceptIdentityBatch(f.db, {
       generation: 3,
       hostId: "host-a",
@@ -744,25 +761,26 @@ it("reserves unresolved scalar exclusions across later imports and never resurre
   }
 });
 it("classifies malformed and oversize headers without binding their claims", async () => {
-  for (const bytes of [
-    Buffer.from([0xff, 10]),
-    Buffer.from("PRIVATE_HEADER".repeat(6000) + "\n"),
-  ]) {
-    const f = await fixture();
-    try {
-      await writeFile(f.path, bytes);
-      await start(f);
-      const v = await finish(f);
-      expect(v.generation?.omissions).toBe(1);
-      expect(v.generation?.diagnostics).toEqual([
-        bytes.length > 65536 ? "oversize-record" : "invalid-record",
-      ]);
-      expect(f.db.prepare("SELECT * FROM identity_imports").all()).toEqual([]);
-      expect(JSON.stringify(v)).not.toContain("PRIVATE_");
-    } finally {
-      f.db.close();
-    }
-  }
+  await [Buffer.from([0xff, 10]), Buffer.from("PRIVATE_HEADER".repeat(6000) + "\n")].reduce(
+    async (previous, bytes) => {
+      await previous;
+      const f = await fixture();
+      try {
+        await writeFile(f.path, bytes);
+        await start(f);
+        const v = await finish(f);
+        expect(v.generation?.omissions).toBe(1);
+        expect(v.generation?.diagnostics).toEqual([
+          bytes.length > 65536 ? "oversize-record" : "invalid-record",
+        ]);
+        expect(f.db.prepare("SELECT * FROM identity_imports").all()).toEqual([]);
+        expect(JSON.stringify(v)).not.toContain("PRIVATE_");
+      } finally {
+        f.db.close();
+      }
+    },
+    Promise.resolve(),
+  );
 });
 it("rejects a source replacement during the read and persists no body fragments", async () => {
   const f = await fixture();
@@ -786,8 +804,10 @@ it("rejects a source replacement during the read and persists no body fragments"
     expect(v.generation?.diagnostics).toContain("source-changed");
     expect(f.db.prepare("SELECT * FROM usage_events").all()).toEqual([]);
     const path = join(f.root, "usage.sqlite");
-    expect((await readFile(path)).includes(Buffer.from("PRIVATE_REPLACEMENT"))).toBe(false);
-    expect((await readFile(path)).includes(Buffer.from("PRIVATE_PROMPT_TOOL_SECRET"))).toBe(false);
+    const contents = await readFile(path);
+    expect(contents.includes(Buffer.from("PRIVATE_REPLACEMENT"))).toBe(false);
+    const contents2 = await readFile(path);
+    expect(contents2.includes(Buffer.from("PRIVATE_PROMPT_TOOL_SECRET"))).toBe(false);
   } finally {
     f.db.close();
   }

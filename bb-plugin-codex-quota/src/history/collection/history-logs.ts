@@ -78,69 +78,78 @@ export const pruneCollectorLogs = async function pruneCollectorLogs(
   signal: AbortSignal,
 ) {
   let date = retentionCursor(db);
-  let pending = false;
   const cutoff = day(now - 45 * DAY);
-  for (let dates = 0; date < cutoff && dates < 14; dates += 1) {
-    let ready = true;
-    for (const name of names(date)) {
-      signal.throwIfAborted();
-      const path = join(directory, name);
-      let stat;
-      try {
-        stat = await lstat(path);
-      } catch (error) {
-        if (absent(error)) {
-          continue;
-        }
-        throw error;
+  const prune = async function prune(name: string): Promise<boolean> {
+    signal.throwIfAborted();
+    const path = join(directory, name);
+    let stat;
+    try {
+      stat = await lstat(path);
+    } catch (error) {
+      if (absent(error)) {
+        return true;
       }
-      if (!stat.isFile() || stat.isSymbolicLink()) {
-        throw new Error("Collector source unavailable");
-      }
-      const source = db.prepare("SELECT * FROM collector_sources WHERE name=?").get(name) as
-        | { identity: string; stamp: string; offset: number; dropping: number; invalid: number }
-        | undefined;
-      if (
-        !source ||
-        source.identity !== `${stat.dev}:${stat.ino}` ||
-        source.stamp !== `${stat.mtimeMs}:${stat.ctimeMs}` ||
-        source.offset !== stat.size ||
-        source.dropping
-      ) {
-        ready = false;
-        continue;
-      }
-      // Current writers only append to today's partition. Old partitions have been indexed fully.
-      await unlink(path);
-      db.transaction(() => {
-        db.prepare("UPDATE history_counters SET invalid_records=invalid_records+? WHERE id=1").run(
-          source.invalid,
-        );
-        db.prepare("DELETE FROM collector_sources WHERE name=?").run(name);
-      });
+      throw error;
     }
-    if (!ready) {
-      pending = true;
-      break;
+    if (!stat.isFile() || stat.isSymbolicLink()) {
+      throw new Error("Collector source unavailable");
+    }
+    const source = db.prepare("SELECT * FROM collector_sources WHERE name=?").get(name) as
+      | { identity: string; stamp: string; offset: number; dropping: number; invalid: number }
+      | undefined;
+    if (
+      !source ||
+      source.identity !== `${stat.dev}:${stat.ino}` ||
+      source.stamp !== `${stat.mtimeMs}:${stat.ctimeMs}` ||
+      source.offset !== stat.size ||
+      source.dropping
+    ) {
+      return false;
+    }
+    // Current writers only append to today's partition. Old partitions have been indexed fully.
+    await unlink(path);
+    db.transaction(() => {
+      db.prepare("UPDATE history_counters SET invalid_records=invalid_records+? WHERE id=1").run(
+        source.invalid,
+      );
+      db.prepare("DELETE FROM collector_sources WHERE name=?").run(name);
+    });
+    return true;
+  };
+
+  const pruneDates = async function pruneDates(remaining: number): Promise<void> {
+    if (date >= cutoff || remaining === 0) {
+      return;
+    }
+    const [events, confirmations] = names(date);
+    const eventsReady = await prune(events);
+    const confirmationsReady = await prune(confirmations);
+    if (!eventsReady || !confirmationsReady) {
+      return;
     }
     date = day(Date.parse(date + "T00:00:00Z") + DAY);
     db.prepare("UPDATE collector_log_retention SET date=? WHERE id=1").run(date);
+    await pruneDates(remaining - 1);
+  };
+  if (date < cutoff) {
+    await pruneDates(14);
   }
-  pending ||= date < cutoff;
   // Legacy writers do not obey partition ownership. Never rewrite or delete their shared files.
-  let legacyLogsPending = false;
-  for (const name of ["events-v1.jsonl", "confirmations-v1.jsonl"]) {
+  const hasLegacyLog = async function hasLegacyLog(name: string): Promise<boolean> {
     try {
       const stat = await lstat(join(directory, name));
       if (!stat.isFile() || stat.isSymbolicLink()) {
         throw new Error("Collector source unavailable");
       }
-      legacyLogsPending = true;
+      return true;
     } catch (error) {
       if (!absent(error)) {
         throw error;
       }
     }
-  }
-  return { legacyLogsPending, pending };
+    return false;
+  };
+  const legacyEvents = await hasLegacyLog("events-v1.jsonl");
+  const legacyConfirmations = await hasLegacyLog("confirmations-v1.jsonl");
+  return { legacyLogsPending: legacyEvents || legacyConfirmations, pending: date < cutoff };
 };

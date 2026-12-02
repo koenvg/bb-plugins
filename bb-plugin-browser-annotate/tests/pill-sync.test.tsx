@@ -21,8 +21,8 @@ describe("PillSync submission lifecycle", () => {
   it("retains an unsuccessful send beyond the removal delay, then permits manual removal", async () => {
     vi.useFakeTimers();
     const hiddenPins = createHiddenPins();
-    const remove = vi.fn(async () => ({ removed: [] }));
-    const clearResolved = vi.fn(async () => ({ removed: [] }));
+    const remove = vi.fn(() => Promise.resolve({ removed: [] }));
+    const clearResolved = vi.fn(() => Promise.resolve({ removed: [] }));
     const draft = {
       attachments: [],
       mentions: [
@@ -93,8 +93,8 @@ describe("PillSync submission lifecycle", () => {
   it("keeps the next draft visible across successful submission callbacks and subsequent sends", () => {
     vi.useFakeTimers();
     const hiddenPins = createHiddenPins();
-    const clearResolved = vi.fn(async () => ({ removed: [] }));
-    const remove = vi.fn(async () => ({ removed: [] }));
+    const clearResolved = vi.fn(() => Promise.resolve({ removed: [] }));
+    const remove = vi.fn(() => Promise.resolve({ removed: [] }));
     const listeners = new Set<() => void>();
     const composer = {
       key: "thread:thr",

@@ -21,9 +21,10 @@ const { join } = nodePath;
 
 const roots: string[] = [];
 afterEach(async () => {
-  for (const root of roots.splice(0)) {
+  await roots.splice(0).reduce(async (previous, root) => {
+    await previous;
     await rm(root, { force: true, recursive: true });
-  }
+  }, Promise.resolve());
 });
 const at = Date.parse("2026-10-01T12:00:00.000Z");
 const fixture = async function fixture() {
@@ -82,9 +83,8 @@ it("quarantines only confirmed corrupt owned storage, preserves sidecars and rec
   expect(requireFixtureValue(view.collection).workspaces).toEqual([
     { events: 1, totalTokens: 5, workspace: "/kept" },
   ]);
-  const quarantine = requireFixtureValue(
-    (await readdir(f.directory)).find((n) => n.startsWith("quarantine-")),
-  );
+  const directoryEntries = await readdir(f.directory);
+  const quarantine = requireFixtureValue(directoryEntries.find((n) => n.startsWith("quarantine-")));
   expect(await readFile(join(f.directory, quarantine, "usage-v1.sqlite"), "utf-8")).toBe(
     "confirmed-not-a-database",
   );
@@ -109,26 +109,28 @@ it("quarantines only confirmed corrupt owned storage, preserves sidecars and rec
     db.close();
   }
   const reload = createHostHistory({ agentDir: () => f.agent, now: () => at });
-  expect(
-    requireFixtureValue((await reload.read(f.context)).collection).workspaces[0].totalTokens,
-  ).toBe(5);
+  const storedValue = await reload.read(f.context);
+  expect(requireFixtureValue(storedValue.collection).workspaces[0].totalTokens).toBe(5);
 });
 it("does not quarantine permission/IO/capability failures or raw error messages", async () => {
   const f = await fixture();
   const bytes = await readFile(f.path);
-  for (const code of ["EACCES", "EIO", "SQLITE_BUSY", "SQLITE_CANTOPEN"]) {
+  await ["EACCES", "EIO", "SQLITE_BUSY", "SQLITE_CANTOPEN"].reduce(async (previous, code) => {
+    await previous;
     const failing = createHostHistory({
       agentDir: () => f.agent,
-      storage: async () => () => {
-        throw Object.assign(new Error("credential-secret"), { code });
-      },
+      storage: () =>
+        Promise.resolve(() => {
+          throw Object.assign(new Error("credential-secret"), { code });
+        }),
     });
     const view = await failing.read(f.context);
     expect(view.reason).toBe("storage-unavailable");
     expect(JSON.stringify(view)).not.toContain("secret");
-  }
+  }, Promise.resolve());
   expect(await readFile(f.path)).toEqual(bytes);
-  expect((await readdir(f.directory)).some((n) => n.startsWith("quarantine-"))).toBe(false);
+  const directoryEntries = await readdir(f.directory);
+  expect(directoryEntries.some((n) => n.startsWith("quarantine-"))).toBe(false);
 });
 it("leaves a newer schema and all sidecars untouched even with a saved unfinished recovery receipt", async () => {
   const f = await fixture();
@@ -145,16 +147,18 @@ it("leaves a newer schema and all sidecars untouched even with a saved unfinishe
   const factory = requireFixtureValue(await loadHistoryStorage());
   const history = createHostHistory({
     agentDir: () => f.agent,
-    storage: async () => (p, r) => {
-      calls += 1;
-      return factory(p, r);
-    },
+    storage: () =>
+      Promise.resolve((p, r) => {
+        calls += 1;
+        return factory(p, r);
+      }),
   });
-  for (const action of [undefined, "repair", "install"] as const) {
+  await ([undefined, "repair", "install"] as const).reduce(async (previous, action) => {
+    await previous;
     expect(
       await (action ? history.control(action, f.context) : history.read(f.context)),
     ).toMatchObject({ reason: "storage-incompatible" });
-  }
+  }, Promise.resolve());
   expect(calls).toBe(0);
   expect(
     await Promise.all([f.path, `${f.path}-wal`, `${f.path}-shm`].map((p) => readFile(p))),
@@ -168,7 +172,8 @@ it("does not follow a sidecar symlink or recreate missing control", async () => 
   await symlink(target, `${f.path}-wal`);
   expect(await f.history.read(f.context)).toMatchObject({ state: "unavailable" });
   expect(await readFile(target, "utf-8")).toBe("safe");
-  expect((await readdir(f.directory)).some((n) => n.startsWith("quarantine-"))).toBe(false);
+  const directoryEntries = await readdir(f.directory);
+  expect(directoryEntries.some((n) => n.startsWith("quarantine-"))).toBe(false);
   await rm(`${f.path}-wal`);
   await rm(join(f.directory, "collector-control-v1.json"));
   expect(await f.history.read(f.context)).toMatchObject({ state: "unavailable" });
@@ -194,7 +199,8 @@ it("resumes durable quarantine after the database move without touching unrelate
       start: boundary.compact,
     }),
   );
-  expect((await f.history.read(f.context)).health).toMatchObject({ state: "recovered" });
+  const storedValue = await f.history.read(f.context);
+  expect(storedValue.health).toMatchObject({ state: "recovered" });
   expect(await readFile(join(f.directory, directory, "usage-v1.sqlite-wal"), "utf-8")).toBe(
     "late-sidecar",
   );
@@ -300,9 +306,11 @@ it.each([
 ])("native preparation cannot create an index beside established %s evidence", async (evidence) => {
   const f = await fixture();
   await rm(f.path);
-  for (const name of await readdir(f.directory)) {
+  const names = await readdir(f.directory);
+  await names.reduce(async (previous, name) => {
+    await previous;
     await rm(join(f.directory, name), { recursive: true });
-  }
+  }, Promise.resolve());
   const evidencePath = join(f.directory, evidence);
   const contents =
     evidence === "collector-control-v1.json"

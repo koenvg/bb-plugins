@@ -24,9 +24,10 @@ const row = {
   title: "Synthetic",
 };
 afterEach(async () => {
-  for (const p of roots.splice(0)) {
+  await roots.splice(0).reduce(async (previous, p) => {
+    await previous;
     await rm(p, { force: true, recursive: true });
-  }
+  }, Promise.resolve());
 });
 const fixture = async function fixture(collector = true) {
   const dataDir = await mkdtemp(join(tmpdir(), "identity-upgrade-"));
@@ -90,7 +91,8 @@ it("inspects legacy storage without mutation, preserves all recorded data on app
   expect(await upgradeRetainedIdentityStorage({ ...f, signal: signal() })).toEqual({
     state: "ready",
   });
-  expect((await readFile(f.path)).equals(before)).toBe(true);
+  const contents = await readFile(f.path);
+  expect(contents.equals(before)).toBe(true);
   const source = await readFile(join(f.directory, "events-v1-2026-10-01.jsonl"));
   const control = await readFile(join(f.directory, "collector-control-v1.json"));
   let db = requireFixtureValue(await openHistoryDatabase(f.path, true));
@@ -116,7 +118,8 @@ it("inspects legacy storage without mutation, preserves all recorded data on app
   expect(await upgradeRetainedIdentityStorage({ ...f, apply: true, signal: signal() })).toEqual({
     state: "current",
   });
-  expect((await readFile(f.path)).equals(current)).toBe(true);
+  const contents2 = await readFile(f.path);
+  expect(contents2.equals(current)).toBe(true);
   expect(await readFile(join(f.directory, "events-v1-2026-10-01.jsonl"))).toEqual(source);
   expect(await readFile(join(f.directory, "collector-control-v1.json"))).toEqual(control);
 });
@@ -200,10 +203,10 @@ for (const problem of [
     }
     const before = await readFile(f.path);
     const files = await readdir(f.directory);
-    expect(
-      (await upgradeRetainedIdentityStorage({ ...f, apply: true, signal: signal() })).state,
-    ).toBe("unavailable");
-    expect((await readFile(f.path)).equals(before)).toBe(true);
+    const result = await upgradeRetainedIdentityStorage({ ...f, apply: true, signal: signal() });
+    expect(result.state).toBe("unavailable");
+    const contents = await readFile(f.path);
+    expect(contents.equals(before)).toBe(true);
     expect(await readdir(f.directory)).toEqual(files);
   });
 }
@@ -215,10 +218,12 @@ it("does not create missing storage or follow a symbolic data directory", async 
     await upgradeRetainedIdentityStorage({ apply: true, dataDir: alias, signal: signal() }),
   ).toEqual({ reason: "storage-incompatible", state: "unavailable" });
   const missing = join(f.dataDir, "missing");
-  expect(
-    (await upgradeRetainedIdentityStorage({ apply: true, dataDir: missing, signal: signal() }))
-      .state,
-  ).toBe("unavailable");
+  const result = await upgradeRetainedIdentityStorage({
+    apply: true,
+    dataDir: missing,
+    signal: signal(),
+  });
+  expect(result.state).toBe("unavailable");
   expect(await readdir(f.dataDir)).not.toContain("missing");
 });
 it("stops before opening storage when already cancelled", async () => {
@@ -229,7 +234,8 @@ it("stops before opening storage when already cancelled", async () => {
   expect(
     await upgradeRetainedIdentityStorage({ ...f, apply: true, signal: controller.signal }),
   ).toEqual({ reason: "selection-changed", state: "unavailable" });
-  expect((await readFile(f.path)).equals(before)).toBe(true);
+  const contents = await readFile(f.path);
+  expect(contents.equals(before)).toBe(true);
 });
 
 it("rolls back the complete upgrade when cancellation follows DDL", async () => {
@@ -240,20 +246,22 @@ it("rolls back the complete upgrade when cancellation follows DDL", async () => 
   const result = await upgradeRetainedIdentityStorage(
     { ...f, apply: true, signal: controller.signal },
     {
-      storage: async () => (path, readonly) => {
-        const db = factory(path, readonly);
-        return {
-          ...db,
-          exec(sql) {
-            db.exec(sql);
-            if (sql.includes("CREATE TABLE identity_uncertain")) {
-              controller.abort();
-            }
-          },
-        };
-      },
+      storage: () =>
+        Promise.resolve((path, readonly) => {
+          const db = factory(path, readonly);
+          return {
+            ...db,
+            exec(sql) {
+              db.exec(sql);
+              if (sql.includes("CREATE TABLE identity_uncertain")) {
+                controller.abort();
+              }
+            },
+          };
+        }),
     },
   );
   expect(result).toEqual({ reason: "selection-changed", state: "unavailable" });
-  expect((await readFile(f.path)).equals(before)).toBe(true);
+  const contents = await readFile(f.path);
+  expect(contents.equals(before)).toBe(true);
 });

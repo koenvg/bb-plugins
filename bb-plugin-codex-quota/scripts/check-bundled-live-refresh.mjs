@@ -42,9 +42,7 @@ try {
       return now;
     }
   };
-  globalThis.fetch = async () => {
-    throw new Error("Network forbidden");
-  };
+  globalThis.fetch = () => Promise.reject(new Error("Network forbidden"));
   const agent = join(root, "agent");
   const dataDir = join(root, "data");
   mkdirSync(agent);
@@ -79,8 +77,10 @@ try {
   };
   const prepare = () => call("reportPreparation", { identities });
   const read = () => call("calendarReport", query);
-  assert.equal((await prepare()).state, "available");
-  assert.equal((await read()).summary.totalTokens, 0);
+  const preparation = await prepare();
+  assert.equal(preparation.state, "available");
+  const storedValue = await read();
+  assert.equal(storedValue.summary.totalTokens, 0);
   const records = Array.from({ length: 501 }, (_, n) => ({
     cacheReadTokens: 0,
     cacheWriteTokens: 0,
@@ -107,10 +107,11 @@ try {
     confirmations,
     records.map((r, n) => JSON.stringify(confirmation(r, n))).join("\n") + "\n",
   );
-  assert.equal((await read()).summary.totalTokens, 0, "Calendar reads must stay read-only");
+  const storedValue2 = await read();
+  assert.equal(storedValue2.summary.totalTokens, 0, "Calendar reads must stay read-only");
   const progress = new Set();
   let batches = 0;
-  for (;;) {
+  async function prepareUntilSettled() {
     const result = await prepare();
     assert.equal(result.state, "available");
     assert.equal(result.attribution.discovery, "complete");
@@ -120,10 +121,12 @@ try {
     progress.add(result.progress);
     batches += 1;
     if (!result.ingestionPending && !result.attribution.backlog) {
-      break;
+      return;
     }
     assert.ok(batches < 10, "Bounded preparation must settle this fixture");
+    await prepareUntilSettled();
   }
+  await prepareUntilSettled();
   assert.ok(batches >= 3);
   assert.equal(progress.size, batches);
   const report = await read();
@@ -135,16 +138,19 @@ try {
   assert.equal(report.state, "partial");
   const sources = [readFileSync(source), readFileSync(confirmations)];
   const unchanged = await prepare();
-  assert.equal((await prepare()).progress, unchanged.progress);
+  const preparation2 = await prepare();
+  assert.equal(preparation2.progress, unchanged.progress);
   assert.deepEqual([readFileSync(source), readFileSync(confirmations)], sources);
   // Every request already reopens SQLite. Reload the complete artifact as well.
   await bundled.default.dispose();
   bundled = await import(pathToFileURL(artifact).href + "?reload=1");
-  assert.deepEqual((await read()).summary, report.summary);
+  const storedValue3 = await read();
+  assert.deepEqual(storedValue3.summary, report.summary);
   appendFileSync(source, JSON.stringify(records[0]) + "\n");
   appendFileSync(confirmations, JSON.stringify(confirmation(records[0], 0)) + "\n");
   await prepare();
-  assert.deepEqual((await read()).summary, report.summary);
+  const storedValue4 = await read();
+  assert.deepEqual(storedValue4.summary, report.summary);
   assert.deepEqual(readFileSync(join(directory, "collector-control-v1.json")), control);
   const db = await bundled.openHistoryDatabase(path, true);
   try {
@@ -169,7 +175,8 @@ try {
   );
   legacy.close();
   const beforeUpgrade = readFileSync(path);
-  assert.equal((await prepare()).reason, "storage-incompatible");
+  const preparation3 = await prepare();
+  assert.equal(preparation3.reason, "storage-incompatible");
   assert.deepEqual(readFileSync(path), beforeUpgrade);
   const packageDir = join(root, "upgrade-package");
   mkdirSync(join(packageDir, "scripts"), { recursive: true });
@@ -232,15 +239,18 @@ try {
   assert.equal(applied.status, 0, applied.stderr);
   assert.equal(JSON.parse(applied.stdout).state, "current");
   assert.deepEqual(readFileSync(backupPath), savedBytes);
-  for (let i = 0; i < 5; i += 1) {
+  async function prepareAfterUpgrade(remaining) {
     const result = await prepare();
     assert.equal(result.state, "available");
     if (!result.attribution.backlog && !result.ingestionPending) {
-      break;
+      return;
     }
-    assert.ok(i < 4, "Upgraded preparation must settle");
+    assert.ok(remaining > 1, "Upgraded preparation must settle");
+    await prepareAfterUpgrade(remaining - 1);
   }
-  assert.deepEqual((await read()).summary, report.summary);
+  await prepareAfterUpgrade(5);
+  const storedValue5 = await read();
+  assert.deepEqual(storedValue5.summary, report.summary);
   assert.deepEqual(readFileSync(join(directory, "collector-control-v1.json")), control);
   assert.ok(calls.every((method) => ["reportPreparation", "calendarReport"].includes(method)));
   console.log(

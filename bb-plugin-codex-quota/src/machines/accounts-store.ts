@@ -113,7 +113,7 @@ export class MachineAccountsStore {
             }
           }
         }
-        this.set({ data: parsed, failed: false });
+        return this.set({ data: parsed, failed: false });
       })
       .catch(() => {
         if (!valid()) {

@@ -8,22 +8,34 @@ import {
 } from "../lib/controller";
 import type { PillWriter } from "../lib/controller";
 
+const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+};
+
 const fakePage = function fakePage() {
   const scripts: string[] = [];
   let listener: ((data: unknown) => void) | null = null;
   let installed = false;
   const page = {
-    evaluate: vi.fn(async (script: string): Promise<unknown> => {
-      scripts.push(script);
-      if (script.includes("bb.postMessage")) {
-        installed = true;
-        return true;
-      }
-      if (script.includes(".teardown(")) {
-        installed = false;
-      }
-      return installed;
-    }),
+    evaluate: vi.fn(
+      fixtureReply((script: string): unknown => {
+        scripts.push(script);
+        if (script.includes("bb.postMessage")) {
+          installed = true;
+          return true;
+        }
+        if (script.includes(".teardown(")) {
+          installed = false;
+        }
+        return installed;
+      }),
+    ),
     onMessage: (next: (data: unknown) => void) => {
       listener = next;
       return () => {
@@ -68,20 +80,22 @@ const setup = function setup(
   const fake = fakePage();
   const annotations: Annotation[] = [];
   const api = {
-    create: vi.fn(async (input: CreateInput) => {
-      const created = stored({
-        id: `id-${input.number}`,
-        number: input.number,
-        rect: input.rect,
-        url: input.url,
-      });
-      annotations.push(created);
-      return { ...created, label: `${input.number} · ${input.kind}` };
-    }),
-    listForThread: vi.fn(async () => annotations),
-    listForUrl: vi.fn(async () => annotations),
-    remove: vi.fn(async () => ({ removed: [] })),
-    update: vi.fn(async () => ({})),
+    create: vi.fn(
+      fixtureReply((input: CreateInput) => {
+        const created = stored({
+          id: `id-${input.number}`,
+          number: input.number,
+          rect: input.rect,
+          url: input.url,
+        });
+        annotations.push(created);
+        return { ...created, label: `${input.number} · ${input.kind}` };
+      }),
+    ),
+    listForThread: vi.fn(() => Promise.resolve(annotations)),
+    listForUrl: vi.fn(() => Promise.resolve(annotations)),
+    remove: vi.fn(() => Promise.resolve({ removed: [] })),
+    update: vi.fn(() => Promise.resolve({})),
   };
   const rpc = {
     call: (method: keyof typeof api, input: never) => api[method](input),
@@ -94,7 +108,7 @@ const setup = function setup(
   const controller = createAnnotateController({
     capture:
       options.capture ??
-      (async () => {
+      fixtureReply(() => {
         order.push(`capture after ${fake.calls().at(-1)}`);
         return { base64: "AAA", height: 1800, width: 2880 };
       }),
@@ -103,7 +117,7 @@ const setup = function setup(
     onModeChange,
     page: fake.page,
     pills: () => (options.pills === undefined ? pills : options.pills),
-    render: vi.fn(async () => "JPEG"),
+    render: vi.fn(() => Promise.resolve("JPEG")),
     rpc,
     tabId: "tab",
     threadId: "thr",
@@ -146,9 +160,9 @@ describe("annotate controller", () => {
     const { controller, page, calls } = setup();
     await controller.attach("https://example.com/a");
     page.evaluate.mockClear();
-    let reject!: (error: Error) => void;
-    const pending = new Promise<boolean>((_resolve, fail) => {
-      reject = fail;
+    let rejectPending!: (error: Error) => void;
+    const pending = new Promise<boolean>((_resolve, reject) => {
+      rejectPending = reject;
     });
     page.evaluate.mockImplementationOnce(() => pending);
 
@@ -156,7 +170,7 @@ describe("annotate controller", () => {
     await Promise.resolve();
     expect(page.evaluate).toHaveBeenCalledTimes(1);
     const queued = [controller.ensureInstalled(), controller.ensureInstalled()];
-    reject(new Error("Page unavailable"));
+    rejectPending(new Error("Page unavailable"));
     await failed;
     await Promise.all(queued);
     await controller.ensureInstalled();
@@ -259,9 +273,7 @@ describe("annotate controller", () => {
 
   it("keeps the form open and shows the overlay again when the capture fails", async () => {
     const { controller, emit, api, pills, calls } = setup({
-      capture: async () => {
-        throw new Error("Capture failed");
-      },
+      capture: () => Promise.reject(new Error("Capture failed")),
     });
     await controller.attach("https://example.com/a");
 

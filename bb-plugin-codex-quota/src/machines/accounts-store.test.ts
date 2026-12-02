@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { MachineAccountsStore } from "./accounts-store.js";
-import { accountsFixture } from "./machines.test-support.js";
+import { accountsFixture, resolveSyncFixture } from "./machines.test-support.js";
 
 describe("account refresh ownership", () => {
   it("returns refresh ownership to a remaining pane when the newest pane closes", async () => {
     const store = new MachineAccountsStore();
-    const first = vi.fn(async () => accountsFixture());
-    const second = vi.fn(async () => accountsFixture());
+    const first = vi.fn(() => resolveSyncFixture(() => accountsFixture()));
+    const second = vi.fn(() => resolveSyncFixture(() => accountsFixture()));
     const stopFirst = store.start(first);
     await vi.waitFor(() => expect(store.getSnapshot().loading).toBe(false));
     const stopSecond = store.start(second);
@@ -18,19 +18,19 @@ describe("account refresh ownership", () => {
   });
   it("clears observations on disposal and ignores a late result from the old owner", async () => {
     const store = new MachineAccountsStore();
-    let resolve!: (value: unknown) => void;
+    let resolvePending!: (value: unknown) => void;
     const stop = store.start(
       async () =>
-        new Promise((done) => {
-          resolve = done;
+        new Promise((resolve) => {
+          resolvePending = resolve;
         }),
     );
-    await vi.waitFor(() => expect(resolve).toBeTypeOf("function"));
+    await vi.waitFor(() => expect(resolvePending).toBeTypeOf("function"));
     stop();
-    const stopNew = store.start(async () => accountsFixture());
+    const stopNew = store.start(() => resolveSyncFixture(() => accountsFixture()));
     await vi.waitFor(() => expect(store.getSnapshot().data?.accounts).toHaveLength(1));
     const old = accountsFixture(Date.now(), true);
-    resolve(old);
+    resolvePending(old);
     await Promise.resolve();
     await Promise.resolve();
     expect(store.getSnapshot().data?.accounts).toHaveLength(1);

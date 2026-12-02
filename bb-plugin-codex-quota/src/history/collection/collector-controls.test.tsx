@@ -2,8 +2,18 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { HistoryReadinessPanel } from "../history-view.js";
-import type { HistoryReadiness } from "../history-contract.js";
+import type { CollectorRequest, HistoryReadiness } from "../history-contract.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
+
+function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+}
 
 afterEach(cleanup);
 const missing: HistoryReadiness = {
@@ -31,41 +41,50 @@ const installed: HistoryReadiness = {
   storage: "compatible",
   writer: "unconfirmed",
 };
-const readMissing = async () => missing;
+const readMissing = () => Promise.resolve(missing);
 const selection = { generation: 1, hostId: "host_a" };
 it("does no installation on mount/disclosure; explicit install, repair, pause and resume show honest state", async () => {
-  const control = vi.fn(async ({ action }) => ({
-    ...installed,
-    collection: {
-      ...requireFixtureValue(installed.collection),
-      enabled: action !== "pause",
-      pauseCount: 1,
-    },
-  }));
+  const control = vi.fn(
+    fixtureReply(({ action }: CollectorRequest) => ({
+      ...installed,
+      collection: {
+        ...requireFixtureValue(installed.collection),
+        enabled: action !== "pause",
+        pauseCount: 1,
+      },
+    })),
+  );
   render(
-    <HistoryReadinessPanel selection={selection} read={async () => missing} control={control} />,
+    <HistoryReadinessPanel
+      selection={selection}
+      read={() => Promise.resolve(missing)}
+      control={control}
+    />,
   );
   await screen.findByText("History not configured on this host.");
   expect(control).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("Collection and privacy"));
   expect(control).not.toHaveBeenCalled();
-  for (const [name, action] of [
+  await [
     ["Install collector", "install"],
     ["Repair collector", "repair"],
     ["Pause capture", "pause"],
     ["Resume capture", "resume"],
-  ]) {
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name }));
-    });
+  ].reduce(async (previous, [name, action]) => {
+    await previous;
+    await act(
+      fixtureReply(() => {
+        fireEvent.click(screen.getByRole("button", { name }));
+      }),
+    );
     expect(control).toHaveBeenLastCalledWith({ ...selection, action });
-  }
+  }, Promise.resolve());
   expect(screen.getByText(/No captured usage yet/)).toBeTruthy();
   expect(screen.getByText(/not per-thread totals/)).toBeTruthy();
   expect(screen.getByText(/Writer activation: unconfirmed/)).toBeTruthy();
 });
 it("cancels queued controls at selection transition and at disposal", async () => {
-  const control = vi.fn(async () => installed);
+  const control = vi.fn(() => Promise.resolve(installed));
   const f = render(
     <HistoryReadinessPanel selection={selection} read={readMissing} control={control} />,
   );
@@ -132,9 +151,11 @@ it("excludes late control results after switching away/back to same selection re
       control={control}
     />,
   );
-  await act(async () => {
-    finish(installed);
-  });
+  await act(
+    fixtureReply(() => {
+      finish(installed);
+    }),
+  );
   expect(screen.queryByText(/Selected-host workspace totals/)).toBeNull();
   await screen.findByText("History not configured on this host.");
 });

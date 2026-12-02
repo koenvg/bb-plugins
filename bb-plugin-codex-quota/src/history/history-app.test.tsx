@@ -5,6 +5,16 @@ import { dashboardFixture } from "../machines/app.test-support.js";
 import { setHistoryManagementOpen } from "./history-test-support.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
+function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+}
+
 afterEach(cleanup);
 it("keeps one account owner and the official link while history is unconfigured", async () => {
   const f = await dashboardFixture();
@@ -34,8 +44,8 @@ it.each([false, true])(
     let finish!: (value: unknown) => void;
     f.machineAccounts.mockImplementationOnce(
       async () =>
-        new Promise((done) => {
-          finish = done;
+        new Promise((resolve) => {
+          finish = resolve;
         }),
     );
     fireEvent.click(q.getByRole("button", { name: "Refresh" }));
@@ -53,8 +63,10 @@ it.each([false, true])(
       false,
     );
     expect(f.collectorControl).not.toHaveBeenCalled();
-    await act(async () => {
-      finish(f.data);
-    });
+    await act(
+      fixtureReply(() => {
+        finish(f.data);
+      }),
+    );
   },
 );

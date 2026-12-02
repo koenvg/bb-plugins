@@ -1,17 +1,10 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import plugin from "./server";
 import { projectConfiguration } from "./configuration";
 import { openProjectSettings } from "./project-settings";
 import { settingsContract } from "./rpc";
-import { requireFixtureValue } from "./require-fixture-value.test-support.js";
 
-const hosts: ReturnType<typeof createFakePluginHost>["harness"][] = [];
-afterEach(async () => {
-  while (hosts.length) {
-    await requireFixtureValue(hosts.pop()).lifecycle.dispose();
-  }
-});
 const projects = [
   { id: "proj_z", kind: "standard", name: "Zulu" },
   { id: "proj_b", kind: "standard", name: "Alpha" },
@@ -24,10 +17,10 @@ const setup = async function setup() {
   const host = createFakePluginHost({
     pluginId: "code-cleanup",
     sdk: {
-      projects: { list: async () => projects as never },
+      projects: { list: () => Promise.resolve(projects as never) },
     },
   });
-  hosts.push(host.harness);
+  onTestFinished(() => host.harness.lifecycle.dispose());
   await plugin(host.bb);
   return host;
 };

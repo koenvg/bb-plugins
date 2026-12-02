@@ -6,6 +6,16 @@ import type { RenderSlotOptions } from "@get-bb/plugin-sdk/testing/app";
 import definition from "../app";
 import type { rpcContract } from "../lib/contract";
 
+const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+};
+
 const app = await loadPluginApp(definition);
 const toolbar = app.browserToolbarActions[0];
 
@@ -16,12 +26,14 @@ const fakePage = function fakePage() {
   let listener: ((data: unknown) => void) | null = null;
   return {
     emit: (data: unknown) => listener?.(data),
-    evaluate: vi.fn(async (script: string) => {
-      if (script.includes("bb.postMessage")) {
-        installed = true;
-      }
-      return installed;
-    }),
+    evaluate: vi.fn(
+      fixtureReply((script: string) => {
+        if (script.includes("bb.postMessage")) {
+          installed = true;
+        }
+        return installed;
+      }),
+    ),
     onMessage: vi.fn((next: (data: unknown) => void) => {
       listener = next;
       return () => {
@@ -35,11 +47,11 @@ type Rpc = NonNullable<RenderSlotOptions<typeof rpcContract>["rpc"]>;
 
 const rpc = function rpc(): Rpc {
   return {
-    clearResolved: vi.fn(async () => ({ removed: [] })),
+    clearResolved: vi.fn(() => Promise.resolve({ removed: [] })),
     create: vi.fn(),
-    listForThread: vi.fn(async () => []),
-    listForUrl: vi.fn(async () => []),
-    remove: vi.fn(async () => ({ removed: [] })),
+    listForThread: vi.fn(() => Promise.resolve([])),
+    listForUrl: vi.fn(() => Promise.resolve([])),
+    remove: vi.fn(() => Promise.resolve({ removed: [] })),
     update: vi.fn(),
   } as unknown as Rpc;
 };
@@ -74,11 +86,11 @@ describe("Annotate control", () => {
     const view = renderSlot(toolbar, props({ experimental_page: page }), { rpc: rpc() });
     await act(async () => {});
     const button = view.getByRole("button", { name: "Annotate page" });
-    let reject!: (error: Error) => void;
+    let rejectPending!: (error: Error) => void;
     page.evaluate.mockImplementationOnce(
       () =>
-        new Promise<boolean>((_resolve, fail) => {
-          reject = fail;
+        new Promise<boolean>((_resolve, reject) => {
+          rejectPending = reject;
         }),
     );
 
@@ -88,22 +100,22 @@ describe("Annotate control", () => {
     expect(button.getAttribute("aria-pressed")).toBe("false");
     expect(button.getAttribute("aria-busy")).toBe("true");
     expect(button.hasAttribute("disabled")).toBe(true);
-    await act(async () => reject(new Error("Page scripting denied")));
+    await act(fixtureReply(() => rejectPending(new Error("Page scripting denied"))));
     expect(view.getByRole("alert").textContent).toContain("Page scripting denied");
     expect(button.getAttribute("aria-pressed")).toBe("false");
     expect(button.hasAttribute("disabled")).toBe(false);
 
-    let resolve!: (value: boolean) => void;
+    let resolvePending!: (value: boolean) => void;
     page.evaluate.mockImplementationOnce(
       () =>
-        new Promise<boolean>((done) => {
-          resolve = done;
+        new Promise<boolean>((resolve) => {
+          resolvePending = resolve;
         }),
     );
     fireEvent.click(button);
     await act(async () => {});
     expect(button.getAttribute("aria-pressed")).toBe("false");
-    await act(async () => resolve(true));
+    await act(fixtureReply(() => resolvePending(true)));
 
     expect(button.getAttribute("aria-pressed")).toBe("true");
     expect(view.queryByRole("alert")).toBeNull();
@@ -261,7 +273,7 @@ describe("Annotate control", () => {
     const view = renderSlot(toolbar, props({ experimental_page: page }), { rpc: handlers });
     await act(async () => {});
 
-    await act(async () => page.emit({ comment: "Keep this", id: "a", type: "update" }));
+    await act(fixtureReply(() => page.emit({ comment: "Keep this", id: "a", type: "update" })));
 
     expect(view.getByRole("alert").textContent).toContain("Comment update failed");
     expect(view.getByRole("button").getAttribute("aria-pressed")).toBe("false");
@@ -280,7 +292,7 @@ describe("Annotate control", () => {
 
     fireEvent.click(button);
     await waitFor(() => expect(button.getAttribute("aria-pressed")).toBe("true"));
-    await act(async () => page.emit({ on: false, type: "mode" }));
+    await act(fixtureReply(() => page.emit({ on: false, type: "mode" })));
     expect(button.getAttribute("aria-pressed")).toBe("false");
   });
 

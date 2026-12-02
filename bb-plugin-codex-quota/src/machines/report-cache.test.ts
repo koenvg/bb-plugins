@@ -15,11 +15,11 @@ const query: CalendarQuery = {
   timezone: "UTC",
 };
 const deferred = () => {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
+  let resolvePending!: () => void;
+  const promise = new Promise<void>((resolve) => {
+    resolvePending = resolve;
   });
-  return { promise, resolve };
+  return { promise, resolve: resolvePending };
 };
 
 it.each(["save", "removeQuery", "remove"] as const)(
@@ -59,7 +59,8 @@ it.each(["save", "removeQuery", "remove"] as const)(
     revision = 1;
     release.resolve();
     await Promise.all([waiting, next, retired]);
-    expect((await cache.read("host_one", query))?.summary).toMatchObject({
+    const storedValue = await cache.read("host_one", query);
+    expect(storedValue?.summary).toMatchObject({
       money: { capturedCost: 3 },
       totalTokens: 900,
     });
@@ -71,19 +72,19 @@ it("requires the requested start to meet the compact cutoff even when cached day
   const cache = createReportCache(storage, () => now);
   const retained = { ...query, startDate: "2026-06-23" };
   await cache.save("host_one", recordedFixture(retained, now));
-  expect(
-    (await cache.read("host_one", { ...query, startDate: "2026-06-22" }))?.summary.totalTokens,
-  ).toBe(600);
+  const storedValue = await cache.read("host_one", { ...query, startDate: "2026-06-22" });
+  expect(storedValue?.summary.totalTokens).toBe(600);
   expect(await cache.read("host_one", { ...query, startDate: "2026-06-21" })).toBeNull();
 });
 
 it("keeps only eight query payloads and reads chart totals from a legacy report with rankings", async () => {
   const storage = memorySummaries();
   const cache = createReportCache(storage, () => now);
-  for (let n = 0; n < 9; n += 1) {
+  await Array.from({ length: 9 }).reduce(async (previous, _, n) => {
+    await previous;
     const q = { ...query, scope: { kind: "workspace" as const, workspace: `/workspace-${n}` } };
     await cache.save("host_one", recordedFixture(q, now));
-  }
+  }, Promise.resolve());
   const keys = await storage.list();
   expect(keys).toHaveLength(9);
   expect(
@@ -132,9 +133,8 @@ it("decodes legacy speed keys before both cache validation paths without deletin
   const storage = memorySummaries();
   const cache = createReportCache(storage, () => now);
   await cache.save("host_one", recordedFixture(query, now));
-  const key = requireFixtureValue(
-    (await storage.list()).find((candidateKey) => !candidateKey.endsWith("index")),
-  );
+  const entries = await storage.list();
+  const key = requireFixtureValue(entries.find((candidateKey) => !candidateKey.endsWith("index")));
   const legacy = requireFixtureValue(await storage.get<LegacyReportFixture>(key));
   legacy.summary.speedTokens = "obsolete malformed bucket";
   legacy.days[14].speedTokens = { fast: "obsolete" };
@@ -155,16 +155,16 @@ it("decodes legacy speed keys before both cache validation paths without deletin
   const unrelated = { ...query, timezone: "Europe/Paris" };
   await cache.removeQuery("host_one", unrelated);
   expect(await storage.get(key)).toEqual(legacy);
-  expect((await cache.read("host_one", query))?.summary.totalTokens).toBe(600);
+  const storedValue = await cache.read("host_one", query);
+  expect(storedValue?.summary.totalTokens).toBe(600);
 });
 
 it.each([-1, 601])("rejects genuine malformed legacy model attribution %s", async (tokens) => {
   const storage = memorySummaries();
   const cache = createReportCache(storage, () => now);
   await cache.save("host_one", recordedFixture(query, now));
-  const key = requireFixtureValue(
-    (await storage.list()).find((candidateKey) => !candidateKey.endsWith("index")),
-  );
+  const entries = await storage.list();
+  const key = requireFixtureValue(entries.find((candidateKey) => !candidateKey.endsWith("index")));
   const legacy = requireFixtureValue(await storage.get<LegacyReportFixture>(key));
   legacy.days[14].models = {
     named: [{ model: "legacy-named", totalTokens: tokens }],
@@ -185,9 +185,8 @@ it("preserves captured model money and comparison summaries through legacy cache
     requireFixtureValue(original.comparison).prior,
   );
   await cache.save("host_one", original);
-  const key = requireFixtureValue(
-    (await storage.list()).find((candidateKey) => !candidateKey.endsWith("index")),
-  );
+  const entries = await storage.list();
+  const key = requireFixtureValue(entries.find((candidateKey) => !candidateKey.endsWith("index")));
   const legacy = requireFixtureValue(await storage.get<LegacyReportFixture>(key));
   legacy.comparison.prior.summary.speedTokens = { malformed: true };
   legacy.summary.speedTokens = null;
@@ -207,8 +206,9 @@ it.each([-1, Number.MAX_SAFE_INTEGER + 1, "600"])(
     const storage = memorySummaries();
     const cache = createReportCache(storage, () => now);
     await cache.save("host_one", recordedFixture(query, now));
+    const entries = await storage.list();
     const key = requireFixtureValue(
-      (await storage.list()).find((candidateKey) => !candidateKey.endsWith("index")),
+      entries.find((candidateKey) => !candidateKey.endsWith("index")),
     );
     const legacy = requireFixtureValue(await storage.get<LegacyReportFixture>(key));
     legacy.days[14].totalTokens = totalTokens;

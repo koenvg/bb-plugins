@@ -130,11 +130,12 @@ export class ActivityRequestState {
       this.publish({ loading: false, now: this.now(), view });
     })();
     this.pending = task;
-    void task.then(() => {
+    void (async () => {
+      await task;
       if (this.pending === task) {
         this.pending = null;
       }
-    });
+    })();
     return task;
   }
 }

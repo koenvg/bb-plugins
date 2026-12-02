@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { PluginSettingsSectionProps } from "@get-bb/plugin-sdk/app";
 import "./dialog-test-support";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { act, cleanup, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
@@ -11,13 +11,17 @@ import type { ProjectState, ProjectSummary, PromptResult, SettingsContract } fro
 import plugin from "./server";
 import { requireFixtureValue } from "./require-fixture-value.test-support.js";
 
-const hosts: ReturnType<typeof createFakePluginHost>["harness"][] = [];
-afterEach(async () => {
-  cleanup();
-  while (hosts.length) {
-    await requireFixtureValue(hosts.pop()).lifecycle.dispose();
-  }
-});
+const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+};
+
+afterEach(cleanup);
 const choices = [
   { id: "proj_c", name: "Charlie" },
   { id: "proj_b", name: "Beta" },
@@ -25,13 +29,13 @@ const choices = [
 ];
 const exact = "  Exact\n\npolicy ";
 const deferred = function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: Error) => void;
-  const promise = new Promise<T>((ok, fail) => {
-    resolve = ok;
-    reject = fail;
+  let resolvePending!: (value: T) => void;
+  let rejectPending!: (error: Error) => void;
+  const promise = new Promise<T>((resolve, reject) => {
+    resolvePending = resolve;
+    rejectPending = reject;
   });
-  return { promise, reject, resolve };
+  return { promise, reject: rejectPending, resolve: resolvePending };
 };
 const setup = async function setup() {
   let unavailable = false;
@@ -39,23 +43,22 @@ const setup = async function setup() {
     pluginId: "code-cleanup",
     sdk: {
       projects: {
-        list: async () => {
+        list: fixtureReply(() => {
           if (unavailable) {
             throw new Error("project service unavailable");
           }
           return choices.map((p) => ({ ...p, kind: "standard" })) as never;
-        },
+        }),
       },
     },
   });
-  hosts.push(host.harness);
+  onTestFinished(() => host.harness.lifecycle.dispose());
   await plugin(host.bb);
   const call = host.harness.behavior.callRpc;
   await call("setEnablement", { enabledOverride: true, projectId: "proj_a" });
   await call("setEnablement", { enabledOverride: false, projectId: "proj_c" });
-  for (const projectId of ["proj_a", "proj_c"]) {
-    await call("setPrompt", { expectedPrompt: null, projectId, prompt: exact });
-  }
+  await call("setPrompt", { expectedPrompt: null, projectId: "proj_a", prompt: exact });
+  await call("setPrompt", { expectedPrompt: null, projectId: "proj_c", prompt: exact });
   const handlers: PluginRpcTestHandlers<SettingsContract> = {
     getProject: async (input) => (await call("getProject", input)) as ProjectState,
     listProjectSummaries: async (input) =>
@@ -184,7 +187,7 @@ describe("registered-host overview integration", () => {
     expect(client.mutations()).toEqual([
       { input: { enabledOverride: false, projectId: "proj_a" }, method: "setEnablement" },
     ]);
-    await act(async () => gate.resolve(undefined));
+    await act(fixtureReply(() => gate.resolve(undefined)));
     await client.ui.findByText("Saved settings for Alpha.");
     expect(await server.call("getProject", { projectId: "proj_a" })).toMatchObject({
       enabled: false,
@@ -227,7 +230,7 @@ describe("registered-host overview integration", () => {
         method: "setPrompt",
       },
     ]);
-    await act(async () => gate.resolve(undefined));
+    await act(fixtureReply(() => gate.resolve(undefined)));
     expect(client.ui.queryByRole("dialog")).toBeNull();
     expect(client.row("Beta").getByText("Custom")).toBeTruthy();
     expect(client.toggle("Alpha").disabled).toBe(false);
@@ -308,7 +311,7 @@ describe("registered-host overview integration", () => {
     await cli(server, ["disable", "--project", "proj_a"]);
     await client.view.behavior.setRealtimeConnectionState("connected");
     expect(client.toggle("Alpha").getAttribute("aria-checked")).toBe("false");
-    await act(async () => gate.resolve(undefined));
+    await act(fixtureReply(() => gate.resolve(undefined)));
     expect(client.toggle("Alpha").getAttribute("aria-checked")).toBe("false");
     expect(client.mutations()).toEqual([]);
   });
@@ -334,10 +337,12 @@ describe("registered-host overview integration", () => {
       await client.ui.findByText("Refreshing project overview…");
       await userEvent.click(client.toggle("Alpha"));
       await client.ui.findByText("Saved settings for Alpha.");
-      await act(async () =>
-        outcome === "resolve"
-          ? gate.resolve(undefined)
-          : gate.reject(new Error("obsolete failure")),
+      await act(
+        fixtureReply(() =>
+          outcome === "resolve"
+            ? gate.resolve(undefined)
+            : gate.reject(new Error("obsolete failure")),
+        ),
       );
       expect(client.toggle("Alpha").getAttribute("aria-checked")).toBe("false");
       expect(client.ui.queryByText(/Last saved values are shown/)).toBeNull();
@@ -399,9 +404,11 @@ describe("registered-host overview integration", () => {
         await userEvent.click(client.ui.getByRole("button", { name: "Confirm reset" }));
       }
       expect(client.ui.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true);
-      await act(async () => {
-        writeGate.resolve(undefined);
-      });
+      await act(
+        fixtureReply(() => {
+          writeGate.resolve(undefined);
+        }),
+      );
       await client.ui.findByText(
         outcome === "conflicting Save" ? /Prompt conflict/ : /write transport failed/,
       );
@@ -411,9 +418,11 @@ describe("registered-host overview integration", () => {
       expect(
         (client.ui.getByRole("textbox", { name: "Cleanup guidance" }) as HTMLTextAreaElement).value,
       ).toBe("Local draft");
-      await act(async () => {
-        summaryGate.resolve(oldRows);
-      });
+      await act(
+        fixtureReply(() => {
+          summaryGate.resolve(oldRows);
+        }),
+      );
       expect(client.row("Beta").getByRole("cell", { name: "Custom" })).toBeTruthy();
       expect(client.ui.queryByText("Refreshing project overview…")).toBeNull();
     },

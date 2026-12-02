@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, renderHook, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { dashboardFixture } from "./app.test-support.js";
-import { reportsFixture } from "./machines.test-support.js";
+import { reportsFixture, resolveSyncFixture } from "./machines.test-support.js";
 import { useMachineReport } from "./use-report.js";
 import type { CalendarQuery } from "../history/calendar/calendar-contract.js";
 import { calendarEmptySnapshot } from "../history/calendar/calendar-test-support.js";
@@ -16,13 +16,13 @@ const query: CalendarQuery = {
   timezone: "UTC",
 };
 const deferred = <T,>() => {
-  let resolve!: (value: T) => void;
-  let reject!: (reason: unknown) => void;
-  const promise = new Promise<T>((yes, no) => {
-    resolve = yes;
-    reject = no;
+  let resolvePending!: (value: T) => void;
+  let rejectPending!: (reason: unknown) => void;
+  const promise = new Promise<T>((resolve, reject) => {
+    resolvePending = resolve;
+    rejectPending = reject;
   });
-  return { promise, reject, resolve };
+  return { promise, reject: rejectPending, resolve: resolvePending };
 };
 const observation = function observation(q: CalendarQuery, tokens = 1200, cached = false) {
   const value = reportsFixture(q, now);
@@ -72,9 +72,11 @@ it("renders saved 1200 and cost 6 in the real dashboard before live and preparat
   const count = f.machineReports.mock.calls.length;
   fireEvent.click(q.getByRole("button", { name: "Cost" }));
   expect(f.machineReports.mock.calls.length).toBe(count);
-  await act(async () =>
-    live.resolve(
-      observation((f.machineReports.mock.calls[0][0] as { query: CalendarQuery }).query, 1800),
+  await act(() =>
+    resolveSyncFixture(() =>
+      live.resolve(
+        observation((f.machineReports.mock.calls[0][0] as { query: CalendarQuery }).query, 1800),
+      ),
     ),
   );
   await waitFor(() =>
@@ -91,21 +93,23 @@ it("renders saved 1200 and cost 6 in the real dashboard before live and preparat
 
 it("does not let a hanging saved lookup delay a cold live report or let a late snapshot overwrite it", async () => {
   const saved = deferred<unknown>();
-  const read = vi.fn(async () => observation(query, 1800));
+  const read = vi.fn(() => resolveSyncFixture(() => observation(query, 1800)));
   const hook = renderHook(() => useMachineReport(query, 0, read, () => saved.promise));
   await waitFor(() =>
     expect(hook.result.current.view?.summary).toMatchObject({ capturedCost: 6, totalTokens: 1800 }),
   );
-  await act(async () => saved.resolve(observation(query, 1200, true)));
+  await act(() => resolveSyncFixture(() => saved.resolve(observation(query, 1200, true))));
   expect(hook.result.current.view?.summary.totalTokens).toBe(1800);
   expect(hook.result.current.current?.machines.map((row) => row.cached)).toEqual([false, false]);
 });
 
 it("retains same-query known marked values on rejection and clears them on authoritative removal", async () => {
   let revision = 0;
-  const read = vi.fn(async (): Promise<unknown> => observation(query, 1800));
+  const read = vi.fn((): Promise<unknown> => resolveSyncFixture(() => observation(query, 1800)));
   const hook = renderHook(() =>
-    useMachineReport(query, revision, read, async () => observation(query, 1200, true)),
+    useMachineReport(query, revision, read, () =>
+      resolveSyncFixture(() => observation(query, 1200, true)),
+    ),
   );
   await waitFor(() => expect(hook.result.current.view?.summary.totalTokens).toBe(1800));
   read.mockRejectedValueOnce(new Error("transient"));
@@ -115,7 +119,7 @@ it("retains same-query known marked values on rejection and clears them on autho
   expect(hook.result.current.view?.summary).toMatchObject({ capturedCost: 6, totalTokens: 1800 });
   expect(hook.result.current.current?.machines.map((row) => row.cached)).toEqual([true, true]);
   read.mockResolvedValueOnce({ cache: "saved", machines: [], truncated: false });
-  await act(async () => hook.result.current.retry());
+  await act(() => resolveSyncFixture(() => hook.result.current.retry()));
   await waitFor(() => expect(hook.result.current.failed).toBe(false));
   expect(hook.result.current.view).toBeNull();
   expect(hook.result.current.current?.machines).toEqual([]);
@@ -145,19 +149,21 @@ it("retires both saved and live A-to-B-to-A responses and cannot publish after u
   selected = query;
   hook.rerender();
   await waitFor(() => expect(hook.result.current.view?.summary.totalTokens).toBe(1800));
-  await act(async () => {
-    aSaved.resolve(observation(query, 1200, true));
-    aLive.resolve(observation(query, 1200));
-    bSaved.resolve(observation(selected, 2400, true));
-    bLive.resolve(observation(selected, 2400));
-  });
+  await act(() =>
+    resolveSyncFixture(() => {
+      aSaved.resolve(observation(query, 1200, true));
+      aLive.resolve(observation(query, 1200));
+      bSaved.resolve(observation(selected, 2400, true));
+      bLive.resolve(observation(selected, 2400));
+    }),
+  );
   expect(hook.result.current.view?.summary.totalTokens).toBe(1800);
   const pending = deferred<unknown>();
   read.mockReturnValueOnce(pending.promise);
   act(() => hook.result.current.retry());
   await waitFor(() => expect(read.mock.calls.length).toBe(4));
   hook.unmount();
-  await act(async () => pending.resolve(observation(query, 2400)));
+  await act(() => resolveSyncFixture(() => pending.resolve(observation(query, 2400))));
   expect(hook.result.current.view?.summary.totalTokens).toBe(1800);
 });
 
@@ -167,7 +173,9 @@ it("performs one trailing live read when preparation settles during an outstandi
   const read = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(next.promise);
   let revision = 0;
   const hook = renderHook(() =>
-    useMachineReport(query, revision, read, async () => observation(query, 1200, true)),
+    useMachineReport(query, revision, read, () =>
+      resolveSyncFixture(() => observation(query, 1200, true)),
+    ),
   );
   await waitFor(() => expect(hook.result.current.view?.summary.totalTokens).toBe(1200));
   revision = 1;
@@ -175,10 +183,10 @@ it("performs one trailing live read when preparation settles during an outstandi
   revision = 2;
   hook.rerender();
   expect(read.mock.calls.length).toBe(1);
-  await act(async () => first.resolve(observation(query, 1800)));
+  await act(() => resolveSyncFixture(() => first.resolve(observation(query, 1800))));
   await waitFor(() => expect(read.mock.calls.length).toBe(2));
   expect(hook.result.current.view?.summary.totalTokens).toBe(1800);
-  await act(async () => next.resolve(observation(query, 2400)));
+  await act(() => resolveSyncFixture(() => next.resolve(observation(query, 2400))));
   await waitFor(() => expect(hook.result.current.view?.summary.totalTokens).toBe(2400));
 });
 

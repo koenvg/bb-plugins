@@ -6,9 +6,7 @@ import { writeFileSync, readFileSync, existsSync } from "node:fs";
 const [agentDir, cwd, dataDir] = process.argv.slice(2);
 assert.ok(agentDir && cwd);
 process.env.PI_CODING_AGENT_DIR = agentDir;
-globalThis.fetch = async () => {
-  throw new Error("Network is forbidden in collector loading");
-};
+globalThis.fetch = () => Promise.reject(new Error("Network is forbidden in collector loading"));
 const { discoverAndLoadExtensions } = await import("@earendil-works/pi-coding-agent");
 const loaded = await discoverAndLoadExtensions([], cwd, agentDir);
 assert.deepEqual(loaded.errors, []);
@@ -56,9 +54,13 @@ const logs = join(dataDir, `history/events-v1-${new Date().toISOString().slice(0
 // Verify the exact asset fails closed without control, even when installed explicitly.
 const { unlinkSync } = await import("node:fs");
 unlinkSync(control);
-for (const handler of collector.handlers.get("message_end")) {
-  await handler(event, context);
+async function dispatch(eventName, payload) {
+  await collector.handlers.get(eventName).reduce(async (previous, handler) => {
+    await previous;
+    await handler(payload, context);
+  }, Promise.resolve());
 }
+await dispatch("message_end", event);
 assert.equal(existsSync(logs), false, "Missing control must not start a writer");
 writeFileSync(
   control,
@@ -75,9 +77,7 @@ for (let i = 0; i < 3; i += 1) {
   entries.set("entry-" + i, { id: "entry-" + i, message, parentId: leaf, type: "message" });
   leaf = "entry-" + i;
 }
-for (const handler of collector.handlers.get("session_shutdown")) {
-  await handler({}, context);
-}
+await dispatch("session_shutdown", {});
 const text = readFileSync(logs, "utf8");
 const records = text
   .trim()
@@ -109,9 +109,7 @@ writeFileSync(
   control,
   JSON.stringify({ enabled: false, protocol: 2, revision: "00000000-0000-4000-8000-000000000001" }),
 );
-for (const handler of collector.handlers.get("message_end")) {
-  await handler(event, context);
-}
+await dispatch("message_end", event);
 assert.equal(readFileSync(logs, "utf8"), text);
 console.log(
   "Actual packaged writer: serialized capture, original time/price, missing prices, object-identity confirmation, pause, and shutdown draining passed.",

@@ -4,11 +4,30 @@ import { afterEach, expect, it, vi } from "vitest";
 import { CalendarReportPanel } from "./calendar-panel.js";
 import { calendarSnapshot } from "./calendar-test-support.js";
 import type { PreparationRequest } from "../report-preparation-contract.js";
+import type { CalendarQuery } from "./calendar-contract.js";
 
 const now = Date.parse("2026-10-01T12:00:00Z");
 const selection = { generation: 1, hostId: "host_a" };
 const pending = (progress: string) => ({ progress, state: "pending" });
 const settled = { progress: "done", state: "settled" };
+
+function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+}
+
+function readReport(input: { query: CalendarQuery }) {
+  try {
+    return Promise.resolve(calendarSnapshot(input.query));
+  } catch (error) {
+    return Promise.reject(error);
+  }
+}
 const flush = async () => {
   await act(async () => {
     await Promise.resolve();
@@ -23,10 +42,12 @@ afterEach(() => {
 it("finishes 158 bounded batches on one open, keeps the chart usable, and refreshes on clock expiry", async () => {
   vi.useFakeTimers();
   let batch = 0;
-  const prepare = vi.fn(async (_input: PreparationRequest) =>
-    (batch += 1) < 158 ? pending(String(batch)) : settled,
+  const prepare = vi.fn(
+    fixtureReply((_input: PreparationRequest) =>
+      (batch += 1) < 158 ? pending(String(batch)) : settled,
+    ),
   );
-  const read = vi.fn(async ({ query }) => calendarSnapshot(query));
+  const read = vi.fn(readReport);
   render(<CalendarReportPanel selection={selection} now={now} read={read} prepare={prepare} />);
   await flush();
   expect(screen.getByRole("group", { name: "Daily recorded values" })).toBeTruthy();
@@ -63,7 +84,7 @@ it.each(["host", "hidden", "unmount"])(
           finish = resolve;
         }),
     );
-    const read = vi.fn(async ({ query }) => calendarSnapshot(query));
+    const read = vi.fn(readReport);
     const page = render(
       <CalendarReportPanel selection={selection} now={now} read={read} prepare={prepare} />,
     );
@@ -86,9 +107,11 @@ it.each(["host", "hidden", "unmount"])(
     if (cancel === "unmount") {
       page.unmount();
     }
-    await act(async () => {
-      finish(pending("late"));
-    });
+    await act(
+      fixtureReply(() => {
+        finish(pending("late"));
+      }),
+    );
     await act(async () => {
       await vi.advanceTimersByTimeAsync(60000);
     });
@@ -109,7 +132,7 @@ it("waits for a held request after visibility return and ignores late settlement
         }),
     )
     .mockResolvedValue(settled);
-  const read = vi.fn(async ({ query }) => calendarSnapshot(query));
+  const read = vi.fn(readReport);
   const page = render(
     <CalendarReportPanel selection={selection} now={now} read={read} prepare={prepare} />,
   );
@@ -131,9 +154,11 @@ it("waits for a held request after visibility return and ignores late settlement
   );
   await flush();
   const reads = read.mock.calls.length;
-  await act(async () => {
-    finish(settled);
-  });
+  await act(
+    fixtureReply(() => {
+      finish(settled);
+    }),
+  );
   expect(read).toHaveBeenCalledTimes(reads);
 });
 
@@ -141,21 +166,18 @@ it.each(["stalled", "unknown", "failure"])(
   "stops bounded continuation on %s and offers an explicit retry",
   async (mode) => {
     vi.useFakeTimers();
-    const prepare = vi.fn(async () => {
-      if (mode === "failure") {
-        throw new Error("offline");
-      }
-      return mode === "unknown"
-        ? { progress: "", reason: "identity-unavailable", state: "unavailable" }
-        : pending("same");
-    });
+    const prepare = vi.fn(
+      fixtureReply(() => {
+        if (mode === "failure") {
+          throw new Error("offline");
+        }
+        return mode === "unknown"
+          ? { progress: "", reason: "identity-unavailable", state: "unavailable" }
+          : pending("same");
+      }),
+    );
     render(
-      <CalendarReportPanel
-        selection={selection}
-        now={now}
-        read={async ({ query }) => calendarSnapshot(query)}
-        prepare={prepare}
-      />,
+      <CalendarReportPanel selection={selection} now={now} read={readReport} prepare={prepare} />,
     );
     await flush();
     await act(async () => {
@@ -184,14 +206,9 @@ it.each(["stalled", "unknown", "failure"])(
 it("stops a progressing but oversized round at its absolute batch limit", async () => {
   vi.useFakeTimers();
   let batch = 0;
-  const prepare = vi.fn(async () => pending(String((batch += 1))));
+  const prepare = vi.fn(fixtureReply(() => pending(String((batch += 1)))));
   render(
-    <CalendarReportPanel
-      selection={selection}
-      now={now}
-      read={async ({ query }) => calendarSnapshot(query)}
-      prepare={prepare}
-    />,
+    <CalendarReportPanel selection={selection} now={now} read={readReport} prepare={prepare} />,
   );
   await flush();
   await act(async () => {
@@ -202,8 +219,8 @@ it("stops a progressing but oversized round at its absolute batch limit", async 
 });
 
 it("cancels a queued initial dispatch before leaving the selected host", async () => {
-  const prepare = vi.fn(async () => settled);
-  const read = vi.fn(async ({ query }) => calendarSnapshot(query));
+  const prepare = vi.fn(() => Promise.resolve(settled));
+  const read = vi.fn(readReport);
   const page = render(
     <CalendarReportPanel selection={selection} now={now} read={read} prepare={prepare} />,
   );
@@ -233,7 +250,7 @@ it("continues a hidden in-flight round without overlapping requests or resetting
         }),
     )
     .mockResolvedValue(settled);
-  const read = vi.fn(async ({ query }) => calendarSnapshot(query));
+  const read = vi.fn(readReport);
   render(<CalendarReportPanel selection={selection} now={now} read={read} prepare={prepare} />);
   await flush();
   const visible = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
@@ -244,9 +261,11 @@ it("continues a hidden in-flight round without overlapping requests or resetting
     await vi.advanceTimersByTimeAsync(0);
   });
   expect(prepare).toHaveBeenCalledTimes(1);
-  await act(async () => {
-    finish(settled);
-  });
+  await act(
+    fixtureReply(() => {
+      finish(settled);
+    }),
+  );
   expect(read).toHaveBeenCalledTimes(1);
   await act(async () => {
     await vi.advanceTimersByTimeAsync(0);
@@ -258,8 +277,8 @@ it("continues a hidden in-flight round without overlapping requests or resetting
 
 it("resumes at most one due round after suspension and does not refresh early", async () => {
   vi.useFakeTimers();
-  const prepare = vi.fn(async () => settled);
-  const read = vi.fn(async ({ query }) => calendarSnapshot(query));
+  const prepare = vi.fn(() => Promise.resolve(settled));
+  const read = vi.fn(readReport);
   render(<CalendarReportPanel selection={selection} now={now} read={read} prepare={prepare} />);
   await flush();
   const visible = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
@@ -294,8 +313,8 @@ it("resumes at most one due round after suspension and does not refresh early", 
 
 it("retires queued activation and successful-round timers on close", async () => {
   vi.useFakeTimers();
-  const prepare = vi.fn(async () => settled);
-  const read = vi.fn(async ({ query }) => calendarSnapshot(query));
+  const prepare = vi.fn(() => Promise.resolve(settled));
+  const read = vi.fn(readReport);
   const queued = render(
     <CalendarReportPanel selection={selection} now={now} read={read} prepare={prepare} />,
   );

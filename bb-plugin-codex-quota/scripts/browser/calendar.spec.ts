@@ -7,6 +7,7 @@ import {
   officialLink,
   capture,
   jsonEvidence,
+  runInOrder,
 } from "./fixtures.js";
 import { chart, calls, rows, tooltip, axFacts, interactions } from "./calendar-driver.js";
 import { layout } from "./chart-layout.js";
@@ -49,9 +50,12 @@ for (const [suite, states] of Object.entries(matrices)) {
         await page.goto(`/calendar.html?state=${state}`);
         await expect(page.getByRole("combobox", { name: "Codex host" })).toHaveCount(0);
         await expect(page.getByLabel("Codex allowance")).toContainText("42%");
-        for (const label of ["Report grouping", "Report comparison", "Daily detail"]) {
-          await expect(page.getByLabel(label)).toHaveCount(0);
-        }
+        await runInOrder(
+          ["Report grouping", "Report comparison", "Daily detail"],
+          async (label) => {
+            await expect(page.getByLabel(label)).toHaveCount(0);
+          },
+        );
         expect(await page.locator("body").innerText()).not.toContain(
           "Collection and history management",
         );
@@ -88,9 +92,9 @@ for (const [suite, states] of Object.entries(matrices)) {
             requireFixtureValue(allowanceBox).y + requireFixtureValue(allowanceBox).height,
           ).toBeLessThan(requireFixtureValue(chartBox).y);
         }
-        const facts = [];
-        const captures = [];
-        for (const metric of ["tokens", "cost"] as const) {
+        const facts: unknown[] = [];
+        const captures: Awaited<ReturnType<typeof capture>>[] = [];
+        await runInOrder(["tokens", "cost"] as const, async (metric) => {
           const before = await calls(page);
           await page
             .getByRole("group", { name: "Chart metric" })
@@ -166,10 +170,11 @@ for (const [suite, states] of Object.entries(matrices)) {
             "Preparing history. The chart remains available.",
           );
           if (state === "partial" && metric === "tokens") {
+            const requests = await calls(page);
             expect(
               requireFixtureValue(
                 requireFixtureValue(
-                  (await calls(page))
+                  requests
                     .filter(
                       (call) =>
                         call.method === "machineReports" &&
@@ -179,14 +184,15 @@ for (const [suite, states] of Object.entries(matrices)) {
                 ).input.query,
               ).includeUncertain,
             ).toBe(true);
-            expect((await rows(page))[14][8]).toBe("300");
+            const visibleRows = await rows(page);
+            expect(visibleRows[14][8]).toBe("300");
             expect(
               await page.locator(".ts-chart__bar rect[stroke-dasharray='3 2']").count(),
             ).toBeGreaterThan(0);
           }
           await noOverflow(page);
           captures.push(await capture(page, info, `${suite}-${width}-${state}-${metric}`, false));
-        }
+        });
         await interactions(page, state, suite);
         await officialLink(page);
         const requests = await calls(page);

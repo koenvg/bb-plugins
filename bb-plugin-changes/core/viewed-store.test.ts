@@ -4,8 +4,8 @@ import { createViewedStore, viewedKey } from "./viewed-store";
 const ALL_A = viewedKey("thr_a", { kind: "all" });
 const ALL_B = viewedKey("thr_b", { kind: "all" });
 
-const saved = async () => ({ kind: "ok" as const });
-const failed = async () => ({ kind: "error" as const, message: "disk full" });
+const saved = () => Promise.resolve({ kind: "ok" as const });
+const failed = () => Promise.resolve({ kind: "error" as const, message: "disk full" });
 
 describe("viewed store", () => {
   it("keeps the marks of two threads apart", async () => {
@@ -23,7 +23,7 @@ describe("viewed store", () => {
     const store = createViewedStore();
     store.loaded(ALL_A, {});
 
-    void store.setViewed(ALL_A, "src/a.ts", "5:aaaa", () => new Promise(() => {}));
+    void store.setViewed(ALL_A, "src/a.ts", "5:aaaa", () => Promise.withResolvers<never>().promise);
 
     expect(store.get(ALL_A).marks).toEqual({ "src/a.ts": "5:aaaa" });
   });

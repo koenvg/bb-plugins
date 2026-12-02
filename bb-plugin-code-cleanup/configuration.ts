@@ -31,7 +31,8 @@ export const projectConfiguration = function projectConfiguration(
       .map(({ id, name }) => ({ id, name }));
   };
   const requireProject = async function requireProject(projectId: string) {
-    if (!(await listProjects()).some((project) => project.id === projectId)) {
+    const projects = await listProjects();
+    if (!projects.some((project) => project.id === projectId)) {
       throw new PluginCliError(`No standard project with ID ${projectId}`, {
         code: "project_not_found",
         hint: "Use a standard project ID from `bb project list`.",

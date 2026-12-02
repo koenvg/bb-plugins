@@ -39,16 +39,20 @@ export const useViewed = function useViewed(
     if (key === null || target === null || marks !== null) {
       return;
     }
-    void rpc
-      .call("getViewed", { target, threadId })
-      .catch((error: unknown) => ({ kind: "error" as const, message: messageOf(error) }))
-      .then((result) => {
-        if (result.kind === "ok") {
-          viewedFiles.loaded(key, result.marks);
-        } else {
-          viewedFiles.failed(key, `Could not load viewed state: ${result.message}`);
-        }
-      });
+    const request = rpc.call("getViewed", { target, threadId });
+    const loaded = (async () => {
+      try {
+        return await request;
+      } catch (error) {
+        return { kind: "error" as const, message: messageOf(error) };
+      }
+    })();
+    void loaded.then((result) => {
+      if (result.kind === "ok") {
+        return viewedFiles.loaded(key, result.marks);
+      }
+      return viewedFiles.failed(key, `Could not load viewed state: ${result.message}`);
+    });
   }, [rpc, threadId, target, key, marks]);
 
   useEffect(() => {

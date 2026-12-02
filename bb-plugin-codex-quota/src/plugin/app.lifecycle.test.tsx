@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, configure, render, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { resolveSyncFixture } from "../machines/machines.test-support.js";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import { metadataFixture } from "../machines/app.test-support.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
@@ -17,25 +18,27 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 const options = function options() {
-  const read = vi.fn(async () => ({
-    reason: "ok" as const,
-    snapshot: {
-      additional: [],
-      bankedResets: null,
-      bindingRemainingPercent: 42,
-      bindingWindowId: "primary_window",
-      general: [{ id: "primary_window", name: "Primary", remainingPercent: 42, resetAt: null }],
-      observedAt: new Date(Date.now()).toISOString(),
-      plan: null,
-    },
-    state: "fresh" as const,
-  }));
+  const read = vi.fn(() =>
+    resolveSyncFixture(() => ({
+      reason: "ok" as const,
+      snapshot: {
+        additional: [],
+        bankedResets: null,
+        bindingRemainingPercent: 42,
+        bindingWindowId: "primary_window",
+        general: [{ id: "primary_window", name: "Primary", remainingPercent: 42, resetAt: null }],
+        observedAt: new Date(Date.now()).toISOString(),
+        plan: null,
+      },
+      state: "fresh" as const,
+    })),
+  );
   return {
     read,
     rpc: {
       machineAccountsV2: async () => metadataFixture(["host_a"], await read()),
       read,
-      selection: async () => ({ generation: 1, hostId: "host_a" }),
+      selection: () => Promise.resolve({ generation: 1, hostId: "host_a" }),
     },
   };
 };
@@ -83,17 +86,19 @@ describe("app-wide quota ownership", () => {
     )) {
       expect(visibilityRemoves).toHaveBeenCalledWith(name, handler);
     }
-    await act(async () => {
-      window.dispatchEvent(new Event("focus"));
-      document.dispatchEvent(new Event("visibilitychange"));
-    });
+    await act(() =>
+      resolveSyncFixture(() => {
+        window.dispatchEvent(new Event("focus"));
+        document.dispatchEvent(new Event("visibilitychange"));
+      }),
+    );
     expect(input.read).toHaveBeenCalledTimes(2);
     expect(vi.getTimerCount()).toBe(0);
   });
   it("keeps fresh footer text and battery fill during an automatic update, then ages both while the read hangs", async () => {
     vi.useFakeTimers();
     const input = options();
-    const config = { ...input, sdk: { hosts: { list: async () => [] } } };
+    const config = { ...input, sdk: { hosts: { list: () => Promise.resolve([]) } } };
     const owner = renderSlot(
       requireFixtureValue(installed.appOverlays.find((item) => item.id === "quota-refresh")),
       {},
@@ -158,9 +163,11 @@ describe("app-wide quota ownership", () => {
       within(page.getByRole("region", { name: "Account allowance" })).getByRole("status")
         .textContent,
     ).toMatch(/^Stale · Observed .*Refreshing…/u);
-    await act(async () => {
-      finish();
-    });
+    await act(() =>
+      resolveSyncFixture(() => {
+        finish();
+      }),
+    );
     expect(badge.container.textContent).toBe("42%");
     page.lifecycle.unmount();
     badge.lifecycle.unmount();
@@ -206,23 +213,29 @@ describe("app-wide quota ownership", () => {
       await vi.advanceTimersByTimeAsync(90_000);
     });
     expect(input.read).toHaveBeenCalledTimes(2);
-    await act(async () => {
-      window.dispatchEvent(new Event("focus"));
-      document.dispatchEvent(new Event("visibilitychange"));
-      window.dispatchEvent(new Event("focus"));
-    });
+    await act(() =>
+      resolveSyncFixture(() => {
+        window.dispatchEvent(new Event("focus"));
+        document.dispatchEvent(new Event("visibilitychange"));
+        window.dispatchEvent(new Event("focus"));
+      }),
+    );
     expect(input.read).toHaveBeenCalledTimes(2);
     vi.setSystemTime(Date.now() + 600_000);
-    await act(async () => {
-      window.dispatchEvent(new Event("focus"));
-      document.dispatchEvent(new Event("visibilitychange"));
-    });
+    await act(() =>
+      resolveSyncFixture(() => {
+        window.dispatchEvent(new Event("focus"));
+        document.dispatchEvent(new Event("visibilitychange"));
+      }),
+    );
     expect(input.read).toHaveBeenCalledTimes(3);
     owner.lifecycle.unmount();
-    await act(async () => {
-      window.dispatchEvent(new Event("focus"));
-      document.dispatchEvent(new Event("visibilitychange"));
-    });
+    await act(() =>
+      resolveSyncFixture(() => {
+        window.dispatchEvent(new Event("focus"));
+        document.dispatchEvent(new Event("visibilitychange"));
+      }),
+    );
     expect(input.read).toHaveBeenCalledTimes(3);
     expect(vi.getTimerCount()).toBe(0);
   });

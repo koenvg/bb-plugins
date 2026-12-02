@@ -406,6 +406,15 @@ const preparation: MachineReports["machines"][number]["preparation"] = ["stale",
 )
   ? { progress: "", reason: "storage-unavailable" as const, state: "unavailable" as const }
   : { progress: "ready", state: "settled" as const };
+const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+};
 const options = {
   rpc: {
     historicalImport: async (input: unknown) => {
@@ -414,41 +423,47 @@ const options = {
         throw new Error("Only synthetic import status is allowed");
       }
       if (state === "settings") {
-        await new Promise<void>((resolve) => pending.push(resolve));
+        await new Promise<void>((resolve) => {
+          pending.push(resolve);
+        });
       }
       return importUnavailable("not-configured");
     },
     historyReadiness: async (input: unknown) => {
       record("historyReadiness", input);
       if (state === "settings") {
-        await new Promise<void>((resolve) => pending.push(resolve));
+        await new Promise<void>((resolve) => {
+          pending.push(resolve);
+        });
       }
       return missing;
     },
-    machineAccountsV2: async (input: unknown) => {
+    machineAccountsV2: fixtureReply((input: unknown) => {
       record("machineAccountsV2", input);
       return accounts;
-    },
-    machinePreparation: async (input: unknown) => {
+    }),
+    machinePreparation: fixtureReply((input: unknown) => {
       record("machinePreparation", input);
       return preparation;
-    },
-    machineReportSnapshot: async (input: unknown): Promise<MachineReports> => {
+    }),
+    machineReportSnapshot: fixtureReply((input: unknown): MachineReports => {
       record("machineReportSnapshot", input);
       return { cache: "saved", machines: [], truncated: false };
-    },
+    }),
     machineReports: async (input: unknown): Promise<MachineReports> => {
       record("machineReports", input);
       const { query } = input as { query: CalendarQuery };
       reportCalls += 1;
       if (state === "loading") {
-        return new Promise(() => undefined);
+        return Promise.race([]);
       }
       if (state === "stale" && reportCalls > 1) {
         throw new Error("Synthetic failed refresh");
       }
       if (state === "cancel" && query.startDate === shiftDate(latestRange, -30)) {
-        await new Promise<void>((resolve) => pending.push(resolve));
+        await new Promise<void>((resolve) => {
+          pending.push(resolve);
+        });
       }
       const unavailable =
         state === "unavailable" ||
@@ -477,21 +492,21 @@ const options = {
         truncated: false,
       };
     },
-    selectHost: async (input: unknown) => {
+    selectHost: fixtureReply((input: unknown) => {
       record("selectHost", input);
       return (selection = {
         generation: (generation += 1),
         hostId: (input as { hostId: string | null }).hostId,
       });
-    },
-    selection: async (input: unknown) => {
+    }),
+    selection: fixtureReply((input: unknown) => {
       record("selection", input);
       return selection;
-    },
+    }),
   },
   sdk: {
     hosts: {
-      list: async () =>
+      list: fixtureReply(() =>
         ["a", "b"].map((id) => ({
           createdAt: 0,
           id: `host_${id}`,
@@ -511,6 +526,7 @@ const options = {
           type: "persistent" as const,
           updatedAt: 0,
         })),
+      ),
     },
   },
 };

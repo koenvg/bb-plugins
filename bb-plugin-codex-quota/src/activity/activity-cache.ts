@@ -100,11 +100,12 @@ export class ActivityCache {
       );
       const pending = { controller, promise };
       this.pending = pending;
-      void promise.then(() => {
+      void (async () => {
+        await promise;
         if (this.pending === pending) {
           this.pending = null;
         }
-      });
+      })();
     }
     const waitSignal = AbortSignal.any([
       this.epoch.signal,

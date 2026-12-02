@@ -20,9 +20,7 @@ try {
       return now;
     }
   };
-  globalThis.fetch = async () => {
-    throw new Error("Network forbidden");
-  };
+  globalThis.fetch = () => Promise.reject(new Error("Network forbidden"));
   process.env.CODEX_HOME = join(root, "codex");
   process.env.ANTIGRAVITY_CLI_HOME = join(root, "absent-antigravity");
   await mkdir(join(process.env.CODEX_HOME, "sessions"), { recursive: true });
@@ -41,15 +39,15 @@ try {
   };
   await mkdir(context.experimental_paths.dataDir);
   const identities = { generation: 1, hostId: "host_fixture", offset: 0, rows: [], total: 0 };
-  const prepare = async function prepare(ctx = context) {
-    for (let i = 0; i < 100; i += 1) {
-      const value = await bundled.default.handlers.reportPreparation({ identities }, ctx);
-      assert.equal(value.state, "available");
-      if (!value.ingestionPending && !value.attribution.backlog) {
-        return;
-      }
+  const prepare = async function prepare(ctx = context, remaining = 100) {
+    if (remaining === 0) {
+      throw new Error("Preparation did not settle");
     }
-    throw new Error("Preparation did not settle");
+    const value = await bundled.default.handlers.reportPreparation({ identities }, ctx);
+    assert.equal(value.state, "available");
+    if (value.ingestionPending || value.attribution.backlog) {
+      await prepare(ctx, remaining - 1);
+    }
   };
   const query = {
     group: "workspace",
@@ -90,10 +88,8 @@ try {
   assert.equal(report.summary.money.pricedRecords, 1);
   await prepare();
   await prepare();
-  assert.equal(
-    (await bundled.default.handlers.calendarReport(query, context)).summary.totalTokens,
-    450,
-  );
+  const report2 = await bundled.default.handlers.calendarReport(query, context);
+  assert.equal(report2.summary.totalTokens, 450);
   const bytes = await readFile(path);
   await bundled.default.handlers.calendarReport(query, context);
   assert.deepEqual(await readFile(path), bytes);

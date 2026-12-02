@@ -22,9 +22,9 @@ for (const coarse of [false, true]) {
           <i style="top:${pageHeight - 20}px"></i>`);
           await page.evaluate(
             () =>
-              new Promise<void>((resolve) =>
-                requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-              ),
+              new Promise<void>((resolve) => {
+                requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+              }),
           );
           const identity = await page.evaluateHandle(() => {
             const media = matchMedia("(pointer:coarse)");
@@ -52,9 +52,9 @@ for (const coarse of [false, true]) {
           expect(await page.evaluate(() => matchMedia("(pointer:coarse)").matches)).toBe(coarse);
           const facts = await capture(page, info, "pointer-capture", fullPage);
           const after = await identity.evaluate(async (original) => {
-            await new Promise<void>((resolve) =>
-              requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-            );
+            await new Promise<void>((resolve) => {
+              requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+            });
             return {
               coarse: matchMedia("(pointer:coarse)").matches,
               document: original.document === document,
@@ -223,9 +223,9 @@ for (const coarse of [false, true]) {
       await chart(page);
       await page.evaluate(
         () =>
-          new Promise<void>((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-          ),
+          new Promise<void>((resolve) => {
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+          }),
       );
       const original = await page.locator('.ts-chart[role="img"]').elementHandle();
       const viewport = page.viewportSize();

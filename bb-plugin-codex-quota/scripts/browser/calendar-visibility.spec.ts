@@ -1,4 +1,12 @@
-import { test, expect, capture, jsonEvidence, reportTheme } from "./fixtures.js";
+import {
+  test,
+  expect,
+  capture,
+  jsonEvidence,
+  reportTheme,
+  repeatUntil,
+  runInOrder,
+} from "./fixtures.js";
 import { chart, rows, pointAtDate } from "./calendar-driver.js";
 import { requireFixtureValue } from "../../src/require-fixture-value.test-support.js";
 
@@ -29,28 +37,29 @@ for (const width of [375, 1280]) {
       const surface = page.locator('.ts-chart[role="img"]');
       const date = page.locator(".calendar-tooltip time");
       const tip = page.getByRole("tooltip");
-      const receipts = [];
-      for (const index of [15, 16]) {
+      const receipts: unknown[] = [];
+      await runInOrder([15, 16], async (index) => {
         await surface.hover({ position: { x: 1, y: 1 } });
         await page.evaluate(
           () =>
-            new Promise<void>((resolve) =>
-              requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-            ),
+            new Promise<void>((resolve) => {
+              requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+            }),
         );
         await page.mouse.move(0, 0);
         await surface.focus();
         await page.keyboard.press("ArrowRight");
-        for (let step = 0; step < 30; step += 1) {
+        await repeatUntil(30, async () => {
           const current = await date.getAttribute("datetime");
           if (current === daily[index][0]) {
-            break;
+            return true;
           }
           const currentIndex = daily.findIndex((row) => row[0] === current);
           expect(currentIndex).toBeGreaterThanOrEqual(0);
           await page.keyboard.press(currentIndex > index ? "ArrowLeft" : "ArrowRight");
           await expect(date).not.toHaveAttribute("datetime", requireFixtureValue(current));
-        }
+          return false;
+        });
         await expect(date).toHaveAttribute("datetime", daily[index][0]);
         await expect(tip.locator("dl dd").first()).toHaveText(index === 15 ? "4" : "1");
         await page.keyboard.press("ArrowLeft");
@@ -77,7 +86,7 @@ for (const width of [375, 1280]) {
           ).toHaveText("1");
         }
         receipts.push({ box, color, date: daily[index][0], keyboardAndHover: "passed" });
-      }
+      });
       await capture(page, info, `small-days-${width}-${theme}`);
       await jsonEvidence(info, "visibility.json", {
         daily,
@@ -117,7 +126,7 @@ for (const width of [375, 1280]) {
         exact: true,
         name: "Daily usage chart: USD estimate",
       });
-      for (const position of ["top", "baseline"] as const) {
+      await runInOrder(["top", "baseline"] as const, async (position) => {
         await surface.focus();
         await page.keyboard.press("Home");
         await pointAtDate(page, 15, position);
@@ -130,7 +139,7 @@ for (const width of [375, 1280]) {
           "aria-label",
           `${daily[15][0]}: <$0.01`,
         );
-      }
+      });
       await capture(page, info, `cost-underflow-${width}-${theme}`);
       await jsonEvidence(info, "underflow.json", { daily, marker: await marker.boundingBox() });
     });

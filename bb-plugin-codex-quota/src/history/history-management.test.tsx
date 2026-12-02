@@ -8,6 +8,13 @@ import { importUnavailable } from "./import/import-contract.js";
 import { setHistoryManagementOpen } from "./history-test-support.js";
 import { metadataFixture, dashboardFixture } from "../machines/app.test-support.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
+import { resolveSyncFixture } from "../machines/machines.test-support.js";
+
+const promiseFixture = function promiseFixture<Args extends unknown[], T>(
+  build: (...args: Args) => T,
+) {
+  return (...args: Args) => resolveSyncFixture(() => build(...args));
+};
 
 const app = await loadPluginApp(() => import("../plugin/app.js"));
 afterEach(cleanup);
@@ -38,26 +45,29 @@ const fixture = function fixture() {
   };
   const pending: { method: string; input: unknown; resolve: (value: unknown) => void }[] = [];
   const request = (method: string, input: unknown) =>
-    new Promise((resolve) => pending.push({ input, method, resolve }));
+    new Promise((resolve) => {
+      pending.push({ input, method, resolve });
+    });
   const options = {
     rpc: {
       collectorControl: (input: unknown) => request("collectorControl", input),
       historicalImport: (input: unknown) => request("historicalImport", input),
       historyReadiness: (input: unknown) => request("historyReadiness", input),
-      machineAccountsV2: async () => metadataFixture(),
-      read: async () => ({ reason: "auth-required", snapshot: null, state: "unavailable" }),
-      selectHost: async (input: unknown) => ({
+      machineAccountsV2: promiseFixture(() => metadataFixture()),
+      read: () =>
+        Promise.resolve({ reason: "auth-required", snapshot: null, state: "unavailable" }),
+      selectHost: promiseFixture((input: unknown) => ({
         generation: 2,
         hostId: (input as { hostId: string }).hostId,
-      }),
-      selection: async () => ({ generation: 1, hostId: "host_a" }),
+      })),
+      selection: () => Promise.resolve({ generation: 1, hostId: "host_a" }),
     },
     sdk: {
       hosts: {
-        list: async () => [
+        list: promiseFixture(() => [
           makeHostResponse({ id: "host_a", name: "Host A" }),
           makeHostResponse({ id: "host_b", name: "Host B" }),
-        ],
+        ]),
       },
     },
   };
@@ -74,13 +84,15 @@ const fixture = function fixture() {
     pending,
     q,
     settle: async () =>
-      act(async () => {
-        for (const call of pending) {
-          call.resolve(
-            call.method === "historicalImport" ? importUnavailable("not-configured") : missing,
-          );
-        }
-      }),
+      act(
+        promiseFixture(() => {
+          for (const call of pending) {
+            call.resolve(
+              call.method === "historicalImport" ? importUnavailable("not-configured") : missing,
+            );
+          }
+        }),
+      ),
     stop: () => {
       page.lifecycle.unmount();
       owner.lifecycle.unmount();
@@ -93,23 +105,25 @@ it.each(["close", "unmount"])(
   async (action) => {
     const f = fixture();
     await f.q.findAllByText("Host A");
-    await act(async () => {
-      const details = requireFixtureValue(
-        f.q.getByText("Machine status and collection settings").closest("details"),
-      );
-      flushSync(() => {
-        details.open = true;
-        fireEvent(details, new Event("toggle"));
-      });
-      if (action === "unmount") {
-        f.page.lifecycle.unmount();
-      } else {
+    await act(
+      promiseFixture(() => {
+        const details = requireFixtureValue(
+          f.q.getByText("Machine status and collection settings").closest("details"),
+        );
         flushSync(() => {
-          details.open = false;
+          details.open = true;
           fireEvent(details, new Event("toggle"));
         });
-      }
-    });
+        if (action === "unmount") {
+          f.page.lifecycle.unmount();
+        } else {
+          flushSync(() => {
+            details.open = false;
+            fireEvent(details, new Event("toggle"));
+          });
+        }
+      }),
+    );
     expect(f.pending).toEqual([]);
     f.stop();
   },
@@ -133,15 +147,17 @@ it("discards closed-host results and refreshes readiness and import status on re
       { command: { action: "status" }, generation: 2, hostId: "host_b" },
     ]),
   );
-  await act(async () => {
-    old[0].resolve({
-      ...f.missing,
-      collector: "incompatible",
-      reason: "collector-incompatible",
-      state: "unavailable",
-    });
-    old[1].resolve(importUnavailable("storage-incompatible"));
-  });
+  await act(
+    promiseFixture(() => {
+      old[0].resolve({
+        ...f.missing,
+        collector: "incompatible",
+        reason: "collector-incompatible",
+        state: "unavailable",
+      });
+      old[1].resolve(importUnavailable("storage-incompatible"));
+    }),
+  );
   expect(f.q.queryByText(/Collector is incompatible/)).toBeNull();
   expect(f.q.queryByText(/Import storage is incompatible/)).toBeNull();
   await f.settle();
@@ -166,21 +182,23 @@ it.each(["close", "unmount"])(
     privacy.open = true;
     const imports = requireFixtureValue(f.q.getByText(/^Historical import$/).closest("details"));
     imports.open = true;
-    await act(async () => {
-      fireEvent.click(f.q.getByRole("button", { name: "Install collector" }));
-      fireEvent.click(f.q.getByRole("button", { name: "Check import status" }));
-      if (action === "unmount") {
-        f.page.lifecycle.unmount();
-      } else {
-        flushSync(() => {
-          const details = requireFixtureValue(
-            f.q.getByText("Machine status and collection settings").closest("details"),
-          );
-          details.open = false;
-          fireEvent(details, new Event("toggle"));
-        });
-      }
-    });
+    await act(
+      promiseFixture(() => {
+        fireEvent.click(f.q.getByRole("button", { name: "Install collector" }));
+        fireEvent.click(f.q.getByRole("button", { name: "Check import status" }));
+        if (action === "unmount") {
+          f.page.lifecycle.unmount();
+        } else {
+          flushSync(() => {
+            const details = requireFixtureValue(
+              f.q.getByText("Machine status and collection settings").closest("details"),
+            );
+            details.open = false;
+            fireEvent(details, new Event("toggle"));
+          });
+        }
+      }),
+    );
     expect(f.pending).toHaveLength(2);
     f.stop();
   },
@@ -200,15 +218,17 @@ it("does not publish a late collector or import result after closing and reopeni
   await setHistoryManagementOpen(f.page.container, false);
   await setHistoryManagementOpen(f.page.container);
   await waitFor(() => expect(f.pending).toHaveLength(6));
-  await act(async () => {
-    f.pending[2].resolve({
-      ...f.missing,
-      collector: "incompatible",
-      reason: "collector-incompatible",
-      state: "unavailable",
-    });
-    f.pending[3].resolve(importUnavailable("storage-incompatible"));
-  });
+  await act(
+    promiseFixture(() => {
+      f.pending[2].resolve({
+        ...f.missing,
+        collector: "incompatible",
+        reason: "collector-incompatible",
+        state: "unavailable",
+      });
+      f.pending[3].resolve(importUnavailable("storage-incompatible"));
+    }),
+  );
   expect(f.q.queryByText(/Collector is incompatible/)).toBeNull();
   expect(f.q.queryByText(/Import storage is incompatible/)).toBeNull();
   await f.settle();
@@ -240,9 +260,10 @@ it.each(["commands", "host"])(
         );
       }
       // Native toggle is delivered in a later task. Let request microtasks run first.
-      for (let i = 0; i < 10; i += 1) {
+      await Array.from({ length: 10 }).reduce(async (previous) => {
+        await previous;
         await Promise.resolve();
-      }
+      }, Promise.resolve());
     });
     expect(f.page.inspection.rpcCalls.filter((call) => call.method === "selectHost")).toHaveLength(
       1,
