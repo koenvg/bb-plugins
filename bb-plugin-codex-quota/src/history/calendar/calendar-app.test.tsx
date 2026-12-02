@@ -149,7 +149,7 @@ it("does not draw monetary zero when accepted records have no captured prices", 
   ).toBeNull();
   expect(q.queryByText(/tokens excluded\.$/u)).toBeNull();
 });
-it("retains recorded offline values with an incomplete-coverage notice", async () => {
+it("retains recorded offline values without cached summary notice", async () => {
   const f = await dashboardFixture();
   f.machineReports.mockImplementation((input) =>
     resolveSyncFixture(() => {
@@ -164,8 +164,8 @@ it("retains recorded offline values with an incomplete-coverage notice", async (
   await waitFor(() =>
     expect(q.getByLabelText("Recorded token subtotal").textContent).toBe("1.2 thousand"),
   );
-  expect(q.getByText(/Last-known summaries retained for MacBook/u)).toBeTruthy();
-  expect(q.getByText(/newer usage is unknown/u)).toBeTruthy();
+  expect(q.queryByText(/Last-known summaries retained/u)).toBeNull();
+  expect(q.queryByText(/newer usage is unknown/u)).toBeNull();
 });
 it("does not turn absent history into zero, or hide independently available account allowance", async () => {
   const f = await dashboardFixture();
@@ -200,7 +200,7 @@ it("retries a chart failure without refreshing allowance or installing collectio
   expect(f.collectorControl).not.toHaveBeenCalled();
   expect(f.historicalImport).not.toHaveBeenCalled();
 });
-it("keeps stopped preparation visible after a successful report and offers manual retry", async () => {
+it("keeps the chart visible without stopped-preparation controls when preparation stops, and restarts via header Refresh", async () => {
   const f = await dashboardFixture();
   f.machinePreparation.mockResolvedValue({
     progress: "",
@@ -210,11 +210,26 @@ it("keeps stopped preparation visible after a successful report and offers manua
   const page = f.page();
   const q = within(page.container);
   await q.findByRole("group", { name: "Daily recorded values" });
-  await q.findByRole("button", { name: "Retry preparation" });
-  f.machinePreparation.mockResolvedValue({ progress: "ready", state: "settled" });
-  fireEvent.click(q.getByRole("button", { name: "Retry preparation" }));
-  await waitFor(() => expect(q.queryByRole("button", { name: "Retry preparation" })).toBeNull());
+  await waitFor(() => expect(f.machinePreparation).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(f.machineAccounts).toHaveBeenCalledTimes(1));
+  await act(async () => {
+    await Promise.resolve();
+  });
+  expect(q.queryByText(/History preparation stopped/u)).toBeNull();
+  expect(q.queryByRole("button", { name: "Retry preparation" })).toBeNull();
+  const refreshButton = q.getByRole("button", { name: "Refresh" }) as HTMLButtonElement;
+  await waitFor(() => expect(refreshButton.disabled).toBe(false));
+  const reportsBefore = f.machineReports.mock.calls.length;
+  fireEvent.click(refreshButton);
+  await waitFor(() => {
+    expect(f.machinePreparation).toHaveBeenCalledTimes(2);
+    expect(f.machineReports).toHaveBeenCalledTimes(reportsBefore + 1);
+    expect(f.machineAccounts).toHaveBeenCalledTimes(2);
+  });
+  expect(f.machineAccounts).toHaveBeenLastCalledWith({ includeActivity: false, refresh: true });
   expect(f.historyReadiness).not.toHaveBeenCalled();
+  expect(f.collectorControl).not.toHaveBeenCalled();
+  expect(f.historicalImport).not.toHaveBeenCalled();
 });
 it("ignores report completion after the public slot unmounts", async () => {
   const f = await dashboardFixture();
@@ -259,5 +274,5 @@ it("keeps a previous valid subtotal after a malformed response for the same rang
   );
   await q.findByRole("button", { name: "Retry chart" });
   expect(q.getByLabelText("Recorded token subtotal").textContent).toBe("1.2 thousand");
-  expect(q.getByText(/Recorded values are out of date/u)).toBeTruthy();
+  expect(q.queryByText(/Recorded values are out of date/u)).toBeNull();
 });

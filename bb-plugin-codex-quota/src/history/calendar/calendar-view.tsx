@@ -52,7 +52,7 @@ const seriesId = function seriesId(series: ModelSeries | CostSeries): string {
 const graphFilterHelp =
   "Graph filters affect bars only. Recorded totals and table include all series. Uncertain estimates are not filtered.";
 const legendButton =
-  "inline-flex min-w-0 pointer-coarse:min-w-[44px] pointer-coarse:min-h-[44px] max-w-full items-center gap-2 m-0 appearance-none border-0 bg-transparent p-0 text-left [font:inherit] [color:inherit] focus-visible:outline-2 focus-visible:outline-ring";
+  "inline-flex min-w-0 pointer-coarse:min-w-[44px] pointer-coarse:min-h-[44px] max-w-full items-center gap-2 m-0 appearance-none border-0 bg-transparent p-0 text-left transition-colors [font:inherit] [color:inherit] hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring";
 export const CalendarValues = ({
   view,
   metric,
@@ -120,7 +120,7 @@ export const CalendarValues = ({
   });
   return (
     <fieldset
-      className="mt-4 mx-0 mb-0 min-w-0 border-0 p-0 text-muted-foreground"
+      className="@container mx-0 mt-1 mb-0 flex min-h-0 min-w-0 flex-1 flex-col border-0 p-0 text-muted-foreground"
       aria-label="Daily recorded values"
       ref={group}
       tabIndex={-1}
@@ -137,7 +137,7 @@ export const CalendarValues = ({
           <fieldset
             aria-label="Models"
             aria-describedby={helpId}
-            className="m-0 flex min-w-0 flex-wrap gap-x-4 gap-y-1 border-0 p-0 text-xs [overflow-wrap:anywhere]"
+            className="m-0 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 border-0 p-0 text-xs [overflow-wrap:anywhere]"
           >
             {entries.map(({ id, series, hidden: isHidden }) => (
               <button
@@ -161,10 +161,12 @@ export const CalendarValues = ({
               >
                 <span
                   aria-hidden="true"
-                  className="size-2.5 shrink-0 rounded-sm"
+                  className="size-2.5 shrink-0 rounded-full"
                   style={{ backgroundColor: series.color }}
                 />
-                <span className={`min-w-0${isHidden ? " line-through" : ""}`}>{series.label}</span>
+                <span className={`min-w-0${isHidden ? " opacity-45 line-through" : ""}`}>
+                  {series.label}
+                </span>
               </button>
             ))}
             {metric === "tokens" &&

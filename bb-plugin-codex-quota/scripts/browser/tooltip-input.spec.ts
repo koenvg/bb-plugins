@@ -103,11 +103,11 @@ for (const metric of ["tokens", "cost"] as const) {
   }, info) => {
     await page.goto("/calendar.html?state=stale");
     await chart(page);
-    await expect(
-      page.getByText("History preparation stopped. Known recorded values remain available.", {
-        exact: true,
-      }),
-    ).toBeVisible();
+    await expect(page.getByText("History preparation stopped.", { exact: false })).toHaveCount(0);
+    await expect(page.getByRole("button", { exact: true, name: "Retry preparation" })).toHaveCount(
+      0,
+    );
+    await expect(page.getByRole("button", { exact: true, name: "Refresh chart" })).toHaveCount(0);
     await page
       .getByRole("group", { name: "Chart metric" })
       .getByRole("button", { exact: true, name: metric === "tokens" ? "Tokens" : "Cost" })

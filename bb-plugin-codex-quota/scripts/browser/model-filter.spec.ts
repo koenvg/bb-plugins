@@ -368,12 +368,15 @@ test("unknown model filter keeps complete attribution", async ({ page }) => {
   await restore(page).click();
   expect(await bars(page)).toEqual(initial);
 });
-test("failed same-query refresh keeps selection, range navigation resets it", async ({ page }) => {
+test("stale state keeps selection without refresh controls, range navigation resets it", async ({
+  page,
+}) => {
   await page.goto("/calendar.html?state=stale");
   await settled(page);
   await series(page, "Unknown model").click();
-  await page.getByRole("button", { exact: true, name: "Refresh chart" }).click();
-  await expect(page.getByText("Recorded values are out of date.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("button", { exact: true, name: "Refresh chart" })).toHaveCount(0);
+  await expect(page.getByRole("button", { exact: true, name: "Retry preparation" })).toHaveCount(0);
+  await expect(page.getByText("Recorded values are out of date.", { exact: false })).toHaveCount(0);
   await expect(series(page, "Unknown model")).toHaveAttribute("aria-pressed", "false");
   await page.goto("/calendar.html?state=model-totals");
   await settled(page);

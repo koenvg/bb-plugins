@@ -58,8 +58,8 @@ it("renders saved 1200 and cost 6 in the real dashboard before live and preparat
   );
   expect(q.getByLabelText("Recorded token subtotal").title).toBe("1,200 tokens");
   expect(q.getByLabelText("Captured cost subtotal").textContent).toBe("$6.00");
-  expect(q.getByText(/Last-known summaries/u).textContent).toContain("MacBook, Build server");
-  expect(q.getByText("Refreshing recorded usage…").textContent).toBe("Refreshing recorded usage…");
+  expect(q.queryByText(/Last-known summaries/u)).toBeNull();
+  expect(q.getByText("Refreshing…").textContent).toBe("Refreshing…");
   expect((q.getByRole("button", { name: "Previous 30 days" }) as HTMLButtonElement).disabled).toBe(
     false,
   );

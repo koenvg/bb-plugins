@@ -46,7 +46,7 @@ for (const width of [320, 375, 430, 1280]) {
       });
       await expect
         .poll(async () => requireFixtureValue(await page.locator(".ts-chart").boundingBox()).width)
-        .toBe(319);
+        .toBe(311);
       await check();
     }
     await runInOrder(["Tokens", "Cost"], async (metric) => {

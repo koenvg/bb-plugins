@@ -187,13 +187,14 @@ export const interactions = async function interactions(page: Page, state: strin
     expect(await chartReads()).toBe(start + 1);
   }
   if (state === "stale") {
-    const start = await chartReads();
-    await click("Refresh chart");
-    await expect(
-      page.getByText("Recorded values are out of date.", { exact: false }),
-    ).toBeVisible();
-    await expect(page.getByRole("button", { exact: true, name: "Retry chart" })).toBeEnabled();
-    expect(await chartReads()).toBe(start + 1);
+    await expect(page.getByRole("button", { exact: true, name: "Refresh chart" })).toHaveCount(0);
+    await expect(page.getByRole("button", { exact: true, name: "Retry preparation" })).toHaveCount(
+      0,
+    );
+    await expect(page.getByText("History preparation stopped", { exact: false })).toHaveCount(0);
+    await expect(page.getByText("Recorded values are out of date.", { exact: false })).toHaveCount(
+      0,
+    );
     const visibleRows = await rows(page);
     expect(visibleRows[14][1]).not.toMatch(/^(?:Unavailable|0)$/u);
   }
@@ -221,10 +222,8 @@ export const interactions = async function interactions(page: Page, state: strin
     }
   }
   if (state === "offline") {
-    await expect(
-      page.getByText("Last-known summaries retained for Host B", { exact: false }),
-    ).toBeVisible();
     await expect(page.getByLabel("Recorded token subtotal")).toHaveText("1.2 thousand");
+    await expect(page.getByText("Last-known summaries retained", { exact: false })).toHaveCount(0);
     const requests = await calls(page);
     expect(requests.some((call) => call.method === "selectHost")).toBe(false);
   }

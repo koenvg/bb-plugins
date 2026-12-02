@@ -37,8 +37,8 @@ for (const width of sizes) {
       "1,200 tokens",
     );
     await expect(page.getByLabel("Captured cost subtotal")).toHaveText("$6.00");
-    await expect(page.getByText(/Last-known summaries retained/u)).toBeVisible();
-    await expect(page.getByText("Refreshing recorded usage…")).toBeVisible();
+    await expect(page.getByText(/Last-known summaries retained/u)).toHaveCount(0);
+    await expect(page.getByText("Refreshing…")).toBeVisible();
     await expect(page.getByRole("button", { name: "Previous 30 days" })).toBeEnabled();
     const held = await receipts(page);
     expect(
@@ -55,7 +55,7 @@ for (const width of sizes) {
     const panelBefore = await page
       .getByRole("region", { name: "All-machine recorded usage" })
       .boundingBox();
-    expect(panelBefore?.width).toBe(width === 375 ? 335 : 968);
+    expect(panelBefore?.width).toBe(width === 375 ? 335 : 1216);
     await chart(page);
     const chartBefore = await chartInPanel(page);
     await page.getByRole("button", { exact: true, name: "Cost" }).click();
@@ -89,7 +89,7 @@ for (const width of sizes) {
     await expect(page.getByLabel("Recorded token subtotal")).toHaveText("1.8 thousand");
     await page.reload();
     await expect(page.getByLabel("Recorded token subtotal")).toHaveText("1.2 thousand");
-    await expect(page.getByText(/Last-known summaries retained/u)).toBeVisible();
+    await expect(page.getByText(/Last-known summaries retained/u)).toHaveCount(0);
     await release(page, "live");
     await release(page, "preparation");
     await expect(page.getByLabel("Recorded token subtotal")).toHaveText("1.8 thousand");

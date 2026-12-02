@@ -118,7 +118,7 @@ for (const width of sizes) {
     await recorded(page, "900");
     const after = await panel.boundingBox();
     expect(after?.y).toBe(before?.y);
-    expect(requireFixtureValue(after).height).toBeGreaterThanOrEqual(280);
+    expect(requireFixtureValue(after).height).toBeGreaterThanOrEqual(400);
     await jsonEvidence(info, "loading-layout.json", { after, before });
   });
 
@@ -136,7 +136,7 @@ for (const width of sizes) {
     await viewport(page, width);
     await page.goto("/native-usage.html?state=offline");
     await recorded(page, "900");
-    await expect(page.getByText(/Last-known summaries retained for Host B/u)).toBeVisible();
+    await expect(page.getByText(/Last-known summaries retained/u)).toHaveCount(0);
     await capture(page, info, `native-offline-${width}`);
   });
 }
