@@ -16,9 +16,9 @@ it("keeps the chart clear of generic notices during preparation", async () => {
   const page = f.page();
   const q = within(page.container);
   await q.findByRole("table", { name: "Daily recorded usage" });
-  expect(q.queryByText(/Preparing newly recorded history/)).toBeNull();
-  expect(q.queryByText(/Calendar dates use/)).toBeNull();
-  expect(q.queryByText(/Unknown dates are not certified zero/)).toBeNull();
+  expect(q.queryByText(/Preparing newly recorded history/u)).toBeNull();
+  expect(q.queryByText(/Calendar dates use/u)).toBeNull();
+  expect(q.queryByText(/Unknown dates are not certified zero/u)).toBeNull();
   expect(q.getByLabelText("Recorded token subtotal").textContent).toBe("1.2 thousand");
 });
 afterEach(() => {
@@ -41,7 +41,7 @@ it("opens the latest thirty dates through today", async () => {
     latestStart(Date.now(), "UTC"),
   );
   expect(f.q.getByText("Sep 2 – Oct 1").getAttribute("title")).toBe("2026-09-02 – 2026-10-01");
-  expect(f.q.queryByText(/Preparing newly/)).toBeNull();
+  expect(f.q.queryByText(/Preparing newly/u)).toBeNull();
 });
 it("navigates the retained chart without opening collection or import controls", async () => {
   const f = await pageFixture();
@@ -110,7 +110,7 @@ it("makes a missing viewer time zone explicit and sends no report or ingestion r
     throw new Error("Timezone unavailable");
   });
   const page = f.page();
-  await within(page.container).findByText(/Viewer time zone unavailable/);
+  await within(page.container).findByText(/Viewer time zone unavailable/u);
   expect(f.machineReports).not.toHaveBeenCalled();
   expect(f.machinePreparation).not.toHaveBeenCalled();
 });
@@ -142,12 +142,12 @@ it("does not draw monetary zero when accepted records have no captured prices", 
   await q.findByRole("table", { name: "Daily recorded usage" });
   fireEvent.click(q.getByRole("button", { name: "Cost" }));
   expect(q.getByLabelText("Captured cost subtotal").textContent).toBe("Unknown");
-  expect(q.getAllByText(/0 of 60 accepted records priced/)).toBeTruthy();
-  expect(q.queryByText(/Recorded usage can be incomplete/)).toBeNull();
+  expect(q.getAllByText(/0 of 60 accepted records priced/u)).toBeTruthy();
+  expect(q.queryByText(/Recorded usage can be incomplete/u)).toBeNull();
   expect(
-    q.queryByText(/Dollar values are captured estimates, not subscription spending/),
+    q.queryByText(/Dollar values are captured estimates, not subscription spending/u),
   ).toBeNull();
-  expect(q.queryByText(/tokens excluded\.$/)).toBeNull();
+  expect(q.queryByText(/tokens excluded\.$/u)).toBeNull();
 });
 it("retains recorded offline values with an incomplete-coverage notice", async () => {
   const f = await dashboardFixture();
@@ -164,8 +164,8 @@ it("retains recorded offline values with an incomplete-coverage notice", async (
   await waitFor(() =>
     expect(q.getByLabelText("Recorded token subtotal").textContent).toBe("1.2 thousand"),
   );
-  expect(q.getByText(/Last-known summaries retained for MacBook/)).toBeTruthy();
-  expect(q.getByText(/newer usage is unknown/)).toBeTruthy();
+  expect(q.getByText(/Last-known summaries retained for MacBook/u)).toBeTruthy();
+  expect(q.getByText(/newer usage is unknown/u)).toBeTruthy();
 });
 it("does not turn absent history into zero, or hide independently available account allowance", async () => {
   const f = await dashboardFixture();
@@ -180,7 +180,7 @@ it("does not turn absent history into zero, or hide independently available acco
   );
   const page = f.page();
   const q = within(page.container);
-  await q.findByText(/No usable recorded history/);
+  await q.findByText(/No usable recorded history/u);
   expect(q.getByLabelText("Recorded token subtotal").textContent).toBe("—");
   expect(q.getByText("63%")).toBeTruthy();
 });
@@ -259,5 +259,5 @@ it("keeps a previous valid subtotal after a malformed response for the same rang
   );
   await q.findByRole("button", { name: "Retry chart" });
   expect(q.getByLabelText("Recorded token subtotal").textContent).toBe("1.2 thousand");
-  expect(q.getByText(/Recorded values are out of date/)).toBeTruthy();
+  expect(q.getByText(/Recorded values are out of date/u)).toBeTruthy();
 });

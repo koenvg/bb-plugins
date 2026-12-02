@@ -66,7 +66,7 @@ it("finishes 158 bounded batches on one open, keeps the chart usable, and refres
   expect(screen.queryByText("Preparing history. The chart remains available.")).toBeNull();
   expect(read).toHaveBeenCalledTimes(3);
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(60000);
+    await vi.advanceTimersByTimeAsync(60_000);
   });
   expect(prepare).toHaveBeenCalledTimes(159);
   expect(prepare.mock.calls[0][0]).toMatchObject({ ...selection, refresh: true });
@@ -112,7 +112,7 @@ it.each(["host", "hidden", "unmount"])(
       }),
     );
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(60000);
+      await vi.advanceTimersByTimeAsync(60_000);
     });
     expect(prepare).toHaveBeenCalledTimes(1);
     expect(read).toHaveBeenCalledTimes(1);
@@ -179,7 +179,7 @@ it.each(["stalled", "unknown", "failure"])(
     );
     await flush();
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(60000);
+      await vi.advanceTimersByTimeAsync(60_000);
     });
     expect(prepare.mock.calls.length).toBeLessThanOrEqual(4);
     expect(
@@ -192,7 +192,7 @@ it.each(["stalled", "unknown", "failure"])(
     fireEvent(document, new Event("visibilitychange"));
     fireEvent(window, new Event("focus"));
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(60000);
+      await vi.advanceTimersByTimeAsync(60_000);
     });
     expect(prepare).toHaveBeenCalledTimes(calls);
     fireEvent.click(screen.getByRole("button", { name: "Retry preparation" }));
@@ -281,7 +281,7 @@ it("resumes at most one due round after suspension and does not refresh early", 
   const visible = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
   fireEvent(document, new Event("visibilitychange"));
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(10000);
+    await vi.advanceTimersByTimeAsync(10_000);
   });
   visible.mockReturnValue("visible");
   fireEvent(document, new Event("visibilitychange"));
@@ -292,7 +292,7 @@ it("resumes at most one due round after suspension and does not refresh early", 
   visible.mockReturnValue("hidden");
   fireEvent(document, new Event("visibilitychange"));
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(300000);
+    await vi.advanceTimersByTimeAsync(300_000);
   });
   expect(prepare).toHaveBeenCalledTimes(1);
   visible.mockReturnValue("visible");
@@ -326,7 +326,7 @@ it("retires queued activation and successful-round timers on close", async () =>
   expect(prepare).toHaveBeenCalledTimes(1);
   active.unmount();
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(300000);
+    await vi.advanceTimersByTimeAsync(300_000);
   });
   expect(prepare).toHaveBeenCalledTimes(1);
 });

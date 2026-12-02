@@ -1,11 +1,13 @@
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { experimental_createHostEntryHarness } from "@get-bb/plugin-sdk/testing/host";
 import { createQuotaHostEntry } from "../plugin/host.js";
 import { createHostHistory } from "./history-host.js";
 import { openHistoryDatabase } from "./storage/history-storage.js";
+
+const { join } = nodePath;
 
 const roots: string[] = [];
 const fixture = async function fixture() {

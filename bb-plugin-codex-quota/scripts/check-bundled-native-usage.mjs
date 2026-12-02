@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { pathToFileURL } from "node:url";
+
+const { join } = nodePath;
 
 const root = await realpath(await mkdtemp(join(tmpdir(), "codex-native-usage-bundle-")));
 const priorHome = process.env.CODEX_HOME;
@@ -31,7 +33,7 @@ try {
   const artifact = join(root, "host.mjs");
   await writeFile(artifact, await readFile(new URL("../dist/host.js", import.meta.url)));
   bundled = await import(pathToFileURL(artifact).href);
-  const signal = new AbortController().signal;
+  const { signal } = new AbortController();
   const context = {
     experimental_paths: { dataDir: join(root, "data"), tempDir: join(root, "temp") },
     lifecycle: { signal },
@@ -81,7 +83,7 @@ try {
   const report = await bundled.default.handlers.calendarReport(query, context);
   assert.equal(report.state, "partial");
   assert.equal(report.summary.totalTokens, 450);
-  assert(!/speedTokens|otherSpeedTokens/.test(JSON.stringify(report)));
+  assert.ok(!/speedTokens|otherSpeedTokens/u.test(JSON.stringify(report)));
   assert.equal(report.summary.money.capturedCost, 0.03);
   const modelRows = report.days.flatMap((day) => day.models?.named ?? []);
   assert.deepEqual(modelRows, [{ model: "synthetic", totalTokens: 450 }]);
@@ -94,7 +96,7 @@ try {
   await bundled.default.handlers.calendarReport(query, context);
   assert.deepEqual(await readFile(path), bytes);
   assert.deepEqual(await readFile(file), source);
-  assert.equal(await readFile(join(directory, "collector-control-v1.json"), "utf8"), control);
+  assert.equal(await readFile(join(directory, "collector-control-v1.json"), "utf-8"), control);
   db = await bundled.openHistoryDatabase(path, true);
   assert.equal(db.prepare("PRAGMA user_version").get().user_version, 5);
   assert.deepEqual(
@@ -102,17 +104,16 @@ try {
     { observed_events: 2, unconfirmed_events: 2 },
   );
   db.close();
-  const installed =
-    source
-      .toString("utf8")
-      .trim()
-      .split("\n")
-      .map((line) => {
-        const row = JSON.parse(line);
-        delete row.payload.service_tier;
-        return JSON.stringify(row);
-      })
-      .join("\n") + "\n";
+  const installed = `${source
+    .toString("utf-8")
+    .trim()
+    .split("\n")
+    .map((line) => {
+      const row = JSON.parse(line);
+      delete row.payload.service_tier;
+      return JSON.stringify(row);
+    })
+    .join("\n")}\n`;
   await writeFile(file, installed);
   const nativeContext = {
     ...context,
@@ -122,7 +123,7 @@ try {
   await prepare(nativeContext);
   const normal = await bundled.default.handlers.calendarReport(query, nativeContext);
   assert.equal(normal.summary.totalTokens, 370);
-  assert(!/speedTokens|otherSpeedTokens/.test(JSON.stringify(normal)));
+  assert.ok(!/speedTokens|otherSpeedTokens/u.test(JSON.stringify(normal)));
   assert.deepEqual(
     normal.days.flatMap((day) => day.models?.named ?? []),
     [{ model: "synthetic", totalTokens: 370 }],

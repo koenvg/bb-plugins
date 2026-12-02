@@ -2,10 +2,14 @@ export interface PagePin {
   id: string;
   number: number;
   comment: string;
-  rect: { x: number; y: number; width: number; height: number };
+  rect: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  };
   isFixed: boolean;
 }
-
 export interface PageTheme {
   surface: string;
   text: string;
@@ -18,7 +22,6 @@ export interface PageTheme {
   danger: string;
   font: string;
 }
-
 export interface AnnotatorApi {
   ping: () => void;
   setTheme: (theme: PageTheme) => void;
@@ -30,18 +33,17 @@ export interface AnnotatorApi {
   show: () => void;
   teardown: () => void;
 }
-
 export const ANNOTATOR_GLOBAL = "__bbBrowserAnnotate";
-
 // Serialized with Function.prototype.toString and evaluated in the page, so it
 // must not reference anything outside its own body.
 export const installAnnotator = function installAnnotator(
-  win: Window & { __bbBrowserAnnotate?: AnnotatorApi },
+  win: Window & {
+    __bbBrowserAnnotate?: AnnotatorApi;
+  },
   post: (message: unknown) => void,
   shadowMode: ShadowRootMode = "closed",
 ): AnnotatorApi {
   win.__bbBrowserAnnotate?.teardown();
-
   const doc = win.document;
   const DRAG_THRESHOLD = 6;
   const MAX_COMMENT = 4000;
@@ -56,7 +58,6 @@ export const installAnnotator = function installAnnotator(
     pageRect: Box;
     isFixed: boolean;
   }
-
   const host = doc.createElement("bb-browser-annotate");
   host.style.cssText =
     "all: initial; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; display: block;";
@@ -102,9 +103,8 @@ export const installAnnotator = function installAnnotator(
   root.adoptedStyleSheets = [sheet];
   const pinsLayer = doc.createElement("div");
   pinsLayer.className = "pins";
-  root.appendChild(pinsLayer);
-  doc.documentElement.appendChild(host);
-
+  root.append(pinsLayer);
+  doc.documentElement.append(host);
   let modeOn = false;
   let pins: PagePin[] = [];
   let layer: HTMLDivElement | null = null;
@@ -112,7 +112,10 @@ export const installAnnotator = function installAnnotator(
   let tag: HTMLDivElement | null = null;
   let dragBox: HTMLDivElement | null = null;
   let hovered: Element | null = null;
-  let pointerStart: { x: number; y: number } | null = null;
+  let pointerStart: {
+    x: number;
+    y: number;
+  } | null = null;
   interface Form {
     submit: () => void;
     dismiss: () => void;
@@ -122,7 +125,6 @@ export const installAnnotator = function installAnnotator(
   let form: Form | null = null;
   let pendingSave: Form | null = null;
   let frame = 0;
-
   const element = <K extends keyof HTMLElementTagNameMap>(name: K, className: string) => {
     const created = doc.createElement(name);
     created.className = className;
@@ -149,21 +151,19 @@ export const installAnnotator = function installAnnotator(
     isFixed ? box : { ...box, x: box.x - win.scrollX, y: box.y - win.scrollY };
   const isFixedElement = (target: Element | null) => {
     for (let node = target; node && node !== doc.documentElement; node = node.parentElement) {
-      const position = win.getComputedStyle(node).position;
+      const { position } = win.getComputedStyle(node);
       if (position === "fixed" || position === "sticky") {
         return true;
       }
     }
     return false;
   };
-
   const elementAt = function elementAt(x: number, y: number): Element | null {
     host.style.display = "none";
     const found = doc.elementFromPoint(x, y);
     host.style.display = "block";
     return found && found !== host ? found : null;
   };
-
   const clearHover = function clearHover() {
     hovered = null;
     highlight?.remove();
@@ -171,18 +171,22 @@ export const installAnnotator = function installAnnotator(
     highlight = null;
     tag = null;
   };
-
   const showHover = function showHover(target: Element) {
     hovered = target;
     const rect = target.getBoundingClientRect();
-    highlight ??= root.appendChild(element("div", "highlight"));
-    tag ??= root.appendChild(element("div", "tag"));
+    if (highlight === null) {
+      highlight = element("div", "highlight");
+      root.append(highlight);
+    }
+    if (tag === null) {
+      tag = element("div", "tag");
+      root.append(tag);
+    }
     place(highlight, { height: rect.height, width: rect.width, x: rect.left, y: rect.top });
     tag.textContent = `${target.tagName.toLowerCase()} ${Math.round(rect.width)}×${Math.round(rect.height)}`;
     tag.style.left = `${Math.max(0, rect.left)}px`;
     tag.style.top = `${rect.top >= 22 ? rect.top - 22 : rect.bottom + 4}px`;
   };
-
   const onPointerMove = function onPointerMove(event: PointerEvent) {
     if (form) {
       return;
@@ -192,7 +196,10 @@ export const installAnnotator = function installAnnotator(
       const dy = event.clientY - pointerStart.y;
       if (dragBox || Math.abs(dx) >= DRAG_THRESHOLD || Math.abs(dy) >= DRAG_THRESHOLD) {
         clearHover();
-        dragBox ??= root.appendChild(element("div", "drag"));
+        if (dragBox === null) {
+          dragBox = element("div", "drag");
+          root.append(dragBox);
+        }
         place(dragBox, {
           height: Math.abs(dy),
           width: Math.abs(dx),
@@ -209,7 +216,6 @@ export const installAnnotator = function installAnnotator(
       clearHover();
     }
   };
-
   const onPointerDown = function onPointerDown(event: PointerEvent) {
     event.preventDefault();
     if (form || event.button !== 0) {
@@ -217,7 +223,6 @@ export const installAnnotator = function installAnnotator(
     }
     pointerStart = { x: event.clientX, y: event.clientY };
   };
-
   const openForm = function openForm(options: {
     anchor: Box;
     comment: string;
@@ -225,22 +230,30 @@ export const installAnnotator = function installAnnotator(
     onDelete?: () => void;
   }): Form {
     form?.close();
-    const node = root.appendChild(element("div", "form"));
-    const textarea = node.appendChild(element("textarea", ""));
+    const node = element("div", "form");
+    root.append(node);
+    const textarea = element("textarea", "");
+    node.append(textarea);
     textarea.maxLength = MAX_COMMENT;
     textarea.placeholder = "What should change here?";
     textarea.value = options.comment;
     const error = element("div", "error");
-    const row = node.appendChild(element("div", "row"));
-    const hint = row.appendChild(element("span", "hint"));
+    const row = element("div", "row");
+    node.append(row);
+    const hint = element("span", "hint");
+    row.append(hint);
     hint.textContent = "Enter to save";
     const { onDelete } = options;
-    const remove = onDelete ? row.appendChild(element("button", "danger")) : null;
-    const cancel = row.appendChild(element("button", ""));
+    const remove = onDelete ? element("button", "danger") : null;
+    if (remove) {
+      row.append(remove);
+    }
+    const cancel = element("button", "");
+    row.append(cancel);
     cancel.textContent = "Cancel";
-    const save = row.appendChild(element("button", "primary"));
+    const save = element("button", "primary");
+    row.append(save);
     save.textContent = "Save";
-
     const handle: Form = {
       close() {
         node.remove();
@@ -256,7 +269,7 @@ export const installAnnotator = function installAnnotator(
         textarea.disabled = false;
         save.disabled = false;
         error.textContent = message;
-        node.appendChild(error);
+        node.append(error);
         textarea.focus();
       },
       submit() {
@@ -281,7 +294,6 @@ export const installAnnotator = function installAnnotator(
     }
     save.addEventListener("click", () => handle.submit());
     cancel.addEventListener("click", () => handle.dismiss());
-
     const { width, height } = viewport();
     const below = options.anchor.y + options.anchor.height + 8;
     const top = below + 150 <= height ? below : Math.max(8, options.anchor.y - 158);
@@ -291,7 +303,6 @@ export const installAnnotator = function installAnnotator(
     textarea.focus();
     return handle;
   };
-
   const onPointerUp = function onPointerUp(event: PointerEvent) {
     event.preventDefault();
     if (!pointerStart || form) {
@@ -349,14 +360,15 @@ export const installAnnotator = function installAnnotator(
       },
     });
   };
-
   const renderPins = function renderPins() {
     pinsLayer.replaceChildren();
     for (const pin of pins) {
       const box = toViewport(pin.rect, pin.isFixed);
-      const outline = pinsLayer.appendChild(element("div", "pin-box"));
+      const outline = element("div", "pin-box");
+      pinsLayer.append(outline);
       place(outline, box);
-      const badge = pinsLayer.appendChild(element("div", "pin"));
+      const badge = element("div", "pin");
+      pinsLayer.append(badge);
       badge.textContent = String(pin.number);
       badge.title = pin.comment;
       badge.style.left = `${box.x - 11}px`;
@@ -376,7 +388,6 @@ export const installAnnotator = function installAnnotator(
       });
     }
   };
-
   const onScroll = function onScroll() {
     if (frame) {
       return;
@@ -386,14 +397,14 @@ export const installAnnotator = function installAnnotator(
       renderPins();
     });
   };
-
   // Page key handlers would otherwise see typing in the form, retargeted to
   // the host, as page hotkeys. Stopping propagation here also skips listeners
   // inside the shadow root, so the form's own keys are handled here too.
   const setMode = (on: boolean) => {
     modeOn = on;
     if (on && !layer) {
-      layer = root.insertBefore(element("div", "layer"), pinsLayer);
+      layer = element("div", "layer");
+      pinsLayer.before(layer);
       layer.addEventListener("pointermove", onPointerMove);
       layer.addEventListener("pointerdown", onPointerDown);
       layer.addEventListener("pointerup", onPointerUp);
@@ -440,7 +451,6 @@ export const installAnnotator = function installAnnotator(
     post({ on: false, type: "mode" });
   };
   const keyEvents = ["keydown", "keyup", "keypress"] as const;
-
   for (const type of [
     "pointerdown",
     "pointerup",
@@ -461,7 +471,6 @@ export const installAnnotator = function installAnnotator(
   for (const type of keyEvents) {
     win.addEventListener(type, onKey, true);
   }
-
   const api: AnnotatorApi = {
     hide() {
       host.style.visibility = "hidden";

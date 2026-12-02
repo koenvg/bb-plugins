@@ -70,33 +70,7 @@ export const IconAction = ({ icon, label, tooltip = label, ref, ...props }: Icon
           props.onKeyDown?.(event);
         }}
       >
-        {icon === "On" || icon === "Off" ? (
-          <span className="cleanup-state-icon" aria-hidden="true">
-            <HugeiconsIcon
-              icon={Tick02Icon}
-              className="cleanup-icon"
-              aria-hidden="true"
-              data-icon="On"
-              data-active={icon === "On"}
-            />
-            <HugeiconsIcon
-              icon={Cancel01Icon}
-              className="cleanup-icon"
-              aria-hidden="true"
-              data-icon="Off"
-              data-active={icon === "Off"}
-            />
-          </span>
-        ) : icon === "Save" ? (
-          <HugeiconsIcon
-            icon={FloppyDiskIcon}
-            className="cleanup-icon"
-            aria-hidden="true"
-            data-icon="Save"
-          />
-        ) : (
-          <Icon name={icon} className="cleanup-icon" aria-hidden="true" />
-        )}
+        {renderActionIcon(icon)}
       </button>
       {showTooltip && (
         <span id={id} role="tooltip" className="cleanup-tooltip">
@@ -105,4 +79,38 @@ export const IconAction = ({ icon, label, tooltip = label, ref, ...props }: Icon
       )}
     </span>
   );
+};
+
+const renderActionIcon = function renderActionIcon(icon: IconActionProps["icon"]) {
+  if (icon === "On" || icon === "Off") {
+    return (
+      <span className="cleanup-state-icon" aria-hidden="true">
+        <HugeiconsIcon
+          icon={Tick02Icon}
+          className="cleanup-icon"
+          aria-hidden="true"
+          data-icon="On"
+          data-active={icon === "On"}
+        />
+        <HugeiconsIcon
+          icon={Cancel01Icon}
+          className="cleanup-icon"
+          aria-hidden="true"
+          data-icon="Off"
+          data-active={icon === "Off"}
+        />
+      </span>
+    );
+  }
+  if (icon === "Save") {
+    return (
+      <HugeiconsIcon
+        icon={FloppyDiskIcon}
+        className="cleanup-icon"
+        aria-hidden="true"
+        data-icon="Save"
+      />
+    );
+  }
+  return <Icon name={icon} className="cleanup-icon" aria-hidden="true" />;
 };

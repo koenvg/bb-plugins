@@ -121,35 +121,35 @@ describe("public SDK and quota-only boundary", () => {
         "scripts/check-bundled-history.mjs",
         [
           "pathToFileURL(artifact).href",
-          'pathToFileURL(artifact).href + "?reload=1"',
-          'pathToFileURL(artifact).href + "?legacy-reload=1"',
+          `\`\${pathToFileURL(artifact).href}?reload=1\``,
+          `\`\${pathToFileURL(artifact).href}?legacy-reload=1\``,
         ],
       ],
       [
         "scripts/check-bundled-identity.mjs",
-        ["pathToFileURL(artifact).href", 'pathToFileURL(artifact).href + "?reload=1"'],
+        ["pathToFileURL(artifact).href", `\`\${pathToFileURL(artifact).href}?reload=1\``],
       ],
       [
         "scripts/check-bundled-import.mjs",
         [
           "pathToFileURL(artifact).href",
-          'pathToFileURL(artifact).href + "?reload=1"',
-          'pathToFileURL(artifact).href + "?reload=" + pass',
+          `\`\${pathToFileURL(artifact).href}?reload=1\``,
+          `\`\${pathToFileURL(artifact).href}?reload=\${pass}\``,
         ],
       ],
       ["scripts/check-prior-schema3.mjs", ["pathToFileURL(path).href"]],
       ["scripts/check-storage-integration.mjs", ["pathToFileURL(artifact).href"]],
       [
         "scripts/check-bundled-calendar.mjs",
-        ["pathToFileURL(artifact).href", 'pathToFileURL(artifact).href + "?reload=1"'],
+        ["pathToFileURL(artifact).href", `\`\${pathToFileURL(artifact).href}?reload=1\``],
       ],
       [
         "scripts/check-bundled-live-refresh.mjs",
-        ["pathToFileURL(artifact).href", 'pathToFileURL(artifact).href + "?reload=1"'],
+        ["pathToFileURL(artifact).href", `\`\${pathToFileURL(artifact).href}?reload=1\``],
       ],
       [
         "scripts/check-bundled-money.mjs",
-        ["pathToFileURL(artifact).href", 'pathToFileURL(artifact).href + "?reopen=1"'],
+        ["pathToFileURL(artifact).href", `\`\${pathToFileURL(artifact).href}?reopen=1\``],
       ],
       ["scripts/check-bundled-native-usage.mjs", ["pathToFileURL(artifact).href"]],
       ["scripts/preview-server.mjs", ["pathToFileURL(fixtureArtifact).href"]],

@@ -6,7 +6,7 @@ export const accountProof = function accountProof(token: string, challenge: stri
   try {
     const account = accountClaim(token);
     const jwt = JSON.parse(
-      Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8"),
+      Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf-8"),
     ) as Record<string, unknown>;
     const claim = jwt["https://api.openai.com/auth"];
     if (!claim || typeof claim !== "object" || Array.isArray(claim)) {

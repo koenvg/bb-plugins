@@ -1,7 +1,9 @@
 import { constants } from "node:fs";
 import { lstat, open } from "node:fs/promises";
-import { dirname, isAbsolute, resolve, sep } from "node:path";
+import nodePath from "node:path";
 import type { FileHandle } from "node:fs/promises";
+
+const { dirname, isAbsolute, resolve, sep } = nodePath;
 
 const identity = (s: { dev: number; ino: number }) => `${s.dev}:${s.ino}`;
 export const stamp = (s: { mtimeMs: number; ctimeMs: number }) => `${s.mtimeMs}:${s.ctimeMs}`;

@@ -27,7 +27,10 @@ globalThis.Date = class extends RealDate {
 const cold = new URLSearchParams(location.search).get("state") === "cold";
 const fixtureState = new URLSearchParams(location.search).get("state");
 const modelTransition = ["model-transition", "model-replacement"].includes(fixtureState ?? "");
-const events: { event: string; query?: CalendarQuery }[] = [];
+const events: {
+  event: string;
+  query?: CalendarQuery;
+}[] = [];
 const errors: string[] = [];
 window.addEventListener("error", (event) => errors.push(event.message));
 window.addEventListener("unhandledrejection", (event) => errors.push(String(event.reason)));
@@ -45,13 +48,16 @@ const observation = function observation(query: CalendarQuery, tokens: number, c
     if (row.report.state === "unavailable") {
       throw new Error("Synthetic history missing");
     }
-    const report = row.report;
-    report.summary.totalTokens = report.days[14].totalTokens = tokens / 2;
+    const { report } = row;
+    const totalTokens = tokens / 2;
+    report.days[14].totalTokens = totalTokens;
+    report.summary.totalTokens = totalTokens;
     report.days[14].classes = { state: "unavailable" };
-    report.summary.money.capturedCost = report.days[14].money.capturedCost =
-      tokens === 1200 ? 3 : 4.5;
+    const capturedCost = tokens === 1200 ? 3 : 4.5;
+    report.days[14].money.capturedCost = capturedCost;
+    report.summary.money.capturedCost = capturedCost;
     if (modelTransition) {
-      const day = report.days[14];
+      const { 14: day } = report.days;
       const empty = {
         capturedCost: null,
         pricedRecords: 0,
@@ -59,9 +65,17 @@ const observation = function observation(query: CalendarQuery, tokens: number, c
         records: 0,
         state: "unavailable" as const,
       };
-      const models = cached ? ["A"] : fixtureState === "model-replacement" ? ["B"] : ["B", "C"];
+      let models;
+      if (cached) {
+        models = ["A"];
+      } else if (fixtureState === "model-replacement") {
+        models = ["B"];
+      } else {
+        models = ["B", "C"];
+      }
+      const costs = models.length === 1 ? [4.5] : [1.5, 3];
       const money = models.map((_, index) => ({
-        capturedCost: cached ? 3 : models.length === 1 ? 4.5 : index === 0 ? 1.5 : 3,
+        capturedCost: cached ? 3 : costs[index],
         pricedRecords: 1,
         reason: "ok" as const,
         records: 1,
@@ -83,7 +97,10 @@ const observation = function observation(query: CalendarQuery, tokens: number, c
   return value;
 };
 const app = await loadPluginApp(() => import("../src/plugin/app.js"));
-const tooltipCommits: { subtotal: string | null; models: string[] }[] = [];
+const tooltipCommits: {
+  subtotal: string | null;
+  models: string[];
+}[] = [];
 const Panel = app.navPanels[0].component;
 const ObservedPanel = (props: { subPath: string }) => {
   return (
@@ -117,7 +134,9 @@ const options = {
       return { progress: "synthetic-ready", state: "settled" };
     },
     machineReportSnapshot: async (input: unknown) => {
-      const { query } = input as { query: CalendarQuery };
+      const { query } = input as {
+        query: CalendarQuery;
+      };
       events.push({ event: "saved-request", query });
       if (cold) {
         await saved.promise;
@@ -126,7 +145,9 @@ const options = {
       return observation(query, 1200, true);
     },
     machineReports: async (input: unknown) => {
-      const { query } = input as { query: CalendarQuery };
+      const { query } = input as {
+        query: CalendarQuery;
+      };
       events.push({ event: "live-request", query });
       await live.promise;
       events.push({ event: "live-response", query });
@@ -139,8 +160,8 @@ const page = renderSlot(
   { subPath: "" },
   options,
 );
-page.container.setAttribute("data-bb-plugin", "codex-quota");
-requireFixtureValue(document.getElementById("root")).append(page.container);
+page.container.dataset.bbPlugin = "codex-quota";
+requireFixtureValue(document.querySelector("#root")).append(page.container);
 events.push({ event: "opened" });
 Object.assign(window, {
   savedFixture: {

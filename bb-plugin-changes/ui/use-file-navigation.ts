@@ -1,22 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { pinToTop } from "../../review-ui/pin-to-top";
-
 export interface FileNavigation {
   current: string | null;
   jumpTo: (path: string) => void;
 }
-
 const topSectionPath = function topSectionPath(area: HTMLElement): string | null {
   const areaTop = area.getBoundingClientRect().top;
-  for (const section of Array.from(area.querySelectorAll<HTMLElement>("section[data-path]"))) {
+  const sections = area.querySelectorAll<HTMLElement>("section[data-path]");
+  for (let index = 0; index < sections.length; index += 1) {
+    const section = sections.item(index);
     if (section.getBoundingClientRect().bottom > areaTop + 1) {
       return section.dataset.path ?? null;
     }
   }
   return null;
 };
-
 export const useFileNavigation = function useFileNavigation(
   scrollArea: RefObject<HTMLElement | null>,
   content: RefObject<HTMLElement | null>,
@@ -25,7 +24,6 @@ export const useFileNavigation = function useFileNavigation(
   const [current, setCurrent] = useState<string | null>(null);
   const stopPin = useRef<(() => void) | null>(null);
   const frame = useRef<number | null>(null);
-
   useEffect(() => {
     const area = scrollArea.current;
     if (area === null) {
@@ -55,14 +53,12 @@ export const useFileNavigation = function useFileNavigation(
       }
     };
   }, [scrollArea, paths]);
-
   useEffect(() => () => stopPin.current?.(), []);
-
   const jumpTo = function jumpTo(path: string) {
     stopPin.current?.();
     const area = scrollArea.current;
     const section = area?.querySelector<HTMLElement>(`section[data-path="${CSS.escape(path)}"]`);
-    if (area == null || section == null) {
+    if (area === null || area === undefined || section === null || section === undefined) {
       return;
     }
     if (frame.current !== null) {
@@ -79,7 +75,6 @@ export const useFileNavigation = function useFileNavigation(
       },
     );
   };
-
   return {
     current: current !== null && paths.includes(current) ? current : (paths[0] ?? null),
     jumpTo,

@@ -1,5 +1,5 @@
 import { mkdtemp, mkdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { createHostHistory } from "../src/history/history-host.js";
@@ -7,7 +7,7 @@ import { initializeHistory } from "../src/history/storage/history-projection.js"
 import { openHistoryDatabase } from "../src/history/storage/history-storage.js";
 import type { CalendarQuery } from "../src/history/calendar/calendar-contract.js";
 import { requireFixtureValue } from "../src/require-fixture-value.test-support.js";
-
+const { join } = nodePath;
 export const prepareNativeUsageFixture = async function prepareNativeUsageFixture(
   fixtures = fileURLToPath(new URL("../fixtures/", import.meta.url)),
 ) {

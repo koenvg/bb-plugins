@@ -8,10 +8,10 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 // Restored BBP-61 public adapter regressions after the src/footer move.
 const disposers: (() => void)[] = [];
 afterEach(() => {
-  disposers
-    .splice(0)
-    .reverse()
-    .forEach((dispose) => dispose());
+  const pending = disposers.splice(0);
+  for (let index = pending.length - 1; index >= 0; index -= 1) {
+    pending[index]();
+  }
   document.body.replaceChildren();
   vi.restoreAllMocks();
 });
@@ -37,7 +37,7 @@ describe("quota footer work isolation", () => {
     document.body.append(task);
     const adapter = mount();
     await settle();
-    const target = adapter.getSnapshot()[0];
+    const { 0: target } = adapter.getSnapshot();
     const counters = workCounters(sidebar);
     await Array.from({ length: 4 }).reduce(async (previous, _, i) => {
       await previous;
@@ -62,7 +62,7 @@ describe("quota footer work isolation", () => {
     const { sidebar, item, button } = footerFixture();
     const adapter = mount();
     await settle();
-    const target = adapter.getSnapshot()[0];
+    const { 0: target } = adapter.getSnapshot();
     const counters = workCounters(sidebar);
     item.className = "changed";
     item.style.visibility = "visible";
@@ -121,7 +121,7 @@ describe("quota footer work isolation", () => {
       hide();
       await settle();
       expect(adapter.getSnapshot()).toHaveLength(0);
-      expect(row.hasAttribute("data-codex-quota-suppressed")).toBe(false);
+      expect(Object.hasOwn(row.dataset, "codexQuotaSuppressed")).toBe(false);
       expect(ancestor.hasAttribute(mode === "inert" ? "inert" : mode)).toBe(true);
       ancestor.removeAttribute(mode);
       await settle();
@@ -133,18 +133,18 @@ describe("quota footer work isolation", () => {
     const first = footerFixture();
     const adapter = mount();
     await settle();
-    const original = adapter.getSnapshot()[0];
+    const { 0: original } = adapter.getSnapshot();
     first.sidebar.hidden = true;
     const drawer = document.createElement("section");
     const compact = footerFixture();
-    compact.sidebar.removeAttribute("data-sidebar");
+    delete compact.sidebar.dataset.sidebar;
     compact.button.disabled = true;
     drawer.append(compact.sidebar);
     document.body.append(drawer);
     await settle();
     expect(adapter.getSnapshot()).toHaveLength(0);
     expect(original.container.isConnected).toBe(false);
-    compact.sidebar.setAttribute("data-sidebar", "sidebar");
+    compact.sidebar.dataset.sidebar = "sidebar";
     compact.button.disabled = false;
     await settle();
     expect(adapter.getSnapshot()).toHaveLength(1);
@@ -160,17 +160,17 @@ describe("quota footer work isolation", () => {
     const { row, button } = footerFixture();
     const adapter = mount();
     adapter.setNavigationReady(true);
-    const original = adapter.getSnapshot()[0];
+    const { 0: original } = adapter.getSnapshot();
     original.commit();
     await settle();
     original.container.remove();
     await settle();
-    const replacement = adapter.getSnapshot()[0];
+    const { 0: replacement } = adapter.getSnapshot();
     expect(replacement).not.toBe(original);
     expect(replacement.container.parentElement).toBe(button);
-    expect(row.hasAttribute("data-codex-quota-suppressed")).toBe(false);
+    expect(Object.hasOwn(row.dataset, "codexQuotaSuppressed")).toBe(false);
     replacement.commit();
-    expect(row.hasAttribute("data-codex-quota-suppressed")).toBe(true);
+    expect(Object.hasOwn(row.dataset, "codexQuotaSuppressed")).toBe(true);
   });
 
   it("rechecks stylesheet and viewport signals, then removes their listeners on disposal", async () => {
@@ -237,13 +237,15 @@ describe("quota footer work isolation", () => {
     expect(queued).toHaveLength(1);
     adapter.dispose();
     const counters = workCounters(sidebar);
-    queued.forEach((runMicrotask) => runMicrotask());
+    for (const runMicrotask of queued) {
+      runMicrotask();
+    }
     item.className = "changed-again";
     await settle();
     expect(counters.reconciliation).not.toHaveBeenCalled();
     expect(counters.visibility).not.toHaveBeenCalled();
     expect(adapter.getSnapshot()).toHaveLength(0);
     expect(button.querySelector("[data-codex-quota-badge]")).toBeNull();
-    expect(row.hasAttribute("data-codex-quota-suppressed")).toBe(false);
+    expect(Object.hasOwn(row.dataset, "codexQuotaSuppressed")).toBe(false);
   });
 });

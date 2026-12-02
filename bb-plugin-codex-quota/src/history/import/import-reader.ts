@@ -2,7 +2,7 @@ import { keepUncertainUsage, uncertainCandidate } from "./import-uncertain.js";
 import type { UncertainReason } from "./import-uncertain.js";
 import { whileAsync } from "../../serial.js";
 import { realpath } from "node:fs/promises";
-import { basename, join, normalize } from "node:path";
+import nodePath from "node:path";
 import { setImmediate as yieldWork } from "node:timers/promises";
 import type { HistoryDatabase } from "../storage/history-storage.js";
 import type { ImportDiagnostic } from "./import-contract.js";
@@ -18,6 +18,7 @@ import { diagnostic, omit } from "./import-state.js";
 import type { Frozen, Generation, Candidate, ImportOptions } from "./import-state.js";
 import { validateFrozen } from "./import-catalog.js";
 
+const { basename, join, normalize } = nodePath;
 export const header = async function header(
   db: HistoryDatabase,
   g: Generation,
@@ -37,7 +38,7 @@ export const header = async function header(
     const { bytesRead } = await source.file.read(bytes, 0, bytes.length, 0);
     g.bytes += bytesRead;
     const end = bytes.subarray(0, bytesRead).indexOf(10);
-    if (end < 0) {
+    if (end === -1) {
       omit(db, g, c, bytesRead >= 64 * 1024 ? "oversize-record" : "invalid-record");
       return;
     }
@@ -52,74 +53,7 @@ export const header = async function header(
       omit(db, g, c, "invalid-record");
       return;
     }
-    const h = parsed.data;
-    let workspace = h.cwd;
-    let uncertainty: UncertainReason | null = null;
-    try {
-      workspace = await realpath(h.cwd);
-    } catch {
-      uncertainty = "workspace-unverified";
-    }
-    if (!f.workspaces.some((w) => w.resolved === workspace)) {
-      uncertainty = "workspace-unverified";
-    }
-    if (uncertainty && !f.includeUncertain) {
-      omit(db, g, c, uncertainty);
-      return;
-    }
-    await revalidateFile(source.file, f.roots[c.root], c.name, source.stamp);
-    o.signal.throwIfAborted();
-    // Parent is a claim until its independently verified confined source and entry chain agree.
-    let parent: string | null = null;
-    if (h.parentSession) {
-      const claimed = normalize(h.parentSession);
-      const allowed = f.roots.find(
-        (r) =>
-          claimed === join(r.configured, basename(claimed)) ||
-          claimed === join(r.resolved, basename(claimed)),
-      );
-      if (!allowed) {
-        if (!f.includeUncertain) {
-          omit(db, g, c, "unresolved-ancestry");
-          return;
-        }
-        uncertainty ??= "unresolved-ancestry";
-      } else {
-        parent = join(allowed.resolved, basename(claimed));
-      }
-    }
-    if (
-      parent &&
-      !db.prepare("SELECT 1 FROM import_candidates WHERE generation=? AND path=?").get(g.id, parent)
-    ) {
-      if (!f.includeUncertain) {
-        omit(db, g, c, "unresolved-ancestry");
-        return;
-      }
-      uncertainty ??= "unresolved-ancestry";
-    }
-    if (uncertainty) {
-      parent = null;
-      db.prepare("INSERT OR REPLACE INTO import_uncertain_candidates VALUES (?,?,?)").run(
-        g.id,
-        c.path,
-        uncertainty,
-      );
-      diagnostic(db, g, uncertainty);
-    }
-    db.prepare(
-      "UPDATE import_candidates SET state='ready',offset=?,stamp=?,session=?,workspace=?,parent=? WHERE generation=? AND path=?",
-    ).run(end + 1, JSON.stringify(source.stamp), h.id, h.cwd, parent, g.id, c.path);
-    if (c.provider && !uncertainty) {
-      await verifyWorkspaceAlias(db, h.cwd, workspace, realpath);
-      await revalidateFile(source.file, f.roots[c.root], c.name, source.stamp);
-      o.signal.throwIfAborted();
-      recordConfirmedRelationship(db, {
-        providerIdentity: c.provider,
-        sessionId: h.id,
-        workspace: h.cwd,
-      });
-    }
+    await recordHeader(db, g, f, c, source, parsed.data, end + 1, o.signal);
   } catch {
     if (o.signal.aborted) {
       throw o.signal.reason;
@@ -134,10 +68,188 @@ export const header = async function header(
     }
   }
 };
+const recordHeader = async function recordHeader(
+  db: HistoryDatabase,
+  g: Generation,
+  f: Frozen,
+  c: Candidate,
+  source: Awaited<ReturnType<typeof confinedFile>>,
+  h: ReturnType<typeof importedHeaderSchema.parse>,
+  offset: number,
+  signal: AbortSignal,
+): Promise<void> {
+  let workspace = h.cwd;
+  let uncertainty: UncertainReason | null = null;
+  try {
+    workspace = await realpath(h.cwd);
+  } catch {
+    uncertainty = "workspace-unverified";
+  }
+  if (!f.workspaces.some((w) => w.resolved === workspace)) {
+    uncertainty = "workspace-unverified";
+  }
+  if (uncertainty && !f.includeUncertain) {
+    omit(db, g, c, uncertainty);
+    return;
+  }
+  await revalidateFile(source.file, f.roots[c.root], c.name, source.stamp);
+  signal.throwIfAborted();
+  // Parent is a claim until its independently verified confined source and entry chain agree.
+  let parent: string | null = null;
+  if (h.parentSession) {
+    const claimed = normalize(h.parentSession);
+    const allowed = f.roots.find(
+      (r) =>
+        claimed === join(r.configured, basename(claimed)) ||
+        claimed === join(r.resolved, basename(claimed)),
+    );
+    if (allowed) {
+      parent = join(allowed.resolved, basename(claimed));
+    } else {
+      if (!f.includeUncertain) {
+        omit(db, g, c, "unresolved-ancestry");
+        return;
+      }
+      uncertainty ??= "unresolved-ancestry";
+    }
+  }
+  if (
+    parent &&
+    !db.prepare("SELECT 1 FROM import_candidates WHERE generation=? AND path=?").get(g.id, parent)
+  ) {
+    if (!f.includeUncertain) {
+      omit(db, g, c, "unresolved-ancestry");
+      return;
+    }
+    uncertainty ??= "unresolved-ancestry";
+  }
+  if (uncertainty) {
+    parent = null;
+    db.prepare("INSERT OR REPLACE INTO import_uncertain_candidates VALUES (?,?,?)").run(
+      g.id,
+      c.path,
+      uncertainty,
+    );
+    diagnostic(db, g, uncertainty);
+  }
+  db.prepare(
+    "UPDATE import_candidates SET state='ready',offset=?,stamp=?,session=?,workspace=?,parent=? WHERE generation=? AND path=?",
+  ).run(offset, JSON.stringify(source.stamp), h.id, h.cwd, parent, g.id, c.path);
+  if (c.provider && !uncertainty) {
+    await verifyWorkspaceAlias(db, h.cwd, workspace, realpath);
+    await revalidateFile(source.file, f.roots[c.root], c.name, source.stamp);
+    signal.throwIfAborted();
+    recordConfirmedRelationship(db, {
+      providerIdentity: c.provider,
+      sessionId: h.id,
+      workspace: h.cwd,
+    });
+  }
+};
 interface Entry {
   parent_entry: string | null;
   event_id: string | null;
 }
+const findImportAncestor = function findImportAncestor(
+  db: HistoryDatabase,
+  generation: Generation["id"],
+  c: Candidate,
+  e: {
+    id: string;
+    parentId: string | null;
+  },
+): Entry | "unresolved" | undefined {
+  let copy: Entry | undefined;
+  if (c.parent) {
+    const parent = db
+      .prepare("SELECT * FROM import_candidates WHERE generation=? AND path=? AND state='done'")
+      .get(generation, c.parent) as Candidate | undefined;
+    if (!parent || parent.workspace !== c.workspace) {
+      return "unresolved";
+    }
+    copy = db
+      .prepare(
+        "SELECT parent_entry,event_id FROM import_entries WHERE generation=? AND path=? AND entry=?",
+      )
+      .get(generation, c.parent, e.id) as Entry | undefined;
+    const prior = e.parentId
+      ? db
+          .prepare("SELECT 1 FROM import_entries WHERE generation=? AND path=? AND entry=?")
+          .get(generation, c.path, e.parentId)
+      : null;
+    if ((copy && copy.parent_entry !== e.parentId) || (!copy && (!e.parentId || !prior))) {
+      return "unresolved";
+    }
+  }
+  if (
+    !copy &&
+    db
+      .prepare(
+        // A recorded copy is related only through the verified per-generation entry chain.
+        // Session or entry equality alone must not turn an unrelated source into ancestry.
+        `WITH RECURSIVE related(generation,path,entry,parent_entry,event_id) AS (
+          SELECT e.generation,e.path,e.entry,e.parent_entry,e.event_id
+          FROM import_entries e JOIN import_candidates c
+            ON c.generation=e.generation AND c.path=e.path
+          WHERE e.entry=? AND c.session=? AND c.workspace=? AND e.parent_entry IS ?
+          UNION
+          SELECT e.generation,e.path,e.entry,e.parent_entry,e.event_id
+          FROM related p JOIN import_candidates c
+            ON c.generation=p.generation AND c.parent=p.path
+          JOIN import_entries e ON e.generation=c.generation AND e.path=c.path
+            AND e.entry=p.entry AND e.parent_entry IS p.parent_entry AND e.event_id IS p.event_id
+          WHERE c.workspace=?
+        )
+        SELECT 1 FROM import_entries e JOIN import_candidates c
+          ON c.generation=e.generation AND c.path=e.path
+        WHERE e.entry=? AND c.session<>? AND NOT EXISTS (
+          SELECT 1 FROM related r WHERE r.generation=e.generation AND r.path=e.path AND r.entry=e.entry
+        ) LIMIT 1`,
+      )
+      .get(e.id, c.session, c.workspace, e.parentId, c.workspace, e.id, c.session)
+  ) {
+    return "unresolved";
+  }
+  return copy;
+};
+const projectImportUsage = function projectImportUsage(
+  db: HistoryDatabase,
+  g: Generation,
+  entryId: string,
+  usage: ReturnType<typeof importedUsage>,
+  copy: Entry | undefined,
+  exclude: (reason: "unresolved-ancestry" | "unresolved-overlap") => void,
+): string | null | undefined {
+  let eventId: string | null = copy?.event_id ?? null;
+  if (usage.kind === "invalid") {
+    diagnostic(db, g, "invalid-record");
+    return undefined;
+  }
+  if (
+    usage.kind === "usage" &&
+    usage.record.occurredAt >= g.start_at &&
+    usage.record.occurredAt <= g.end_at
+  ) {
+    if (copy) {
+      const original = copy.event_id ? confirmedReplay(db, copy.event_id, usage.record) : null;
+      if (!original) {
+        exclude("unresolved-ancestry");
+        return undefined;
+      }
+      ({ eventId } = original);
+      g.replayed += 1;
+    } else {
+      const admission = admitImportedUsage(db, usage.record, entryId);
+      if (admission.kind === "unresolved-overlap") {
+        exclude("unresolved-overlap");
+      } else {
+        eventId = admission.owner?.eventId ?? null;
+        g.records += 1;
+      }
+    }
+  }
+  return eventId;
+};
 const projectEntry = function projectEntry(
   db: HistoryDatabase,
   g: Generation,
@@ -175,87 +287,14 @@ const projectEntry = function projectEntry(
     }
     diagnostic(db, g, code);
   };
-  let copy: Entry | undefined;
-  if (c.parent) {
-    const parent = db
-      .prepare("SELECT * FROM import_candidates WHERE generation=? AND path=? AND state='done'")
-      .get(g.id, c.parent) as Candidate | undefined;
-    if (!parent || parent.workspace !== c.workspace) {
-      exclude("unresolved-ancestry");
-      return;
-    }
-    copy = db
-      .prepare(
-        "SELECT parent_entry,event_id FROM import_entries WHERE generation=? AND path=? AND entry=?",
-      )
-      .get(g.id, c.parent, e.id) as Entry | undefined;
-    const prior = e.parentId
-      ? db
-          .prepare("SELECT 1 FROM import_entries WHERE generation=? AND path=? AND entry=?")
-          .get(g.id, c.path, e.parentId)
-      : null;
-    if ((copy && copy.parent_entry !== e.parentId) || (!copy && (!e.parentId || !prior))) {
-      exclude("unresolved-ancestry");
-      return;
-    }
-  }
-  if (
-    !copy &&
-    db
-      .prepare(
-        // A recorded copy is related only through the verified per-generation entry chain.
-        // Session or entry equality alone must not turn an unrelated source into ancestry.
-        `WITH RECURSIVE related(generation,path,entry,parent_entry,event_id) AS (
-          SELECT e.generation,e.path,e.entry,e.parent_entry,e.event_id
-          FROM import_entries e JOIN import_candidates c
-            ON c.generation=e.generation AND c.path=e.path
-          WHERE e.entry=? AND c.session=? AND c.workspace=? AND e.parent_entry IS ?
-          UNION
-          SELECT e.generation,e.path,e.entry,e.parent_entry,e.event_id
-          FROM related p JOIN import_candidates c
-            ON c.generation=p.generation AND c.parent=p.path
-          JOIN import_entries e ON e.generation=c.generation AND e.path=c.path
-            AND e.entry=p.entry AND e.parent_entry IS p.parent_entry AND e.event_id IS p.event_id
-          WHERE c.workspace=?
-        )
-        SELECT 1 FROM import_entries e JOIN import_candidates c
-          ON c.generation=e.generation AND c.path=e.path
-        WHERE e.entry=? AND c.session<>? AND NOT EXISTS (
-          SELECT 1 FROM related r WHERE r.generation=e.generation AND r.path=e.path AND r.entry=e.entry
-        ) LIMIT 1`,
-      )
-      .get(e.id, c.session, c.workspace, e.parentId, c.workspace, e.id, c.session)
-  ) {
+  const copy = findImportAncestor(db, g.id, c, e);
+  if (copy === "unresolved") {
     exclude("unresolved-ancestry");
     return;
   }
-  let eventId: string | null = copy?.event_id ?? null;
-  if (usage.kind === "invalid") {
-    diagnostic(db, g, "invalid-record");
+  const eventId = projectImportUsage(db, g, e.id, usage, copy, exclude);
+  if (eventId === undefined) {
     return;
-  }
-  if (
-    usage.kind === "usage" &&
-    usage.record.occurredAt >= g.start_at &&
-    usage.record.occurredAt <= g.end_at
-  ) {
-    if (copy) {
-      const original = copy.event_id ? confirmedReplay(db, copy.event_id, usage.record) : null;
-      if (!original) {
-        exclude("unresolved-ancestry");
-        return;
-      }
-      eventId = original.eventId;
-      g.replayed += 1;
-    } else {
-      const admission = admitImportedUsage(db, usage.record, e.id);
-      if (admission.kind === "unresolved-overlap") {
-        exclude("unresolved-overlap");
-      } else {
-        eventId = admission.owner?.eventId ?? null;
-        g.records += 1;
-      }
-    }
   }
   db.prepare("INSERT OR IGNORE INTO import_entries VALUES (?,?,?,?,?)").run(
     g.id,
@@ -265,13 +304,36 @@ const projectEntry = function projectEntry(
     eventId,
   );
 };
+const validateImportParent = async function validateImportParent(
+  db: HistoryDatabase,
+  generation: Generation["id"],
+  frozen: Frozen,
+  path: string,
+): Promise<void> {
+  const parent = db
+    .prepare("SELECT * FROM import_candidates WHERE generation=? AND path=? AND state='done'")
+    .get(generation, path) as Candidate | undefined;
+  if (!parent || parent.stamp === null) {
+    throw new Error("Import parent unavailable");
+  }
+  const root = frozen.roots[parent.root];
+  const { file, stamp } = await confinedFile(root, parent.name, JSON.parse(parent.stamp));
+  try {
+    await revalidateFile(file, root, parent.name, stamp);
+  } finally {
+    await file.close();
+  }
+};
 export const slice = async function slice(
   db: HistoryDatabase,
   g: Generation,
   f: Frozen,
   c: Candidate,
   o: ImportOptions,
-  budget: { bytes: number; rows: number },
+  budget: {
+    bytes: number;
+    rows: number;
+  },
 ) {
   let source: Awaited<ReturnType<typeof confinedFile>> | undefined;
   try {
@@ -283,20 +345,9 @@ export const slice = async function slice(
     await revalidateFile(source.file, f.roots[c.root], c.name, source.stamp);
     o.signal.throwIfAborted();
     if (c.parent) {
-      const parent = db
-        .prepare("SELECT * FROM import_candidates WHERE generation=? AND path=? AND state='done'")
-        .get(g.id, c.parent) as Candidate | undefined;
-      if (!parent || parent.stamp === null) {
-        throw new Error("Import parent unavailable");
-      }
-      const p = await confinedFile(f.roots[parent.root], parent.name, JSON.parse(parent.stamp));
-      try {
-        await revalidateFile(p.file, f.roots[parent.root], parent.name, p.stamp);
-      } finally {
-        await p.file.close();
-      }
+      await validateImportParent(db, g.id, f, c.parent);
     }
-    const size = source.stamp.size;
+    const { size } = source.stamp;
     const length = Math.min(budget.bytes, size - c.offset);
     if (!length) {
       db.prepare("UPDATE import_candidates SET state='done' WHERE generation=? AND path=?").run(
@@ -315,7 +366,7 @@ export const slice = async function slice(
     const parseUntilYield = (): boolean => {
       while (at < bytesRead && budget.rows > 0) {
         const end = bytes.subarray(0, bytesRead).indexOf(10, at);
-        if (end < 0) {
+        if (end === -1) {
           if (c.dropping || bytesRead - at >= 1024 * 1024) {
             if (!c.dropping) {
               operations.push({ code: "oversize-record" });

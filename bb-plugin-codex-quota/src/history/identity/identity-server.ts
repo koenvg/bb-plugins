@@ -5,18 +5,21 @@ import type { IdentityBatch } from "./identity-contract.js";
 import { hostPreparationSchema, preparationUnavailable } from "../report-preparation-contract.js";
 import type { Preparation } from "../report-preparation-contract.js";
 import type { SqlValue } from "../storage/history-storage.js";
-
 export const createIdentityHistoryCall = function createIdentityHistoryCall(
   bb: BbPluginApi,
   call: (
     hostId: string,
     signal: AbortSignal,
-    input: { identities: IdentityBatch } | null,
+    input: {
+      identities: IdentityBatch;
+    } | null,
   ) => Promise<unknown>,
   prepareCall?: (
     hostId: string,
     signal: AbortSignal,
-    input: { identities: IdentityBatch },
+    input: {
+      identities: IdentityBatch;
+    },
   ) => Promise<unknown>,
 ) {
   const discovery = createIdentityDiscovery(bb.sdk, () => {
@@ -37,7 +40,7 @@ export const createIdentityHistoryCall = function createIdentityHistoryCall(
   ) => {
     let batch: IdentityBatch | undefined;
     try {
-      batch = await discovery.next(hostId, AbortSignal.any([signal, AbortSignal.timeout(8_000)]));
+      batch = await discovery.next(hostId, AbortSignal.any([signal, AbortSignal.timeout(8000)]));
     } catch {
       signal.throwIfAborted();
       bb.log.warn("Identity discovery unavailable");
@@ -69,7 +72,7 @@ export const createIdentityHistoryCall = function createIdentityHistoryCall(
       try {
         batch = await discovery.next(
           hostId,
-          AbortSignal.any([signal, AbortSignal.timeout(8_000)]),
+          AbortSignal.any([signal, AbortSignal.timeout(8000)]),
           refresh,
         );
       } catch {
@@ -97,7 +100,7 @@ export const createIdentityHistoryCall = function createIdentityHistoryCall(
       }
       discovery.delivered(batch);
       return {
-        progress: discovery.progress(batch) + ":" + progress,
+        progress: `${discovery.progress(batch)}:${progress}`,
         state:
           batch.total === null ||
           batch.offset + batch.rows.length < batch.total ||

@@ -45,7 +45,7 @@ describe("project management CLI", () => {
     const result3 = await cli(["prompt", "set", "--project", "proj_a", "--text", "Custom policy"]);
     expect(result3.exitCode).toBe(0);
     const result4 = await cli(["show", "--project", "proj_a"]);
-    expect(result4.stdout).toMatch(/enabled.*custom|custom.*enabled/s);
+    expect(result4.stdout).toMatch(/enabled.*custom|custom.*enabled/su);
     const result5 = await cli(["show", "--project", "proj_b"]);
     expect(result5.stdout).toContain("disabled");
     const result6 = await cli(["disable", "--project", "proj_a"]);
@@ -54,7 +54,7 @@ describe("project management CLI", () => {
     hosts.pop();
     hosts.push(replacement.harness);
     const result7 = await replacement.harness.behavior.runCli(["show", "--project", "proj_a"]);
-    expect(result7.stdout).toMatch(/disabled.*custom|custom.*disabled/s);
+    expect(result7.stdout).toMatch(/disabled.*custom|custom.*disabled/su);
     const result8 = await replacement.harness.behavior.runCli(["enable", "--project", "proj_a"]);
     expect(result8.exitCode).toBe(0);
     const result9 = await replacement.harness.behavior.runCli([
@@ -65,7 +65,7 @@ describe("project management CLI", () => {
     ]);
     expect(result9.exitCode).toBe(0);
     const result10 = await replacement.harness.behavior.runCli(["show", "--project", "proj_a"]);
-    expect(result10.stdout).toMatch(/enabled.*default|default.*enabled/s);
+    expect(result10.stdout).toMatch(/enabled.*default|default.*enabled/su);
   });
 
   it("rejects unknown and personal projects and does not modify saved state", async () => {
@@ -97,7 +97,7 @@ describe("project management CLI", () => {
     const result3 = await cli(["enable", "--project", "proj_a", "--garbage"]);
     expect(result3.exitCode).toBe(1);
     const result4 = await cli(["show", "--project", "proj_a"]);
-    expect(result4.stdout).toMatch(/custom/);
+    expect(result4.stdout).toMatch(/custom/u);
     // The original exact value remains in the host database.
     const row = host.bb.storage
       .database()
@@ -112,7 +112,7 @@ describe("project management CLI", () => {
     expect(root.exitCode).toBe(0);
     expect(root.stdout).toContain("prompt set");
     expect(root.stdout).toContain("enablement reset");
-    expect(root.stdout?.match(/(?<=^\s*bb code-cleanup )\S+(?: \S+)?(?= {2,})/gm)).toEqual([
+    expect(root.stdout?.match(/(?<=^\s*bb code-cleanup )\S+(?: \S+)?(?= {2,})/gmu)).toEqual([
       "enable",
       "disable",
       "enablement reset",

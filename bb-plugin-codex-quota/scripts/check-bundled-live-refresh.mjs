@@ -12,9 +12,9 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { pathToFileURL } from "node:url";
-
+const { join } = nodePath;
 const root = mkdtempSync(join(tmpdir(), "graph-live-bundle-"));
 const oldAgent = process.env.PI_CODING_AGENT_DIR;
 const oldFetch = globalThis.fetch;
@@ -29,7 +29,6 @@ const confirmation = (r, n) => ({
   sessionId: r.sessionId,
   version: 1,
 });
-
 try {
   // Native input is absent unless this check creates its own fixture.
   process.env.CODEX_HOME = join(root, "absent-codex");
@@ -51,7 +50,7 @@ try {
   const artifact = join(root, "host.mjs");
   copyFileSync(new URL("../dist/host.js", import.meta.url), artifact);
   bundled = await import(pathToFileURL(artifact).href);
-  const signal = new AbortController().signal;
+  const { signal } = new AbortController();
   const context = {
     experimental_paths: { dataDir, tempDir: join(root, "temp") },
     lifecycle: { signal },
@@ -102,10 +101,10 @@ try {
   }));
   const source = join(directory, "events-v1-2026-10-01.jsonl");
   const confirmations = join(directory, "confirmations-v1-2026-10-01.jsonl");
-  writeFileSync(source, records.map((r) => JSON.stringify(r)).join("\n") + "\n");
+  writeFileSync(source, `${records.map((r) => JSON.stringify(r)).join("\n")}\n`);
   writeFileSync(
     confirmations,
-    records.map((r, n) => JSON.stringify(confirmation(r, n))).join("\n") + "\n",
+    `${records.map((r, n) => JSON.stringify(confirmation(r, n))).join("\n")}\n`,
   );
   const storedValue2 = await read();
   assert.equal(storedValue2.summary.totalTokens, 0, "Calendar reads must stay read-only");
@@ -116,7 +115,7 @@ try {
     assert.equal(result.state, "available");
     assert.equal(result.attribution.discovery, "complete");
     assert.equal(typeof result.ingestionPending, "boolean");
-    assert.match(result.progress, /^[a-f0-9]{64}$/);
+    assert.match(result.progress, /^[a-f0-9]{64}$/u);
     assert.ok(!JSON.stringify(result).includes(records[0].eventId));
     progress.add(result.progress);
     batches += 1;
@@ -143,11 +142,11 @@ try {
   assert.deepEqual([readFileSync(source), readFileSync(confirmations)], sources);
   // Every request already reopens SQLite. Reload the complete artifact as well.
   await bundled.default.dispose();
-  bundled = await import(pathToFileURL(artifact).href + "?reload=1");
+  bundled = await import(`${pathToFileURL(artifact).href}?reload=1`);
   const storedValue3 = await read();
   assert.deepEqual(storedValue3.summary, report.summary);
-  appendFileSync(source, JSON.stringify(records[0]) + "\n");
-  appendFileSync(confirmations, JSON.stringify(confirmation(records[0], 0)) + "\n");
+  appendFileSync(source, `${JSON.stringify(records[0])}\n`);
+  appendFileSync(confirmations, `${JSON.stringify(confirmation(records[0], 0))}\n`);
   await prepare();
   const storedValue4 = await read();
   assert.deepEqual(storedValue4.summary, report.summary);
@@ -184,11 +183,11 @@ try {
   writeFileSync(join(packageDir, "package.json"), '{"type":"module"}');
   copyFileSync(artifact, join(packageDir, "dist", "host.js"));
   const upgradeScript = join(packageDir, "scripts", "upgrade-identity-storage.mjs");
-  copyFileSync(new URL("./upgrade-identity-storage.mjs", import.meta.url), upgradeScript);
+  copyFileSync(new URL("upgrade-identity-storage.mjs", import.meta.url), upgradeScript);
   const upgrade = (...args) =>
     spawnSync(process.execPath, [upgradeScript, "--data-dir", dataDir, ...args], {
-      encoding: "utf8",
-      timeout: 20_000,
+      encoding: "utf-8",
+      timeout: 20000,
     });
   let applied = upgrade();
   assert.equal(applied.status, 0, applied.stderr);
@@ -220,7 +219,7 @@ try {
   writeFileSync(existingBackup, "keep this existing file", { mode: 0o600 });
   applied = upgrade("--apply", "--backup", existingBackup);
   assert.equal(applied.status, 1);
-  assert.equal(readFileSync(existingBackup, "utf8"), "keep this existing file");
+  assert.equal(readFileSync(existingBackup, "utf-8"), "keep this existing file");
   assert.deepEqual(readFileSync(path), beforeUpgrade);
   const backupPath = join(root, "private-backup", "before.sqlite");
   applied = upgrade("--apply", "--backup", backupPath);

@@ -93,7 +93,7 @@ export const createPillTracker = function createPillTracker(deps: PillTrackerDep
       submitting.set(threadId, new Set());
       // Accepted queued messages can resolve mentions after this event.
       // Resolution cleanup must not restore their pins or delete their captures.
-      void deps.clearResolved(threadId).catch(() => undefined);
+      void deps.clearResolved(threadId).catch(() => {});
     },
   };
 };

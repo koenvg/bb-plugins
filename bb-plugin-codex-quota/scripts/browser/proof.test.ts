@@ -2,7 +2,6 @@ import { test, expect } from "vitest";
 import { accessibleFacts, tooltipDefinitions, verifyTooltip } from "./proof.js";
 import type { AxNode, Metric } from "./proof.js";
 import { requireFixtureValue } from "../../src/require-fixture-value.test-support.js";
-
 const node = (nodeId: string, role: string, name = "", childIds: string[] = []): AxNode => ({
   childIds,
   ignored: false,
@@ -79,7 +78,7 @@ const table = function table(metric: Metric = "cost") {
     ),
     ...headers.map((value, i) => node(`h-${i}`, "columnheader", value)),
   ];
-  rows.forEach((row, index) => {
+  for (const [index, row] of rows.entries()) {
     nodes.push(
       node(
         `r-${index}`,
@@ -87,11 +86,9 @@ const table = function table(metric: Metric = "cost") {
         "",
         row.map((_, i) => `c-${index}-${i}`),
       ),
-    );
-    nodes.push(
       ...row.map((value, i) => node(`c-${index}-${i}`, i === 0 ? "rowheader" : "cell", value)),
     );
-  });
+  }
   return { nodes, rows };
 };
 for (const metric of ["tokens", "cost"] as const) {
@@ -100,7 +97,7 @@ for (const metric of ["tokens", "cost"] as const) {
     expect(accessibleFacts(nodes, rows, metric).dates).toBe(30);
   });
   test(`${metric} independent hover exact receipt`, () => {
-    const row = table(metric).rows[14];
+    const { 14: row } = table(metric).rows;
     const definitions =
       metric === "cost"
         ? [
@@ -115,13 +112,13 @@ for (const metric of ["tokens", "cost"] as const) {
     expect(tooltipDefinitions(row, metric)).toEqual(definitions);
     expect(() => verifyTooltip(row, metric, row[0], definitions, [], "2026-09-14")).not.toThrow();
     expect(() => verifyTooltip(row, metric, "2026-09-14", definitions, [], "2026-09-14")).toThrow(
-      /restore the target date/,
+      /restore the target date/u,
     );
     expect(() =>
       verifyTooltip(row, metric, row[0], [["USD estimate", "Unavailable"]], [], "2026-09-14"),
     ).toThrow();
     expect(() => verifyTooltip(row, metric, row[0], definitions, [], row[0])).toThrow(
-      /different keyboard date/,
+      /different keyboard date/u,
     );
   });
 }
@@ -177,7 +174,6 @@ test("AX swapped dates fail", () => {
   [first.name, last.name] = [last.name, first.name];
   expect(() => accessibleFacts(nodes, rows, "cost")).toThrow();
 });
-
 test("readable tooltip facts stay separate from exact daily facts", () => {
   const row = [
     "2026-09-15",
@@ -209,10 +205,9 @@ test("readable tooltip facts stay separate from exact daily facts", () => {
     ),
   ).toThrow();
   expect(() => verifyTooltip(row, "tokens", "2026-09-14", expected, [])).toThrow(
-    /restore the target date/,
+    /restore the target date/u,
   );
 });
-
 test("cost tooltip proof preserves rounded dollars and formats the excluded token count", () => {
   expect(
     tooltipDefinitions(

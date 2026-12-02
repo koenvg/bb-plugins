@@ -1,11 +1,9 @@
 import { createHash } from "node:crypto";
-
 import type { HistoryDatabase } from "../storage/history-storage.js";
 import { identityBatchSchema, confirmedRelationshipSchema } from "./identity-contract.js";
 import type { IdentityBatch, AttributionView } from "./identity-contract.js";
 import { resolveCandidates } from "./identity-resolution.js";
 import type { ConfirmedRelationship, AttributionGrade } from "./identity-resolution.js";
-
 // Scalar attribution data is independent of immutable payloads and replay owners.
 export const initializeIdentityStorage = function initializeIdentityStorage(db: HistoryDatabase) {
   db.exec(`CREATE TABLE IF NOT EXISTS identity_receipt (id INTEGER PRIMARY KEY CHECK(id=1), host_id TEXT, generation INTEGER NOT NULL, received INTEGER NOT NULL, complete INTEGER NOT NULL, revision INTEGER NOT NULL, backfill INTEGER NOT NULL, backfilled INTEGER NOT NULL, expected_total INTEGER, evidence_changed INTEGER NOT NULL);
@@ -57,6 +55,83 @@ interface Receipt {
 }
 const receipt = (db: HistoryDatabase) =>
   db.prepare("SELECT * FROM identity_receipt WHERE id=1").get() as Receipt;
+const recordIdentityRow = function recordIdentityRow(
+  db: HistoryDatabase,
+  generation: number,
+  record: IdentityBatch["rows"][number],
+) {
+  const row = {
+    ...record,
+    providerIdentity:
+      record.provider === "codex-native" && record.providerIdentity
+        ? `codex-native:${record.providerIdentity}`
+        : record.providerIdentity,
+  };
+  if (row.ownershipUnknown) {
+    if (
+      row.providerIdentity &&
+      !db
+        .prepare("SELECT 1 FROM identity_uncertain WHERE thread_id=? AND provider_identity=?")
+        .get(row.threadId, row.providerIdentity)
+    ) {
+      db.prepare("INSERT INTO identity_uncertain VALUES (?,?)").run(
+        row.threadId,
+        row.providerIdentity,
+      );
+      db.prepare("UPDATE identity_receipt SET evidence_changed=1 WHERE id=1").run();
+    }
+    // Never store unknown ownership as host-local edges or metadata.
+    return;
+  }
+  // Only positive ownership evidence can clear retained uncertainty.
+  if (db.prepare("SELECT 1 FROM identity_uncertain WHERE thread_id=? LIMIT 1").get(row.threadId)) {
+    db.prepare("DELETE FROM identity_uncertain WHERE thread_id=?").run(row.threadId);
+    db.prepare("UPDATE identity_receipt SET evidence_changed=1 WHERE id=1").run();
+  }
+  const isHostNeutralResolution = row.ownershipUnknown === false;
+  if (isHostNeutralResolution) {
+    return;
+  }
+  if (row.providerIdentity) {
+    if (
+      !db
+        .prepare(
+          "SELECT 1 FROM identity_edges e JOIN identity_generations g USING(generation) WHERE provider_identity=? AND thread_id=? AND g.complete=1 LIMIT 1",
+        )
+        .get(row.providerIdentity, row.threadId)
+    ) {
+      db.prepare("UPDATE identity_receipt SET evidence_changed=1 WHERE id=1").run();
+    }
+    db.prepare("INSERT OR IGNORE INTO identity_edges VALUES (?,?,?)").run(
+      generation,
+      row.providerIdentity,
+      row.threadId,
+    );
+  }
+  db.prepare(
+    "INSERT INTO identity_metadata VALUES (?,?,?,?) ON CONFLICT(generation,thread_id) DO UPDATE SET title=excluded.title,state=excluded.state",
+  ).run(generation, row.threadId, row.title, row.state);
+};
+const startIdentityGeneration = function startIdentityGeneration(
+  db: HistoryDatabase,
+  batch: IdentityBatch,
+  prior: Receipt,
+): boolean {
+  // An unchanged server catalog may have an acknowledged cursor from before
+  // recovery. Accept no partial restart; disclose unknown attribution so it
+  // can redeliver this same host/generation from offset zero.
+  if (batch.offset !== 0) {
+    if (!prior.generation && !prior.received) {
+      return false;
+    }
+    throw new Error("Identity batch gap");
+  }
+  db.prepare(
+    "UPDATE identity_receipt SET host_id=?,generation=?,received=0,complete=0,expected_total=NULL,evidence_changed=? WHERE id=1",
+  ).run(batch.hostId, batch.generation, prior.complete ? 0 : prior.evidence_changed);
+  db.prepare("INSERT OR IGNORE INTO identity_generations VALUES (?,0)").run(batch.generation);
+  return true;
+};
 export const acceptIdentityBatch = function acceptIdentityBatch(
   db: HistoryDatabase,
   input: IdentityBatch,
@@ -77,20 +152,8 @@ export const acceptIdentityBatch = function acceptIdentityBatch(
     if (batch.generation < prior.generation) {
       return;
     }
-    if (batch.generation > prior.generation) {
-      // An unchanged server catalog may have an acknowledged cursor from before
-      // recovery. Accept no partial restart; disclose unknown attribution so it
-      // can redeliver this same host/generation from offset zero.
-      if (batch.offset !== 0) {
-        if (!prior.generation && !prior.received) {
-          return;
-        }
-        throw new Error("Identity batch gap");
-      }
-      db.prepare(
-        "UPDATE identity_receipt SET host_id=?,generation=?,received=0,complete=0,expected_total=NULL,evidence_changed=? WHERE id=1",
-      ).run(batch.hostId, batch.generation, prior.complete ? 0 : prior.evidence_changed);
-      db.prepare("INSERT OR IGNORE INTO identity_generations VALUES (?,0)").run(batch.generation);
+    if (batch.generation > prior.generation && !startIdentityGeneration(db, batch, prior)) {
+      return;
     }
     const current = receipt(db);
     if (current.expected_total !== null && current.expected_total !== batch.total) {
@@ -120,7 +183,11 @@ export const acceptIdentityBatch = function acceptIdentityBatch(
       .digest("hex");
     const stored = db
       .prepare("SELECT digest FROM identity_batches WHERE generation=? AND offset=?")
-      .get(batch.generation, batch.offset) as { digest: string } | undefined;
+      .get(batch.generation, batch.offset) as
+      | {
+          digest: string;
+        }
+      | undefined;
     if (stored && stored.digest !== digest) {
       throw new Error("Identity batch conflict");
     }
@@ -128,60 +195,8 @@ export const acceptIdentityBatch = function acceptIdentityBatch(
       if (batch.offset !== current.received) {
         throw new Error("Identity batch overlap");
       }
-      for (const input of batch.rows) {
-        const row = {
-          ...input,
-          providerIdentity:
-            input.provider === "codex-native" && input.providerIdentity
-              ? `codex-native:${input.providerIdentity}`
-              : input.providerIdentity,
-        };
-        if (row.ownershipUnknown) {
-          if (
-            row.providerIdentity &&
-            !db
-              .prepare("SELECT 1 FROM identity_uncertain WHERE thread_id=? AND provider_identity=?")
-              .get(row.threadId, row.providerIdentity)
-          ) {
-            db.prepare("INSERT INTO identity_uncertain VALUES (?,?)").run(
-              row.threadId,
-              row.providerIdentity,
-            );
-            db.prepare("UPDATE identity_receipt SET evidence_changed=1 WHERE id=1").run();
-          }
-          // Never store unknown ownership as host-local edges or metadata.
-          continue;
-        }
-        // Only positive ownership evidence can clear retained uncertainty.
-        if (
-          db.prepare("SELECT 1 FROM identity_uncertain WHERE thread_id=? LIMIT 1").get(row.threadId)
-        ) {
-          db.prepare("DELETE FROM identity_uncertain WHERE thread_id=?").run(row.threadId);
-          db.prepare("UPDATE identity_receipt SET evidence_changed=1 WHERE id=1").run();
-        }
-        const isHostNeutralResolution = row.ownershipUnknown === false;
-        if (isHostNeutralResolution) {
-          continue;
-        }
-        if (row.providerIdentity) {
-          if (
-            !db
-              .prepare(
-                "SELECT 1 FROM identity_edges e JOIN identity_generations g USING(generation) WHERE provider_identity=? AND thread_id=? AND g.complete=1 LIMIT 1",
-              )
-              .get(row.providerIdentity, row.threadId)
-          ) {
-            db.prepare("UPDATE identity_receipt SET evidence_changed=1 WHERE id=1").run();
-          }
-          db.prepare("INSERT OR IGNORE INTO identity_edges VALUES (?,?,?)").run(
-            batch.generation,
-            row.providerIdentity,
-            row.threadId,
-          );
-        }
-        db.prepare(
-          "INSERT INTO identity_metadata VALUES (?,?,?,?) ON CONFLICT(generation,thread_id) DO UPDATE SET title=excluded.title,state=excluded.state",
-        ).run(batch.generation, row.threadId, row.title, row.state);
+      for (const record of batch.rows) {
+        recordIdentityRow(db, batch.generation, record);
       }
       db.prepare("INSERT INTO identity_batches VALUES (?,?,?)").run(
         batch.generation,
@@ -202,7 +217,6 @@ export const acceptIdentityBatch = function acceptIdentityBatch(
     }
   });
 };
-
 // BBP-22 must call this only after its explicit confined file/header verification.
 export const recordConfirmedRelationship = function recordConfirmedRelationship(
   db: HistoryDatabase,
@@ -287,7 +301,10 @@ const adjust = function adjust(
     ).run(...values);
     const row = db
       .prepare(`SELECT total_tokens,events FROM ${table} WHERE ${where}`)
-      .get(...keys) as { total_tokens: number; events: number };
+      .get(...keys) as {
+      total_tokens: number;
+      events: number;
+    };
     if (![row.total_tokens, row.events].every((n) => Number.isSafeInteger(n) && n >= 0)) {
       throw new Error("Identity totals unavailable");
     }
@@ -330,7 +347,9 @@ export const reconcileIdentity = function reconcileIdentity(
       .prepare(
         "SELECT event_id FROM identity_usage WHERE occurred_at<(SELECT compact_cutoff FROM history_retention WHERE id=1) ORDER BY occurred_at,event_id LIMIT ?",
       )
-      .all(limit) as { event_id: string }[];
+      .all(limit) as {
+      event_id: string;
+    }[];
     for (const row of expired) {
       signal.throwIfAborted();
       retireIdentityUsage(db, row.event_id);
@@ -392,7 +411,9 @@ export const reconcileIdentity = function reconcileIdentity(
           row.session_id,
           row.workspace,
           row.workspace,
-        ) as { threadId: string }[];
+        ) as {
+        threadId: string;
+      }[];
       const uncertain = db
         .prepare(`SELECT 1 FROM identity_uncertain u WHERE
         (u.provider_identity=? OR u.provider_identity IN
@@ -440,14 +461,21 @@ export const identityView = function identityView(db: HistoryDatabase): Attribut
       )
       .get() ||
     !!db.prepare("SELECT 1 FROM identity_usage WHERE revision<? LIMIT 1").get(state.revision);
-  const discovery = !state.generation ? "unknown" : state.complete ? "complete" : "partial";
+  let discovery: AttributionView["discovery"] = "unknown";
+  if (state.generation) {
+    discovery = state.complete ? "complete" : "partial";
+  }
   // Never display stale exact aggregates during re-resolution or incomplete discovery.
   if (backlog || discovery !== "complete") {
     return { backlog, discovery, grades: [], threads: [], truncated: false };
   }
   const totals = db
     .prepare("SELECT grade,total_tokens AS totalTokens,events FROM identity_grade_totals")
-    .all() as { grade: AttributionGrade; totalTokens: number; events: number }[];
+    .all() as {
+    grade: AttributionGrade;
+    totalTokens: number;
+    events: number;
+  }[];
   const grades = (["exact-thread", "workspace-only", "ambiguous", "unattributed"] as const).map(
     (grade) => ({
       events: totals.filter((t) => t.grade === grade).reduce((sum, t) => sum + t.events, 0),
@@ -461,17 +489,30 @@ export const identityView = function identityView(db: HistoryDatabase): Attribut
     .prepare(
       "SELECT thread_id,total_tokens AS totalTokens,events FROM identity_totals WHERE grade='exact-thread' ORDER BY total_tokens DESC,thread_id LIMIT 51",
     )
-    .all() as { thread_id: string; totalTokens: number; events: number }[];
+    .all() as {
+    thread_id: string;
+    totalTokens: number;
+    events: number;
+  }[];
   const threads = ranked.slice(0, 50).map((row) => {
     const meta = db
       .prepare("SELECT title,state FROM identity_metadata WHERE generation=? AND thread_id=?")
       .get(state.generation, row.thread_id) as
-      | { title: string | null; state: "available" | "archived" | "deleted" }
+      | {
+          title: string | null;
+          state: "available" | "archived" | "deleted";
+        }
       | undefined;
     const status: AttributionView["threads"][number]["state"] = meta?.state ?? "missing";
-    const label =
-      meta?.title ??
-      `${status === "archived" ? "Archived thread" : status === "deleted" ? "Deleted thread" : status === "missing" ? "Unavailable thread" : "Untitled thread"} ${row.thread_id}`;
+    let fallbackTitle = "Untitled thread";
+    if (status === "archived") {
+      fallbackTitle = "Archived thread";
+    } else if (status === "deleted") {
+      fallbackTitle = "Deleted thread";
+    } else if (status === "missing") {
+      fallbackTitle = "Unavailable thread";
+    }
+    const label = meta?.title ?? `${fallbackTitle} ${row.thread_id}`;
     return {
       events: row.events,
       label,

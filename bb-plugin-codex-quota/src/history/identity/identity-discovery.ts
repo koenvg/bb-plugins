@@ -11,7 +11,6 @@ import {
   emptyCatalogCursor,
 } from "./identity-catalog.js";
 import type { CatalogCursor } from "./identity-catalog.js";
-
 // Public metadata only. No timeline, output, prompt history or storage-file API.
 type Sdk = Pick<BbPluginApi["sdk"], "threads" | "environments">;
 interface State {
@@ -55,17 +54,127 @@ const initial = (generation: number, evidenceAll = true): State => ({
 const PAGE = 50;
 const save = (database: HistoryDatabase, state: State) =>
   database.prepare("UPDATE discovery_state SET value=? WHERE id=1").run(JSON.stringify(state));
+const carryOwnedEvidence = async function carryOwnedEvidence(
+  database: HistoryDatabase,
+  state: State,
+  signal: AbortSignal,
+): Promise<void> {
+  // The completed catalog is also the canonical evidence store. On the
+  // first upgraded scan, recover unique evidence from all older snapshots
+  // before any cleanup. Later scans need only the previous catalog.
+  const rows = database
+    .prepare(`SELECT id,host_id,thread_id,provider_identity,title,state FROM discovery_rows
+      WHERE generation ${state.evidenceAll ? "<" : "="} ? AND host_id!='' AND id<?
+      ORDER BY id DESC LIMIT 50`)
+    .all(
+      state.evidenceAll ? state.generation : state.generation - 1,
+      state.evidenceId ?? Number.MAX_SAFE_INTEGER,
+    ) as {
+    id: number;
+    host_id: string;
+    thread_id: string;
+    provider_identity: string | null;
+    title: string | null;
+    state: string;
+  }[];
+  signal.throwIfAborted();
+  database.transaction(() => {
+    for (const row of rows) {
+      signal.throwIfAborted();
+      state.evidenceId = row.id;
+      const current = database
+        .prepare(
+          "SELECT title,state FROM discovery_threads WHERE generation=? AND thread_id=? AND host_id=?",
+        )
+        .get(state.generation, row.thread_id, row.host_id) as
+        | {
+            title: string | null;
+            state: string;
+          }
+        | undefined;
+      database
+        .prepare(
+          "INSERT OR IGNORE INTO discovery_rows(generation,host_id,thread_id,provider_identity,title,state) VALUES (?,?,?,?,?,?)",
+        )
+        .run(
+          state.generation,
+          row.host_id,
+          row.thread_id,
+          row.provider_identity,
+          current ? current.title : row.title,
+          current ? current.state : row.state,
+        );
+    }
+    if (rows.length < PAGE) {
+      state.phase = "uncertainty";
+    }
+    save(database, state);
+  });
+};
+const carryUnresolvedEvidence = async function carryUnresolvedEvidence(
+  database: HistoryDatabase,
+  state: State,
+  signal: AbortSignal,
+): Promise<void> {
+  // Carry retained host-neutral evidence into the next catalog. Absence of
+  // metadata is not proof of ownership, including for an offline host.
+  const rows = database
+    .prepare(`SELECT thread_id,provider_identity,state,
+    EXISTS(SELECT 1 FROM discovery_resolved d WHERE d.generation=r.generation AND d.thread_id=r.thread_id) AS resolved
+    FROM discovery_rows r WHERE generation=? AND host_id='' AND
+    (thread_id,coalesce(provider_identity,''))>(?,?)
+    ORDER BY thread_id,coalesce(provider_identity,'') LIMIT 50`)
+    .all(state.generation - 1, state.uncertaintyThread ?? "", state.uncertaintyProvider ?? "") as {
+    thread_id: string;
+    provider_identity: string | null;
+    state: string;
+    resolved: number;
+  }[];
+  signal.throwIfAborted();
+  database.transaction(() => {
+    for (const row of rows) {
+      signal.throwIfAborted();
+      state.uncertaintyThread = row.thread_id;
+      state.uncertaintyProvider = row.provider_identity ?? "";
+      const current = database
+        .prepare("SELECT host_id FROM discovery_threads WHERE generation=? AND thread_id=?")
+        .get(state.generation, row.thread_id) as
+        | {
+            host_id: string;
+          }
+        | undefined;
+      // Advance over every source row, even if this proof must not be carried.
+      if (current && (current.host_id || row.resolved)) {
+        continue;
+      }
+      if (row.resolved) {
+        database
+          .prepare("INSERT OR IGNORE INTO discovery_resolved VALUES (?,?)")
+          .run(state.generation, row.thread_id);
+      }
+      database
+        .prepare(
+          "INSERT OR IGNORE INTO discovery_rows(generation,host_id,thread_id,provider_identity,title,state) VALUES (?,'',?,?,NULL,?)",
+        )
+        .run(state.generation, row.thread_id, row.provider_identity, row.state);
+    }
+    if (rows.length < PAGE) {
+      state.phase = "fingerprint";
+    }
+    save(database, state);
+  });
+};
 
 export const createIdentityDiscovery = function createIdentityDiscovery(
   sdk: Sdk,
-  database: () => HistoryDatabase,
+  openHistory: () => HistoryDatabase,
   now = Date.now,
 ) {
   let queue = Promise.resolve<unknown>(null);
   const deliveryIds = new WeakMap<IdentityBatch, number>();
   const progress = new WeakMap<IdentityBatch, string>();
   const db = function db() {
-    const value = database();
+    const value = openHistory();
     value.exec(`CREATE TABLE IF NOT EXISTS discovery_state (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS discovery_environments (generation INTEGER NOT NULL, environment_id TEXT NOT NULL, host_id TEXT NOT NULL, PRIMARY KEY(generation,environment_id));
       CREATE TABLE IF NOT EXISTS discovery_threads (generation INTEGER NOT NULL, thread_id TEXT NOT NULL, host_id TEXT NOT NULL, title TEXT, state TEXT NOT NULL, scanned INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(generation,thread_id));
@@ -86,6 +195,58 @@ export const createIdentityDiscovery = function createIdentityDiscovery(
       .run(JSON.stringify(initial(1)));
     return value;
   };
+  const advanceOwnership = async function advanceOwnership(
+    database: HistoryDatabase,
+    state: State,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const pending = database
+      .prepare(
+        "SELECT environment_id FROM discovery_ownership WHERE generation=? AND reason='pending' ORDER BY environment_id LIMIT 1",
+      )
+      .get(state.generation) as
+      | {
+          environment_id: string;
+        }
+      | undefined;
+    if (!pending) {
+      state.phase = "events";
+      save(database, state);
+      return;
+    }
+    let hostId = "";
+    let reason = "no-host";
+    try {
+      const env = await sdk.environments.get({ environmentId: pending.environment_id, signal });
+      signal.throwIfAborted();
+      if (env.id === pending.environment_id && env.hostId) {
+        ({ hostId } = env);
+        reason = "resolved";
+      }
+    } catch {
+      signal.throwIfAborted();
+      reason = "lookup-failed";
+    }
+    signal.throwIfAborted();
+    database.transaction(() => {
+      if (hostId) {
+        database
+          .prepare("INSERT OR REPLACE INTO discovery_environments VALUES (?,?,?)")
+          .run(state.generation, pending.environment_id, hostId);
+        database
+          .prepare(`UPDATE discovery_threads SET host_id=? WHERE generation=? AND thread_id IN
+          (SELECT thread_id FROM discovery_ownership WHERE generation=? AND environment_id=? AND reason='pending')`)
+          .run(hostId, state.generation, state.generation, pending.environment_id);
+      }
+      database
+        .prepare(
+          "UPDATE discovery_ownership SET reason=? WHERE generation=? AND environment_id=? AND reason='pending'",
+        )
+        .run(reason, state.generation, pending.environment_id);
+      save(database, state);
+    });
+  };
+
   const advance = async function advance(
     database: HistoryDatabase,
     state: State,
@@ -113,7 +274,7 @@ export const createIdentityDiscovery = function createIdentityDiscovery(
       return;
     }
     if (state.phase === "active" || state.phase === "archived") {
-      const phase = state.phase;
+      const { phase } = state;
       const page = await sdk.threads.list({
         archived: phase === "archived",
         includeHidden: true,
@@ -135,16 +296,19 @@ export const createIdentityDiscovery = function createIdentityDiscovery(
                 .prepare(
                   "SELECT host_id FROM discovery_environments WHERE generation=? AND environment_id=?",
                 )
-                .get(state.generation, thread.environmentId) as { host_id: string } | undefined)
+                .get(state.generation, thread.environmentId) as
+                | {
+                    host_id: string;
+                  }
+                | undefined)
             : undefined;
+          let threadState: "deleted" | "archived" | "available" = "deleted";
+          if (thread.deletedAt === null) {
+            threadState = thread.archivedAt === null ? "available" : "archived";
+          }
           const row = identityRowSchema.safeParse({
             providerIdentity: null,
-            state:
-              thread.deletedAt !== null
-                ? "deleted"
-                : thread.archivedAt !== null
-                  ? "archived"
-                  : "available",
+            state: threadState,
             threadId: thread.id,
             title: (thread.title ?? thread.titleFallback)?.slice(0, 256) || null,
           });
@@ -179,51 +343,10 @@ export const createIdentityDiscovery = function createIdentityDiscovery(
       return;
     }
     if (state.phase === "ownership") {
-      const pending = database
-        .prepare(
-          "SELECT environment_id FROM discovery_ownership WHERE generation=? AND reason='pending' ORDER BY environment_id LIMIT 1",
-        )
-        .get(state.generation) as { environment_id: string } | undefined;
-      if (!pending) {
-        state.phase = "events";
-        save(database, state);
-        return;
-      }
-      let hostId = "";
-      let reason = "no-host";
-      try {
-        const env = await sdk.environments.get({ environmentId: pending.environment_id, signal });
-        signal.throwIfAborted();
-        if (env.id === pending.environment_id && env.hostId) {
-          hostId = env.hostId;
-          reason = "resolved";
-        }
-      } catch {
-        signal.throwIfAborted();
-        reason = "lookup-failed";
-      }
-      signal.throwIfAborted();
-      database.transaction(() => {
-        if (hostId) {
-          database
-            .prepare("INSERT OR REPLACE INTO discovery_environments VALUES (?,?,?)")
-            .run(state.generation, pending.environment_id, hostId);
-          database
-            .prepare(`UPDATE discovery_threads SET host_id=? WHERE generation=? AND thread_id IN
-            (SELECT thread_id FROM discovery_ownership WHERE generation=? AND environment_id=? AND reason='pending')`)
-            .run(hostId, state.generation, state.generation, pending.environment_id);
-        }
-        database
-          .prepare(
-            "UPDATE discovery_ownership SET reason=? WHERE generation=? AND environment_id=? AND reason='pending'",
-          )
-          .run(reason, state.generation, pending.environment_id);
-        save(database, state);
-      });
-      return;
+      return advanceOwnership(database, state, signal);
     }
     if (state.phase === "events") {
-      const next = database
+      const nextThread = database
         .prepare(
           "SELECT thread_id,host_id,title,state FROM discovery_threads WHERE generation=? AND scanned=0 ORDER BY thread_id LIMIT 1",
         )
@@ -235,7 +358,7 @@ export const createIdentityDiscovery = function createIdentityDiscovery(
             state: "available" | "archived" | "deleted";
           }
         | undefined;
-      if (!next) {
+      if (!nextThread) {
         if (state.threadOffset < 0) {
           state.phase = state.returnPhase === "active" ? "archived" : "evidence";
           state.offset = 0;
@@ -246,8 +369,8 @@ export const createIdentityDiscovery = function createIdentityDiscovery(
         save(database, state);
         return;
       }
-      if (state.threadId !== next.thread_id) {
-        state.threadId = next.thread_id;
+      if (state.threadId !== nextThread.thread_id) {
+        state.threadId = nextThread.thread_id;
         state.afterSeq = 0;
       }
       let page: Awaited<ReturnType<Sdk["threads"]["events"]["list"]>>;
@@ -257,7 +380,7 @@ export const createIdentityDiscovery = function createIdentityDiscovery(
           limit: String(PAGE),
           order: "asc",
           signal,
-          threadId: next.thread_id,
+          threadId: nextThread.thread_id,
           types: ["thread/identity"],
         });
       } catch (error) {
@@ -273,7 +396,7 @@ export const createIdentityDiscovery = function createIdentityDiscovery(
         database.transaction(() => {
           database
             .prepare("DELETE FROM discovery_threads WHERE generation=? AND thread_id=?")
-            .run(state.generation, next.thread_id);
+            .run(state.generation, nextThread.thread_id);
           state.threadId = null;
           state.afterSeq = 0;
           save(database, state);
@@ -289,35 +412,39 @@ export const createIdentityDiscovery = function createIdentityDiscovery(
             )
             .run(
               state.generation,
-              next.host_id,
-              next.thread_id,
-              next.host_id ? next.title : null,
-              next.state,
+              nextThread.host_id,
+              nextThread.thread_id,
+              nextThread.host_id ? nextThread.title : null,
+              nextThread.state,
             );
         }
         if (
           state.afterSeq === 0 &&
-          next.host_id &&
+          nextThread.host_id &&
           database
             .prepare(
               "SELECT 1 FROM discovery_rows WHERE generation=? AND host_id='' AND thread_id=? LIMIT 1",
             )
-            .get(state.generation - 1, next.thread_id)
+            .get(state.generation - 1, nextThread.thread_id)
         ) {
           // Resolve earlier host-neutral uncertainty on every host without
           // claiming this thread belongs to any other receiving host.
           database
             .prepare("INSERT OR IGNORE INTO discovery_resolved VALUES (?,?)")
-            .run(state.generation, next.thread_id);
+            .run(state.generation, nextThread.thread_id);
           database
             .prepare(
               "INSERT OR IGNORE INTO discovery_rows(generation,host_id,thread_id,provider_identity,title,state) VALUES (?,'',?,NULL,NULL,?)",
             )
-            .run(state.generation, next.thread_id, next.state);
+            .run(state.generation, nextThread.thread_id, nextThread.state);
         }
         const provider = database
           .prepare("SELECT provider FROM discovery_providers WHERE generation=? AND thread_id=?")
-          .get(state.generation, next.thread_id) as { provider: string } | undefined;
+          .get(state.generation, nextThread.thread_id) as
+          | {
+              provider: string;
+            }
+          | undefined;
         let seq = state.afterSeq;
         for (const event of page) {
           // Reject non-progressing or wrong-scope pages instead of declaring completeness.
@@ -325,16 +452,16 @@ export const createIdentityDiscovery = function createIdentityDiscovery(
             !Number.isSafeInteger(event.seq) ||
             event.seq <= seq ||
             event.type !== "thread/identity" ||
-            event.threadId !== next.thread_id
+            event.threadId !== nextThread.thread_id
           ) {
             throw new Error("Identity page unavailable");
           }
-          seq = event.seq;
+          ({ seq } = event);
           const row = identityRowSchema.safeParse({
             providerIdentity: event.data.providerThreadId,
-            state: next.state,
-            threadId: next.thread_id,
-            title: next.host_id ? next.title : null,
+            state: nextThread.state,
+            threadId: nextThread.thread_id,
+            title: nextThread.host_id ? nextThread.title : null,
           });
           if (!row.success) {
             throw new Error("Identity evidence unavailable");
@@ -345,20 +472,20 @@ export const createIdentityDiscovery = function createIdentityDiscovery(
             )
             .run(
               state.generation,
-              next.host_id,
-              next.thread_id,
+              nextThread.host_id,
+              nextThread.thread_id,
               provider?.provider === "codex"
                 ? `codex-native:${row.data.providerIdentity}`
                 : row.data.providerIdentity,
-              next.host_id ? next.title : null,
-              next.state,
+              nextThread.host_id ? nextThread.title : null,
+              nextThread.state,
             );
         }
         state.afterSeq = seq;
         if (page.length < PAGE) {
           database
             .prepare("UPDATE discovery_threads SET scanned=1 WHERE generation=? AND thread_id=?")
-            .run(state.generation, next.thread_id);
+            .run(state.generation, nextThread.thread_id);
           state.threadId = null;
           state.afterSeq = 0;
         }
@@ -366,105 +493,10 @@ export const createIdentityDiscovery = function createIdentityDiscovery(
       });
     }
     if (state.phase === "evidence") {
-      // The completed catalog is also the canonical evidence store. On the
-      // first upgraded scan, recover unique evidence from all older snapshots
-      // before any cleanup. Later scans need only the previous catalog.
-      const rows = database
-        .prepare(`SELECT id,host_id,thread_id,provider_identity,title,state FROM discovery_rows
-          WHERE generation ${state.evidenceAll ? "<" : "="} ? AND host_id!='' AND id<?
-          ORDER BY id DESC LIMIT 50`)
-        .all(
-          state.evidenceAll ? state.generation : state.generation - 1,
-          state.evidenceId ?? Number.MAX_SAFE_INTEGER,
-        ) as {
-        id: number;
-        host_id: string;
-        thread_id: string;
-        provider_identity: string | null;
-        title: string | null;
-        state: string;
-      }[];
-      signal.throwIfAborted();
-      database.transaction(() => {
-        for (const row of rows) {
-          signal.throwIfAborted();
-          state.evidenceId = row.id;
-          const current = database
-            .prepare(
-              "SELECT title,state FROM discovery_threads WHERE generation=? AND thread_id=? AND host_id=?",
-            )
-            .get(state.generation, row.thread_id, row.host_id) as
-            | { title: string | null; state: string }
-            | undefined;
-          database
-            .prepare(
-              "INSERT OR IGNORE INTO discovery_rows(generation,host_id,thread_id,provider_identity,title,state) VALUES (?,?,?,?,?,?)",
-            )
-            .run(
-              state.generation,
-              row.host_id,
-              row.thread_id,
-              row.provider_identity,
-              current ? current.title : row.title,
-              current ? current.state : row.state,
-            );
-        }
-        if (rows.length < PAGE) {
-          state.phase = "uncertainty";
-        }
-        save(database, state);
-      });
-      return;
+      return carryOwnedEvidence(database, state, signal);
     }
     if (state.phase === "uncertainty") {
-      // Carry retained host-neutral evidence into the next catalog. Absence of
-      // metadata is not proof of ownership, including for an offline host.
-      const rows = database
-        .prepare(`SELECT thread_id,provider_identity,state,
-        EXISTS(SELECT 1 FROM discovery_resolved d WHERE d.generation=r.generation AND d.thread_id=r.thread_id) AS resolved
-        FROM discovery_rows r WHERE generation=? AND host_id='' AND
-        (thread_id,coalesce(provider_identity,''))>(?,?)
-        ORDER BY thread_id,coalesce(provider_identity,'') LIMIT 50`)
-        .all(
-          state.generation - 1,
-          state.uncertaintyThread ?? "",
-          state.uncertaintyProvider ?? "",
-        ) as {
-        thread_id: string;
-        provider_identity: string | null;
-        state: string;
-        resolved: number;
-      }[];
-      signal.throwIfAborted();
-      database.transaction(() => {
-        for (const row of rows) {
-          signal.throwIfAborted();
-          state.uncertaintyThread = row.thread_id;
-          state.uncertaintyProvider = row.provider_identity ?? "";
-          const current = database
-            .prepare("SELECT host_id FROM discovery_threads WHERE generation=? AND thread_id=?")
-            .get(state.generation, row.thread_id) as { host_id: string } | undefined;
-          // Advance over every source row, even if this proof must not be carried.
-          if (current && (current.host_id || row.resolved)) {
-            continue;
-          }
-          if (row.resolved) {
-            database
-              .prepare("INSERT OR IGNORE INTO discovery_resolved VALUES (?,?)")
-              .run(state.generation, row.thread_id);
-          }
-          database
-            .prepare(
-              "INSERT OR IGNORE INTO discovery_rows(generation,host_id,thread_id,provider_identity,title,state) VALUES (?,'',?,?,NULL,?)",
-            )
-            .run(state.generation, row.thread_id, row.provider_identity, row.state);
-        }
-        if (rows.length < PAGE) {
-          state.phase = "fingerprint";
-        }
-        save(database, state);
-      });
-      return;
+      return carryUnresolvedEvidence(database, state, signal);
     }
     if (state.phase === "fingerprint") {
       database.transaction(() => {
@@ -485,8 +517,11 @@ export const createIdentityDiscovery = function createIdentityDiscovery(
     signal.throwIfAborted();
     const database = db();
     let state = JSON.parse(
-      (database.prepare("SELECT value FROM discovery_state WHERE id=1").get() as { value: string })
-        .value,
+      (
+        database.prepare("SELECT value FROM discovery_state WHERE id=1").get() as {
+          value: string;
+        }
+      ).value,
     ) as State;
     if (state.evidenceAll === undefined) {
       state.evidenceAll = true;
@@ -497,7 +532,7 @@ export const createIdentityDiscovery = function createIdentityDiscovery(
       }
       save(database, state);
     }
-    if (refresh && state.phase === "complete" && now() - state.finishedAt >= 60_000) {
+    if (refresh && state.phase === "complete" && now() - state.finishedAt >= 60000) {
       state = initial(state.generation + 1, !state.retained);
       save(database, state);
     }
@@ -538,7 +573,7 @@ export const createIdentityDiscovery = function createIdentityDiscovery(
       return batch;
     }
     const catalog = deliveryCatalog(database, state.generation, hostId);
-    const generation = catalog.generation;
+    const { generation } = catalog;
     if (state.retained) {
       pruneCatalogSnapshots(database, state.generation, signal);
     }
@@ -546,7 +581,13 @@ export const createIdentityDiscovery = function createIdentityDiscovery(
       .prepare(
         "SELECT offset,last_id,total FROM discovery_receipts WHERE generation=? AND host_id=?",
       )
-      .get(generation, hostId) as { offset: number; last_id: number; total: number } | undefined;
+      .get(generation, hostId) as
+      | {
+          offset: number;
+          last_id: number;
+          total: number;
+        }
+      | undefined;
     if (!receipt) {
       database
         .prepare("INSERT INTO discovery_receipts VALUES (?,?,0,0,?)")
@@ -571,7 +612,7 @@ export const createIdentityDiscovery = function createIdentityDiscovery(
         ...(row.providerIdentity?.startsWith("codex-native:")
           ? { provider: "codex-native" as const, providerIdentity: row.providerIdentity.slice(13) }
           : {}),
-        ...(!host_id ? { ownershipUnknown: !ownership_resolved } : {}),
+        ...(host_id ? {} : { ownershipUnknown: !ownership_resolved }),
       })),
       total: receipt.total,
     };

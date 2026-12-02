@@ -1,6 +1,6 @@
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { expect, it } from "vitest";
 import { openHistoryDatabase } from "../storage/history-storage.js";
 import type { HistoryDatabase } from "../storage/history-storage.js";
@@ -8,6 +8,8 @@ import { initializeHistory } from "../storage/history-projection.js";
 import { acceptIdentityBatch } from "../identity/identity-storage.js";
 import { executeImport } from "./import-engine.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
+
+const { join } = nodePath;
 
 it.each([false, true])(
   "commits missing headers atomically and yields to cancellation=%s",

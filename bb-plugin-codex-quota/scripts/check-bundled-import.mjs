@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { mkdirSync, copyFileSync, writeFileSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { createBundleFixture } from "./bundle-fixture.mjs";
 import { pathToFileURL } from "node:url";
 
+const { join } = nodePath;
 assert.ok(Number(process.versions.node.split(".")[0]) >= 22);
 const liveOverlap = process.argv.includes("--live-overlap");
 const root = createBundleFixture("bbp22-bundle-");
-const fetch = globalThis.fetch;
+const { fetch } = globalThis;
 const agent = process.env.PI_CODING_AGENT_DIR;
 const previousCodexHome = process.env.CODEX_HOME;
 const previousAntigravityHome = process.env.ANTIGRAVITY_CLI_HOME;
@@ -18,7 +19,6 @@ const snapshot = (db) => ({
   owners: db.prepare("SELECT * FROM usage_entry_owners ORDER BY session_id,entry_id").all(),
   totals: db.prepare("SELECT * FROM workspace_totals ORDER BY workspace").all(),
 });
-
 try {
   // Native input is absent unless this check creates its own fixture.
   process.env.CODEX_HOME = join(root, "absent-codex");
@@ -62,7 +62,7 @@ try {
     );
   const response = await call(bundle, { action: "status" });
   assert.equal(response.reason, "not-configured");
-  const now = Date.now() - 86400000;
+  const now = Date.now() - 86_400_000;
   const instant = new Date(now).toISOString();
   const header = (id, parentSession) => ({
     cwd: workspace,
@@ -96,24 +96,24 @@ try {
   const parent = join(source, "provider-a.jsonl");
   writeFileSync(
     parent,
-    [header("pi-original"), message("entry-a")].map(JSON.stringify).join("\n") + "\n",
+    `${[header("pi-original"), message("entry-a")].map(JSON.stringify).join("\n")}\n`,
   );
   writeFileSync(
     join(ordinary, "fork.jsonl"),
-    [header("pi-child", parent), message("entry-a"), message("child-entry", "entry-a")]
+    `${[header("pi-child", parent), message("entry-a"), message("child-entry", "entry-a")]
       .map(JSON.stringify)
-      .join("\n") + "\n",
+      .join("\n")}\n`,
   );
   writeFileSync(
     join(ordinary, "chained.jsonl"),
-    [
+    `${[
       header("pi-chained", join(ordinary, "fork.jsonl")),
       message("entry-a"),
       message("child-entry", "entry-a"),
       message("chained-entry", "child-entry"),
     ]
       .map(JSON.stringify)
-      .join("\n") + "\n",
+      .join("\n")}\n`,
   );
   const configuration = {
     bbRoot: source,
@@ -211,7 +211,7 @@ try {
   assert.equal(leases, 0);
   const generation = v.generation.id;
   const start = v.generation.startAt;
-  let reload = await import(pathToFileURL(artifact).href + "?reload=1");
+  let reload = await import(`${pathToFileURL(artifact).href}?reload=1`);
   v = await call(reload, { action: "status" });
   assert.equal(v.generation.id, generation);
   assert.equal(v.generation.bytes, 0);
@@ -283,7 +283,7 @@ try {
   // New modules and database opens replay unchanged inputs in normal mode, without estimates.
   await Array.from({ length: 2 }, (_, index) => index + 2).reduce(async (previous, pass) => {
     await previous;
-    reload = await import(pathToFileURL(artifact).href + "?reload=" + pass);
+    reload = await import(`${pathToFileURL(artifact).href}?reload=${pass}`);
     v = await call(reload, { action: "start" });
     assert.notEqual(v.generation.id, generation);
     await resumeStopped(30);
@@ -316,10 +316,10 @@ try {
   mkdirSync(outside);
   for (const id of ["outside-a", "outside-b"]) {
     writeFileSync(
-      join(ordinary, id + ".jsonl"),
-      [{ ...header(id), cwd: outside }, message("uncertain-shared-entry")]
+      join(ordinary, `${id}.jsonl`),
+      `${[{ ...header(id), cwd: outside }, message("uncertain-shared-entry")]
         .map(JSON.stringify)
-        .join("\n") + "\n",
+        .join("\n")}\n`,
     );
   }
   v = await call(reload, { action: "start", includeUncertain: true });
@@ -330,7 +330,7 @@ try {
   const calendarQuery = {
     group: "workspace",
     scope: { kind: "host" },
-    startDate: new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10),
+    startDate: new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 10),
     timezone: "UTC",
   };
   const recordedReport = await reload.default.handlers.calendarReport(calendarQuery, context);
@@ -353,7 +353,7 @@ try {
   // An unrelated session cannot claim an inherited ID, even after confirmed repeats.
   writeFileSync(
     join(ordinary, "unrelated.jsonl"),
-    [header("pi-unrelated"), message("entry-a")].map(JSON.stringify).join("\n") + "\n",
+    `${[header("pi-unrelated"), message("entry-a")].map(JSON.stringify).join("\n")}\n`,
   );
   v = await call(reload, { action: "start" });
   await resumeStopped(30);

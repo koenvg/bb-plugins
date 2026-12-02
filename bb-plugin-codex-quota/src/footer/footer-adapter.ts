@@ -4,9 +4,10 @@ export interface FooterTarget {
   trigger: HTMLButtonElement;
   commit: () => () => void;
 }
-type Attachment = FooterTarget & { rendered: boolean };
+type Attachment = FooterTarget & {
+  rendered: boolean;
+};
 let nextId = 0;
-
 const styles = `
 [data-codex-quota-footer] { width: max-content !important; min-height: 2.25rem; padding-inline: .5rem !important; gap: .35rem; align-items: center; line-height: normal; flex-shrink: 0; }
 /* Portal events follow React ancestry, not the native button's tree. Keep its hit target. */
@@ -14,7 +15,6 @@ const styles = `
 [data-codex-quota-badge] > span[title] { width: auto; min-width: 4ch; white-space: nowrap; text-align: left; }
 [data-codex-quota-suppressed] { display: none !important; }
 `;
-
 const isAvailable = function isAvailable(button: HTMLButtonElement): boolean {
   if (!button.isConnected || button.disabled || button.getAttribute("aria-disabled") === "true") {
     return false;
@@ -32,12 +32,38 @@ const isAvailable = function isAvailable(button: HTMLButtonElement): boolean {
   }
   return true;
 };
-
+const onlyMatchingElement = function onlyMatchingElement<T extends Element>(
+  elements: NodeListOf<T> | undefined,
+  matches: (element: T) => boolean,
+): T | undefined {
+  if (!elements) {
+    return undefined;
+  }
+  let found: T | undefined;
+  for (let index = 0; index < elements.length; index += 1) {
+    const element = elements.item(index);
+    if (matches(element)) {
+      if (found) {
+        return undefined;
+      }
+      found = element;
+    }
+  }
+  return found;
+};
+const someNode = function someNode(nodes: NodeList, matches: (node: Node) => boolean): boolean {
+  for (let index = 0; index < nodes.length; index += 1) {
+    const node = nodes.item(index);
+    if (node && matches(node)) {
+      return true;
+    }
+  }
+  return false;
+};
 const owns = function owns(node: Node): boolean {
   const element = node.nodeType === 1 ? (node as Element) : node.parentElement;
   return !!element?.closest("[data-codex-quota-badge], [data-codex-quota-style]");
 };
-
 /**
  * BB 0.44 DOM compatibility boundary, verified in desktop and compact Arc.
  * Identity selectors are intentionally isolated here. Missing/ambiguous targets
@@ -59,45 +85,46 @@ export const mountFooterAdapter = function mountFooterAdapter(
   let queued = false;
   const listeners = new Set<() => void>();
   const attached = new Map<HTMLButtonElement, Attachment>();
-  const suppressed = new Set<Element>();
+  const suppressed = new Set<HTMLElement | SVGElement>();
   let navigationReady = false;
   const key = `plugin:${encodeURIComponent(pluginId)}/quota`;
   const sidebarSelector = '[data-sidebar="sidebar"]';
-  const sidebars = new Set<Element>(Array.from(document.querySelectorAll(sidebarSelector)));
+  const sidebars = new Set<Element>();
+  document.querySelectorAll(sidebarSelector).forEach((sidebar) => sidebars.add(sidebar));
   const style = document.createElement("style");
-  style.setAttribute("data-codex-quota-style", pluginId);
+  style.dataset.codexQuotaStyle = pluginId;
   style.textContent = styles;
   document.head.append(style);
-
   const updateNavigation = function updateNavigation() {
-    const next = new Set<Element>();
+    const next = new Set<HTMLElement | SVGElement>();
     if (navigationReady && !disposed) {
       for (const [button, target] of attached) {
         if (!target.rendered) {
           continue;
         }
         const sidebar = button.closest('[data-sidebar="sidebar"]');
-        const rows = Array.from(
-          sidebar?.querySelectorAll(
-            '[data-testid="sidebar-navigation-region"] [data-sidebar-navigation-item]',
-          ) ?? [],
-        ).filter((row) => row.getAttribute("data-sidebar-navigation-item") === `${pluginId}/quota`);
-        if (rows.length !== 1) {
+        const candidates = sidebar?.querySelectorAll<HTMLElement | SVGElement>(
+          '[data-testid="sidebar-navigation-region"] [data-sidebar-navigation-item]',
+        );
+        const row = onlyMatchingElement(
+          candidates,
+          (candidate) => candidate.dataset?.sidebarNavigationItem === `${pluginId}/quota`,
+        );
+        if (!row) {
           continue;
         }
-        const row = rows[0];
         if (row.contains(document.activeElement)) {
           button.focus({ preventScroll: true });
         }
         next.add(row);
         if (!suppressed.has(row)) {
-          row.setAttribute("data-codex-quota-suppressed", "");
+          row.dataset.codexQuotaSuppressed = "";
         }
       }
     }
     for (const row of suppressed) {
       if (!next.has(row)) {
-        row.removeAttribute("data-codex-quota-suppressed");
+        delete row.dataset.codexQuotaSuppressed;
       }
     }
     suppressed.clear();
@@ -105,12 +132,11 @@ export const mountFooterAdapter = function mountFooterAdapter(
       suppressed.add(row);
     }
   };
-
   const release = function release(button: HTMLButtonElement, target: Attachment) {
     target.container.remove();
-    button.removeAttribute("data-codex-quota-footer");
+    delete button.dataset.codexQuotaFooter;
     const descriptions = (button.getAttribute("aria-describedby") ?? "")
-      .split(/\s+/)
+      .split(/\s+/u)
       .filter((id) => id && id !== target.descriptionId);
     if (descriptions.length) {
       button.setAttribute("aria-describedby", descriptions.join(" "));
@@ -165,7 +191,6 @@ export const mountFooterAdapter = function mountFooterAdapter(
       });
     }
   };
-
   const reconcile = function reconcile() {
     if (disposed) {
       return;
@@ -178,13 +203,17 @@ export const mountFooterAdapter = function mountFooterAdapter(
     }
     observeContext();
     for (const sidebar of sidebars) {
-      const items = Array.from(
-        sidebar.querySelectorAll('[data-sidebar="footer"] [data-footer-item]'),
-      ).filter((item) => item.getAttribute("data-footer-item") === key);
-      if (items.length !== 1) {
+      const candidates = sidebar.querySelectorAll<HTMLElement | SVGElement>(
+        '[data-sidebar="footer"] [data-footer-item]',
+      );
+      const item = onlyMatchingElement(
+        candidates,
+        (candidate) => candidate.dataset?.footerItem === key,
+      );
+      if (!item) {
         continue;
       }
-      const matches = items[0].querySelectorAll<HTMLButtonElement>(
+      const matches = item.querySelectorAll<HTMLButtonElement>(
         'button[data-sidebar="menu-button"]',
       );
       if (matches.length === 1 && isAvailable(matches[0])) {
@@ -203,8 +232,8 @@ export const mountFooterAdapter = function mountFooterAdapter(
       const container = document.createElement("span");
       container.id = `codex-quota-badge-${(nextId += 1)}`;
       const descriptionId = `${container.id}-description`;
-      container.setAttribute("data-codex-quota-badge", "");
-      button.setAttribute("data-codex-quota-footer", "");
+      container.dataset.codexQuotaBadge = "";
+      button.dataset.codexQuotaFooter = "";
       button.append(container);
       const target: Attachment = {
         commit: () => {
@@ -226,7 +255,7 @@ export const mountFooterAdapter = function mountFooterAdapter(
     // current references, and write only when our token is missing.
     for (const [button, { descriptionId }] of attached) {
       const descriptions = (button.getAttribute("aria-describedby") ?? "")
-        .split(/\s+/)
+        .split(/\s+/u)
         .filter(Boolean);
       if (!descriptions.includes(descriptionId)) {
         button.setAttribute("aria-describedby", [...descriptions, descriptionId].join(" "));
@@ -253,10 +282,9 @@ export const mountFooterAdapter = function mountFooterAdapter(
     }
     if (record.type === "childList") {
       return (
-        [...Array.from(record.addedNodes), ...Array.from(record.removedNodes)].some(
-          (node) => !owns(node),
-        ) ||
-        Array.from(record.removedNodes).some((node) =>
+        someNode(record.addedNodes, (node) => !owns(node)) ||
+        someNode(record.removedNodes, (node) => !owns(node)) ||
+        someNode(record.removedNodes, (node) =>
           [...attached.values()].some((target) => node.contains(target.container)),
         )
       );
@@ -268,7 +296,7 @@ export const mountFooterAdapter = function mountFooterAdapter(
         !target ||
         (record.target as Element)
           .getAttribute("aria-describedby")
-          ?.split(/\s+/)
+          ?.split(/\s+/u)
           .includes(target.descriptionId)
       ) {
         return false;
@@ -303,26 +331,27 @@ export const mountFooterAdapter = function mountFooterAdapter(
         }
         continue;
       }
-      for (const node of Array.from(record.removedNodes)) {
-        if ([...sidebars].some((sidebar) => node.contains(sidebar))) {
+      for (let index = 0; index < record.removedNodes.length; index += 1) {
+        const node = record.removedNodes.item(index);
+        if (node && [...sidebars].some((sidebar) => node.contains(sidebar))) {
           changed = true;
         }
       }
-      for (const node of Array.from(record.addedNodes)) {
-        if (node.nodeType !== 1 || owns(node)) {
+      for (let index = 0; index < record.addedNodes.length; index += 1) {
+        const node = record.addedNodes.item(index);
+        if (!node || node.nodeType !== 1 || owns(node)) {
           continue;
         }
         const element = node as Element;
-        const found = Array.from(element.querySelectorAll(sidebarSelector));
-        if (element.matches(sidebarSelector)) {
-          found.push(element);
-        }
-        for (const sidebar of found) {
-          if (!sidebar.isConnected) {
-            continue;
+        const addSidebar = (sidebar: Element) => {
+          if (sidebar.isConnected) {
+            sidebars.add(sidebar);
+            changed = true;
           }
-          sidebars.add(sidebar);
-          changed = true;
+        };
+        element.querySelectorAll(sidebarSelector).forEach(addSidebar);
+        if (element.matches(sidebarSelector)) {
+          addSidebar(element);
         }
       }
     }
@@ -359,9 +388,8 @@ export const mountFooterAdapter = function mountFooterAdapter(
       }
       return (
         affectsStylesheet(record.target) ||
-        [...Array.from(record.addedNodes), ...Array.from(record.removedNodes)].some(
-          affectsStylesheet,
-        )
+        someNode(record.addedNodes, affectsStylesheet) ||
+        someNode(record.removedNodes, affectsStylesheet)
       );
     });
     if (relevant) {

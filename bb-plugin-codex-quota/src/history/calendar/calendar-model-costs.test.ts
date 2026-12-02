@@ -5,7 +5,6 @@ import { calendarSnapshot } from "./calendar-test-support.js";
 import { chartData } from "./calendar-chart-data.js";
 import type { CapturedSubtotal } from "./calendar-model-costs.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
-
 const query: CalendarQuery = {
   group: "workspace",
   scope: { kind: "host" },
@@ -20,7 +19,7 @@ const empty: CapturedSubtotal = {
   state: "unavailable",
 };
 const day = function day(cost = 4, model = "A") {
-  const value = calendarSnapshot(query).days[14];
+  const { 14: value } = calendarSnapshot(query).days;
   value.activeEntities = 1;
   value.money = {
     capturedCost: cost,
@@ -127,7 +126,8 @@ it("suppresses every monetary stack on unsafe daily totals while preserving toke
 });
 it("accepts regrouping roundoff but does not force equality or accept a changed subtotal", () => {
   const value = day(0.1 + 0.2);
-  value.money.records = value.money.pricedRecords = 2;
+  value.money.pricedRecords = 2;
+  value.money.records = 2;
   requireFixtureValue(value.modelCosts).named = [
     {
       model: "A",
@@ -155,7 +155,8 @@ it.each([
   [
     "priced counts",
     (value: ReturnType<typeof day>) => {
-      value.money.records = value.money.pricedRecords = 2;
+      value.money.pricedRecords = 2;
+      value.money.records = 2;
     },
   ],
   [

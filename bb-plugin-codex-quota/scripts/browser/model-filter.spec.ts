@@ -11,7 +11,6 @@ import {
 } from "./fixtures.js";
 import { chart, rows, calls, tooltip } from "./calendar-driver.js";
 import { requireFixtureValue } from "../../src/require-fixture-value.test-support.js";
-
 const series = (page: Page, name: string) =>
   page
     .getByRole("group", { exact: true, name: "Models" })
@@ -22,18 +21,23 @@ const bars = (page: Page) =>
   page.locator(".ts-chart__bar :is(rect,path)").evaluateAll((nodes) => {
     const groups = new Map<
       string,
-      { height: number; y: number; fill: string; uncertain: boolean }[]
+      {
+        height: number;
+        y: number;
+        fill: string;
+        uncertain: boolean;
+      }[]
     >();
     for (const node of nodes) {
       const height = Number(node.getAttribute("height"));
       if (height <= 0) {
         continue;
       }
-      const key = node.getAttribute("data-ts-key");
+      const key = node.dataset.tsKey;
       if (key == null) {
         throw new Error('Missing browser fixture value: node.getAttribute("data-ts-key")');
       }
-      const identity = JSON.parse(key.slice(key.indexOf("[")))[1];
+      const { 1: identity } = JSON.parse(key.slice(key.indexOf("[")));
       const group = groups.get(identity) ?? [];
       group.push({
         fill: getComputedStyle(node).fill,
@@ -47,7 +51,6 @@ const bars = (page: Page) =>
   });
 const axis = (page: Page) => page.locator("[data-ts-key^='y-tick-label:']").allTextContents();
 const paint = (value: number) => Math.round(value * 100) / 100;
-
 const expectedStack = async function expectedStack(page: Page, values: number[], maximum: number) {
   const bounds = await page.locator(".ts-chart__grid line").evaluateAll((lines) => {
     const positions = lines.map((line) => Number(line.getAttribute("y1")));
@@ -77,7 +80,9 @@ for (const width of [375, 1280]) {
         const original = Storage.prototype.setItem;
         Storage.prototype.setItem = function setItem(key, value) {
           void (
-            window as unknown as { recordFilterStorageWrite: (...args: unknown[]) => void }
+            window as unknown as {
+              recordFilterStorageWrite: (...args: unknown[]) => void;
+            }
           ).recordFilterStorageWrite(key, value);
           return original.call(this, key, value);
         };
@@ -123,10 +128,10 @@ for (const width of [375, 1280]) {
         ],
         async (node) => {
           expect(
-            await node.evaluate((node) => ({
-              height: getComputedStyle(node).height,
-              position: getComputedStyle(node).position,
-              width: getComputedStyle(node).width,
+            await node.evaluate((element) => ({
+              height: getComputedStyle(element).height,
+              position: getComputedStyle(element).position,
+              width: getComputedStyle(element).width,
             })),
           ).toEqual({ height: "1px", position: "absolute", width: "1px" });
         },
@@ -225,7 +230,9 @@ for (const width of [375, 1280]) {
           hiddenIndex === 0 ? 500 : 100,
         );
         expect(remaining).toEqual(
-          expected.map((group, index) => group.map((bar) => ({ ...bar, ...endpoints[index] }))),
+          expected.map((group, index) =>
+            group.map((localBar) => ({ ...localBar, ...endpoints[index] })),
+          ),
         );
         expect(await axis(page)).toEqual(
           hiddenIndex === 0 ? ["0", "125", "250", "375", "500"] : ["0", "25", "50", "75", "100"],
@@ -318,7 +325,6 @@ for (const width of [375, 1280]) {
     });
   }
 }
-
 test("uncertainty restacks unfiltered on the visible daily scale", async ({ page }, info) => {
   await page.goto("/calendar.html?state=partial");
   await settled(page);
@@ -327,7 +333,7 @@ test("uncertainty restacks unfiltered on the visible daily scale", async ({ page
   expect(initial.map((group) => group[0].uncertain)).toEqual([false, true]);
   const ticks = await axis(page);
   expect(ticks).toEqual(["0", "225", "450", "675", "900"]);
-  const uncertainty = initial[1][0];
+  const [, [uncertainty]] = initial;
   const endpoints = await expectedStack(page, [600, 300], 900);
   expect(initial.map((group) => ({ height: group[0].height, y: group[0].y }))).toEqual(endpoints);
   expect(initial[0][0].height / uncertainty.height).toBeCloseTo(
@@ -347,7 +353,6 @@ test("uncertainty restacks unfiltered on the visible daily scale", async ({ page
   expect(await bars(page)).toEqual(initial);
   await jsonEvidence(info, "uncertainty.json", { daily, filtered, initial, ticks });
 });
-
 test("unknown model filter keeps complete attribution", async ({ page }) => {
   await page.goto("/calendar.html?state=unknown-models");
   await settled(page);
@@ -363,7 +368,6 @@ test("unknown model filter keeps complete attribution", async ({ page }) => {
   await restore(page).click();
   expect(await bars(page)).toEqual(initial);
 });
-
 test("failed same-query refresh keeps selection, range navigation resets it", async ({ page }) => {
   await page.goto("/calendar.html?state=stale");
   await settled(page);
@@ -379,7 +383,6 @@ test("failed same-query refresh keeps selection, range navigation resets it", as
   await expect(series(page, "gpt-6.1-sol")).toHaveAttribute("aria-pressed", "true");
   await expect(previous).toBeFocused();
 });
-
 for (const width of [375, 1280]) {
   for (const theme of ["light", "dark"] as const) {
     test(`tiny and reserved-name series ${width}px ${theme}`, async ({ page }, info) => {
@@ -392,7 +395,7 @@ for (const width of [375, 1280]) {
       const names = [
         "Other models named model",
         "Unknown model named model",
-        "long-model." + "x".repeat(117),
+        `long-model.${"x".repeat(117)}`,
         "tiny.[model]",
         "unknown",
         "Other models",
@@ -472,7 +475,6 @@ for (const width of [375, 1280]) {
     });
   }
 }
-
 for (const state of ["unknown", "inactive", "filter-uncertain-only"]) {
   test(`no recorded series stays honest and recoverable: ${state}`, async ({ page }) => {
     await page.goto(`/calendar.html?state=${state}`);

@@ -146,7 +146,7 @@ it("starts manual imports with uncertain recovery by default and keeps Resume fr
   };
   call.mockResolvedValue(stopped);
   fireEvent.click(screen.getByRole("button", { name: `Start import` }));
-  await screen.findByText(/2 new uncertain token records retained/);
+  await screen.findByText(/2 new uncertain token records retained/u);
   expect(call.mock.calls.at(-1)?.[0].command).toEqual({ action: "start", includeUncertain: true });
   expect(screen.queryByRole("checkbox")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: `Resume import` }));

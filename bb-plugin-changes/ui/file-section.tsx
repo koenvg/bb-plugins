@@ -379,11 +379,15 @@ const FileDiffWithComments = ({
     ) {
       return;
     }
-    const target = Array.from(
-      header.current?.querySelectorAll<HTMLElement>("[aria-label]") ?? [],
-    ).find((element) => element.getAttribute("aria-label") === headerLabels[request.control]);
-    if (target) {
-      target.focus({ preventScroll: true });
+    const elements = header.current?.querySelectorAll<HTMLElement>("[aria-label]");
+    if (elements) {
+      for (let index = 0; index < elements.length; index += 1) {
+        const element = elements.item(index);
+        if (element.getAttribute("aria-label") === headerLabels[request.control]) {
+          element.focus({ preventScroll: true });
+          break;
+        }
+      }
     }
   });
   const [commentNotice, setCommentNotice] = useState({
@@ -399,10 +403,13 @@ const FileDiffWithComments = ({
   if (!sameNoticeScope) {
     setCommentNotice({ imageGeneration, patch, show: false, threadId });
   }
-  const contextAction =
-    context.kind === "loading" ? (
+  let contextAction: ReactNode = null;
+  if (context.kind === "loading") {
+    contextAction = (
       <output className="shrink-0 px-2 py-1 text-xs text-muted-foreground">Loading context…</output>
-    ) : context.kind === "failed" && context.error.code === "read" ? (
+    );
+  } else if (context.kind === "failed" && context.error.code === "read") {
+    contextAction = (
       <button
         type="button"
         onClick={() => void activate()}
@@ -410,7 +417,8 @@ const FileDiffWithComments = ({
       >
         Retry context
       </button>
-    ) : null;
+    );
+  }
   const contextNotice = context.kind === "failed" ? context.error.message : unavailable || null;
   const annotations = useMemo(
     (): DiffLineAnnotation<Annotation>[] => [
@@ -508,6 +516,22 @@ const FileDiffWithComments = ({
   );
 };
 
+const previewRevisions = (basis: ChangesBasis | null) => {
+  const target = basis?.target;
+  let beforeRevision = basis?.mergeBaseRef;
+  let afterRevision = basis?.headSha;
+  if (target?.kind === "commit") {
+    beforeRevision = `${target.sha} first parent`;
+    afterRevision = target.sha;
+  } else if (target?.kind === "uncommitted") {
+    beforeRevision = basis?.headSha;
+    afterRevision = "Live working tree (at read time)";
+  } else if (target?.kind === "all") {
+    afterRevision = "Live working tree (at read time)";
+  }
+  return { afterRevision, beforeRevision };
+};
+
 const ChangesPreview = ({
   threadId,
   file,
@@ -547,19 +571,7 @@ const ChangesPreview = ({
     },
     [rpc, threadId, basis, file, video],
   );
-  const target = basis?.target;
-  const beforeRevision =
-    target?.kind === "commit"
-      ? `${target.sha} first parent`
-      : target?.kind === "uncommitted"
-        ? basis?.headSha
-        : basis?.mergeBaseRef;
-  const afterRevision =
-    target?.kind === "all" || target?.kind === "uncommitted"
-      ? "Live working tree (at read time)"
-      : target?.kind === "commit"
-        ? target.sha
-        : basis?.headSha;
+  const { afterRevision, beforeRevision } = previewRevisions(basis);
   return (
     <>
       <div className="flex items-center pl-3">
@@ -621,6 +633,63 @@ export const FileSection = ({
     }
   }, [visible, showsDiff, loadPatch, file.path]);
 
+  const previousPath = file.previousPath ?? "";
+  const showsPreview =
+    isRasterPath(file.path) ||
+    isRasterPath(previousPath) ||
+    (file.binary && (isVideoPath(file.path) || isVideoPath(previousPath)));
+  let content: ReactNode;
+  if (showsPreview) {
+    content = (
+      <ChangesPreview
+        generation={imageGeneration}
+        threadId={threadId}
+        file={file}
+        basis={imageBasis ?? null}
+        active={imagesActive}
+        openFileButton={openFileButton}
+      />
+    );
+  } else if (!showsDiff) {
+    content = (
+      <FileNotice file={file} openFileButton={openFileButton}>
+        {file.binary ? "Binary file" : "Diff too large"}
+      </FileNotice>
+    );
+  } else if ((!visible && !viewed.collapsed) || patch.kind === "loading") {
+    content = (
+      <FileNotice file={file} openFileButton={openFileButton}>
+        Loading diff…
+      </FileNotice>
+    );
+  } else if (patch.kind === "error") {
+    content = (
+      <FileNotice file={file} openFileButton={openFileButton}>
+        {patch.message}
+      </FileNotice>
+    );
+  } else {
+    content = (
+      <FileDiffWithComments
+        threadId={threadId}
+        imageBasis={imageBasis}
+        imagesActive={imagesActive}
+        imageGeneration={imageGeneration}
+        contextCurrent={contextCurrent}
+        openFileButton={openFileButton}
+        file={file}
+        patch={patch.patch}
+        lines={lines}
+        comments={comments}
+        openForms={openForms}
+        view={view}
+        viewed={viewed}
+        parked={nearness.kind === "parked"}
+        sectionRef={ref}
+      />
+    );
+  }
+
   return (
     <section
       ref={ref}
@@ -631,48 +700,7 @@ export const FileSection = ({
         nearness.kind === "parked" && !viewed.collapsed ? { height: nearness.height } : undefined
       }
     >
-      {isRasterPath(file.path) ||
-      isRasterPath(file.previousPath ?? "") ||
-      (file.binary && (isVideoPath(file.path) || isVideoPath(file.previousPath ?? ""))) ? (
-        <ChangesPreview
-          generation={imageGeneration}
-          threadId={threadId}
-          file={file}
-          basis={imageBasis ?? null}
-          active={imagesActive}
-          openFileButton={openFileButton}
-        />
-      ) : !showsDiff ? (
-        <FileNotice file={file} openFileButton={openFileButton}>
-          {file.binary ? "Binary file" : "Diff too large"}
-        </FileNotice>
-      ) : (!visible && !viewed.collapsed) || patch.kind === "loading" ? (
-        <FileNotice file={file} openFileButton={openFileButton}>
-          Loading diff…
-        </FileNotice>
-      ) : patch.kind === "error" ? (
-        <FileNotice file={file} openFileButton={openFileButton}>
-          {patch.message}
-        </FileNotice>
-      ) : (
-        <FileDiffWithComments
-          threadId={threadId}
-          imageBasis={imageBasis}
-          imagesActive={imagesActive}
-          imageGeneration={imageGeneration}
-          contextCurrent={contextCurrent}
-          openFileButton={openFileButton}
-          file={file}
-          patch={patch.patch}
-          lines={lines}
-          comments={comments}
-          openForms={openForms}
-          view={view}
-          viewed={viewed}
-          parked={nearness.kind === "parked"}
-          sectionRef={ref}
-        />
-      )}
+      {content}
     </section>
   );
 };

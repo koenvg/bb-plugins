@@ -17,7 +17,6 @@ import { freeze, validateFrozen, discover } from "./import-catalog.js";
 import { header, slice } from "./import-reader.js";
 
 export type { ImportOptions } from "./import-state.js";
-
 const cycle = async function cycle(db: HistoryDatabase, g: Generation, o: ImportOptions) {
   const f = JSON.parse(g.frozen) as Frozen;
   await validateFrozen(f);
@@ -101,6 +100,72 @@ const cycle = async function cycle(db: HistoryDatabase, g: Generation, o: Import
     return true;
   });
 };
+const configureImport = async function configureImport(
+  db: HistoryDatabase,
+  host: string,
+  configuration: Extract<
+    ImportCommand,
+    {
+      action: "configure";
+    }
+  >["configuration"],
+  known: string[],
+  generation: number,
+  signal: AbortSignal,
+): Promise<ImportView> {
+  try {
+    await freeze(configuration, known, generation);
+    signal.throwIfAborted();
+    db.transaction(() => {
+      db.prepare("INSERT OR IGNORE INTO import_host VALUES (1,?)").run(host);
+      db.prepare("INSERT OR REPLACE INTO import_config VALUES (?,?)").run(
+        host,
+        JSON.stringify(configuration),
+      );
+    });
+    return importStatus(db, host);
+  } catch {
+    return importStatus(db, host, signal.aborted ? "selection-changed" : "invalid-configuration");
+  }
+};
+const startImport = async function startImport(
+  db: HistoryDatabase,
+  host: string,
+  known: string[],
+  receipt: {
+    generation: number;
+    complete: number;
+  },
+  includeUncertain: boolean,
+  o: ImportOptions,
+): Promise<"not-configured" | "metadata-incomplete" | "invalid-configuration" | undefined> {
+  const configuration = config(db, host);
+  if (!configuration) {
+    return "not-configured";
+  }
+  if (!receipt.complete) {
+    return "metadata-incomplete";
+  }
+  let f: Frozen;
+  try {
+    f = await freeze(configuration, known, receipt.generation);
+  } catch {
+    return "invalid-configuration";
+  }
+  f.includeUncertain = includeUncertain;
+  o.signal.throwIfAborted();
+  const end = new Date((o.now ?? Date.now)());
+  const start = new Date(end);
+  const day = start.getUTCDate();
+  start.setUTCDate(1);
+  start.setUTCMonth(start.getUTCMonth() - 3);
+  const last = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0)).getUTCDate();
+  start.setUTCDate(Math.min(day, last) - 9);
+  db.prepare(
+    "INSERT INTO import_generations VALUES (?,?,'stopped',?,?,?,'discover','',1,0,0,0,0,'[]')",
+  ).run(randomUUID(), host, start.toISOString(), end.toISOString(), JSON.stringify(f));
+  return undefined;
+};
 export const executeImport = async function executeImport(
   db: HistoryDatabase,
   host: string,
@@ -112,14 +177,20 @@ export const executeImport = async function executeImport(
   o.signal.throwIfAborted();
   initializeImport(db);
   const owningHost = db.prepare("SELECT host FROM import_host WHERE id=1").get() as
-    | { host: string }
+    | {
+        host: string;
+      }
     | undefined;
   if (owningHost && owningHost.host !== host) {
     return { configuration: null, generation: null, reason: "foreign-host" };
   }
   const receipt = db
     .prepare("SELECT host_id,generation,complete FROM identity_receipt WHERE id=1")
-    .get() as { host_id: string | null; generation: number; complete: number };
+    .get() as {
+    host_id: string | null;
+    generation: number;
+    complete: number;
+  };
   if (receipt.host_id && receipt.host_id !== host) {
     return { configuration: null, generation: null, reason: "foreign-host" };
   }
@@ -137,56 +208,23 @@ export const executeImport = async function executeImport(
     if (g) {
       return importStatus(db, host, "unfinished-generation");
     }
-    try {
-      await freeze(command.configuration, known, receipt.generation);
-      o.signal.throwIfAborted();
-      db.transaction(() => {
-        db.prepare("INSERT OR IGNORE INTO import_host VALUES (1,?)").run(host);
-        db.prepare("INSERT OR REPLACE INTO import_config VALUES (?,?)").run(
-          host,
-          JSON.stringify(command.configuration),
-        );
-      });
-      return importStatus(db, host);
-    } catch {
-      return importStatus(
-        db,
-        host,
-        o.signal.aborted ? "selection-changed" : "invalid-configuration",
-      );
-    }
+    return configureImport(db, host, command.configuration, known, receipt.generation, o.signal);
   }
   if (command.action === "start") {
     if (g) {
       return importStatus(db, host, "unfinished-generation");
     }
-    const configuration = config(db, host);
-    if (!configuration) {
-      return importStatus(db, host, "not-configured");
+    const failure = await startImport(
+      db,
+      host,
+      known,
+      receipt,
+      command.includeUncertain === true,
+      o,
+    );
+    if (failure) {
+      return importStatus(db, host, failure);
     }
-    if (!receipt.complete) {
-      return importStatus(db, host, "metadata-incomplete");
-    }
-    let f: Frozen;
-    try {
-      f = await freeze(configuration, known, receipt.generation);
-    } catch {
-      return importStatus(db, host, "invalid-configuration");
-    }
-    f.includeUncertain = command.includeUncertain === true;
-    o.signal.throwIfAborted();
-    const end = new Date((o.now ?? Date.now)());
-    const start = new Date(end);
-    const day = start.getUTCDate();
-    start.setUTCDate(1);
-    start.setUTCMonth(start.getUTCMonth() - 3);
-    const last = new Date(
-      Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0),
-    ).getUTCDate();
-    start.setUTCDate(Math.min(day, last) - 9);
-    db.prepare(
-      "INSERT INTO import_generations VALUES (?,?,'stopped',?,?,?,'discover','',1,0,0,0,0,'[]')",
-    ).run(randomUUID(), host, start.toISOString(), end.toISOString(), JSON.stringify(f));
     g = unfinished(db, host);
   }
   if (!g) {

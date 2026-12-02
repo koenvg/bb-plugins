@@ -1,25 +1,26 @@
 import { describe, expect, it } from "vitest";
 import { compareFilePaths } from "./file-order";
 
+function expectBefore(before: string, after: string): void {
+  expect(compareFilePaths(before, after)).toBeLessThan(0);
+  expect(compareFilePaths(after, before)).toBeGreaterThan(0);
+}
+
 describe("compareFilePaths", () => {
   it("puts folders before files at every level", () => {
-    expect(["README.md", "src/b.ts", "src/ui/a.ts"].sort(compareFilePaths)).toEqual([
-      "src/ui/a.ts",
-      "src/b.ts",
-      "README.md",
-    ]);
+    expectBefore("src/ui/a.ts", "src/b.ts");
+    expectBefore("src/ui/a.ts", "README.md");
+    expectBefore("src/b.ts", "README.md");
   });
 
   it("sorts by name within a level", () => {
-    expect(["src/c.ts", "src/a.ts", "src/b.ts"].sort(compareFilePaths)).toEqual([
-      "src/a.ts",
-      "src/b.ts",
-      "src/c.ts",
-    ]);
+    expectBefore("src/a.ts", "src/b.ts");
+    expectBefore("src/a.ts", "src/c.ts");
+    expectBefore("src/b.ts", "src/c.ts");
   });
 
   it("puts a folder before a file with the same name", () => {
-    expect(["foo", "foo/bar.ts"].sort(compareFilePaths)).toEqual(["foo/bar.ts", "foo"]);
+    expectBefore("foo/bar.ts", "foo");
   });
 
   it("treats equal paths as equal", () => {

@@ -4,7 +4,7 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 // Native footer registration supplies the quota item; all other identities were observed live.
 export const footerFixture = function footerFixture() {
   const sidebar = document.createElement("div");
-  sidebar.setAttribute("data-sidebar", "sidebar");
+  sidebar.dataset.sidebar = "sidebar";
   sidebar.innerHTML = `
     <nav data-testid="sidebar-navigation-region">
       <div data-sidebar-navigation-item="codex-quota/quota"><button>Quota</button></div>

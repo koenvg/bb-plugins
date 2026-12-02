@@ -3,25 +3,33 @@ import { useRpc } from "@get-bb/plugin-sdk/app";
 import type { rpcContract } from "../contract";
 import { messageOf } from "../core/changes";
 import type { ChangesResult } from "../core/changes";
-
 export type PatchState =
-  | { kind: "loaded"; patch: string }
-  | { kind: "loading" }
-  | { kind: "error"; message: string };
-
-export type LoadedChanges = Extract<ChangesResult, { kind: "ok" }>;
-
+  | {
+      kind: "loaded";
+      patch: string;
+    }
+  | {
+      kind: "loading";
+    }
+  | {
+      kind: "error";
+      message: string;
+    };
+export type LoadedChanges = Extract<
+  ChangesResult,
+  {
+    kind: "ok";
+  }
+>;
 export interface Patches {
   stateOf: (path: string) => PatchState;
   currentPatch: (path: string) => string | null;
   load: (path: string) => void;
 }
-
 interface Entry {
   state: PatchState;
   changes: LoadedChanges;
 }
-
 export const usePatches = function usePatches(
   threadId: string,
   changes: LoadedChanges | null,
@@ -29,16 +37,17 @@ export const usePatches = function usePatches(
   const rpc = useRpc<typeof rpcContract>();
   const [entries, setEntries] = useState<ReadonlyMap<string, Entry>>(new Map());
   const requested = useRef(new WeakMap<LoadedChanges, Set<string>>());
-  const batch = useRef<{ changes: LoadedChanges; paths: Set<string> } | null>(null);
+  const batch = useRef<{
+    changes: LoadedChanges;
+    paths: Set<string>;
+  } | null>(null);
   const current = useRef<LoadedChanges | null>(null);
-
   useLayoutEffect(() => {
     current.current = changes;
     return () => {
       current.current = null;
     };
   }, [changes]);
-
   const flush = useCallback(
     async (source: LoadedChanges, paths: string[]) => {
       const result = await rpc
@@ -51,12 +60,14 @@ export const usePatches = function usePatches(
         const next = new Map(previous);
         for (const path of paths) {
           const patch = result.kind === "ok" ? result.patches[path] : undefined;
-          const state: PatchState =
-            result.kind === "error"
-              ? result
-              : patch === undefined
-                ? { kind: "error", message: "Diff not available" }
-                : { kind: "loaded", patch };
+          let state: PatchState;
+          if (result.kind === "error") {
+            state = result;
+          } else if (patch === undefined) {
+            state = { kind: "error", message: "Diff not available" };
+          } else {
+            state = { kind: "loaded", patch };
+          }
           next.set(path, { changes: source, state });
         }
         return next;
@@ -64,7 +75,6 @@ export const usePatches = function usePatches(
     },
     [rpc, threadId],
   );
-
   const load = useCallback(
     (path: string) => {
       if (changes === null) {
@@ -91,7 +101,6 @@ export const usePatches = function usePatches(
     },
     [changes, flush],
   );
-
   const stateOf = useCallback(
     (path: string): PatchState => {
       const initial = changes?.patches[path];
@@ -110,7 +119,6 @@ export const usePatches = function usePatches(
     },
     [changes, entries],
   );
-
   const currentPatch = useCallback(
     (path: string): string | null => {
       const initial = changes?.patches[path];
@@ -122,6 +130,5 @@ export const usePatches = function usePatches(
     },
     [changes, entries],
   );
-
   return useMemo(() => ({ currentPatch, load, stateOf }), [stateOf, currentPatch, load]);
 };

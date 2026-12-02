@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { PluginSettingsSectionProps } from "@get-bb/plugin-sdk/app";
-import "./dialog-test-support";
+import { lastPromptCall } from "./dialog-test-support";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { cleanup, screen, act, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -79,7 +79,6 @@ const open = async function open(name = "Alpha") {
   await userEvent.click(await screen.findByRole("button", { name: `Edit prompt for ${name}` }));
 };
 const toggle = () => screen.getByRole("switch", { name: "Enable Code Cleanup for Alpha" });
-
 describe("project Settings", () => {
   it.each(["first connection", "default notification", "reconnect"])(
     "refreshes the saved overview on %s without replacing a dialog draft",
@@ -105,17 +104,14 @@ describe("project Settings", () => {
         await view.behavior.setRealtimeConnectionState("reconnecting");
       }
       enableByDefault = true;
-      if (reason === "default notification") {
-        await view.behavior.emitRealtime("settings.changed", { kind: "default" });
-      } else {
-        await view.behavior.setRealtimeConnectionState("connected");
-      }
+      await (reason === "default notification"
+        ? view.behavior.emitRealtime("settings.changed", { kind: "default" })
+        : view.behavior.setRealtimeConnectionState("connected"));
       expect(toggle().getAttribute("aria-checked")).toBe("true");
       expect((editor as HTMLTextAreaElement).value).toBe("Keep exact draft");
       expect(view.inspection.rpcCalls.filter((c) => c.method.startsWith("set"))).toEqual([]);
     },
   );
-
   it("replaces a late initial dialog read after a default notification", async () => {
     const initial = deferred<ProjectState>();
     let reads = 0;
@@ -131,7 +127,6 @@ describe("project Settings", () => {
     await act(fixtureReply(() => initial.resolve(state("proj_a"))));
     expect(((await screen.findByRole("textbox")) as HTMLTextAreaElement).value).toBe("Latest");
   });
-
   it("opens read-only then saves and resets exact text through the registered host without changing enablement", async () => {
     const host = createFakePluginHost({
       pluginId: "code-cleanup",
@@ -177,7 +172,7 @@ describe("project Settings", () => {
     await userEvent.paste(draft);
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(view.inspection.rpcCalls.filter((c) => c.method === "setPrompt").at(-1)?.input).toEqual({
+    expect(lastPromptCall(view.inspection.rpcCalls)?.input).toEqual({
       expectedPrompt: exact,
       projectId: "proj_a",
       prompt: draft,
@@ -192,7 +187,7 @@ describe("project Settings", () => {
     await userEvent.click(screen.getByRole("button", { name: "Reset to plugin default" }));
     await userEvent.click(screen.getByRole("button", { name: "Confirm reset" }));
     await screen.findByText("Reset prompt for Alpha to plugin default.");
-    expect(view.inspection.rpcCalls.filter((c) => c.method === "setPrompt").at(-1)?.input).toEqual({
+    expect(lastPromptCall(view.inspection.rpcCalls)?.input).toEqual({
       expectedPrompt: draft,
       projectId: "proj_a",
       prompt: null,
@@ -208,7 +203,6 @@ describe("project Settings", () => {
       prompt: null,
     });
   });
-
   it("blocks writes on unknown dialog state, permits retry and isolates a late closed project read", async () => {
     const late = deferred<ProjectState>();
     let aReads = 0;

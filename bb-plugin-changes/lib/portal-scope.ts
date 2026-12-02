@@ -1,5 +1,4 @@
 declare const __BB_PLUGIN_ID__: string | undefined;
-
 export const usePortalScopeProps = function usePortalScopeProps(): {
   "data-bb-portaled-overlay": "";
   "data-bb-plugin-root"?: "";
@@ -9,6 +8,6 @@ export const usePortalScopeProps = function usePortalScopeProps(): {
   return {
     "data-bb-plugin-root": "",
     "data-bb-portaled-overlay": "",
-    ...(pluginId !== undefined ? { "data-bb-plugin": pluginId } : {}),
+    ...(pluginId === undefined ? {} : { "data-bb-plugin": pluginId }),
   };
 };

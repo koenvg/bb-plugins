@@ -9,3 +9,13 @@ beforeAll(() => {
     this.removeAttribute("open");
   };
 });
+
+export function lastPromptCall<T extends { method: string }>(calls: readonly T[]): T | undefined {
+  for (let index = calls.length - 1; index >= 0; index -= 1) {
+    const call = calls[index];
+    if (call.method === "setPrompt") {
+      return call;
+    }
+  }
+  return undefined;
+}

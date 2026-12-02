@@ -2,18 +2,13 @@ import { textRevisions } from "../../core/text-context";
 import type { ContextFailure, Snapshot } from "../../core/text-context";
 import { diffQuery } from "../../core/changes";
 import type { ChangedFile, DiffTarget } from "../../core/changes";
-
 export const WORKSPACE_PATH = "bb-plugin-changes/tests/bb-renderer/files/workspace.txt";
 export const RENAMED_PATH = "bb-plugin-changes/tests/bb-renderer/files/renamed.txt";
 export const DELETED_PATH = "bb-plugin-changes/tests/bb-renderer/files/deleted.txt";
 export const WORKSPACE_TEXT = "BBP-215 live workspace content, not historical diff content.";
 export const RENAMED_TEXT = "BBP-215 current renamed file, not the previous path.";
-
 export const CONTEXT_PATH = "context.txt";
-export const CONTEXT_OLD =
-  Array.from({ length: 202 }, (_, index) =>
-    index === 199 ? "old value" : `unchanged line ${index + 1}`,
-  ).join("\n") + "\n";
+export const CONTEXT_OLD = `${Array.from({ length: 202 }, (_, index) => (index === 199 ? "old value" : `unchanged line ${index + 1}`)).join("\n")}\n`;
 export const CONTEXT_NEW = CONTEXT_OLD.replace("old value", "new value");
 export const CONTEXT_PATCH =
   "diff --git a/context.txt b/context.txt\n--- a/context.txt\n+++ b/context.txt\n@@ -199,3 +199,3 @@\n unchanged line 199\n-old value\n+new value\n unchanged line 201\n";
@@ -30,7 +25,6 @@ export const loopbackOrigin = function loopbackOrigin(input: string): string {
   }
   return url.origin;
 };
-
 export const unsupportedSlotBundle = function unsupportedSlotBundle(bundle: string): string {
   const property = "renderCustomHeader:";
   if (bundle.split(property).length !== 2) {
@@ -38,7 +32,6 @@ export const unsupportedSlotBundle = function unsupportedSlotBundle(bundle: stri
   }
   return bundle.replace(property, "renderHeaderFilenameSuffix:");
 };
-
 const file = function file(
   path: string,
   status: ChangedFile["status"],
@@ -54,11 +47,9 @@ const file = function file(
     status,
   };
 };
-
 const patch = function patch(path: string, previousPath = path): string {
   return `diff --git a/${previousPath} b/${path}\n--- a/${previousPath}\n+++ b/${path}\n@@ -1 +1 @@\n-before\n+Historical patch content. This is not the live workspace file.\n`;
 };
-
 export const rendererFixture = function rendererFixture(threadId: string, environmentId: string) {
   const files = [
     file(WORKSPACE_PATH, "modified"),
@@ -79,7 +70,10 @@ export const rendererFixture = function rendererFixture(threadId: string, enviro
       { id: "new-tab:new-tab:none", kind: "new-tab" },
     ] as unknown[],
   };
-  const calls: { method: string; input: Record<string, unknown> }[] = [];
+  const calls: {
+    method: string;
+    input: Record<string, unknown>;
+  }[] = [];
   let nextContextError: ContextFailure | null = null;
   let nextContextDelay: Promise<void> | null = null;
   return {
@@ -106,7 +100,7 @@ export const rendererFixture = function rendererFixture(threadId: string, enviro
       calls.push({ input, method });
       const target = input.target as DiffTarget;
       switch (method) {
-        case "getChanges":
+        case "getChanges": {
           return {
             commits: [],
             environmentId,
@@ -121,6 +115,7 @@ export const rendererFixture = function rendererFixture(threadId: string, enviro
             patches,
             query: diffQuery(target, "origin/main"),
           };
+        }
         case "getTextContext": {
           const snapshot = input as unknown as Snapshot;
           if (
@@ -153,10 +148,12 @@ export const rendererFixture = function rendererFixture(threadId: string, enviro
           nextContextDelay = null;
           return delay ? delay.then(() => result) : result;
         }
-        case "getPatches":
+        case "getPatches": {
           return { kind: "ok", patches };
-        case "getViewed":
+        }
+        case "getViewed": {
           return { kind: "ok", marks: marks.get(JSON.stringify(target)) ?? {} };
+        }
         case "updateViewed": {
           const key = JSON.stringify(target);
           const updates = { ...marks.get(key), ...(input.set as Record<string, string>) };
@@ -167,11 +164,18 @@ export const rendererFixture = function rendererFixture(threadId: string, enviro
           marks.set(key, next);
           return { kind: "ok" };
         }
-        default:
+        default: {
           throw new Error(`Unexpected Changes RPC: ${method}`);
+        }
       }
     },
-    tabs(method: string, input?: { expectedRevision: number; tabs: unknown[] }) {
+    tabs(
+      method: string,
+      input?: {
+        expectedRevision: number;
+        tabs: unknown[];
+      },
+    ) {
       if (method === "GET") {
         return tabs;
       }

@@ -86,7 +86,7 @@ const drag = function drag(from: [number, number], to: [number, number]) {
 
 beforeEach(() => {
   document.body.innerHTML = '<a href="#next" id="link">Next</a>';
-  link = document.getElementById("link") as HTMLAnchorElement;
+  link = document.querySelector("#link") as HTMLAnchorElement;
   link.getBoundingClientRect = () => rectOf(100, 200, 80, 30);
   hitTarget = link;
   document.elementFromPoint = vi.fn(() => hitTarget);
@@ -106,6 +106,16 @@ afterEach(() => {
   win.__bbBrowserAnnotate?.teardown();
   vi.restoreAllMocks();
 });
+
+const findStyleRule = function findStyleRule(rules: CSSRuleList, selector: string): CSSStyleRule {
+  for (let index = 0; index < rules.length; index += 1) {
+    const rule = rules.item(index);
+    if (rule instanceof CSSStyleRule && rule.selectorText === selector) {
+      return rule;
+    }
+  }
+  throw new Error(`Missing fixture CSS rule: ${selector}`);
+};
 
 describe("annotate mode", () => {
   it("keeps clicks away from the page", () => {
@@ -134,10 +144,8 @@ describe("annotate mode", () => {
 
   it("provides overlay styles without inline style elements", () => {
     expect(shadow().querySelector("style")).toBeNull();
-    const sheet = shadow().adoptedStyleSheets[0];
-    const rule = Array.from(sheet.cssRules).find(
-      (rule) => rule instanceof CSSStyleRule && rule.selectorText === ".layer",
-    ) as CSSStyleRule;
+    const { 0: sheet } = shadow().adoptedStyleSheets;
+    const rule = findStyleRule(sheet.cssRules, ".layer");
     expect(rule.style.getPropertyValue("pointer-events")).toBe("auto");
     expect(rule.style.getPropertyValue("position")).toBe("fixed");
   });
@@ -161,7 +169,7 @@ describe("annotate mode", () => {
     const css = Array.from(shadow().adoptedStyleSheets[0].cssRules, (rule) => rule.cssText).join(
       "\n",
     );
-    expect(css).not.toMatch(/#ff00ff|255,\s*0,\s*255/i);
+    expect(css).not.toMatch(/#ff00ff|255,\s*0,\s*255/iu);
   });
 
   it("removes everything on teardown", () => {
@@ -179,9 +187,7 @@ describe("hover and selection", () => {
     const highlight = shadow().querySelector(".highlight") as HTMLElement;
     expect(highlight.style.left).toBe("100px");
     expect(highlight.style.width).toBe("80px");
-    const rule = Array.from(shadow().adoptedStyleSheets[0].cssRules).find(
-      (rule) => rule instanceof CSSStyleRule && rule.selectorText === ".highlight",
-    ) as CSSStyleRule;
+    const rule = findStyleRule(shadow().adoptedStyleSheets[0].cssRules, ".highlight");
     expect(rule.style.getPropertyValue("border")).toBe("2px solid rgb(255, 255, 255)");
     expect(rule.style.getPropertyValue("box-shadow")).toContain("0 0 0 1px rgba(0,0,0,.85)");
     expect(requireFixtureValue(shadow().querySelector(".tag")).textContent).toBe("a 80×30");
@@ -295,7 +301,9 @@ describe("submission capture lifecycle", () => {
       tabId: "tab",
       threadId: "thr",
     });
-    const unsubscribe = hidden.subscribe(() => void controller.applyHidden());
+    const unsubscribe = hidden.subscribe(() => {
+      controller.applyHidden();
+    });
     const tracker = createPillTracker({
       clearResolved: () => Promise.resolve({ removed: [] }),
       hide: hidden.hide,

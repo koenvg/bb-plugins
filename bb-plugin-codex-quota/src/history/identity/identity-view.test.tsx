@@ -58,11 +58,11 @@ it.each(["unknown", "partial"] as const)(
     const page = render(<IdentityTotals view={{ ...view, discovery }} onOpenThread={() => {}} />);
     expect(page.queryByRole("button")).toBeNull();
     expect(page.queryByText("A")).toBeNull();
-    expect(page.getByText(/Exact totals are not available/)).toBeTruthy();
+    expect(page.getByText(/Exact totals are not available/u)).toBeTruthy();
   },
 );
 it("does not show stale numeric attribution during bounded reconciliation", () => {
   const page = render(<IdentityTotals view={{ ...view, backlog: true }} />);
   expect(page.queryByText("workspace-only: 6 recorded tokens, 2 events")).toBeNull();
-  expect(page.getByText(/Attribution backlog remains/)).toBeTruthy();
+  expect(page.getByText(/Attribution backlog remains/u)).toBeTruthy();
 });

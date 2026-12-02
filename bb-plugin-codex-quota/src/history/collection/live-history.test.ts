@@ -1,11 +1,11 @@
 import { mkdtemp, mkdir, writeFile, readFile, appendFile, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { createHostHistory } from "../history-host.js";
 import { openHistoryDatabase } from "../storage/history-storage.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
-
+const { join } = nodePath;
 const roots: string[] = [];
 const now = () => Date.UTC(2026, 9, 1);
 afterEach(async () => {
@@ -25,7 +25,7 @@ const fixture = async function fixture() {
     bodyRead: () => {
       reads += 1;
     },
-    ingestBytes: 65536,
+    ingestBytes: 65_536,
     ingestRows: 2,
     now,
   });
@@ -61,7 +61,7 @@ const event = function event(id: string, workspace = "/shared/a/../work") {
     workspace,
   };
 };
-const line = (id: string) => JSON.stringify(event(id)) + "\n";
+const line = (id: string) => `${JSON.stringify(event(id))}\n`;
 it("installs explicitly, repairs without reset, preserves settings/events, records pause gaps", async () => {
   const f = await fixture();
   expect(await f.history.read(f.context)).toMatchObject({ reason: "not-configured" });
@@ -75,9 +75,9 @@ it("installs explicitly, repairs without reset, preserves settings/events, recor
   await appendFile(f.log, line("00000000-0000-4000-8000-000000000001"));
   await f.history.control("pause", f.context);
   await f.history.control("repair", f.context);
-  expect(await readFile(join(f.agent, "settings.json"), "utf8")).toBe("unrelated-settings");
-  expect(await readFile(join(f.agent, "extensions/other.js"), "utf8")).toBe("unrelated-extension");
-  expect(await readFile(f.log, "utf8")).toContain("000000000001");
+  expect(await readFile(join(f.agent, "settings.json"), "utf-8")).toBe("unrelated-settings");
+  expect(await readFile(join(f.agent, "extensions/other.js"), "utf-8")).toBe("unrelated-extension");
+  expect(await readFile(f.log, "utf-8")).toContain("000000000001");
   const resumed = await f.history.control("resume", f.context);
   expect(resumed.collection).toMatchObject({
     enabled: true,
@@ -94,9 +94,7 @@ it("persists transactions and unchanged-source progress, bounds backlog, exclude
   const ids = [1, 2, 3].map((n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`);
   await writeFile(
     f.log,
-    ids.map(line).join("") +
-      JSON.stringify({ ...event(ids[0]), content: "secret-sentinel" }) +
-      "\n",
+    `${ids.map(line).join("") + JSON.stringify({ ...event(ids[0]), content: "secret-sentinel" })}\n`,
   );
   const storedValue = await f.history.read(f.context);
   expect(storedValue.collection).toMatchObject({ backlog: true });
@@ -108,12 +106,12 @@ it("persists transactions and unchanged-source progress, bounds backlog, exclude
       .slice(0, 2)
       .map(
         (eventId) =>
-          JSON.stringify({
+          `${JSON.stringify({
             entryId: "persisted-entry",
             eventId,
             sessionId: "session",
             version: 1,
-          }) + "\n",
+          })}\n`,
       )
       .join(""),
   );
@@ -139,8 +137,8 @@ it("persists transactions and unchanged-source progress, bounds backlog, exclude
   await writeFile(f.log, line(ids[0]));
   const storedValue5 = await f.history.read(f.context);
   expect(requireFixtureValue(storedValue5.collection).workspaces[0].totalTokens).toBe(12);
-  await writeFile(f.log + ".new", line(ids[2]));
-  await rename(f.log + ".new", f.log);
+  await writeFile(`${f.log}.new`, line(ids[2]));
+  await rename(`${f.log}.new`, f.log);
   const storedValue6 = await f.history.read(f.context);
   expect(requireFixtureValue(storedValue6.collection).workspaces[0].totalTokens).toBe(12);
 });
@@ -164,7 +162,7 @@ it("handles oversized and partial UTF-8 lines without storing body fragments or 
   const f = await fixture();
   await f.history.control("install", f.context);
   const id = "00000000-0000-4000-8000-000000000009";
-  await writeFile(f.log, "x".repeat(300000) + "\n" + line(id));
+  await writeFile(f.log, `${"x".repeat(300_000)}\n${line(id)}`);
   await Array.from({ length: 8 }).reduce(async (previous) => {
     await previous;
     await f.history.read(f.context);
@@ -215,8 +213,7 @@ it("fails closed on lost control after pause, including repair and reinstall", a
   expect(await f.history.read(f.context)).toMatchObject({ state: "unavailable" });
 });
 const confirmation = (eventId: string) =>
-  JSON.stringify({ entryId: "same-entry", eventId, sessionId: "session", version: 1 }) + "\n";
-
+  `${JSON.stringify({ entryId: "same-entry", eventId, sessionId: "session", version: 1 })}\n`;
 it("keeps first capture ownership on lower-UUID replay and excludes conflicting entry evidence", async () => {
   const f = await fixture();
   await f.history.control("install", f.context);
@@ -235,8 +232,11 @@ it("keeps first capture ownership on lower-UUID replay and excludes conflicting 
   ]);
   await appendFile(
     f.log,
-    JSON.stringify({ ...event(conflict, "/replay-workspace"), capturedCost: 0.1, totalTokens: 9 }) +
-      "\n",
+    `${JSON.stringify({
+      ...event(conflict, "/replay-workspace"),
+      capturedCost: 0.1,
+      totalTokens: 9,
+    })}\n`,
   );
   await appendFile(confirmations, confirmation(conflict));
   const result = await f.history.read(f.context);
@@ -291,5 +291,7 @@ it("reads persisted bounded projections after reload without rescanning detailed
   });
   const storedValue = await reload.read(f.context);
   expect(requireFixtureValue(storedValue.collection).workspaces[0].totalTokens).toBe(6);
-  expect(sql.filter((query) => /^SELECT.*usage_(events|confirmations)/s.test(query))).toEqual([]);
+  expect(sql.filter((query) => /^SELECT.*usage_(?:events|confirmations)/su.test(query))).toEqual(
+    [],
+  );
 });

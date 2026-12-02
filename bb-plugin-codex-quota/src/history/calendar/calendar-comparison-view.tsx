@@ -44,11 +44,17 @@ export const CalendarComparison = ({
   metric: ComparisonMetric;
   blocked: boolean;
 }) => {
-  const comparison = view.comparison;
+  const { comparison } = view;
   if (!comparison) {
     return null;
   }
-  const prior = comparison.prior;
+  const { prior } = comparison;
+  const collectionDescription = function collectionDescription(state: string): string {
+    if (state === "observed-inactivity") {
+      return "Observed inactivity";
+    }
+    return state === "unknown" ? "Unknown" : "Partial, complete collection unproved";
+  };
   const entities = view.query.group === "workspace" ? "workspaces" : "verified threads";
   const period = (name: string, summary: Summary, state: string) => (
     <div className="min-w-0 rounded-md border border-border p-2 [overflow-wrap:anywhere]">
@@ -63,13 +69,8 @@ export const CalendarComparison = ({
       </p>
       <MoneyValues money={summary.money} entities={entities} compact />
       <p className="mt-1 text-muted-foreground">
-        Collection:{" "}
-        {state === "observed-inactivity"
-          ? "Observed inactivity"
-          : state === "unknown"
-            ? "Unknown"
-            : "Partial, complete collection unproved"}
-        . Attribution exclusions: {summary.excludedTokens} recorded tokens.
+        Collection: {collectionDescription(state)}. Attribution exclusions: {summary.excludedTokens}{" "}
+        recorded tokens.
       </p>
     </div>
   );

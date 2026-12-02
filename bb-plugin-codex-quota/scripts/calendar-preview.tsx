@@ -13,7 +13,6 @@ import { accountsFixture, quotaFixture } from "../src/machines/machines.test-sup
 import { importUnavailable } from "../src/history/import/import-contract.js";
 import { latestStart, shiftDate } from "../src/history/calendar/calendar-time.js";
 import { requireFixtureValue } from "../src/require-fixture-value.test-support.js";
-
 const state = new URLSearchParams(location.search).get("state") ?? "partial";
 const now = Date.parse("2026-10-01T12:00:00Z");
 const latestRange = latestStart(now, "UTC");
@@ -30,7 +29,10 @@ globalThis.Date = class extends RealDate {
 const errors: string[] = [];
 window.addEventListener("error", (event) => errors.push(event.message));
 window.addEventListener("unhandledrejection", (event) => errors.push(String(event.reason)));
-const calls: { method: string; input: unknown }[] = [];
+const calls: {
+  method: string;
+  input: unknown;
+}[] = [];
 const pending: (() => void)[] = [];
 let generation = 1;
 let reportCalls = 0;
@@ -42,15 +44,18 @@ accounts.machines = [
   { id: "host_b", name: "Host B", status: state === "offline" ? "disconnected" : "connected" },
 ];
 accounts.accounts[0].machines = ["host_a", "host_b"];
-const allowance = quotaFixture(state === "stale" ? now - 600000 : now, 42);
+const allowance = quotaFixture(state === "stale" ? now - 600_000 : now, 42);
 const allowanceCases: Record<
   string,
-  { balance: string; windows: typeof allowance.snapshot.general }
+  {
+    balance: string;
+    windows: typeof allowance.snapshot.general;
+  }
 > = {
   "allowance-large": {
     balance: "12345678901234567890123456789012.9999999999999",
     windows: allowance.snapshot.general.map((window, index) =>
-      index === 0 ? { ...window, name: "W" + "w".repeat(23) } : window,
+      index === 0 ? { ...window, name: `W${"w".repeat(23)}` } : window,
     ),
   },
   "allowance-weekly": { balance: "40247.4094100000", windows: allowance.snapshot.general.slice(1) },
@@ -154,35 +159,19 @@ const emptySnapshot = (query: CalendarQuery) => {
   }
   return view;
 };
-const snapshot = function snapshot(query: CalendarQuery) {
-  if (state === "mixed-magnitude") {
-    return calendarMixedMagnitudeSnapshot(query);
+const applyMoneyFixture = function applyMoneyFixture(
+  view: ReturnType<typeof calendarSnapshot>,
+): void {
+  let amount;
+  if (state === "tiny") {
+    amount = Number.MIN_VALUE;
+  } else if (state === "huge" || state === "cost-underflow") {
+    amount = Number.MAX_SAFE_INTEGER;
+  } else if (state === "partial") {
+    amount = 287.24;
+  } else {
+    amount = 0.39813160000000003;
   }
-  if (state === "cost-distilled") {
-    return calendarModelCostSnapshot(query);
-  }
-  if (state === "filter-uncertain-only") {
-    const view = emptySnapshot(query);
-    view.days[14].uncertain = { records: 1, totalTokens: 300 };
-    view.summary.uncertain = { records: 1, totalTokens: 300 };
-    return view;
-  }
-  if (state === "unknown" || state === "inactive") {
-    return emptySnapshot(query);
-  }
-  const view = calendarSnapshot(query, state === "stale" ? now - 600000 : now);
-  if (query.includeUncertain && state === "partial") {
-    view.days[14].uncertain = { records: 3, totalTokens: 300 };
-    view.summary.uncertain = { records: 3, totalTokens: 300 };
-  }
-  const amount =
-    state === "tiny"
-      ? Number.MIN_VALUE
-      : state === "huge" || state === "cost-underflow"
-        ? Number.MAX_SAFE_INTEGER
-        : state === "partial"
-          ? 287.24
-          : 0.39813160000000003;
   if (state !== "no-prices") {
     view.days[14].money = {
       capturedCost: amount,
@@ -203,75 +192,73 @@ const snapshot = function snapshot(query: CalendarQuery) {
     view.summary.totalTokens = 1200;
     view.summary.money = { ...view.summary.money, pricedRecords: 2, records: 120 };
   }
-  if (state === "expired") {
-    view.days[14].classes = { state: "unavailable" };
-  }
-  if (state === "huge") {
-    view.days[14].totalTokens = view.summary.totalTokens = Number.MAX_SAFE_INTEGER;
-  }
-  if (state === "cache-heavy") {
-    // Representative cache-heavy distribution for visual inspection; no account data.
-    const totals = [
-      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 320, 160, 0, 0, 0, 0, 0, 80, 0, 0, 60, 745, 1040, 640,
-      610, 450, 330, 190,
-    ];
-    view.days.forEach((day, index) => {
-      const total = totals[index] * 1_000_000;
-      day.totalTokens = total;
-      day.excludedTokens = 0;
-      day.activeEntities = total > 0 ? 1 : 0;
-      day.uncertain = { records: 0, totalTokens: 0 };
-      if (total > 0) {
-        const input = Math.floor(total * 0.032);
-        const output = Math.floor(total * 0.008);
-        const cacheWrite = Math.floor(total * 0.0005);
-        day.classes = {
-          cacheRead: total - input - output - cacheWrite,
-          cacheWrite,
-          input,
-          output,
-          reasoning: Math.floor(output * 0.4),
-          state: "available",
-        };
-        day.coverage = { ...view.days[14].coverage, state: "observed", zero: false };
-        day.money = {
-          capturedCost: total / 1_000_000,
-          pricedEntities: 1,
-          pricedRecords: 1,
-          reason: "ok",
-          records: 1,
-          state: "available",
-        };
-      } else {
-        day.classes = { state: "unavailable" };
-        day.money = {
-          capturedCost: null,
-          pricedEntities: 0,
-          pricedRecords: 0,
-          reason: "missing-prices",
-          records: 0,
-          state: "unavailable",
-        };
-      }
-    });
-    const records = totals.filter((total) => total > 0).length;
-    view.summary = {
-      activeEntities: 1,
-      excludedTokens: 0,
-      money: {
-        capturedCost: totals.reduce((sum, total) => sum + total, 0),
-        pricedEntities: 1,
-        pricedRecords: records,
-        reason: "ok",
-        records,
+};
+const applyCacheHeavyFixture = function applyCacheHeavyFixture(
+  view: ReturnType<typeof calendarSnapshot>,
+): void {
+  // Representative cache-heavy distribution for visual inspection; no account data.
+  const totals = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 320, 160, 0, 0, 0, 0, 0, 80, 0, 0, 60, 745, 1040, 640, 610,
+    450, 330, 190,
+  ];
+  for (const [index, day] of view.days.entries()) {
+    const total = totals[index] * 1_000_000;
+    day.totalTokens = total;
+    day.excludedTokens = 0;
+    day.activeEntities = total > 0 ? 1 : 0;
+    day.uncertain = { records: 0, totalTokens: 0 };
+    if (total > 0) {
+      const input = Math.floor(total * 0.032);
+      const output = Math.floor(total * 0.008);
+      const cacheWrite = Math.floor(total * 0.0005);
+      day.classes = {
+        cacheRead: total - input - output - cacheWrite,
+        cacheWrite,
+        input,
+        output,
+        reasoning: Math.floor(output * 0.4),
         state: "available",
-      },
-      totalTokens: totals.reduce((sum, total) => sum + total, 0) * 1_000_000,
-      uncertain: { records: 0, totalTokens: 0 },
-    };
+      };
+      day.coverage = { ...view.days[14].coverage, state: "observed", zero: false };
+      day.money = {
+        capturedCost: total / 1_000_000,
+        pricedEntities: 1,
+        pricedRecords: 1,
+        reason: "ok",
+        records: 1,
+        state: "available",
+      };
+    } else {
+      day.classes = { state: "unavailable" };
+      day.money = {
+        capturedCost: null,
+        pricedEntities: 0,
+        pricedRecords: 0,
+        reason: "missing-prices",
+        records: 0,
+        state: "unavailable",
+      };
+    }
   }
-  view.previous = query.startDate > shiftDate(latestRange, -60);
-  view.next = query.startDate < latestRange;
+  const records = totals.filter((total) => total > 0).length;
+  view.summary = {
+    activeEntities: 1,
+    excludedTokens: 0,
+    money: {
+      capturedCost: totals.reduce((sum, total) => sum + total, 0),
+      pricedEntities: 1,
+      pricedRecords: records,
+      reason: "ok",
+      records,
+      state: "available",
+    },
+    totalTokens: totals.reduce((sum, total) => sum + total, 0) * 1_000_000,
+    uncertain: { records: 0, totalTokens: 0 },
+  };
+};
+const applyModelFixture = function applyModelFixture(
+  view: ReturnType<typeof calendarSnapshot>,
+): void {
   if (state === "models" || state === "cache-heavy") {
     for (const day of view.days) {
       const first = Math.floor(day.totalTokens * 0.6);
@@ -312,14 +299,14 @@ const snapshot = function snapshot(query: CalendarQuery) {
     }
   }
   if (state === "filter-edges") {
-    const day = view.days[14];
+    const { 14: day } = view.days;
     day.models = {
       named: [
         { model: "Unknown model", totalTokens: 100 },
         { model: "Other models", totalTokens: 100 },
         { model: "unknown", totalTokens: 100 },
         { model: "tiny.[model]", totalTokens: 1 },
-        { model: "long-model." + "x".repeat(117), totalTokens: 199 },
+        { model: `long-model.${"x".repeat(117)}`, totalTokens: 199 },
       ],
       otherTokens: 50,
     };
@@ -328,11 +315,12 @@ const snapshot = function snapshot(query: CalendarQuery) {
     view.days[0].coverage = { ...view.days[0].coverage, state: "observed-inactivity", zero: true };
   }
   if (state === "tooltip-max") {
-    const day = view.days[14];
-    day.totalTokens = view.summary.totalTokens = 3000;
+    const { 14: day } = view.days;
+    view.summary.totalTokens = 3000;
+    day.totalTokens = 3000;
     day.models = {
       named: Array.from({ length: 8 }, (_, index) => ({
-        model: `model-${index}-` + "x".repeat(120),
+        model: `model-${index}-${"x".repeat(120)}`,
         totalTokens: 300,
       })),
       otherTokens: 300,
@@ -341,7 +329,7 @@ const snapshot = function snapshot(query: CalendarQuery) {
     view.summary.uncertain = { ...day.uncertain };
   }
   if (state === "model-costs") {
-    const day = view.days[14];
+    const { 14: day } = view.days;
     day.money = {
       capturedCost: 10,
       pricedEntities: 2,
@@ -392,6 +380,42 @@ const snapshot = function snapshot(query: CalendarQuery) {
     };
     view.summary.money = { ...day.money };
   }
+};
+const snapshot = function snapshot(query: CalendarQuery) {
+  if (state === "mixed-magnitude") {
+    return calendarMixedMagnitudeSnapshot(query);
+  }
+  if (state === "cost-distilled") {
+    return calendarModelCostSnapshot(query);
+  }
+  if (state === "filter-uncertain-only") {
+    const view = emptySnapshot(query);
+    view.days[14].uncertain = { records: 1, totalTokens: 300 };
+    view.summary.uncertain = { records: 1, totalTokens: 300 };
+    return view;
+  }
+  if (state === "unknown" || state === "inactive") {
+    return emptySnapshot(query);
+  }
+  const view = calendarSnapshot(query, state === "stale" ? now - 600_000 : now);
+  if (query.includeUncertain && state === "partial") {
+    view.days[14].uncertain = { records: 3, totalTokens: 300 };
+    view.summary.uncertain = { records: 3, totalTokens: 300 };
+  }
+  applyMoneyFixture(view);
+  if (state === "expired") {
+    view.days[14].classes = { state: "unavailable" };
+  }
+  if (state === "huge") {
+    view.summary.totalTokens = Number.MAX_SAFE_INTEGER;
+    view.days[14].totalTokens = Number.MAX_SAFE_INTEGER;
+  }
+  if (state === "cache-heavy") {
+    applyCacheHeavyFixture(view);
+  }
+  view.previous = query.startDate > shiftDate(latestRange, -60);
+  view.next = query.startDate < latestRange;
+  applyModelFixture(view);
   return view;
 };
 const missing = {
@@ -419,7 +443,15 @@ const options = {
   rpc: {
     historicalImport: async (input: unknown) => {
       record("historicalImport", input);
-      if ((input as { command: { action: string } }).command.action !== "status") {
+      if (
+        (
+          input as {
+            command: {
+              action: string;
+            };
+          }
+        ).command.action !== "status"
+      ) {
         throw new Error("Only synthetic import status is allowed");
       }
       if (state === "settings") {
@@ -452,7 +484,9 @@ const options = {
     }),
     machineReports: async (input: unknown): Promise<MachineReports> => {
       record("machineReports", input);
-      const { query } = input as { query: CalendarQuery };
+      const { query } = input as {
+        query: CalendarQuery;
+      };
       reportCalls += 1;
       if (state === "loading") {
         return Promise.race([]);
@@ -471,24 +505,22 @@ const options = {
         (state === "latest" && query.startDate !== latestRange);
       return {
         cache: "saved",
-        machines: accounts.machines.map((machine, index) => ({
-          cached: state === "offline" && index === 1,
-          machine,
-          preparation,
-          report: unavailable
-            ? {
-                reason:
-                  state === "unavailable"
-                    ? "storage-incompatible"
-                    : state === "latest"
-                      ? "range-unavailable"
-                      : "host-offline",
-                state: "unavailable",
-              }
-            : index === 0 || state === "offline"
-              ? snapshot(query)
-              : emptySnapshot(query),
-        })),
+        machines: accounts.machines.map((machine, index) => {
+          let report;
+          if (unavailable) {
+            let reason: "storage-incompatible" | "range-unavailable" | "host-offline" =
+              "host-offline";
+            if (state === "unavailable") {
+              reason = "storage-incompatible";
+            } else if (state === "latest") {
+              reason = "range-unavailable";
+            }
+            report = { reason, state: "unavailable" as const };
+          } else {
+            report = index === 0 || state === "offline" ? snapshot(query) : emptySnapshot(query);
+          }
+          return { cached: state === "offline" && index === 1, machine, preparation, report };
+        }),
         truncated: false,
       };
     },
@@ -496,7 +528,11 @@ const options = {
       record("selectHost", input);
       return (selection = {
         generation: (generation += 1),
-        hostId: (input as { hostId: string | null }).hostId,
+        hostId: (
+          input as {
+            hostId: string | null;
+          }
+        ).hostId,
       });
     }),
     selection: fixtureReply((input: unknown) => {
@@ -543,19 +579,26 @@ const show = function show(settings: boolean) {
   page = settings
     ? renderSlot(app.settingsSections[0], {}, options)
     : renderSlot(app.navPanels[0], { subPath: "" }, options);
-  page.container.setAttribute("data-bb-plugin", "codex-quota");
-  requireFixtureValue(document.getElementById("root")).append(page.container);
+  page.container.dataset.bbPlugin = "codex-quota";
+  requireFixtureValue(document.querySelector("#root")).append(page.container);
 };
 const controls = document.createElement("nav");
 controls.setAttribute("aria-label", "Synthetic fixture controls");
 for (const [label, action] of [
   ["Show usage settings", () => show(true)],
   ["Show chart", () => show(false)],
-  ["Release pending responses", () => pending.splice(0).forEach((resolve) => resolve())],
+  [
+    "Release pending responses",
+    () => {
+      for (const resolve of pending.splice(0)) {
+        resolve();
+      }
+    },
+  ],
 ] as const) {
   const button = document.createElement("button");
   button.textContent = label;
-  button.onclick = action;
+  button.addEventListener("click", action);
   controls.append(button);
 }
 document.body.prepend(controls);

@@ -9,7 +9,7 @@ const LINES = diffLines("@@ -10,3 +40,3 @@\n keep\n-old\n+new\n keep\n");
 const place = function place(anchors: CommentAnchor[], files: Record<string, FileLines>) {
   return placeByAnchor(
     anchors,
-    (anchor) => anchor,
+    (commentAnchor) => commentAnchor,
     (path) => files[path] ?? "absent",
   );
 };

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { createBundleFixture } from "./bundle-fixture.mjs";
 import { experimental_createHostEntryHarness } from "@get-bb/plugin-sdk/testing/host";
-
+const { join } = nodePath;
 // Run against bb plugin build's actual self-contained host artifact. No real credentials or network.
 const agentDir = createBundleFixture("codex-quota-oauth-");
 const refresh = process.argv.includes("--refresh");
@@ -27,7 +27,7 @@ try {
     JSON.stringify({
       "openai-codex": {
         access,
-        expires: Date.now() + (refresh ? 1000 : 3_600_000),
+        expires: Date.now() + (refresh ? 1000 : 3600000),
         refresh: "synthetic-refresh-token",
         type: "oauth",
       },
@@ -45,13 +45,11 @@ try {
         assert.equal(init?.body?.get("refresh_token"), "synthetic-refresh-token");
         refreshCalls += 1;
         return Promise.resolve(
-          new Response(
-            JSON.stringify({
-              access_token: refreshedAccess,
-              expires_in: 3600,
-              refresh_token: "synthetic-rotated-refresh",
-            }),
-          ),
+          Response.json({
+            access_token: refreshedAccess,
+            expires_in: 3600,
+            refresh_token: "synthetic-rotated-refresh",
+          }),
         );
       }
       assert.equal(url, "https://chatgpt.com/backend-api/wham/usage");
@@ -59,12 +57,10 @@ try {
       assert.equal(init?.headers?.Authorization, `Bearer ${refresh ? refreshedAccess : access}`);
       quotaCalls += 1;
       return Promise.resolve(
-        new Response(
-          JSON.stringify({
-            rate_limit: { primary_window: { used_percent: 20 } },
-            rate_limit_reset_credits: { available_count: 0 },
-          }),
-        ),
+        Response.json({
+          rate_limit: { primary_window: { used_percent: 20 } },
+          rate_limit_reset_credits: { available_count: 0 },
+        }),
       );
     } catch (error) {
       return Promise.reject(error);
@@ -89,7 +85,7 @@ try {
   assert.equal(result.snapshot?.bankedResets, 0);
   assert.equal(quotaCalls, 1);
   assert.equal(refreshCalls, refresh ? 1 : 0);
-  const stored = JSON.parse(readFileSync(join(agentDir, "auth.json"), "utf8"))["openai-codex"];
+  const stored = JSON.parse(readFileSync(join(agentDir, "auth.json"), "utf-8"))["openai-codex"];
   assert.equal(stored.access, refresh ? refreshedAccess : access);
   console.log(
     `Bundled OAuth ${refresh ? "refresh" : "fresh-token"} + bounded quota read: passed (synthetic)`,

@@ -218,7 +218,7 @@ const useSendFeedback = function useSendFeedback(threadId: string) {
     close: () => setDialog(null),
     dialog,
     open,
-    send: (text: string) => void send(text),
+    send,
     status,
   };
 };
@@ -339,6 +339,23 @@ const ICON_BUTTON =
   "inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50";
 
 const NO_FILES: readonly ChangedFile[] = [];
+
+const changesNotice = (
+  result: ReturnType<typeof useChanges>["result"],
+  refresh: () => void,
+  loading: boolean,
+) => {
+  if (result === null) {
+    return <Notice>Loading changes…</Notice>;
+  }
+  if (result.kind === "no_git") {
+    return <Notice>No git repository for this thread</Notice>;
+  }
+  if (result.kind === "error") {
+    return <LoadError message={result.message} retry={refresh} busy={loading} />;
+  }
+  return null;
+};
 
 const ChangesTabContent = ({ threadId }: { threadId: string }) => {
   const destination = useChangesDestination(threadId);
@@ -461,16 +478,12 @@ const ChangesTabContent = ({ threadId }: { threadId: string }) => {
         <div ref={scrollArea} data-diff-scroll-area className="min-h-0 flex-1 overflow-y-auto">
           <VirtualizerContext.Provider value={virtualizer}>
             <div ref={content}>
-              {result === null ? (
-                <Notice>Loading changes…</Notice>
-              ) : result.kind === "no_git" ? (
-                <Notice>No git repository for this thread</Notice>
-              ) : result.kind === "error" ? (
-                <LoadError message={result.message} retry={refresh} busy={loading} />
+              {sorted === null ? (
+                changesNotice(result, refresh, loading)
               ) : (
                 <FileList
                   threadId={threadId}
-                  changes={sorted ?? result}
+                  changes={sorted}
                   imageGeneration={generation}
                   imagesActive={
                     !loading &&

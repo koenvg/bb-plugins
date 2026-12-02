@@ -10,10 +10,10 @@ import {
   reconcileIdentity,
   identityView,
 } from "./identity/identity-storage.js";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { reconcileCollector } from "./storage/history-ingest.js";
 import { collectorLogNames, collectorDiscoveryProgress } from "./collection/history-logs.js";
-
+const { join } = nodePath;
 export const prepareHostReport = async function prepareHostReport(
   context: HistoryReadContext,
   deps: HistoryDependencies,

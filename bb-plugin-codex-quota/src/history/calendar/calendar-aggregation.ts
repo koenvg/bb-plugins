@@ -9,7 +9,6 @@ import { canonicalInterval } from "../collection/history-coverage.js";
 import { safeCapturedSum, eligiblePrice } from "./calendar-money.js";
 import { capturedSubtotal, dayModelCostsSchema } from "./calendar-model-costs.js";
 import type { DayModelCosts } from "./calendar-model-costs.js";
-
 export const scopeFilter = function scopeFilter(query: {
   workspace?: string;
   verifiedThread?: string;
@@ -31,11 +30,13 @@ export const scopeFilter = function scopeFilter(query: {
   return { sql: clauses.length ? clauses.join(" AND ") : "1=1", values };
 };
 export const queryScope = function queryScope(query: CalendarQuery) {
-  return query.scope.kind === "workspace"
-    ? { workspace: query.scope.workspace }
-    : query.scope.kind === "thread"
-      ? { verifiedThread: query.scope.threadId }
-      : {};
+  if (query.scope.kind === "workspace") {
+    return { workspace: query.scope.workspace };
+  }
+  if (query.scope.kind === "thread") {
+    return { verifiedThread: query.scope.threadId };
+  }
+  return {};
 };
 export interface CalendarAggregate {
   date: string;
@@ -72,7 +73,8 @@ export const aggregateDays = function aggregateDays(
   const first = localDate(Date.parse(interval.start), query.timezone);
   const last = localDate(Date.parse(interval.end) - 1, query.timezone);
   const count =
-    Math.round((Date.parse(last + "T00:00:00Z") - Date.parse(first + "T00:00:00Z")) / 86400000) + 1;
+    Math.round((Date.parse(last + "T00:00:00Z") - Date.parse(first + "T00:00:00Z")) / 86_400_000) +
+    1;
   const entity = query.group === "thread" ? "c.verified_thread" : "c.workspace";
   const metadata = metadataColumns(db);
   // Materialize only the columns used by the chart, one local day at a time. All
@@ -113,10 +115,28 @@ export const aggregateDays = function aggregateDays(
       day.end > interval.end ? interval.end : day.end,
     ) as (Omit<CalendarAggregate, "date" | "models" | "modelCosts"> &
       (
-        | { bucket: null }
-        | { bucket: "tokens"; model: string; tokens: number; knownTokens: number }
-        | { bucket: "named"; model: string; price: number; records: number; priced: number }
-        | { bucket: "other" | "unknown"; price: number; records: number; priced: number }
+        | {
+            bucket: null;
+          }
+        | {
+            bucket: "tokens";
+            model: string;
+            tokens: number;
+            knownTokens: number;
+          }
+        | {
+            bucket: "named";
+            model: string;
+            price: number;
+            records: number;
+            priced: number;
+          }
+        | {
+            bucket: "other" | "unknown";
+            price: number;
+            records: number;
+            priced: number;
+          }
       ))[];
     const row = rows[0];
     let knownTokens = 0;
@@ -143,11 +163,11 @@ export const aggregateDays = function aggregateDays(
       }
     }
     dayModelCostsSchema.parse(modelCosts);
-    const models = dayModelsSchema.parse({
-      named,
-      otherTokens:
-        knownTokens - named.reduce((total, row) => checkedCount(total + row.totalTokens), 0),
-    });
+    let namedTokens = 0;
+    for (const model of named) {
+      namedTokens = checkedCount(namedTokens + model.totalTokens);
+    }
+    const models = dayModelsSchema.parse({ named, otherTokens: knownTokens - namedTokens });
     for (const key of [
       "totalTokens",
       "pricedEvents",

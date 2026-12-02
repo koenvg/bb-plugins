@@ -11,11 +11,13 @@ import {
   copyFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { pathToFileURL } from "node:url";
 import { createRequire, syncBuiltinESMExports } from "node:module";
 
-const source = process.argv[2];
+const { join } = nodePath;
+
+const { 2: source } = process.argv;
 assert.ok(source, "Pass the preserved schema-3 host artifact path");
 assert.equal(
   createHash("sha256").update(readFileSync(source)).digest("hex"),
@@ -48,7 +50,7 @@ try {
   copyFileSync(new URL("../dist/host.js", import.meta.url), currentPath);
   const current = await load(currentPath);
   const prior = await load(source);
-  const signal = new AbortController().signal;
+  const { signal } = new AbortController();
   const context = {
     experimental_paths: { dataDir, tempDir: join(root, "temp") },
     lifecycle: { signal },
@@ -98,8 +100,8 @@ try {
   syncBuiltinESMExports();
   const verifySchemaRejection = async (wal) => {
     if (wal) {
-      writeFileSync(path + "-wal", "owned-unsettled-wal");
-      writeFileSync(path + "-shm", "owned-unsettled-shm");
+      writeFileSync(`${path}-wal`, "owned-unsettled-wal");
+      writeFileSync(`${path}-shm`, "owned-unsettled-shm");
     }
     const ready = await prior.default.handlers.historyReadiness(null, context);
     assert.equal(ready.storage, "incompatible");
@@ -114,8 +116,8 @@ try {
     assert.deepEqual(readFileSync(path), database);
     assert.deepEqual(readFileSync(join(directory, "collector-control-v1.json")), control);
     if (wal) {
-      assert.equal(readFileSync(path + "-wal", "utf8"), "owned-unsettled-wal");
-      assert.equal(readFileSync(path + "-shm", "utf8"), "owned-unsettled-shm");
+      assert.equal(readFileSync(`${path}-wal`, "utf-8"), "owned-unsettled-wal");
+      assert.equal(readFileSync(`${path}-shm`, "utf-8"), "owned-unsettled-shm");
     }
     assert.deepEqual(snapshot(agent), agentFiles);
     assert.ok(!readdirSync(directory).some((name) => name.includes("quarantine")));

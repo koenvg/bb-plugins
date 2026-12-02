@@ -10,8 +10,10 @@ import {
   rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { pathToFileURL } from "node:url";
+
+const { join } = nodePath;
 
 const root = mkdtempSync(join(tmpdir(), "bbp16-storage-proof-"));
 const oldAgent = process.env.PI_CODING_AGENT_DIR;
@@ -34,7 +36,7 @@ try {
   const context = (name) => {
     const dataDir = join(root, name);
     mkdirSync(dataDir);
-    const signal = new AbortController().signal;
+    const { signal } = new AbortController();
     return {
       experimental_paths: { dataDir, tempDir: join(root, "temp") },
       experimental_retainWorker() {
@@ -118,7 +120,7 @@ try {
         db.exec("PRAGMA journal_mode=WAL");
         db.close();
         if (mode === "empty") {
-          writeFileSync(path + "-wal", "");
+          writeFileSync(`${path}-wal`, "");
         }
         const before = readFileSync(path);
         const directory = join(ctx.experimental_paths.dataDir, "history");
@@ -142,7 +144,7 @@ try {
     const source = join(root, "sources");
     mkdirSync(workspace);
     mkdirSync(source);
-    const time = new Date(Date.now() - 60 * 86400000).toISOString();
+    const time = new Date(Date.now() - 60 * 86_400_000).toISOString();
     const eventId = "00000000-0000-4000-8000-000000000001";
     const event = {
       cacheReadTokens: 0,
@@ -163,7 +165,7 @@ try {
       version: 1,
       workspace,
     };
-    writeFileSync(join(directory, "events-v1.jsonl"), JSON.stringify(event) + "\n");
+    writeFileSync(join(directory, "events-v1.jsonl"), `${JSON.stringify(event)}\n`);
     const identities = {
       generation: 1,
       hostId: "host-proof",
@@ -214,7 +216,7 @@ try {
     };
     writeFileSync(
       join(source, "provider-owned.jsonl"),
-      [header, message].map(JSON.stringify).join("\n") + "\n",
+      `${[header, message].map(JSON.stringify).join("\n")}\n`,
     );
     const call = (command) =>
       bundle.default.handlers.historicalImport(

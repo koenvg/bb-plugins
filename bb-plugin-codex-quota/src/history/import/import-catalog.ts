@@ -1,11 +1,12 @@
 import { opendir, realpath } from "node:fs/promises";
-import { basename, join, normalize } from "node:path";
+import nodePath from "node:path";
 import type { HistoryDatabase } from "../storage/history-storage.js";
 import type { ImportConfiguration } from "./import-contract.js";
 import { proveRoot, revalidateRoot } from "./import-source.js";
 import { diagnostic } from "./import-state.js";
 import type { Frozen, Generation } from "./import-state.js";
 
+const { basename, join, normalize } = nodePath;
 export const freeze = async function freeze(
   configuration: ImportConfiguration,
   known: string[],
@@ -90,7 +91,9 @@ export const discover = async function discover(
     .prepare(
       `SELECT DISTINCT provider_identity AS provider FROM identity_edges e JOIN identity_generations g USING(generation) WHERE g.complete=1 AND e.generation<=? AND provider_identity>? ORDER BY provider_identity LIMIT 100`,
     )
-    .all(f.catalog, g.provider_cursor) as { provider: string }[];
+    .all(f.catalog, g.provider_cursor) as {
+    provider: string;
+  }[];
   db.transaction(() => {
     for (const { provider } of providers) {
       signal.throwIfAborted();
@@ -103,7 +106,7 @@ export const discover = async function discover(
         diagnostic(db, g, "identity-unresolved");
         continue;
       }
-      addCandidate(db, g, f, 0, provider + ".jsonl", provider);
+      addCandidate(db, g, f, 0, `${provider}.jsonl`, provider);
     }
     g.provider_cursor = providers.at(-1)?.provider ?? g.provider_cursor;
     db.prepare("UPDATE import_generations SET provider_cursor=? WHERE id=?").run(

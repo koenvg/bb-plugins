@@ -45,7 +45,7 @@ const fakePage = function fakePage() {
   };
   const calls = () =>
     scripts.flatMap((script) => {
-      const match = /await api\.(\w+)\((.*)\);/s.exec(script);
+      const match = /await api\.(?<method>\w+)\((?<argument>.*)\);/su.exec(script);
       return match ? [`${match[1]}(${match[2]})`] : [];
     });
   return {
@@ -327,7 +327,7 @@ describe("annotate controller", () => {
     await controller.applyHidden();
 
     expect(api.listForUrl).not.toHaveBeenCalled();
-    expect(calls().at(-1)).toMatch(/^setPins\(\[\{"id":"b"/);
+    expect(calls().at(-1)).toMatch(/^setPins\(\[\{"id":"b"/u);
   });
 
   it("passes the BB theme to the page and keeps it after a reinstall", async () => {

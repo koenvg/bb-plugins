@@ -15,6 +15,22 @@ import { historyObserved } from "../storage/history-projection.js";
 import { calendarMoney, moneyColumns } from "./calendar-money.js";
 import type { MoneyAggregate } from "./calendar-money.js";
 import { comparisonReasons } from "./calendar-comparison.js";
+const excludedUsage = function excludedUsage(db: HistoryDatabase, query: CalendarQuery) {
+  let filter = "1=1";
+  let values: string[] = [];
+  if (query.scope.kind === "workspace") {
+    filter = "c.workspace=?";
+    values = [query.scope.workspace];
+  } else if (query.scope.kind === "thread") {
+    filter = "c.verified_thread=?";
+    values = [query.scope.threadId];
+  }
+  const missingIdentity = query.group === "thread" && query.scope.kind === "host";
+  const statement = db.prepare(
+    `SELECT coalesce(sum(c.total),0) AS total FROM usage_compact c WHERE ${filter} AND c.occurred_at>=? AND c.occurred_at<? AND (c.accepted=0${missingIdentity ? " OR c.verified_thread IS NULL" : ""})`,
+  );
+  return { statement, values };
+};
 
 const readRange = function readRange(
   db: HistoryDatabase,
@@ -25,7 +41,9 @@ const readRange = function readRange(
   const latest = latestStart(now, query.timezone);
   const observedAt = new Date(now).toISOString();
   const boundaries = calendarDays(query.startDate, query.timezone);
-  const start = boundaries[0].start;
+  const {
+    0: { start },
+  } = boundaries;
   const end = boundaries[29].end < observedAt ? boundaries[29].end : observedAt;
   if (!retention.compact_cutoff || start < retention.compact_cutoff || query.startDate > latest) {
     return calendarUnavailable("range-unavailable");
@@ -36,16 +54,19 @@ const readRange = function readRange(
   // Never expose stale exact bindings while catalog delivery or re-resolution is incomplete.
   const receipt = db
     .prepare("SELECT generation,complete,backfilled,revision FROM identity_receipt WHERE id=1")
-    .get() as { generation: number; complete: number; backfilled: number; revision: number };
+    .get() as {
+    generation: number;
+    complete: number;
+    backfilled: number;
+    revision: number;
+  };
   const identityPending =
-    !retention.backfill_done ||
     !receipt.backfilled ||
     !!db.prepare("SELECT 1 FROM identity_usage WHERE revision<? LIMIT 1").get(receipt.revision);
-  const identity = !receipt.generation
-    ? ("unknown" as const)
-    : !receipt.complete
-      ? ("partial" as const)
-      : ("complete" as const);
+  let identity: "unknown" | "partial" | "complete" = "unknown";
+  if (receipt.generation) {
+    identity = receipt.complete ? "complete" : "partial";
+  }
   if (query.group === "thread" && (identity !== "complete" || identityPending)) {
     return calendarUnavailable("identity-unavailable");
   }
@@ -56,15 +77,7 @@ const readRange = function readRange(
     { end, group: query.group, start, timezone: query.timezone, ...scope },
     now,
   );
-  const excludedFilter =
-    query.scope.kind === "workspace"
-      ? { sql: "c.workspace=?", values: [query.scope.workspace] }
-      : query.scope.kind === "thread"
-        ? { sql: "c.verified_thread=?", values: [query.scope.threadId] }
-        : { sql: "1=1", values: [] };
-  const excludedStatement = db.prepare(
-    `SELECT coalesce(sum(c.total),0) AS total FROM usage_compact c WHERE ${excludedFilter.sql} AND c.occurred_at>=? AND c.occurred_at<? AND (c.accepted=0${query.group === "thread" && query.scope.kind === "host" ? " OR c.verified_thread IS NULL" : ""})`,
-  );
+  const { statement: excludedStatement, values: excludedValues } = excludedUsage(db, query);
   const days: CalendarSnapshot["days"] = boundaries.map((day) => {
     const recorded = totals.days.find((row) => row.date === day.date);
     const fullCoverage = readCoverage(db, { end: day.end, start: day.start, ...scope });
@@ -74,8 +87,11 @@ const readRange = function readRange(
         : fullCoverage;
     const dayEnd = day.end < end ? day.end : end;
     const excludedTokens = checkedCount(
-      (excludedStatement.get(...excludedFilter.values, day.start, dayEnd) as { total: number })
-        .total,
+      (
+        excludedStatement.get(...excludedValues, day.start, dayEnd) as {
+          total: number;
+        }
+      ).total,
     );
     const uncertain = query.includeUncertain
       ? uncertainTotals(
@@ -125,6 +141,10 @@ const readRange = function readRange(
   checkedCount(summary.activeEntities);
   const inactive = days.every((day) => day.coverage.zero);
   const anyUsage = days.some((day) => day.activeEntities > 0 || (day.uncertain?.records ?? 0) > 0);
+  let observedState: CalendarSnapshot["state"] = anyUsage ? "partial" : "unknown";
+  if (inactive) {
+    observedState = "observed-inactivity";
+  }
   const value: CalendarSnapshot = {
     capture: historyObserved(db) ? "observed" : "unconfirmed",
     compactFrom: retention.compact_cutoff,
@@ -138,7 +158,7 @@ const readRange = function readRange(
     query,
     ranking: [],
     reason: "ok",
-    state: inactive ? "observed-inactivity" : anyUsage ? "partial" : "unknown",
+    state: observedState,
     summary: {
       ...(query.includeUncertain
         ? {
@@ -159,7 +179,6 @@ const readRange = function readRange(
   };
   return value;
 };
-
 export const readCalendarReport = function readCalendarReport(
   db: HistoryDatabase,
   input: CalendarQuery,

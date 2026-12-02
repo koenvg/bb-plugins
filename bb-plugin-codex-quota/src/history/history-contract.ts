@@ -1,15 +1,13 @@
 import { z } from "zod";
-
 import { calendarReportSchema } from "./calendar/calendar-contract.js";
 import { attributionViewSchema } from "./identity/identity-contract.js";
 
 export const historyRequestSchema = z
   .object({
-    generation: z.number().int().min(0).max(1_000_000_000),
-    hostId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/),
+    generation: z.number().int().min(0).max(1000000000),
+    hostId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/u),
   })
   .strict();
-
 export const collectorActionSchema = z.enum([
   "install",
   "repair",
@@ -46,7 +44,7 @@ export const collectionSchema = z
     workspaces: z
       .array(
         z
-          .object({ events: count, totalTokens: count, workspace: z.string().min(1).max(16_384) })
+          .object({ events: count, totalTokens: count, workspace: z.string().min(1).max(16384) })
           .strict(),
       )
       .max(50),
@@ -114,15 +112,21 @@ export const historyReadinessSchema = z
     writer: z.enum(["unconfirmed", "observed"]),
   })
   .strict()
-  .refine((view) =>
-    view.state === "available"
-      ? view.reason === "ok" && view.storage === "compatible" && view.collector === "compatible-v1"
-      : view.state === "not-configured"
-        ? view.reason === "not-configured" &&
-          ["compatible", "unconfigured"].includes(view.storage) &&
-          ["missing", "compatible-v1"].includes(view.collector)
-        : !["ok", "not-configured"].includes(view.reason),
-  );
+  .refine((view) => {
+    if (view.state === "available") {
+      return (
+        view.reason === "ok" && view.storage === "compatible" && view.collector === "compatible-v1"
+      );
+    }
+    if (view.state === "not-configured") {
+      return (
+        view.reason === "not-configured" &&
+        ["compatible", "unconfigured"].includes(view.storage) &&
+        ["missing", "compatible-v1"].includes(view.collector)
+      );
+    }
+    return !["ok", "not-configured"].includes(view.reason);
+  });
 export type HistoryReadiness = z.infer<typeof historyReadinessSchema>;
 export type HistoryRequest = z.infer<typeof historyRequestSchema>;
 export const historyUnavailable = function historyUnavailable(

@@ -20,8 +20,8 @@ const path = z
   .min(1)
   .max(16_384)
   // oxlint-disable-next-line no-control-regex -- Reject control characters in untrusted input.
-  .regex(/^\/[^\u0000-\u001f\u007f]*$/u);
-const thread = z.string().regex(/^thr_[A-Za-z0-9_-]{1,124}$/);
+  .regex(/^\/[^\u0000-\u001F\u007F]*$/u);
+const thread = z.string().regex(/^thr_[A-Za-z0-9_-]{1,124}$/u);
 // Keep parsed field order for existing machine-summary-v1 cache digests.
 export const calendarQuerySchema = z
   .object({
@@ -44,7 +44,6 @@ export const calendarQuerySchema = z
   .refine((q) => q.scope.kind === "host" || q.scope.kind === q.group)
   .refine((q) => !q.includeUncertain || (q.group === "workspace" && !q.comparison));
 export type CalendarQuery = z.infer<typeof calendarQuerySchema>;
-
 export const sameCalendarQuery = function sameCalendarQuery(
   a: CalendarQuery,
   b: CalendarQuery,
@@ -67,7 +66,6 @@ export const sameCalendarQuery = function sameCalendarQuery(
       return b.scope.kind === "thread" && a.scope.threadId === b.scope.threadId;
   }
 };
-
 export const calendarCoverageSchema = z
   .object({
     backlog: z.boolean(),
@@ -144,7 +142,6 @@ const classes = z.discriminatedUnion("state", [
     })
     .strict(),
 ]);
-
 export const calendarDaySchema = z
   .object({
     activeEntities: count,
@@ -229,6 +226,31 @@ const comparisonSchema = z
       .strict(),
   })
   .strict();
+const validatePrior = function validatePrior(
+  prior: z.infer<typeof comparisonSchema>["prior"],
+  ctx: z.RefinementCtx,
+) {
+  if (prior.state === "unavailable") {
+    return;
+  }
+  const { summary } = prior;
+  if (
+    summary.money.pricedEntities > summary.activeEntities ||
+    summary.activeEntities > summary.money.records
+  ) {
+    ctx.addIssue({ code: "custom", message: "Calendar prior denominator mismatch" });
+  }
+  if (
+    (prior.state === "observed-inactivity") !== prior.coverage.zero ||
+    (prior.coverage.zero &&
+      (summary.totalTokens !== 0 ||
+        summary.activeEntities !== 0 ||
+        summary.excludedTokens !== 0 ||
+        summary.money.records !== 0))
+  ) {
+    ctx.addIssue({ code: "custom", message: "Calendar prior inactivity mismatch" });
+  }
+};
 export const calendarReportSchema = z
   .discriminatedUnion("state", [
     unavailableSchema,
@@ -284,7 +306,7 @@ export const calendarReportSchema = z
       ) {
         ctx.addIssue({ code: "custom", message: "Calendar uncertain totals mismatch" });
       }
-      const comparison = value.comparison;
+      const { comparison } = value;
       if (!!value.query.comparison !== !!comparison) {
         ctx.addIssue({ code: "custom", message: "Calendar comparison presence mismatch" });
       }
@@ -314,33 +336,24 @@ export const calendarReportSchema = z
         ) {
           ctx.addIssue({ code: "custom", message: "Calendar comparison reason mismatch" });
         }
-        if (comparison.prior.state !== "unavailable") {
-          const prior = comparison.prior;
-          const summary = prior.summary;
-          if (
-            summary.money.pricedEntities > summary.activeEntities ||
-            summary.activeEntities > summary.money.records
-          ) {
-            ctx.addIssue({ code: "custom", message: "Calendar prior denominator mismatch" });
-          }
-          if (
-            (prior.state === "observed-inactivity") !== prior.coverage.zero ||
-            (prior.coverage.zero &&
-              (summary.totalTokens !== 0 ||
-                summary.activeEntities !== 0 ||
-                summary.excludedTokens !== 0 ||
-                summary.money.records !== 0))
-          ) {
-            ctx.addIssue({ code: "custom", message: "Calendar prior inactivity mismatch" });
-          }
-        }
+        validatePrior(comparison.prior, ctx);
       }
     }
   });
 export type CalendarReport = z.infer<typeof calendarReportSchema>;
-export type CalendarSnapshot = Exclude<CalendarReport, { state: "unavailable" }>;
+export type CalendarSnapshot = Exclude<
+  CalendarReport,
+  {
+    state: "unavailable";
+  }
+>;
 export const calendarUnavailable = function calendarUnavailable(
-  reason: Extract<CalendarReport, { state: "unavailable" }>["reason"],
+  reason: Extract<
+    CalendarReport,
+    {
+      state: "unavailable";
+    }
+  >["reason"],
 ): CalendarReport {
   return { reason, state: "unavailable" };
 };

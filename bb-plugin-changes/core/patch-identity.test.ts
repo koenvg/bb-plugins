@@ -16,4 +16,10 @@ describe("patchIdentity", () => {
   it("changes for one changed character", () => {
     expect(patchIdentity(PATCH.replace("new", "nex"))).not.toBe(patchIdentity(PATCH));
   });
+
+  it("keeps existing identities across unsigned 32-bit values", () => {
+    expect(patchIdentity("")).toBe("0:811c9dc5");
+    expect(patchIdentity("a")).toBe("1:e40c292c");
+    expect(patchIdentity("+🐙\n")).toBe("4:49241e4a");
+  });
 });

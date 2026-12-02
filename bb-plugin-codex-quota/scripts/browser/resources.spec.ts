@@ -22,7 +22,7 @@ test("PNG receipts require full decode and non-solid pixels", async ({ page }) =
       }, nonSolid),
       "base64",
     );
-  await expect(decodedPng(page, await encode(false))).rejects.toThrow(/visible content/);
+  await expect(decodedPng(page, await encode(false))).rejects.toThrow(/visible content/u);
   const decoded = await decodedPng(page, await encode(true));
   expect(decoded).toMatchObject({ height: 812, nonSolid: true, width: 375 });
   expect(decoded.sha256).toHaveLength(64);

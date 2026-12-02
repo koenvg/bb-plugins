@@ -1,6 +1,6 @@
 import { mkdtemp, mkdir, writeFile, readFile, rm, symlink, readdir, lstat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { afterEach, expect, it, vi } from "vitest";
 import { createHostHistory } from "./history-host.js";
@@ -9,7 +9,7 @@ import { packagedCollectorAsset } from "./collection/collector-compatibility.js"
 import { readFileSync } from "node:fs";
 import type * as FileSystemPromises from "node:fs/promises";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
-
+const { join } = nodePath;
 const publicationFailure = vi.hoisted(() => ({ control: "" }));
 vi.mock("node:fs/promises", async (original) => {
   const filesystem = await original<typeof FileSystemPromises>();
@@ -45,7 +45,6 @@ const fixture = async function fixture() {
   const control = join(dataDir, "history/collector-control-v1.json");
   return { agent, asset, context, control, dataDir, history, root };
 };
-
 it.each([true, false])(
   "repairs existing bytes preserving capture enabled=%s and retained SQLite totals",
   async (enabled) => {
@@ -80,13 +79,13 @@ it.each([true, false])(
         storage: "compatible",
       },
     });
-    expect(await readFile(f.asset, "utf8")).toBe(packagedCollectorAsset(f.dataDir));
-    expect(JSON.parse(await readFile(f.control, "utf8"))).toEqual({
+    expect(await readFile(f.asset, "utf-8")).toBe(packagedCollectorAsset(f.dataDir));
+    expect(JSON.parse(await readFile(f.control, "utf-8"))).toEqual({
       enabled,
       protocol: 2,
-      revision: expect.stringMatching(/^[a-f0-9-]{36}$/),
+      revision: expect.stringMatching(/^[a-f0-9-]{36}$/u),
     });
-    expect(await readFile(join(f.agent, "settings.json"), "utf8")).toBe("unrelated-settings");
+    expect(await readFile(join(f.agent, "settings.json"), "utf-8")).toBe("unrelated-settings");
     const before = await readFile(f.control);
     const assetBefore = await lstat(f.asset);
     expect(await f.history.repairExisting(f.context)).toMatchObject({
@@ -102,7 +101,6 @@ it.each([true, false])(
     f.history.dispose();
   },
 );
-
 it.each(["missing", "parent-missing", "symlink", "oversized"])(
   "refuses %s assets without creating paths or publishing control",
   async (state) => {
@@ -111,7 +109,7 @@ it.each(["missing", "parent-missing", "symlink", "oversized"])(
     if (state === "parent-missing") {
       await rm(join(f.agent, "extensions/bb-codex-usage"), { recursive: true });
     } else if (state === "oversized") {
-      await writeFile(f.asset, "x".repeat(65537));
+      await writeFile(f.asset, "x".repeat(65_537));
     } else {
       await rm(f.asset);
       if (state === "symlink") {
@@ -127,14 +125,13 @@ it.each(["missing", "parent-missing", "symlink", "oversized"])(
     if (state.includes("missing")) {
       await expect(readFile(f.asset)).rejects.toMatchObject({ code: "ENOENT" });
     } else {
-      expect(await readFile(f.asset, "utf8")).toBe(
-        state === "symlink" ? "unrelated-settings" : "x".repeat(65537),
+      expect(await readFile(f.asset, "utf-8")).toBe(
+        state === "symlink" ? "unrelated-settings" : "x".repeat(65_537),
       );
     }
     f.history.dispose();
   },
 );
-
 it.each(["missing", "malformed", "symlink", "oversized"])(
   "refuses %s control without repairing the asset",
   async (state) => {
@@ -153,12 +150,11 @@ it.each(["missing", "malformed", "symlink", "oversized"])(
       await writeFile(f.control, "x".repeat(1025));
     }
     expect(await f.history.repairExisting(f.context)).toMatchObject({ kind: "refused" });
-    expect(await readFile(f.asset, "utf8")).toBe("old");
+    expect(await readFile(f.asset, "utf-8")).toBe("old");
     expect(await readdir(join(f.agent, "extensions/bb-codex-usage"))).toEqual(["index.js"]);
     f.history.dispose();
   },
 );
-
 it("uses queued eligibility rather than an earlier readiness, including a queued pause and removal", async () => {
   const f = await fixture();
   await writeFile(f.asset, "old");
@@ -177,7 +173,6 @@ it("uses queued eligibility rather than an earlier readiness, including a queued
   });
   f.history.dispose();
 });
-
 it("cancellation settles the caller but retains the real queue turn", async () => {
   const { promise: held, resolve: release } = Promise.withResolvers<void>();
   const { promise: started, resolve: entered } = Promise.withResolvers<void>();
@@ -218,7 +213,6 @@ it("cancellation settles the caller but retains the real queue turn", async () =
     history.dispose();
   }
 });
-
 it.each(["asset", "control"])(
   "never reports repaired after failed %s publication",
   async (failed) => {
@@ -232,7 +226,7 @@ it.each(["asset", "control"])(
       kind: "unavailable",
       reason: "verification-failed",
     });
-    expect(await readFile(f.asset, "utf8")).toBe(
+    expect(await readFile(f.asset, "utf-8")).toBe(
       failed === "asset" ? "old" : packagedCollectorAsset(f.dataDir),
     );
     expect(await readFile(f.control)).toEqual(before);
@@ -242,7 +236,6 @@ it.each(["asset", "control"])(
     f.history.dispose();
   },
 );
-
 it("does one bounded mutable pass and verifies without ingesting a second batch", async () => {
   const f = await fixture();
   f.history.dispose();
@@ -255,7 +248,7 @@ it("does one bounded mutable pass and verifies without ingesting a second batch"
   const records = [1, 2, 3]
     .map(
       (id) =>
-        JSON.stringify({
+        `${JSON.stringify({
           cacheReadTokens: 1,
           cacheWriteTokens: 0,
           capturedCost: null,
@@ -273,7 +266,7 @@ it("does one bounded mutable pass and verifies without ingesting a second batch"
           totalTokens: 6,
           version: 1,
           workspace: "/retained",
-        }) + "\n",
+        })}\n`,
     )
     .join("");
   await writeFile(log, records);
@@ -289,7 +282,7 @@ it("does one bounded mutable pass and verifies without ingesting a second batch"
       writer: "observed",
     },
   });
-  expect(await readFile(log, "utf8")).toBe(records);
+  expect(await readFile(log, "utf-8")).toBe(records);
   const db = await openHistoryDatabase(join(f.dataDir, "history/usage-v1.sqlite"), true);
   expect(requireFixtureValue(db).prepare("SELECT count(*) AS n FROM usage_events").get()).toEqual({
     n: 1,
@@ -297,7 +290,6 @@ it("does one bounded mutable pass and verifies without ingesting a second batch"
   requireFixtureValue(db).close();
   history.dispose();
 });
-
 it.each(["unsupported-storage", "invalid-collection", "import-only"])(
   "refuses %s without asset/control publication",
   async (state) => {
@@ -318,9 +310,9 @@ it.each(["unsupported-storage", "invalid-collection", "import-only"])(
     const control = state === "import-only" ? null : await readFile(f.control);
     expect(await f.history.repairExisting(f.context)).toMatchObject({
       kind: "refused",
-      reason: state !== "import-only" ? "storage-ineligible" : "collection-invalid",
+      reason: state === "import-only" ? "collection-invalid" : "storage-ineligible",
     });
-    expect(await readFile(f.asset, "utf8")).toBe("old");
+    expect(await readFile(f.asset, "utf-8")).toBe("old");
     if (control) {
       expect(await readFile(f.control)).toEqual(control);
     } else {
@@ -329,7 +321,6 @@ it.each(["unsupported-storage", "invalid-collection", "import-only"])(
     f.history.dispose();
   },
 );
-
 it("refuses an unsupported collector runtime without changing capture", async () => {
   const f = await fixture();
   const control = await readFile(f.control);
@@ -347,12 +338,11 @@ it("refuses an unsupported collector runtime without changing capture", async ()
     f.history.dispose();
   }
 });
-
 it("does not report success when read-back fails after both durable publications", async () => {
   const f = await fixture();
   await f.history.control("pause", f.context);
   await writeFile(f.asset, "old");
-  const before = await readFile(f.control, "utf8");
+  const before = await readFile(f.control, "utf-8");
   f.history.dispose();
   const factory = requireFixtureValue(await loadHistoryStorage());
   const history = createHostHistory({
@@ -360,7 +350,7 @@ it("does not report success when read-back fails after both durable publications
     now: () => Date.UTC(2026, 9, 1),
     storage: () =>
       Promise.resolve((path, readonly) => {
-        if (readFileSync(f.asset, "utf8") !== "old") {
+        if (readFileSync(f.asset, "utf-8") !== "old") {
           throw new Error("private-readback-failure");
         }
         return factory(path, readonly);
@@ -371,17 +361,16 @@ it("does not report success when read-back fails after both durable publications
     kind: "unavailable",
     reason: "verification-failed",
   });
-  expect(await readFile(f.asset, "utf8")).toBe(packagedCollectorAsset(f.dataDir));
-  const published = JSON.parse(await readFile(f.control, "utf8"));
+  expect(await readFile(f.asset, "utf-8")).toBe(packagedCollectorAsset(f.dataDir));
+  const published = JSON.parse(await readFile(f.control, "utf-8"));
   expect(published).toEqual({
     enabled: false,
     protocol: 2,
-    revision: expect.stringMatching(/^[a-f0-9-]{36}$/),
+    revision: expect.stringMatching(/^[a-f0-9-]{36}$/u),
   });
   expect(published.revision).not.toBe(JSON.parse(before).revision);
   history.dispose();
 });
-
 it("rechecks missing eligibility after waiting behind uncooperative queued work", async () => {
   const f = await fixture();
   await writeFile(f.asset, "old");

@@ -43,8 +43,8 @@ for (const width of [375, 1280]) {
     const accessibility = await axFacts(page, dailyRows, "tokens");
     const measurements = await layout(page);
     expect(measurements.tooltipContained).toBe(true);
-    expect(measurements.y.join(" ")).toMatch(/M|B/);
-    expect(measurements.y.join(" ")).not.toMatch(/million|billion/);
+    expect(measurements.y.join(" ")).toMatch(/M|B/u);
+    expect(measurements.y.join(" ")).not.toMatch(/million|billion/u);
     await noOverflow(page);
     await expect(tip).toBeVisible();
     const tooltipCapture = `token-tooltip-${width}.png`;

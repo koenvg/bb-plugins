@@ -1,6 +1,6 @@
 import { mkdtemp, rm, mkdir, symlink, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { openHistoryDatabase } from "../storage/history-storage.js";
 import type { HistoryDatabase } from "../storage/history-storage.js";
@@ -20,6 +20,8 @@ import {
 } from "./identity-storage.js";
 import type { IdentityBatch } from "./identity-contract.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
+
+const { join } = nodePath;
 
 const fixtures: { root: string; db: HistoryDatabase }[] = [];
 afterEach(async () => {
@@ -200,7 +202,7 @@ it("retains different hosts, paths and confirmed filesystem aliases without chan
     workspace: actual,
   });
   expect(await verifyWorkspaceAlias(a.db, alias, actual, realpath)).toBe(true);
-  expect(await verifyWorkspaceAlias(a.db, alias, actual + "-prefix", realpath)).toBe(false);
+  expect(await verifyWorkspaceAlias(a.db, alias, `${actual}-prefix`, realpath)).toBe(false);
   reconcileIdentity(a.db, signal());
   reconcileIdentity(b.db, signal());
   expect(identityView(a.db).threads[0]?.threadId).toBe("thr_a");
@@ -369,9 +371,9 @@ it("does not restart 1000 usage rows for unchanged or title-only catalog generat
     reconcileIdentity(db, signal());
   }
   expect(identityView(db).threads[0]?.totalTokens).toBe(3000);
-  const revision = (
-    db.prepare("SELECT revision FROM identity_receipt").get() as { revision: number }
-  ).revision;
+  const { revision } = db.prepare("SELECT revision FROM identity_receipt").get() as {
+    revision: number;
+  };
   for (let generation = 2; generation <= 7; generation += 1) {
     acceptIdentityBatch(
       db,

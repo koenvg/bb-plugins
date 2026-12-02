@@ -57,8 +57,8 @@ const evidenceHashes = function evidenceHashes(value: string): string[] {
   const proof = input.v === 2 ? input : proofs(value);
   const hashes = [proof.d, proof.o, proof.i];
   if (
-    !hashes.every((hash) => typeof hash === "string") ||
-    !hashes.every((hash) => /^[a-f0-9]{64}$/.test(hash))
+    !hashes.every((localHash) => typeof localHash === "string") ||
+    !hashes.every((localHashValue) => /^[a-f0-9]{64}$/u.test(localHashValue))
   ) {
     throw new Error("History evidence unavailable");
   }

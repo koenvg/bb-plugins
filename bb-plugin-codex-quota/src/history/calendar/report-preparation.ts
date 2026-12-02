@@ -113,7 +113,9 @@ export const useReportPreparation = function useReportPreparation(
           scheduleNext(remaining);
           return;
         }
-        batches = failures = stalls = 0;
+        stalls = 0;
+        failures = 0;
+        batches = 0;
         previous = "";
         publish("pending");
       }

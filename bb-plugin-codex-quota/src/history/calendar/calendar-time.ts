@@ -1,6 +1,6 @@
 // Calendar arithmetic uses date labels. UTC instants are only used at timezone boundaries.
 export const validTimezone = function validTimezone(value: string): boolean {
-  if (!value || value.length > 100 || /^[+-]/.test(value)) {
+  if (!value || value.length > 100 || /^[+-]/u.test(value)) {
     return false;
   }
   try {
@@ -12,7 +12,7 @@ export const validTimezone = function validTimezone(value: string): boolean {
 };
 export const validDate = function validDate(value: string): boolean {
   return (
-    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    /^\d{4}-\d{2}-\d{2}$/u.test(value) &&
     Number.isFinite(Date.parse(`${value}T00:00:00Z`)) &&
     new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value
   );
@@ -39,7 +39,6 @@ const dateFromParts = function dateFromParts(parts: Intl.DateTimeFormatPart[]): 
   };
   return `${part("year").padStart(4, "0")}-${part("month")}-${part("day")}`;
 };
-
 export const localDate = function localDate(instant: number, timezone: string): string {
   const parts = new Intl.DateTimeFormat("en-US", {
     calendar: "iso8601",
@@ -66,8 +65,8 @@ export const dayBoundary = function dayBoundary(date: string, timezone: string):
     year: "numeric",
   });
   const label = (n: number) => dateFromParts(format.formatToParts(n));
-  let low = nominal - 48 * 3600000;
-  let high = nominal + 48 * 3600000;
+  let low = nominal - 48 * 3_600_000;
+  let high = nominal + 48 * 3_600_000;
   while (low < high) {
     const middle = Math.floor((low + high) / 2);
     if (label(middle) < date) {

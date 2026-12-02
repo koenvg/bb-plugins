@@ -70,13 +70,13 @@ for (const coarse of [false, true]) {
             const canvas = document.createElement("canvas");
             canvas.width = image.width;
             canvas.height = image.height;
-            const context = canvas.getContext("2d");
-            if (context == null) {
+            const drawing = canvas.getContext("2d");
+            if (drawing == null) {
               throw new Error('Missing browser fixture value: canvas.getContext("2d")');
             }
-            context.drawImage(image, 0, 0);
+            drawing.drawImage(image, 0, 0);
             const rgb = (x: number, y: number) =>
-              [...context.getImageData(x, y, 1, 1).data].slice(0, 3);
+              [...drawing.getImageData(x, y, 1, 1).data].slice(0, 3);
             const green = (x: number, y: number) => rgb(x, y).join(",") === "0,255,0";
             let width = 0;
             let height = 0;
@@ -125,9 +125,8 @@ for (const coarse of [false, true]) {
             target: before.box,
             width: 375,
           });
-          expect(pixels.bottom).toEqual(
-            pageHeight === 400 ? background : fullPage ? [0, 255, 255] : [255, 255, 0],
-          );
+          const fullHeightBottom = fullPage ? [0, 255, 255] : [255, 255, 0];
+          expect(pixels.bottom).toEqual(pageHeight === 400 ? background : fullHeightBottom);
           if (pageHeight === 400) {
             expect(pixels.shortEnd).toEqual([0, 255, 255]);
           }

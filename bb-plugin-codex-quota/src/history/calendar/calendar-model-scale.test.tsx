@@ -58,9 +58,9 @@ it("recovers a minimum positive model price and removes its marker after filteri
   const fullFacts = table.textContent;
   expect(ticks(page.container)).toEqual(["$0", "$2252T", "$4504T", "$6755T", "$9007T"]);
   expect(page.container.querySelectorAll(".calendar-positive-usage")).toHaveLength(1);
-  expect(
-    page.container.querySelector(".calendar-positive-usage")?.getAttribute("data-ts-key"),
-  ).toBe(`positive:${view.days[15].date}`);
+  expect(page.container.querySelector<SVGElement>(".calendar-positive-usage")?.dataset.tsKey).toBe(
+    `positive:${view.days[15].date}`,
+  );
   fireEvent.click(screen.getByRole("button", { name: "Huge" }));
   expect(ticks(page.container)).toEqual(["$0", "<$1"]);
   expect(bars(page.container)).toEqual([{ height: 220, y: 14 }]);
@@ -99,9 +99,9 @@ it("uses only drawn uncertainty in the scale and tiny-positive markers", () => {
   expect(page.container.querySelectorAll(".calendar-positive-usage")).toHaveLength(0);
   page.rerender(draw(true));
   expect(ticks(page.container)).toEqual(["0", "225", "450", "675", "900"]);
-  expect(
-    page.container.querySelector(".calendar-positive-usage")?.getAttribute("data-ts-key"),
-  ).toBe(`positive:${view.days[15].date}`);
+  expect(page.container.querySelector<SVGElement>(".calendar-positive-usage")?.dataset.tsKey).toBe(
+    `positive:${view.days[15].date}`,
+  );
   expect(page.container.querySelectorAll(".calendar-positive-usage")).toHaveLength(1);
   page.rerender(draw(true, []));
   expect(ticks(page.container)).toEqual(["0", "75", "150", "225", "300"]);
@@ -119,7 +119,7 @@ it("uses only drawn uncertainty in the scale and tiny-positive markers", () => {
 
 it("keeps unavailable daily cost stacks hidden even when a model has a captured price", () => {
   const view = calendarSnapshot(query);
-  const day = view.days[14];
+  const { 14: day } = view.days;
   day.money = {
     capturedCost: null,
     pricedEntities: 1,

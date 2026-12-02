@@ -111,7 +111,7 @@ describe("saved project overview", () => {
     ).toBeTruthy();
     expect(within(row("Custom disabled")).getByText("Custom")).toBeTruthy();
     expect(within(row("Beta")).getByText("Plugin default")).toBeTruthy();
-    expect(within(row("Beta")).queryByRole("button", { name: /Use default/ })).toBeNull();
+    expect(within(row("Beta")).queryByRole("button", { name: /Use default/u })).toBeNull();
     expect(screen.queryByRole("combobox")).toBeNull();
     expect(mutations(rendered)).toEqual([]);
   });
@@ -144,7 +144,7 @@ describe("saved project overview", () => {
         return initial;
       },
     });
-    await screen.findByText(/Settings are unknown/);
+    await screen.findByText(/Settings are unknown/u);
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.queryByRole("switch")).toBeNull();
     failed = false;
@@ -206,7 +206,7 @@ describe("saved project overview", () => {
       { input: { enabledOverride: false, projectId: "proj_a" }, method: "setEnablement" },
     ]);
     await act(fixtureReply(() => write.reject(new Error("save failed"))));
-    await screen.findByText(/Could not save settings for Alpha/);
+    await screen.findByText(/Could not save settings for Alpha/u);
     expect(toggle("Alpha").getAttribute("aria-checked")).toBe("true");
     expect(toggle("Alpha").querySelector('[data-icon="On"][data-active="true"]')).toBeTruthy();
     expect(screen.queryByText("Saved settings for Alpha.")).toBeNull();
@@ -250,14 +250,14 @@ describe("saved project overview", () => {
       kind: "project",
       projectId: "proj_a",
     });
-    await screen.findByText(/Last saved values are shown/);
+    await screen.findByText(/Last saved values are shown/u);
     expect((editor as HTMLTextAreaElement).value).toBe("Keep my draft");
     expect((toggle("Alpha") as HTMLButtonElement).disabled).toBe(true);
     await userEvent.click(toggle("Alpha"));
     expect(mutations(rendered)).toEqual([]);
     failed = false;
     await rendered.behavior.emitRealtime("settings.changed", { kind: "default" });
-    expect(screen.queryByText(/Last saved values are shown/)).toBeNull();
+    expect(screen.queryByText(/Last saved values are shown/u)).toBeNull();
     expect((editor as HTMLTextAreaElement).value).toBe("Keep my draft");
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await userEvent.click(screen.getByRole("button", { name: "Discard changes" }));
@@ -268,8 +268,15 @@ describe("saved project overview", () => {
     let reads = 0;
     const confirmed = initial.map((r) => (r.id === "proj_a" ? { ...r, enabled: false } : r));
     const rendered = await mount({
-      listProjectSummaries: () =>
-        (reads += 1) === 2 ? oldRead.promise : reads > 2 ? confirmed : initial,
+      listProjectSummaries: () => {
+        if ((reads += 1) === 2) {
+          return oldRead.promise;
+        }
+        if (reads > 2) {
+          return confirmed;
+        }
+        return initial;
+      },
     });
     await screen.findByRole("table");
     await rendered.behavior.emitRealtime("settings.changed", { kind: "default" });

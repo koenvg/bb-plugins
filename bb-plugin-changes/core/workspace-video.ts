@@ -1,12 +1,14 @@
 import { execFile } from "node:child_process";
 import { constants } from "node:fs";
 import { open, realpath } from "node:fs/promises";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import nodePath from "node:path";
 import { promisify } from "node:util";
 import type { z } from "zod";
 import { workspaceVideoRequestSchema } from "../contract";
 import { MAX_VIDEO_BYTES, videoBytes, videoError } from "./video-content";
 import type { VideoWireResult } from "./video-content";
+
+const { isAbsolute, relative, resolve, sep } = nodePath;
 
 const run = promisify(execFile);
 let activeReads = 0;

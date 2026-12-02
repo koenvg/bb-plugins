@@ -1,10 +1,11 @@
-import { test as base, expect } from "@playwright/test";
+import { expect, test as base } from "@playwright/test";
 import type { Page, TestInfo } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { requireFixtureValue } from "../../src/require-fixture-value.test-support.js";
-
-export const test = base.extend<{ localOnly: undefined }>({
+export const test = base.extend<{
+  localOnly: undefined;
+}>({
   localOnly: [
     async ({ context, page, baseURL }, use) => {
       const errors: string[] = [];
@@ -24,7 +25,7 @@ export const test = base.extend<{ localOnly: undefined }>({
     { auto: true },
   ],
 });
-export { expect };
+export { expect } from "@playwright/test";
 
 export const waitFrames = async function waitFrames(page: Page, count = 2): Promise<void> {
   await page.evaluate((frames) => {
@@ -44,10 +45,10 @@ export const waitFrames = async function waitFrames(page: Page, count = 2): Prom
 };
 
 export const reportTheme = async function reportTheme(page: Page, theme: "light" | "dark") {
-  await page.evaluate((theme) => {
+  await page.evaluate((modeValue) => {
     const root = document.documentElement.style;
-    root.colorScheme = theme;
-    if (theme === "light") {
+    root.colorScheme = modeValue;
+    if (modeValue === "light") {
       for (const [name, value] of Object.entries({
         accent: "#eeeeee",
         background: "#ffffff",
@@ -60,7 +61,7 @@ export const reportTheme = async function reportTheme(page: Page, theme: "light"
         primary: "oklch(27% 0 0)",
         ring: "oklch(27% 0 0)",
       })) {
-        root.setProperty("--" + name, value);
+        root.setProperty(`--${name}`, value);
       }
     }
     document.body.style.backgroundColor = "var(--background)";
@@ -96,7 +97,7 @@ export const noOverflow = async function noOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 };
 export const officialLink = async function officialLink(page: Page) {
-  const link = page.getByRole("link", { name: /Open Codex Usage/ });
+  const link = page.getByRole("link", { name: /Open Codex Usage/u });
   await link.focus();
   expect(await link.evaluate((e) => e === document.activeElement)).toBe(true);
   await expect(link).toHaveAttribute("href", "https://chatgpt.com/settings/usage?tab=overview");
@@ -107,7 +108,7 @@ export const jsonEvidence = async function jsonEvidence(
   value: unknown,
 ) {
   const path = info.outputPath(name);
-  await writeFile(path, JSON.stringify(value, null, 2) + "\n");
+  await writeFile(path, `${JSON.stringify(value, null, 2)}\n`);
   await info.attach(name, { contentType: "application/json", path });
 };
 export const decodedPng = async function decodedPng(page: Page, data: Buffer) {
@@ -148,7 +149,6 @@ interface CaptureTile {
   y: number;
   data: string;
 }
-
 export const capture = async function capture(
   page: Page,
   info: TestInfo,
@@ -157,7 +157,7 @@ export const capture = async function capture(
 ) {
   await page.evaluate(() => window.scrollTo({ behavior: "instant", left: 0, top: 0 }));
   const path = info.outputPath(`${name}.png`);
-  const viewport = requireFixtureValue(page.viewportSize());
+  const initialViewport = requireFixtureValue(page.viewportSize());
   const content = await page.evaluate(() => ({
     height: Math.max(
       document.documentElement.scrollHeight,
@@ -168,20 +168,22 @@ export const capture = async function capture(
   }));
   if (fullPage) {
     expect(content.width, "Full-page evidence must not clip horizontal content").toBe(
-      viewport.width,
+      initialViewport.width,
     );
   }
-  const tiled = fullPage && content.height > viewport.height;
+  const tiled = fullPage && content.height > initialViewport.height;
   const tiles: CaptureTile[] = [];
   let data: Buffer;
   if (tiled) {
     try {
-      const tops = Array.from({ length: Math.ceil(content.height / viewport.height) }, (_, index) =>
-        Math.min(index * viewport.height, content.height - viewport.height),
+      const tops = Array.from(
+        { length: Math.ceil(content.height / initialViewport.height) },
+        (_, index) =>
+          Math.min(index * initialViewport.height, content.height - initialViewport.height),
       );
       await runInOrder(tops, async (top) => {
-        const position = await page.evaluate(async (top) => {
-          window.scrollTo({ behavior: "instant", left: 0, top });
+        const position = await page.evaluate(async (targetTop) => {
+          window.scrollTo({ behavior: "instant", left: 0, top: targetTop });
           const { promise, resolve } = Promise.withResolvers<undefined>();
           requestAnimationFrame(() => {
             requestAnimationFrame(() => {
@@ -199,7 +201,7 @@ export const capture = async function capture(
         tiles.push({ ...position, data: tile.toString("base64") });
       });
       const base64 = await page.evaluate(
-        async ({ tiles, width, height }) => {
+        async ({ tiles: localTiles, width, height }) => {
           const canvas = document.createElement("canvas");
           canvas.width = width;
           canvas.height = height;
@@ -207,7 +209,7 @@ export const capture = async function capture(
           if (context == null) {
             throw new Error('Missing browser fixture value: canvas.getContext("2d")');
           }
-          await tiles.reduce(async (previous, tile) => {
+          await localTiles.reduce(async (previous, tile) => {
             await previous;
             const image = new Image();
             image.src = `data:image/png;base64,${tile.data}`;
@@ -216,7 +218,7 @@ export const capture = async function capture(
           }, Promise.resolve());
           return canvas.toDataURL("image/png").split(",")[1];
         },
-        { height: content.height, tiles, width: viewport.width },
+        { height: content.height, tiles, width: initialViewport.width },
       );
       data = Buffer.from(base64, "base64");
     } finally {
@@ -232,7 +234,9 @@ export const capture = async function capture(
       ? ["Scroll-composited evidence. Fixed and sticky content can repeat at tile boundaries."]
       : [],
     mode: tiled ? "viewport-tiles" : "viewport",
-    tiles: tiled ? tiles.map(({ x, y }) => ({ x, y, ...viewport })) : [{ x: 0, y: 0, ...viewport }],
+    tiles: tiled
+      ? tiles.map(({ x, y }) => ({ x, y, ...initialViewport }))
+      : [{ x: 0, y: 0, ...initialViewport }],
   };
   const facts = { file: `${name}.png`, ...(await decodedPng(page, data)), coverage };
   expect(facts.width).toBe(requireFixtureValue(page.viewportSize()).width);

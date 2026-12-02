@@ -57,6 +57,6 @@ describe("buildReviewPrompt", () => {
   it("never asks for version-control actions", () => {
     const prompt = buildReviewPrompt([comment("a.ts", "additions", 1, "x")]);
 
-    expect(prompt).not.toMatch(/\b(commit|push|pull request|PR)\b/i);
+    expect(prompt).not.toMatch(/\b(?:commit|push|pull request|PR)\b/iu);
   });
 });

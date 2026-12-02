@@ -1,6 +1,6 @@
 import { mkdtemp, mkdir, writeFile, rm, readFile, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { experimental_createHostEntryHarness } from "@get-bb/plugin-sdk/testing/host";
 import { createHostHistory } from "../history-host.js";
@@ -13,6 +13,8 @@ import { openHistoryDatabase } from "../storage/history-storage.js";
 import { execFileSync } from "node:child_process";
 import { chartData } from "../calendar/calendar-chart-data.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
+
+const { join } = nodePath;
 
 const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
   return (...args: Args): Promise<Awaited<T>> => {
@@ -83,7 +85,7 @@ const fixture = async function fixture() {
   };
   await writeFile(
     join(source, "provider-a.jsonl"),
-    [
+    `${[
       {
         cwd: workspace,
         id: "pi-a",
@@ -113,7 +115,7 @@ const fixture = async function fixture() {
       },
     ]
       .map((row) => JSON.stringify(row))
-      .join("\n") + "\n",
+      .join("\n")}\n`,
   );
   return {
     configure,
@@ -137,7 +139,7 @@ it.each([
     const f = await fixture();
     try {
       const path = join(f.source, "provider-a.jsonl");
-      const contents = await readFile(path, "utf8");
+      const contents = await readFile(path, "utf-8");
       const [header, entry] = contents
         .trim()
         .split("\n")
@@ -156,7 +158,7 @@ it.each([
       };
       await writeFile(
         path,
-        [header, entry, secondEntry].map((row) => JSON.stringify(row)).join("\n") + "\n",
+        `${[header, entry, secondEntry].map((row) => JSON.stringify(row)).join("\n")}\n`,
       );
       await f.configure();
       await f.harness.experimental_call("historyReadiness", { identities: f.identities });
@@ -182,7 +184,7 @@ it.each([
       if (report.state === "unavailable") {
         throw new Error(report.reason);
       }
-      const day = report.days[27];
+      const { 27: day } = report.days;
       expect(day.models).toEqual({
         named: [
           { model: secondModel, totalTokens: 7 },

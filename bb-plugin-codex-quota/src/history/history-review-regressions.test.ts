@@ -1,6 +1,6 @@
 import { mkdtemp, rm, writeFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { openHistoryDatabase } from "./storage/history-storage.js";
 import type { HistoryDatabase } from "./storage/history-storage.js";
@@ -11,8 +11,11 @@ import { reconcileCollector } from "./storage/history-ingest.js";
 import { parseCompact } from "./collection/usage-record.js";
 import { createHostHistory } from "./history-host.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
-
-const fixtures: { root: string; db?: HistoryDatabase }[] = [];
+const { join } = nodePath;
+const fixtures: {
+  root: string;
+  db?: HistoryDatabase;
+}[] = [];
 afterEach(async () => {
   await fixtures.splice(0).reduce(async (previous, fixture) => {
     await previous;
@@ -69,7 +72,7 @@ it("persists unresolved source backlog across reopen and prevents false inactivi
   inactivity(f.db);
   await writeFile(
     join(f.root, "events-v1-2026-09-30.jsonl"),
-    "invalid\n" + JSON.stringify(value) + "\n",
+    `invalid\n${JSON.stringify(value)}\n`,
   );
   expect(
     await reconcileCollector(f.db, f.root, { now, rows: 1, signal: new AbortController().signal }),
@@ -90,11 +93,11 @@ it("records sources skipped when the row budget is exhausted as durable unknown-
   inactivity(f.db);
   await writeFile(
     join(f.root, "events-v1.jsonl"),
-    JSON.stringify({ ...value, workspace: "/other" }) + "\n",
+    `${JSON.stringify({ ...value, workspace: "/other" })}\n`,
   );
   await writeFile(
     join(f.root, "events-v1-2026-09-30.jsonl"),
-    JSON.stringify({ ...value, eventId: "00000000-0000-4000-8000-000000000002" }) + "\n",
+    `${JSON.stringify({ ...value, eventId: "00000000-0000-4000-8000-000000000002" })}\n`,
   );
   expect(
     await reconcileCollector(f.db, f.root, { now, rows: 1, signal: new AbortController().signal }),
@@ -112,7 +115,7 @@ it("clears completed ingestion backlog, but invalid unknown-scope records remain
   const f = await fixture();
   inactivity(f.db);
   const source = join(f.root, "events-v1-2026-09-30.jsonl");
-  await writeFile(source, JSON.stringify({ ...value, workspace: "/other" }) + "\n");
+  await writeFile(source, `${JSON.stringify({ ...value, workspace: "/other" })}\n`);
   expect(
     await reconcileCollector(f.db, f.root, { now, rows: 0, signal: new AbortController().signal }),
   ).toBe(true);
@@ -155,7 +158,7 @@ it("keeps interrupted reconciliation uncertain until an explicit bounded retry c
   inactivity(f.db);
   await writeFile(
     join(f.root, "events-v1-2026-09-30.jsonl"),
-    JSON.stringify({ ...value, workspace: "/other" }) + "\n",
+    `${JSON.stringify({ ...value, workspace: "/other" })}\n`,
   );
   await expect(
     reconcileCollector(f.db, f.root, { bodyRead: () => abort.abort(), now, signal: abort.signal }),

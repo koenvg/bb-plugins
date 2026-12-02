@@ -22,7 +22,7 @@ describe("isolated preview renderer", () => {
       />,
     );
     expect(view.container.querySelector("script, img, iframe")).toBeNull();
-    expect(screen.getByText("unsafe").getAttribute("href")).not.toMatch(/^javascript:/);
+    expect(screen.getByText("unsafe").getAttribute("href")).not.toMatch(/^javascript:/u);
     expect(screen.getByText("[Image: remote]")).toBeTruthy();
   });
 });

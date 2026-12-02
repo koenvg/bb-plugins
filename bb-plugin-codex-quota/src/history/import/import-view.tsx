@@ -29,13 +29,13 @@ const reasonText: Record<ImportView["reason"], string> = {
 };
 const button =
   "rounded-md border border-border px-3 py-2 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50";
-export const ImportPanel = ({
+const useImportPanel = function useImportPanel({
   selection,
-  selectionPending = false,
-  selectionRevision = 0,
+  selectionPending,
+  selectionRevision,
   isActive,
   call,
-}: Props) => {
+}: Props & { selectionPending: boolean; selectionRevision: number }) {
   const key = `${selection.hostId ?? ""}:${selection.generation}:${selectionRevision}:${selectionPending}`;
   const currentKey = useRef(key);
   const callRef = useRef(call);
@@ -121,6 +121,93 @@ export const ImportPanel = ({
     };
   }, [activate]);
   const pending = selectionPending || busy?.key === key;
+  return { activate, pending, setDraft, values, view };
+};
+
+const ImportActions = ({
+  hostId,
+  pending,
+  selectionPending,
+  unfinished,
+  values,
+  view,
+  activate,
+}: {
+  hostId: string | null;
+  pending: boolean;
+  selectionPending: boolean;
+  unfinished: boolean;
+  values: ReturnType<typeof useImportPanel>["values"];
+  view: ImportView | null;
+  activate: (command: ImportCommand) => void;
+}) => (
+  <div className="mt-3 flex flex-wrap gap-2">
+    <button
+      type="button"
+      className={button}
+      disabled={!hostId || pending || unfinished || !values.bbRoot || !values.workspaces}
+      onClick={() =>
+        activate({
+          action: "configure",
+          configuration: {
+            bbRoot: values.bbRoot,
+            ordinaryRoots: values.ordinary.split("\n").filter(Boolean),
+            workspaces: values.workspaces.split("\n").filter(Boolean),
+          },
+        })
+      }
+    >
+      Save import sources
+    </button>
+    <button
+      type="button"
+      className={button}
+      disabled={!hostId || pending || unfinished || !view?.configuration}
+      onClick={() => activate({ action: "start", includeUncertain: true })}
+    >
+      Start import
+    </button>
+    <button
+      type="button"
+      className={button}
+      disabled={!hostId || pending}
+      onClick={() => activate({ action: "status" })}
+    >
+      Check import status
+    </button>
+    <button
+      type="button"
+      className={button}
+      disabled={pending || !unfinished}
+      onClick={() => activate({ action: "resume" })}
+    >
+      Resume import
+    </button>
+    <button
+      type="button"
+      className={button}
+      disabled={selectionPending || !hostId || (!unfinished && !pending)}
+      onClick={() => activate({ action: "cancel" })}
+    >
+      Cancel import
+    </button>
+  </div>
+);
+
+export const ImportPanel = ({
+  selection,
+  selectionPending = false,
+  selectionRevision = 0,
+  isActive,
+  call,
+}: Props) => {
+  const { view, values, pending, activate, setDraft } = useImportPanel({
+    call,
+    isActive,
+    selection,
+    selectionPending,
+    selectionRevision,
+  });
   const unfinished = view?.generation?.state === "stopped";
   const field = (label: string, name: "bbRoot" | "ordinary" | "workspaces", multiline = false) => (
     <label className="mt-3 block min-w-0">
@@ -145,6 +232,17 @@ export const ImportPanel = ({
       )}
     </label>
   );
+  let importStatus = reasonText["no-selection"];
+  if (selectionPending) {
+    importStatus = "Changing host. Import controls are disabled.";
+  } else if (selection.hostId) {
+    importStatus = "Import status is not available.";
+    if (pending) {
+      importStatus = "Checking or updating selected-host import…";
+    } else if (view) {
+      importStatus = reasonText[view.reason];
+    }
+  }
   return (
     <details className="mt-4 min-w-0 text-sm" aria-label="Historical import">
       <summary className="cursor-pointer focus-visible:outline-2 focus-visible:outline-ring">
@@ -160,72 +258,20 @@ export const ImportPanel = ({
         must be known BB environments on this host.
       </p>
       <p className="mt-2" aria-live="polite">
-        {selectionPending
-          ? "Changing host. Import controls are disabled."
-          : !selection.hostId
-            ? reasonText["no-selection"]
-            : pending
-              ? "Checking or updating selected-host import…"
-              : view
-                ? reasonText[view.reason]
-                : "Import status is not available."}
+        {importStatus}
       </p>
       {field("BB Pi source root", "bbRoot")}
       {field("Optional ordinary Pi roots, one per line", "ordinary", true)}
       {field("Known workspace paths, one per line", "workspaces", true)}
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button
-          type="button"
-          className={button}
-          disabled={
-            !selection.hostId || pending || unfinished || !values.bbRoot || !values.workspaces
-          }
-          onClick={() =>
-            activate({
-              action: "configure",
-              configuration: {
-                bbRoot: values.bbRoot,
-                ordinaryRoots: values.ordinary.split("\n").filter(Boolean),
-                workspaces: values.workspaces.split("\n").filter(Boolean),
-              },
-            })
-          }
-        >
-          Save import sources
-        </button>
-        <button
-          type="button"
-          className={button}
-          disabled={!selection.hostId || pending || unfinished || !view?.configuration}
-          onClick={() => activate({ action: "start", includeUncertain: true })}
-        >
-          Start import
-        </button>
-        <button
-          type="button"
-          className={button}
-          disabled={!selection.hostId || pending}
-          onClick={() => activate({ action: "status" })}
-        >
-          Check import status
-        </button>
-        <button
-          type="button"
-          className={button}
-          disabled={pending || !unfinished}
-          onClick={() => activate({ action: "resume" })}
-        >
-          Resume import
-        </button>
-        <button
-          type="button"
-          className={button}
-          disabled={selectionPending || !selection.hostId || (!unfinished && !pending)}
-          onClick={() => activate({ action: "cancel" })}
-        >
-          Cancel import
-        </button>
-      </div>
+      <ImportActions
+        hostId={selection.hostId}
+        pending={pending}
+        selectionPending={selectionPending}
+        unfinished={unfinished}
+        values={values}
+        view={view}
+        activate={activate}
+      />
       {view?.generation && (
         <div className="mt-3 [overflow-wrap:anywhere]">
           <p>

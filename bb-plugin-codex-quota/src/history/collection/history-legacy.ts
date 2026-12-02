@@ -2,7 +2,7 @@ import { constants } from "node:fs";
 import type { BigIntStats } from "node:fs";
 import { lstat, open, rename, unlink } from "node:fs/promises";
 import { everySerial, someSerial, whileAsync } from "../../serial.js";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { HistoryDatabase } from "../storage/history-storage.js";
@@ -12,7 +12,7 @@ import type { LegacyConfirmation, HistoryReadiness } from "../history-contract.j
 import { reconcileCollector } from "../storage/history-ingest.js";
 import type { IngestOptions } from "../storage/history-ingest.js";
 import { parseCompact } from "./usage-record.js";
-
+const { join } = nodePath;
 const RECEIPT = "legacy-retirement-v1.json";
 const LOCK = "legacy-retirement-v1.lock";
 const MAX_LINE = 64 * 1024;
@@ -38,7 +38,7 @@ const receiptSchema = z
   .object({
     created: z.iso.datetime(),
     cutoff: z.iso.datetime(),
-    day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
     groups: z.tuple([groupSchema, groupSchema]),
     mode: z.enum(["operator", "maintenance"]),
     phase: z.enum(["awaiting-confirmation", "ingesting", "retaining", "complete", "blocked"]),
@@ -52,7 +52,9 @@ const receiptSchema = z
 type Receipt = z.infer<typeof receiptSchema>;
 type Group = Receipt["groups"][number];
 type Status = NonNullable<NonNullable<HistoryReadiness["health"]>["legacyRetirement"]>;
-export type LegacyOptions = IngestOptions & { checkpoint?: (step: string) => void };
+export type LegacyOptions = IngestOptions & {
+  checkpoint?: (step: string) => void;
+};
 const absent = (e: unknown) => !!e && typeof e === "object" && "code" in e && e.code === "ENOENT";
 const names = (kind: Group["kind"]) => ({
   legacy: `${kind}-v1.jsonl`,
@@ -85,7 +87,7 @@ const manifest = async function manifest(path: string): Promise<Manifest | null>
     throw error;
   }
 };
-const json = async function json(path: string, maximum = 32768) {
+const json = async function json(path: string, maximum = 32_768) {
   let file;
   try {
     file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
@@ -105,7 +107,7 @@ const json = async function json(path: string, maximum = 32768) {
     if (result.bytesRead > maximum) {
       throw new Error("Legacy retirement unavailable");
     }
-    return JSON.parse(bytes.subarray(0, result.bytesRead).toString("utf8"));
+    return JSON.parse(bytes.subarray(0, result.bytesRead).toString("utf-8"));
   } finally {
     await file.close();
   }
@@ -176,7 +178,7 @@ const pending = function pending(db: HistoryDatabase, value: boolean) {
 const publicStatus = function publicStatus(receipt: Receipt): Status {
   return receipt.phase === "awaiting-confirmation"
     ? {
-        expiresAt: new Date(Date.parse(receipt.created) + 15 * 60000).toISOString(),
+        expiresAt: new Date(Date.parse(receipt.created) + 15 * 60_000).toISOString(),
         phase: receipt.phase,
         reason: "confirmation-required",
         token: receipt.token,
@@ -250,12 +252,13 @@ const validSources = function validSources(directory: string, receipt: Receipt) 
       return false;
     }
     const original = await manifest(join(directory, paths.legacy));
-    if (
-      group.phase === "done"
-        ? original !== null
-        : group.phase === "cleanup" && original === null
-          ? false
-          : !same(original, group.inputs[1].manifest)
+    if (group.phase === "done") {
+      if (original !== null) {
+        return false;
+      }
+    } else if (
+      (group.phase !== "cleanup" || original !== null) &&
+      !same(original, group.inputs[1].manifest)
     ) {
       return false;
     }
@@ -284,7 +287,6 @@ const needsReconciliation = function needsReconciliation(db: HistoryDatabase, di
     );
   });
 };
-
 const keep = function keep(db: HistoryDatabase, line: string, kind: Group["kind"], cutoff: string) {
   const record = parseCompact(line, kind === "confirmations");
   if (!record) {
@@ -297,6 +299,56 @@ const keep = function keep(db: HistoryDatabase, line: string, kind: Group["kind"
   return !!db
     .prepare("SELECT event_id FROM usage_compact WHERE event_id=? AND occurred_at>=? LIMIT 1")
     .get(record.eventId, cutoff);
+};
+const copyChunk = async function copyChunk(
+  db: HistoryDatabase,
+  writeAll: (line: Buffer) => Promise<void>,
+  group: Group,
+  input: Group["inputs"][number],
+  boundarySize: number,
+  chunk: Buffer,
+  bytesRead: number,
+  rows: number,
+  cutoff: string,
+  signal: AbortSignal,
+) {
+  let consumed = 0;
+  const nextKeptLine = (): Buffer | null => {
+    while (consumed < bytesRead && rows > 0) {
+      signal.throwIfAborted();
+      const end = chunk.indexOf(10, consumed);
+      if (end === -1) {
+        if (input.dropping || bytesRead - consumed > MAX_LINE) {
+          input.dropping = true;
+          consumed = bytesRead;
+        } else if (input.offset + bytesRead === boundarySize) {
+          throw new Error("Legacy retirement source incomplete");
+        }
+        return null;
+      }
+      rows -= 1;
+      const kept =
+        !input.dropping &&
+        end - consumed <= MAX_LINE &&
+        keep(db, chunk.subarray(consumed, end).toString("utf-8"), group.kind, cutoff);
+      const line = kept ? chunk.subarray(consumed, end + 1) : null;
+      input.dropping = false;
+      consumed = end + 1;
+      if (line) {
+        return line;
+      }
+    }
+    return null;
+  };
+  await whileAsync(async () => {
+    const line = nextKeptLine();
+    if (!line) {
+      return false;
+    }
+    await writeAll(line);
+    return true;
+  });
+  return { bytes: consumed, rows };
 };
 const copy = async function copy(
   db: HistoryDatabase,
@@ -369,46 +421,23 @@ const copy = async function copy(
         const chunk = Buffer.alloc(Math.min(bytesLeft, boundary.size - input.offset));
         const { bytesRead } = await file.read(chunk, 0, chunk.length, input.offset);
         bytesLeft -= bytesRead;
-        let consumed = 0;
-        const nextKeptLine = (): Buffer | null => {
-          while (consumed < bytesRead && rows > 0) {
-            options.signal.throwIfAborted();
-            const end = chunk.indexOf(10, consumed);
-            if (end < 0) {
-              if (input.dropping || bytesRead - consumed > MAX_LINE) {
-                input.dropping = true;
-                consumed = bytesRead;
-              } else if (input.offset + bytesRead === boundary.size) {
-                throw new Error("Legacy retirement source incomplete");
-              }
-              return null;
-            }
-            rows -= 1;
-            const kept =
-              !input.dropping &&
-              end - consumed <= MAX_LINE &&
-              keep(db, chunk.subarray(consumed, end).toString("utf8"), group.kind, receipt.cutoff);
-            const line = kept ? chunk.subarray(consumed, end + 1) : null;
-            input.dropping = false;
-            consumed = end + 1;
-            if (line) {
-              return line;
-            }
-          }
-          return null;
-        };
-        await whileAsync(async () => {
-          const line = nextKeptLine();
-          if (!line) {
-            return false;
-          }
-          await writeAll(line);
-          return true;
-        });
+        const consumed = await copyChunk(
+          db,
+          writeAll,
+          group,
+          input,
+          boundary.size,
+          chunk,
+          bytesRead,
+          rows,
+          receipt.cutoff,
+          options.signal,
+        );
+        rows = consumed.rows;
         if (!same(describe(await file.stat({ bigint: true })), boundary)) {
           throw new Error("Legacy retirement source changed");
         }
-        input.offset += consumed;
+        input.offset += consumed.bytes;
       } finally {
         await file.close();
       }
@@ -436,7 +465,6 @@ const validateControl = async function validateControl(directory: string, receip
     throw new Error("Legacy retirement control changed");
   }
 };
-
 const publish = async function publish(
   db: HistoryDatabase,
   directory: string,
@@ -488,7 +516,11 @@ const publish = async function publish(
       for (const name of [paths.legacy, paths.retained]) {
         const progress = db
           .prepare("SELECT invalid FROM collector_sources WHERE name=?")
-          .get(name) as { invalid: number } | undefined;
+          .get(name) as
+          | {
+              invalid: number;
+            }
+          | undefined;
         if (progress) {
           db.prepare(
             "UPDATE history_counters SET invalid_records=invalid_records+? WHERE id=1",
@@ -501,15 +533,168 @@ const publish = async function publish(
     await save(directory, receipt, options.signal);
   }
 };
+type LegacyAction = "prepare-legacy" | "retire-legacy";
+type RetirementResult = {
+  status?: Status;
+  failed: boolean;
+};
+const validateRetirement = async function validateRetirement(
+  db: HistoryDatabase,
+  directory: string,
+  receipt: Receipt,
+  control: NonNullable<Awaited<ReturnType<typeof readControlRecord>>>,
+  now: number,
+  signal: AbortSignal,
+  action: LegacyAction | undefined,
+  confirmation: LegacyConfirmation | undefined,
+): Promise<RetirementResult | undefined> {
+  const fenced = control.protocol === 2;
+  // Prepare just published its own revision; the snapshot read above is intentionally stale.
+  const controlChanged =
+    !fenced ||
+    (receipt.mode === "operator" &&
+      receipt.phase !== "complete" &&
+      (control.enabled || control.revision !== receipt.revision));
+  if (controlChanged && action !== "prepare-legacy") {
+    receipt.phase = "blocked";
+    receipt.reason = "control-changed";
+    pending(db, true);
+    await save(directory, receipt, signal);
+    return { failed: true, status: publicStatus(receipt) };
+  }
+  if (!(await validSources(directory, receipt))) {
+    receipt.phase = "blocked";
+    receipt.reason = "source-changed";
+    pending(db, true);
+    await save(directory, receipt, signal);
+    return { failed: true, status: publicStatus(receipt) };
+  }
+  if (action === "retire-legacy") {
+    const parsed = legacyConfirmationSchema.safeParse(confirmation);
+    if (
+      !parsed.success ||
+      parsed.data.token !== receipt.token ||
+      receipt.phase !== "awaiting-confirmation" ||
+      now < Date.parse(receipt.created) ||
+      now > Date.parse(receipt.created) + 15 * 60_000
+    ) {
+      return {
+        failed: true,
+        status: { ...publicStatus(receipt), reason: "confirmation-invalid" },
+      };
+    }
+    receipt.phase = "ingesting";
+    await save(directory, receipt, signal);
+  }
+  if (receipt.phase === "awaiting-confirmation") {
+    pending(db, true);
+    return { failed: false, status: publicStatus(receipt) };
+  }
+  if (receipt.phase === "blocked") {
+    pending(db, true);
+    return { failed: true, status: publicStatus(receipt) };
+  }
+  return undefined;
+};
+const advanceRetirement = async function advanceRetirement(
+  db: HistoryDatabase,
+  directory: string,
+  receipt: Receipt,
+  day: string,
+  now: number,
+  options: LegacyOptions,
+): Promise<RetirementResult> {
+  pending(db, receipt.phase !== "complete");
+  if (
+    receipt.phase === "ingesting" ||
+    (receipt.phase === "retaining" && (await needsReconciliation(db, directory)))
+  ) {
+    const backlog = await reconcileCollector(db, directory, {
+      ...options,
+      legacyOnly: true,
+      now,
+      rows: options.rows ?? 500,
+    });
+    if (!(await validSources(directory, receipt))) {
+      throw new Error("Legacy retirement source changed");
+    }
+    const incomplete = db
+      .prepare(
+        "SELECT name FROM collector_sources WHERE name IN ('events-v1.jsonl','confirmations-v1.jsonl','events-legacy-retained-v1.jsonl','confirmations-legacy-retained-v1.jsonl') AND (stalled=1 OR (dropping=1 AND offset=size)) LIMIT 1",
+      )
+      .get();
+    if (incomplete) {
+      throw new Error("Legacy retirement source incomplete");
+    }
+    if (backlog) {
+      return { failed: false, status: publicStatus(receipt) };
+    }
+    if (receipt.phase === "ingesting") {
+      receipt.phase = "retaining";
+      await save(directory, receipt, options.signal);
+    }
+  }
+  if (receipt.phase === "retaining") {
+    const group = receipt.groups.find((value) => value.phase !== "done");
+    if (group) {
+      if (group.phase === "copy") {
+        await copy(db, directory, receipt, group, options);
+      }
+      if (!(await validSources(directory, receipt))) {
+        throw new Error("Legacy retirement source changed");
+      }
+      if (group.phase === "replace" || group.phase === "cleanup") {
+        await publish(db, directory, receipt, group, options);
+      }
+    }
+    if (receipt.groups.every((value) => value.phase === "done")) {
+      receipt.phase = "complete";
+      await save(directory, receipt, options.signal);
+    }
+  }
+  const more = receipt.phase !== "complete" || day > receipt.day;
+  pending(db, more);
+  return {
+    failed: false,
+    status: more && receipt.phase === "complete" ? { phase: "retaining" } : publicStatus(receipt),
+  };
+};
+const retirementFailure = async function retirementFailure(
+  db: HistoryDatabase,
+  directory: string,
+  receipt: Receipt | null,
+  signal: AbortSignal,
+  error: unknown,
+): Promise<RetirementResult> {
+  pending(db, true);
+  if (
+    receipt &&
+    error instanceof Error &&
+    [
+      "Legacy retirement source changed",
+      "Legacy retirement source incomplete",
+      "Legacy retirement control changed",
+    ].includes(error.message)
+  ) {
+    receipt.phase = "blocked";
+    receipt.reason = error.message.endsWith("incomplete") ? "source-incomplete" : "source-changed";
+    if (error.message.includes("control")) {
+      receipt.reason = "control-changed";
+    }
+    await save(directory, receipt, signal).catch(() => undefined);
+    return { failed: true, status: publicStatus(receipt) };
+  }
+  return { failed: true, status: { phase: "blocked", reason: "work-incomplete" } };
+};
 /** Consented legacy retirement and automatic expiry of its fenced, immutable outputs only. */
 export const maintainLegacy = async function maintainLegacy(
   db: HistoryDatabase,
   directory: string,
   now: number,
   options: LegacyOptions,
-  action?: "prepare-legacy" | "retire-legacy",
+  action?: LegacyAction,
   confirmation?: LegacyConfirmation,
-): Promise<{ status?: Status; failed: boolean }> {
+): Promise<RetirementResult> {
   let release: (() => Promise<void>) | undefined;
   let receipt: Receipt | null = null;
   options.signal.throwIfAborted();
@@ -543,53 +728,18 @@ export const maintainLegacy = async function maintainLegacy(
         status: legacy ? { phase: "required", reason: "confirmation-required" } : undefined,
       };
     }
-    const fenced = control.protocol === 2;
-    if (
-      !fenced ||
-      (receipt.mode === "operator" &&
-        receipt.phase !== "complete" &&
-        (control.enabled || control.revision !== receipt.revision))
-    ) {
-      // Prepare just published its own revision; the snapshot read above is intentionally stale.
-      if (action !== "prepare-legacy") {
-        receipt.phase = "blocked";
-        receipt.reason = "control-changed";
-        pending(db, true);
-        await save(directory, receipt, options.signal);
-        return { failed: true, status: publicStatus(receipt) };
-      }
-    }
-    if (!(await validSources(directory, receipt))) {
-      receipt.phase = "blocked";
-      receipt.reason = "source-changed";
-      pending(db, true);
-      await save(directory, receipt, options.signal);
-      return { failed: true, status: publicStatus(receipt) };
-    }
-    if (action === "retire-legacy") {
-      const parsed = legacyConfirmationSchema.safeParse(confirmation);
-      if (
-        !parsed.success ||
-        parsed.data.token !== receipt.token ||
-        receipt.phase !== "awaiting-confirmation" ||
-        now < Date.parse(receipt.created) ||
-        now > Date.parse(receipt.created) + 15 * 60000
-      ) {
-        return {
-          failed: true,
-          status: { ...publicStatus(receipt), reason: "confirmation-invalid" },
-        };
-      }
-      receipt.phase = "ingesting";
-      await save(directory, receipt, options.signal);
-    }
-    if (receipt.phase === "awaiting-confirmation") {
-      pending(db, true);
-      return { failed: false, status: publicStatus(receipt) };
-    }
-    if (receipt.phase === "blocked") {
-      pending(db, true);
-      return { failed: true, status: publicStatus(receipt) };
+    const status = await validateRetirement(
+      db,
+      directory,
+      receipt,
+      control,
+      now,
+      options.signal,
+      action,
+      confirmation,
+    );
+    if (status) {
+      return status;
     }
     const day = new Date(now).toISOString().slice(0, 10);
     if (receipt.phase === "complete" && day > receipt.day) {
@@ -599,81 +749,9 @@ export const maintainLegacy = async function maintainLegacy(
       receipt = await begin(db, directory, now, control.revision, "maintenance");
       await save(directory, receipt, options.signal);
     }
-    pending(db, receipt.phase !== "complete");
-    if (
-      receipt.phase === "ingesting" ||
-      (receipt.phase === "retaining" && (await needsReconciliation(db, directory)))
-    ) {
-      const backlog = await reconcileCollector(db, directory, {
-        ...options,
-        legacyOnly: true,
-        now,
-        rows: options.rows ?? 500,
-      });
-      if (!(await validSources(directory, receipt))) {
-        throw new Error("Legacy retirement source changed");
-      }
-      const incomplete = db
-        .prepare(
-          "SELECT name FROM collector_sources WHERE name IN ('events-v1.jsonl','confirmations-v1.jsonl','events-legacy-retained-v1.jsonl','confirmations-legacy-retained-v1.jsonl') AND (stalled=1 OR (dropping=1 AND offset=size)) LIMIT 1",
-        )
-        .get();
-      if (incomplete) {
-        throw new Error("Legacy retirement source incomplete");
-      }
-      if (backlog) {
-        return { failed: false, status: publicStatus(receipt) };
-      }
-      if (receipt.phase === "ingesting") {
-        receipt.phase = "retaining";
-        await save(directory, receipt, options.signal);
-      }
-    }
-    if (receipt.phase === "retaining") {
-      const group = receipt.groups.find((value) => value.phase !== "done");
-      if (group) {
-        if (group.phase === "copy") {
-          await copy(db, directory, receipt, group, options);
-        }
-        if (!(await validSources(directory, receipt))) {
-          throw new Error("Legacy retirement source changed");
-        }
-        if (group.phase === "replace" || group.phase === "cleanup") {
-          await publish(db, directory, receipt, group, options);
-        }
-      }
-      if (receipt.groups.every((value) => value.phase === "done")) {
-        receipt.phase = "complete";
-        await save(directory, receipt, options.signal);
-      }
-    }
-    const more = receipt.phase !== "complete" || day > receipt.day;
-    pending(db, more);
-    return {
-      failed: false,
-      status: more && receipt.phase === "complete" ? { phase: "retaining" } : publicStatus(receipt),
-    };
+    return await advanceRetirement(db, directory, receipt, day, now, options);
   } catch (error) {
-    pending(db, true);
-    if (
-      receipt &&
-      error instanceof Error &&
-      [
-        "Legacy retirement source changed",
-        "Legacy retirement source incomplete",
-        "Legacy retirement control changed",
-      ].includes(error.message)
-    ) {
-      receipt.phase = "blocked";
-      receipt.reason = error.message.includes("control")
-        ? "control-changed"
-        : error.message.endsWith("incomplete")
-          ? "source-incomplete"
-          : "source-changed";
-      await save(directory, receipt, options.signal).catch(() => undefined);
-      return { failed: true, status: publicStatus(receipt) };
-    }
-    return { failed: true, status: { phase: "blocked", reason: "work-incomplete" } };
+    return await retirementFailure(db, directory, receipt, options.signal, error);
   } finally {
     await release?.();
   }

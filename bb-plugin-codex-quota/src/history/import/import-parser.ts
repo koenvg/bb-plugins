@@ -7,21 +7,21 @@ const scalar = z
   .min(1)
   .max(256)
   // oxlint-disable-next-line no-control-regex -- Reject control characters in untrusted input.
-  .regex(/^[^\u0000-\u001f\u007f]+$/u);
+  .regex(/^[^\u0000-\u001F\u007F]+$/u);
 export const importedHeaderSchema = z.object({
   cwd: z
     .string()
     .min(1)
     .max(4096)
     // oxlint-disable-next-line no-control-regex -- Reject control characters in untrusted input.
-    .regex(/^\/[^\u0000-\u001f\u007f]*$/),
+    .regex(/^\/[^\u0000-\u001F\u007F]*$/u),
   id: scalar,
   parentSession: z
     .string()
     .min(1)
     .max(4096)
     // oxlint-disable-next-line no-control-regex -- Reject control characters in untrusted input.
-    .regex(/^\/[^\u0000-\u001f\u007f]*$/)
+    .regex(/^\/[^\u0000-\u001F\u007F]*$/u)
     .optional(),
   type: z.literal("session"),
   version: z.literal(3),
@@ -53,7 +53,9 @@ export const importedUsage = function importedUsage(
         cacheWrite?: number;
         reasoning?: number;
         totalTokens?: number;
-        cost?: { total?: number };
+        cost?: {
+          total?: number;
+        };
       };
     };
   };

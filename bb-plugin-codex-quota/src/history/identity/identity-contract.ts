@@ -6,22 +6,22 @@ const scalar = (max: number) =>
     .min(1)
     .max(max)
     // oxlint-disable-next-line no-control-regex -- Reject control characters in untrusted input.
-    .regex(/^[^\u0000-\u001f\u007f]+$/u);
+    .regex(/^[^\u0000-\u001F\u007F]+$/u);
 export const confirmedRelationshipSchema = z
   .object({
-    providerIdentity: scalar(250).regex(/^[^/\\]+$/),
+    providerIdentity: scalar(250).regex(/^[^/\\]+$/u),
     sessionId: scalar(256),
-    workspace: scalar(16_384).refine((path) => path.startsWith("/")),
+    workspace: scalar(16384).refine((path) => path.startsWith("/")),
   })
   .strict();
-export const threadIdSchema = z.string().regex(/^thr_[A-Za-z0-9_-]{1,124}$/);
+export const threadIdSchema = z.string().regex(/^thr_[A-Za-z0-9_-]{1,124}$/u);
 export const identityRowSchema = z
   .object({
     // Host-neutral unknown or resolved ownership. Neither can bind a thread.
     ownershipUnknown: z.boolean().optional(),
     provider: z.enum(["pi", "codex-native"]).optional(),
     providerIdentity: scalar(250)
-      .regex(/^[^/\\]+$/)
+      .regex(/^[^/\\]+$/u)
       .nullable(),
     state: z.enum(["available", "archived", "deleted"]),
     threadId: threadIdSchema,

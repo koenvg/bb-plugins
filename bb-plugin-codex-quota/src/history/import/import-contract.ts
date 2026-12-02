@@ -6,7 +6,7 @@ const path = z
   .min(1)
   .max(4096)
   // oxlint-disable-next-line no-control-regex -- Reject control characters in untrusted input.
-  .regex(/^\/[^\u0000-\u001f\u007f]*$/);
+  .regex(/^\/[^\u0000-\u001F\u007F]*$/u);
 const count = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 export const importConfigurationSchema = z
   .object({

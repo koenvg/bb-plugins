@@ -7,12 +7,10 @@ import { parsePageMessage } from "./page/messages";
 import type { SaveMessage } from "./page/messages";
 import { annotatorCallScript, annotatorInstallScript } from "./page/script";
 import type { PageScripting, TabCapture } from "./sdk-adapter";
-
 export interface PillWriter {
   insert: (pill: { id: string; label: string }) => void;
   remove: (id: string) => void;
 }
-
 export interface ControllerDeps {
   threadId: string;
   tabId: string;
@@ -25,11 +23,9 @@ export interface ControllerDeps {
   onModeChange: (on: boolean) => void;
   onError: (error: unknown) => void;
 }
-
 export const NO_COMPOSER_MESSAGE = "Open this thread's chat to add annotations.";
 export const OFF_SCREEN_MESSAGE =
   "The marked area is not on screen. Scroll back to it and save again.";
-
 const toPin = function toPin({ id, number, comment, rect, isFixed }: Annotation): PagePin {
   // Keep the field order in the serialized setPins command.
   return Object.fromEntries([
@@ -40,19 +36,16 @@ const toPin = function toPin({ id, number, comment, rect, isFixed }: Annotation)
     ["isFixed", isFixed],
   ]) as PagePin;
 };
-
 const errorMessage = function errorMessage(error: unknown): string {
   return error instanceof Error && error.message
     ? error.message
     : "The annotation could not be saved.";
 };
-
 const confirm = function confirm(result: unknown) {
   if (result !== true) {
     throw new Error("Browser Annotate did not confirm the page command completed.");
   }
 };
-
 export const createAnnotateController = function createAnnotateController(deps: ControllerDeps) {
   const { threadId, tabId, page, rpc } = deps;
   let url = "";
@@ -62,11 +55,9 @@ export const createAnnotateController = function createAnnotateController(deps: 
   let disposed = false;
   let checksPaused = false;
   let queue: Promise<void> = Promise.resolve();
-
   const visible = function visible(): PagePin[] {
     return loadedPins.filter((pin) => !deps.isHidden(pin.id));
   };
-
   const pins = async function pins(): Promise<PagePin[]> {
     if (url) {
       const annotations = await rpc.call("listForUrl", { threadId, url });
@@ -76,7 +67,6 @@ export const createAnnotateController = function createAnnotateController(deps: 
     }
     return visible();
   };
-
   const install = async function install() {
     confirm(await page.evaluate(annotatorInstallScript()));
     if (theme) {
@@ -85,7 +75,6 @@ export const createAnnotateController = function createAnnotateController(deps: 
     confirm(await page.evaluate(annotatorCallScript("setMode", modeOn)));
     confirm(await page.evaluate(annotatorCallScript("setPins", await pins())));
   };
-
   const call = async function call<M extends keyof AnnotatorApi>(
     method: M,
     ...args: Parameters<AnnotatorApi[M]>
@@ -100,16 +89,17 @@ export const createAnnotateController = function createAnnotateController(deps: 
     await install();
     confirm(await page.evaluate(annotatorCallScript(method, ...args)));
   };
-
   const refreshPins = async function refreshPins() {
     await call("setPins", await pins());
   };
-
   const nextNumber = async function nextNumber(): Promise<number> {
     const existing = await rpc.call("listForThread", { threadId });
-    return existing.reduce((max, annotation) => Math.max(max, annotation.number), 0) + 1;
+    let highest = 0;
+    for (const annotation of existing) {
+      highest = Math.max(highest, annotation.number);
+    }
+    return highest + 1;
   };
-
   const save = async function save(message: SaveMessage) {
     const pills = deps.pills();
     if (!pills) {
@@ -152,36 +142,41 @@ export const createAnnotateController = function createAnnotateController(deps: 
       await call("saveFailed", errorMessage(error));
     }
   };
-
   const handle = async function handle(data: unknown) {
     const message = parsePageMessage(data);
     if (!message) {
-      if ((data as { type?: unknown } | null)?.type === "save") {
+      if (
+        (
+          data as {
+            type?: unknown;
+          } | null
+        )?.type === "save"
+      ) {
         await call("saveFailed", OFF_SCREEN_MESSAGE);
       }
       return;
     }
-    switch (message.type) {
-      case "save":
-        return save(message);
-      case "update":
-        try {
-          await rpc.call("update", { comment: message.comment, id: message.id, threadId });
-        } finally {
-          await refreshPins();
-        }
-        return;
-      case "delete":
-        await rpc.call("remove", { id: message.id, threadId });
-        deps.pills()?.remove(message.id);
-        return refreshPins();
-      case "mode":
-        modeOn = message.on;
-        deps.onModeChange(message.on);
-        return;
+    if (message.type === "save") {
+      return save(message);
+    }
+    if (message.type === "update") {
+      try {
+        await rpc.call("update", { comment: message.comment, id: message.id, threadId });
+      } finally {
+        await refreshPins();
+      }
+      return;
+    }
+    if (message.type === "delete") {
+      await rpc.call("remove", { id: message.id, threadId });
+      deps.pills()?.remove(message.id);
+      return refreshPins();
+    }
+    if (message.type === "mode") {
+      modeOn = message.on;
+      deps.onModeChange(message.on);
     }
   };
-
   const enqueue = function enqueue(task: () => Promise<void>): Promise<void> {
     const result = queue.then(() => (disposed ? undefined : task()));
     queue = result.catch(() => {
@@ -189,7 +184,6 @@ export const createAnnotateController = function createAnnotateController(deps: 
     });
     return result;
   };
-
   const unsubscribe = page.onMessage((data) => {
     void (async () => {
       try {
@@ -201,7 +195,6 @@ export const createAnnotateController = function createAnnotateController(deps: 
       }
     })();
   });
-
   return {
     applyHidden() {
       return enqueue(() => call("setPins", visible()));
@@ -220,7 +213,7 @@ export const createAnnotateController = function createAnnotateController(deps: 
     dispose() {
       disposed = true;
       unsubscribe();
-      void page.evaluate(annotatorCallScript("teardown")).catch(() => undefined);
+      void page.evaluate(annotatorCallScript("teardown")).catch(() => {});
     },
     ensureInstalled() {
       return enqueue(async () => {
@@ -249,5 +242,4 @@ export const createAnnotateController = function createAnnotateController(deps: 
     },
   };
 };
-
 export type AnnotateController = ReturnType<typeof createAnnotateController>;

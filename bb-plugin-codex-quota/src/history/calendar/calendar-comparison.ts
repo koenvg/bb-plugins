@@ -24,12 +24,17 @@ export const comparisonReasons = function comparisonReasons(
   current: Range,
   prior: Range | { state: "unavailable" },
 ): Record<ComparisonMetric, ComparisonReason> {
-  const common: ComparisonReason =
-    prior.state === "unavailable"
-      ? "prior-unavailable"
-      : current.summary.excludedTokens || ("summary" in prior && prior.summary.excludedTokens)
-        ? "attribution-excluded"
-        : "collection-unproved";
+  let common: ComparisonReason;
+  if (prior.state === "unavailable") {
+    common = "prior-unavailable";
+  } else if (
+    current.summary.excludedTokens ||
+    ("summary" in prior && prior.summary.excludedTokens)
+  ) {
+    common = "attribution-excluded";
+  } else {
+    common = "collection-unproved";
+  }
   // Only genuine readCoverage.zero dates can yield observed-inactivity. Pricing is independent.
   if (current.state === "observed-inactivity" && prior.state === "observed-inactivity") {
     return {

@@ -135,7 +135,7 @@ test("range navigation removes a pinned tooltip whose date is no longer current"
   await page.getByRole("img").focus();
   await page.keyboard.press("Home");
   const visibleRows = await rows(page);
-  const oldDate = visibleRows[0][0];
+  const [[oldDate]] = visibleRows;
   await expect(page.getByRole("tooltip").locator("time")).toHaveAttribute("datetime", oldDate);
   await page.keyboard.press("Enter");
   await expect(page.locator(".calendar-tooltip")).toHaveAttribute("data-sticky", "true");

@@ -41,7 +41,7 @@ test("collector desktop and 375px controls", async ({ page }, info) => {
   await page.keyboard.press("Space");
   await expect(summary.locator("..")).not.toHaveAttribute("open");
   await capture(page, info, "final-375-collapsed");
-  await expect(page.getByRole("link", { name: /Open Codex Usage/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Open Codex Usage/u })).toBeVisible();
 });
 
 for (const width of sizes) {
@@ -110,7 +110,16 @@ for (const width of sizes) {
       await privacy.focus();
       await page.keyboard.press("Enter");
       await page.getByRole("button", { name: "Install collector" }).click();
-      if (!["unavailable", "incompatible"].includes(state)) {
+      if (["unavailable", "incompatible"].includes(state)) {
+        await expect(
+          page.getByText(
+            state === "incompatible"
+              ? "History storage is incompatible."
+              : "History storage is unavailable on this host.",
+            { exact: false },
+          ),
+        ).toBeVisible();
+      } else {
         const health = page.getByText("Storage health and retention", { exact: true });
         await expect(health.locator("..")).not.toHaveAttribute("open");
         await health.focus();
@@ -127,18 +136,11 @@ for (const width of sizes) {
         await expect(page.getByRole("button", { name: "Pause capture" })).toBeDisabled();
         await page.getByRole("button", { name: "Resume capture" }).click();
         await expect(page.getByText("Capture enabled.", { exact: false })).toBeVisible();
-      } else {
-        await expect(
-          page.getByText(
-            state === "incompatible"
-              ? "History storage is incompatible."
-              : "History storage is unavailable on this host.",
-            { exact: false },
-          ),
-        ).toBeVisible();
       }
       await page.getByRole("button", { name: "Check readiness" }).click();
-      expect(await page.locator("body").getAttribute("data-collector-actions")).toMatch(/^(1|3)$/);
+      expect(await page.locator("body").getAttribute("data-collector-actions")).toMatch(
+        /^(?:1|3)$/u,
+      );
       await expect(page.getByText("42% remaining", { exact: true })).toBeVisible();
       await officialLink(page);
       await noOverflow(page);
@@ -167,11 +169,10 @@ for (const width of sizes) {
       await page.keyboard.press("Enter");
       await expect(page.getByText(`Legacy retirement: ${phase}.`, { exact: false })).toBeVisible();
       const retire = page.getByRole("button", { name: "Retire stopped legacy logs" });
-      if (phase === "awaiting-confirmation") {
-        await expect(retire).toBeDisabled();
-      } else {
-        await expect(retire).toHaveCount(0);
-      }
+      const retireButton = expect(retire);
+      await (phase === "awaiting-confirmation"
+        ? retireButton.toBeDisabled()
+        : retireButton.toHaveCount(0));
       await expect(
         page.getByText("Quiet files, repair and one new event are not stop proof.", {
           exact: false,
@@ -199,11 +200,11 @@ for (const width of sizes) {
         ).toBeVisible();
         await expect(page.locator("body")).toHaveAttribute(
           "data-legacy-confirmation",
-          /"legacyWritersStopped":true/,
+          /"legacyWritersStopped":true/u,
         );
       }
       await expect(page.getByText("42% remaining", { exact: true })).toBeVisible();
-      await expect(page.getByRole("link", { name: /Open Codex Usage/ })).toBeVisible();
+      await expect(page.getByRole("link", { name: /Open Codex Usage/u })).toBeVisible();
       await noOverflow(page);
       await capture(page, info, `legacy-matrix-${width}-${phase}`);
     });
@@ -252,7 +253,7 @@ for (const width of sizes) {
       await page.getByText(`Historical import`, { exact: true }).focus();
       await page.keyboard.press("Enter");
       const source = page.getByLabel("BB Pi source root", { exact: true });
-      await expect(source).toHaveValue(/synthetic/);
+      await expect(source).toHaveValue(/synthetic/u);
       expect(await page.getByRole("button", { name: "Save import sources" }).isDisabled()).toBe(
         job === "stopped",
       );

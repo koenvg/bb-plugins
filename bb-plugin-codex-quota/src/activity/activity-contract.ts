@@ -5,7 +5,7 @@ export const MAX_ACTIVITY_BUCKETS = 366;
 const count = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const date = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .regex(/^\d{4}-\d{2}-\d{2}$/u)
   .refine((value) => {
     const parsed = new Date(`${value}T00:00:00.000Z`);
     return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;

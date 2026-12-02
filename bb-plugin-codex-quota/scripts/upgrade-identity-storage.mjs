@@ -1,8 +1,10 @@
 import { backup, DatabaseSync } from "node:sqlite";
 import { lstat, mkdir, open, realpath } from "node:fs/promises";
-import { basename, dirname, join, resolve, relative, isAbsolute, sep } from "node:path";
+import nodePath from "node:path";
 import { parseArgs } from "node:util";
 import { upgradeRetainedIdentityStorage } from "../dist/host.js";
+
+const { basename, dirname, join, resolve, relative, isAbsolute, sep } = nodePath;
 
 // Resolve the nearest existing ancestor before creating any backup directories.
 const backupDirectory = async function backupDirectory(path) {

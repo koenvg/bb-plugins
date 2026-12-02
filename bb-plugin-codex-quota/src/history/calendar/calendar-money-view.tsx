@@ -36,6 +36,12 @@ export const MoneyValues = ({
       </p>
     );
   }
+  let pricingNote = " Known priced subtotal only. Pricing does not prove complete collection.";
+  if (money.reason === "unsafe-sum") {
+    pricingNote = " Monetary aggregate is outside the safe numeric range. Tokens remain separate.";
+  } else if (money.capturedCost === null) {
+    pricingNote = " No eligible priced records. Missing prices do not mean free use.";
+  }
   return (
     <div className="mt-2 min-w-0 tabular-nums [overflow-wrap:anywhere]">
       <p>
@@ -47,11 +53,7 @@ export const MoneyValues = ({
         {money.pricedRecords} of {money.records} accepted records priced · {money.pricedEntities}{" "}
         priced active {entities} · Pricing {money.state}. {money.records - money.pricedRecords}{" "}
         records have no eligible captured price.
-        {money.reason === "unsafe-sum"
-          ? " Monetary aggregate is outside the safe numeric range. Tokens remain separate."
-          : money.capturedCost === null
-            ? " No eligible priced records. Missing prices do not mean free use."
-            : " Known priced subtotal only. Pricing does not prove complete collection."}
+        {pricingNote}
       </p>
     </div>
   );

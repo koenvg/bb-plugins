@@ -1,6 +1,6 @@
 import { mkdtemp, mkdir, rm, readFile, writeFile, symlink, lstat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { experimental_createHostEntryHarness } from "@get-bb/plugin-sdk/testing/host";
 import { createQuotaHostEntry } from "../../plugin/host.js";
@@ -15,7 +15,7 @@ import type { CalendarQuery } from "./calendar-contract.js";
 import type { HistoryDatabase } from "../storage/history-storage.js";
 import type { ImportCommand } from "../import/import-contract.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
-
+const { join } = nodePath;
 const roots: string[] = [];
 const now = Date.parse("2026-10-01T12:00:00Z");
 afterEach(async () => {
@@ -45,15 +45,16 @@ const calendarFixture = async function calendarFixture(clock = now) {
     harness,
     history,
     path,
-    read: async (
-      query: CalendarQuery = {
-        group: "workspace" as const,
-        scope: { kind: "host" as const },
-        startDate: "2026-09-01",
-        timezone: "UTC",
-      },
-    ) => {
-      const value = await harness.experimental_call("calendarReport", query);
+    read: async (query?: CalendarQuery) => {
+      const value = await harness.experimental_call(
+        "calendarReport",
+        query ?? {
+          group: "workspace",
+          scope: { kind: "host" },
+          startDate: "2026-09-01",
+          timezone: "UTC",
+        },
+      );
       if (value.state === "unavailable") {
         throw new Error(value.reason);
       }
@@ -95,7 +96,7 @@ const put = function put(
 it("aggregates every accepted record beyond the old event cap and fifty visible entities", async () => {
   const f = await calendarFixture();
   f.db.transaction(() => {
-    for (let n = 1; n <= 12060; n += 1) {
+    for (let n = 1; n <= 12_060; n += 1) {
       put(f.db, n, undefined, `/workspace-${n % 60}`);
     }
   });
@@ -104,15 +105,15 @@ it("aggregates every accepted record beyond the old event cap and fifty visible 
   expect(view.summary).toMatchObject({
     activeEntities: 60,
     excludedTokens: 0,
-    totalTokens: 120600,
+    totalTokens: 120_600,
   });
   expect(view.days.find((day) => day.date === "2026-09-15")).toMatchObject({
     activeEntities: 60,
-    totalTokens: 120600,
+    totalTokens: 120_600,
   });
   expect(view.ranking).toEqual([]);
   await f.harness.experimental_dispose();
-}, 30000);
+}, 30_000);
 it.each([
   [
     "2026-04-01T12:00:00Z",
@@ -161,9 +162,11 @@ it.each([
   "assigns original instants to real local dates at %s",
   async (clock, startDate, timezone, instants, dates) => {
     const f = await calendarFixture(Date.parse(clock));
-    f.db.transaction(() =>
-      instants.forEach((at, n) => put(f.db, n + 1, at, `/workspace-${n}`, n + 1)),
-    );
+    f.db.transaction(() => {
+      for (const [n, at] of instants.entries()) {
+        put(f.db, n + 1, at, `/workspace-${n}`, n + 1);
+      }
+    });
     f.db.close();
     const view = await f.read({ group: "workspace", scope: { kind: "host" }, startDate, timezone });
     const expected = dates.map((date, n) => ({ date, tokens: n + 1 }));
@@ -208,8 +211,8 @@ it("keeps whole-range navigation within retained bounds through today", async ()
     timezone: "UTC",
   });
   expect(oldest.previous).toBe(false);
-  await ["2026-06-04", "2026-09-03"].reduce(async (previous, startDate) => {
-    await previous;
+  await ["2026-06-04", "2026-09-03"].reduce(async (prior, startDate) => {
+    await prior;
     expect(
       await f.harness.experimental_call("calendarReport", {
         group: "workspace",
@@ -430,11 +433,11 @@ it("uses durable unfinished and canceled import evidence to prevent a false scop
 it("keeps unsupported headers and WAL databases untouched and no-query readiness separate", async () => {
   const f = await calendarFixture();
   f.db.close();
-  const { readFile } = await import("node:fs/promises");
+  const { readFile: readSessionFile } = await import("node:fs/promises");
   const db = requireFixtureValue(await openHistoryDatabase(f.path));
   db.exec("PRAGMA user_version=99");
   db.close();
-  const before = await readFile(f.path);
+  const before = await readSessionFile(f.path);
   expect(
     await f.harness.experimental_call("calendarReport", {
       group: "workspace",
@@ -448,7 +451,7 @@ it("keeps unsupported headers and WAL databases untouched and no-query readiness
   const repaired = requireFixtureValue(await openHistoryDatabase(f.path));
   repaired.exec("PRAGMA user_version=4; PRAGMA journal_mode=WAL");
   repaired.close();
-  const walBefore = await readFile(f.path);
+  const walBefore = await readSessionFile(f.path);
   expect(
     await f.harness.experimental_call("calendarReport", {
       group: "workspace",
@@ -681,7 +684,7 @@ it("refuses malformed present control even with no established collector", async
       timezone: "UTC",
     }),
   ).toEqual({ reason: "storage-unavailable", state: "unavailable" });
-  expect(await readFile(path, "utf8")).toBe("{");
+  expect(await readFile(path, "utf-8")).toBe("{");
   await f.harness.experimental_dispose();
 });
 it("expires dormant detail and ranges by the read clock after persistent reopen, without maintenance", async () => {
@@ -744,7 +747,6 @@ it("does not restore logically expired detail after the clock rolls behind a sav
   expect(view.previous).toBe(false);
   await f.harness.experimental_dispose();
 });
-
 it("keeps comparison on the explicit read-only history report interface without readiness maintenance", async () => {
   const f = await calendarFixture();
   put(f.db, 1);
@@ -778,7 +780,6 @@ it("keeps comparison on the explicit read-only history report interface without 
   ).toEqual({ reason: "selection-changed", state: "unavailable" });
   await f.harness.experimental_dispose();
 });
-
 it("includes today's recorded values but excludes future instants and future ranges", async () => {
   const f = await calendarFixture();
   put(f.db, 1, "2026-09-30T12:00:00.000Z", "/original", 10);
@@ -813,7 +814,6 @@ it("includes today's recorded values but excludes future instants and future ran
   ).toEqual({ reason: "range-unavailable", state: "unavailable" });
   await f.harness.experimental_dispose();
 });
-
 it("does not certify today as a full-day zero even with inactivity evidence", async () => {
   const f = await calendarFixture();
   recordCoverage(f.db, {
@@ -836,7 +836,6 @@ it("does not certify today as a full-day zero even with inactivity evidence", as
   expect(view.days.slice(0, -1).every((day) => day.coverage.zero)).toBe(true);
   await f.harness.experimental_dispose();
 });
-
 it("bounds model attribution without losing unknown totals or including excluded scopes", async () => {
   const f = await calendarFixture();
   for (let n = 1; n <= 10; n += 1) {
@@ -854,7 +853,7 @@ it("bounds model attribution without losing unknown totals or including excluded
     startDate: "2026-09-01",
     timezone: "UTC",
   });
-  const day = view.days[14];
+  const { 14: day } = view.days;
   expect(day.totalTokens).toBe(105);
   expect(day.models).toEqual({
     named: Array.from({ length: 8 }, (_, n) => ({

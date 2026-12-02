@@ -55,7 +55,9 @@ export const openProjectSettings = function openProjectSettings(bb: BbPluginApi)
     },
     get(projectId: string, enableByDefault = false): ProjectSettings {
       const row = getRow.get(projectId) as Row | undefined;
-      const enabledOverride = row?.enabled_override == null ? null : row.enabled_override === 1;
+      const storedOverride = row?.enabled_override;
+      const enabledOverride =
+        storedOverride === null || storedOverride === undefined ? null : storedOverride === 1;
       return {
         enabled: enabledOverride ?? enableByDefault,
         enabledOverride,

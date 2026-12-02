@@ -8,7 +8,6 @@ import { emptyActivity } from "../src/activity/activity-contract.js";
 import { footerFixture } from "../src/footer/footer-fixture.test-support.js";
 import { accountsFixture, quotaFixture } from "../src/machines/machines.test-support.js";
 import { requireFixtureValue } from "../src/require-fixture-value.test-support.js";
-
 const now = Date.parse("2026-10-01T12:00:00Z");
 const RealDate = Date;
 globalThis.Date = class extends RealDate {
@@ -19,39 +18,43 @@ globalThis.Date = class extends RealDate {
     return now;
   }
 } as DateConstructor;
-
 const scenario = new URLSearchParams(location.search).get("state") ?? "fresh";
 const data = accountsFixture(now);
 data.machines = [data.machines[0]];
 data.accounts[0].machines = [data.machines[0].id];
 const account = data.accounts[0];
 switch (scenario) {
-  case "fresh":
+  case "fresh": {
     break;
-  case "aged":
-    requireFixtureValue(account.quota.snapshot).observedAt = new Date(now - 300_000).toISOString();
+  }
+  case "aged": {
+    requireFixtureValue(account.quota.snapshot).observedAt = new Date(now - 300000).toISOString();
     break;
-  case "expired":
-    requireFixtureValue(account.quota.snapshot).observedAt = new Date(
-      now - 86_400_000,
-    ).toISOString();
+  }
+  case "expired": {
+    requireFixtureValue(account.quota.snapshot).observedAt = new Date(now - 86400000).toISOString();
     break;
-  case "network":
+  }
+  case "network": {
     account.quota = { ...account.quota, reason: "network", state: "stale" };
     break;
-  case "auth":
+  }
+  case "auth": {
     account.identity = "unknown";
     account.quota = { reason: "auth-required", snapshot: null, state: "unavailable" };
     break;
-  case "credentials":
+  }
+  case "credentials": {
     account.identity = "unknown";
     account.quota = { reason: "credential-store-failed", snapshot: null, state: "unavailable" };
     break;
-  case "offline":
+  }
+  case "offline": {
     data.machines[0].status = "disconnected";
     account.quota = { reason: "host-offline", snapshot: null, state: "unavailable" };
     break;
-  case "dual":
+  }
+  case "dual": {
     data.accounts.push({
       activity: emptyActivity("unavailable"),
       identity: "local",
@@ -61,7 +64,8 @@ switch (scenario) {
       quota: quotaFixture(now, 99),
     });
     break;
-  case "dual-degraded":
+  }
+  case "dual-degraded": {
     account.quota = quotaFixture(now, 12);
     data.accounts.push({
       activity: emptyActivity("unavailable"),
@@ -72,12 +76,14 @@ switch (scenario) {
       quota: { reason: "auth-required", snapshot: null, state: "unavailable" },
     });
     break;
-  default:
+  }
+  default: {
     throw new Error("Unknown synthetic footer scenario");
+  }
 }
 
 document.title = "Quota footer fixture";
-document.body.setAttribute("data-bb-plugin", "codex-quota");
+document.body.dataset.bbPlugin = "codex-quota";
 document.body.style.cssText = "background:var(--background);color:var(--foreground)";
 const { sidebar, button } = footerFixture();
 sidebar.style.cssText = "position:fixed;left:16px;bottom:16px;width:240px";
@@ -97,14 +103,14 @@ const owners = ["quota-refresh", "quota-footer"].map((id) => {
     {},
     options,
   );
-  requireFixtureValue(document.getElementById("root")).append(owner.container);
+  requireFixtureValue(document.querySelector("#root")).append(owner.container);
   return owner;
 });
 window.addEventListener(
   "pagehide",
   () => {
-    for (const owner of owners.reverse()) {
-      owner.lifecycle.unmount();
+    for (let index = owners.length - 1; index >= 0; index -= 1) {
+      owners[index].lifecycle.unmount();
     }
     icon.unmount();
     void scripts.lifecycle.dispose();

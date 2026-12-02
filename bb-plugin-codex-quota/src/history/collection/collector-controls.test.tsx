@@ -79,9 +79,9 @@ it("does no installation on mount/disclosure; explicit install, repair, pause an
     );
     expect(control).toHaveBeenLastCalledWith({ ...selection, action });
   }, Promise.resolve());
-  expect(screen.getByText(/No captured usage yet/)).toBeTruthy();
-  expect(screen.getByText(/not per-thread totals/)).toBeTruthy();
-  expect(screen.getByText(/Writer activation: unconfirmed/)).toBeTruthy();
+  expect(screen.getByText(/No captured usage yet/u)).toBeTruthy();
+  expect(screen.getByText(/not per-thread totals/u)).toBeTruthy();
+  expect(screen.getByText(/Writer activation: unconfirmed/u)).toBeTruthy();
 });
 it("cancels queued controls at selection transition and at disposal", async () => {
   const control = vi.fn(() => Promise.resolve(installed));
@@ -153,6 +153,6 @@ it("excludes late control results after switching away/back to same selection re
       finish(installed);
     }),
   );
-  expect(screen.queryByText(/Selected-host workspace totals/)).toBeNull();
+  expect(screen.queryByText(/Selected-host workspace totals/u)).toBeNull();
   await screen.findByText("History not configured on this host.");
 });

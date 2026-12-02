@@ -91,7 +91,7 @@ export const CalendarValues = ({
     });
   };
   const data = chartData(view.days, metric);
-  const { rows, models } = data;
+  const { models } = data;
   const entries = models.map((series) => {
     const id = seriesId(series);
     return { hidden: hidden.has(id), id, series };
@@ -139,7 +139,7 @@ export const CalendarValues = ({
             aria-describedby={helpId}
             className="m-0 flex min-w-0 flex-wrap gap-x-4 gap-y-1 border-0 p-0 text-xs [overflow-wrap:anywhere]"
           >
-            {entries.map(({ id, series, hidden }) => (
+            {entries.map(({ id, series, hidden: isHidden }) => (
               <button
                 type="button"
                 key={id}
@@ -150,7 +150,7 @@ export const CalendarValues = ({
                     buttons.current.delete(id);
                   }
                 }}
-                aria-pressed={!hidden}
+                aria-pressed={!isHidden}
                 aria-label={
                   series.model === "Unknown model" || series.model === "Other models"
                     ? `${series.label} named model`
@@ -164,7 +164,7 @@ export const CalendarValues = ({
                   className="size-2.5 shrink-0 rounded-sm"
                   style={{ backgroundColor: series.color }}
                 />
-                <span className={`min-w-0${hidden ? " line-through" : ""}`}>{series.label}</span>
+                <span className={`min-w-0${isHidden ? " line-through" : ""}`}>{series.label}</span>
               </button>
             ))}
             {metric === "tokens" &&
@@ -201,107 +201,140 @@ export const CalendarValues = ({
             {graphFilterHelp}
           </p>
           <output aria-live="polite" className={allCurrentHidden ? "mt-1 text-xs" : "sr-only"}>
-            {models.length === 0
-              ? `No recorded ${seriesName} series.`
-              : allCurrentHidden
-                ? `All ${seriesName} series hidden. Recorded usage is not zero.`
-                : `${currentHiddenCount} ${seriesName} series hidden.`}
+            {seriesVisibility(models.length, currentHiddenCount, seriesName)}
           </output>
         </>
       )}
-      <div className="sr-only">
-        <table aria-label="Daily recorded usage">
-          <caption>
-            Daily recorded usage in {view.query.timezone}.{" "}
-            {view.state === "observed-inactivity"
-              ? "Observed inactivity"
-              : view.state === "unknown"
-                ? "Unknown history"
-                : "Partial history"}
-            . {isMoney(metric) && billingLimit}
-            {stacked && " Graph filters do not change this table."}
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Date</th>
-              <th scope="col">{metricName(metric)}</th>
-              {metric === "tokens" && (
-                <>
-                  {tokenCategories.map((series) => (
-                    <th scope="col" key={series.key}>
-                      {series.label} tokens
-                    </th>
-                  ))}
-                  <th scope="col">Reasoning tokens (in output)</th>
-                  <th scope="col">Unclassified tokens</th>
-                </>
-              )}
-              {metric === "tokens" && view.query.includeUncertain && (
-                <th scope="col">Uncertain token estimate</th>
-              )}
-              <th scope="col">Coverage</th>
-              <th scope="col">Recorded exclusions</th>
-              {isMoney(metric) && <th scope="col">Pricing</th>}
-              {stacked &&
-                models.map((series) => (
+      <DailyFacts view={view} metric={metric} data={data} stacked={stacked} />
+    </fieldset>
+  );
+};
+
+const seriesVisibility = function seriesVisibility(
+  total: number,
+  hidden: number,
+  seriesName: string,
+): string {
+  if (total === 0) {
+    return `No recorded ${seriesName} series.`;
+  }
+  if (total === hidden) {
+    return `All ${seriesName} series hidden. Recorded usage is not zero.`;
+  }
+  return `${hidden} ${seriesName} series hidden.`;
+};
+
+const historyCaption = function historyCaption(
+  state: CalendarSnapshot["state"] | undefined,
+): string {
+  if (state === "observed-inactivity") {
+    return "Observed inactivity";
+  }
+  return state === "unknown" ? "Unknown history" : "Partial history";
+};
+
+const seriesCell = function seriesCell(
+  metric: TokenMetric,
+  row: ReturnType<typeof chartData>["rows"][number] | undefined,
+  key: string,
+  value: number | null | undefined,
+): string {
+  if (metric === "cost") {
+    return row ? subtotalText(row.costFacts[key]) : "Unavailable";
+  }
+  return value === null || value === undefined ? "Unavailable" : exact(value);
+};
+
+const DailyFacts = ({
+  view,
+  metric,
+  data,
+  stacked,
+}: {
+  view: Pick<CalendarSnapshot, "query" | "days"> & { state?: CalendarSnapshot["state"] };
+  metric: TokenMetric;
+  data: ReturnType<typeof chartData>;
+  stacked: boolean;
+}) => {
+  const { rows, models } = data;
+  return (
+    <div className="sr-only">
+      <table aria-label="Daily recorded usage">
+        <caption>
+          Daily recorded usage in {view.query.timezone}. {historyCaption(view.state)}.{" "}
+          {isMoney(metric) && billingLimit}
+          {stacked && " Graph filters do not change this table."}
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">{metricName(metric)}</th>
+            {metric === "tokens" && (
+              <>
+                {tokenCategories.map((series) => (
                   <th scope="col" key={series.key}>
-                    {series.label} {metric === "cost" ? "USD estimate and pricing" : "tokens"}
+                    {series.label} tokens
                   </th>
                 ))}
-            </tr>
-          </thead>
-          <tbody>
-            {view.days.map((day) => {
-              const facts = usageFacts(day, metric);
-              const classes = tokenBreakdown(day);
-              return (
-                <tr key={day.date}>
-                  <th scope="row">{day.date}</th>
-                  <td>{facts.value}</td>
-                  {metric === "tokens" && (
-                    <>
-                      {(["input", "output", "cacheRead", "cacheWrite", "reasoning"] as const).map(
-                        (key) => (
-                          <td key={key}>
-                            {classes.state === "available" ? exact(classes[key]) : "Unavailable"}
-                          </td>
-                        ),
-                      )}
-                      <td>
-                        {recordedValue(day, "tokens") === null
-                          ? "Unavailable"
-                          : exact(classes.unclassified)}
-                      </td>
-                    </>
-                  )}
-                  {metric === "tokens" && view.query.includeUncertain && (
-                    <td>{exact(day.uncertain?.totalTokens ?? 0)}</td>
-                  )}
-                  <td>{facts.coverage}</td>
-                  <td>{facts.exclusions}</td>
-                  {facts.pricing && <td>{facts.pricing}</td>}
-                  {stacked &&
-                    models.map((series) => {
-                      const row = rows.find((entry) => entry.date === day.date);
-                      const value = row?.modelFacts[series.key];
-                      return (
-                        <td key={series.key}>
-                          {metric === "cost"
-                            ? row
-                              ? subtotalText(row.costFacts[series.key])
-                              : "Unavailable"
-                            : value === null || value === undefined
-                              ? "Unavailable"
-                              : exact(value)}
+                <th scope="col">Reasoning tokens (in output)</th>
+                <th scope="col">Unclassified tokens</th>
+              </>
+            )}
+            {metric === "tokens" && view.query.includeUncertain && (
+              <th scope="col">Uncertain token estimate</th>
+            )}
+            <th scope="col">Coverage</th>
+            <th scope="col">Recorded exclusions</th>
+            {isMoney(metric) && <th scope="col">Pricing</th>}
+            {stacked &&
+              models.map((series) => (
+                <th scope="col" key={series.key}>
+                  {series.label} {metric === "cost" ? "USD estimate and pricing" : "tokens"}
+                </th>
+              ))}
+          </tr>
+        </thead>
+        <tbody>
+          {view.days.map((day) => {
+            const facts = usageFacts(day, metric);
+            const classes = tokenBreakdown(day);
+            return (
+              <tr key={day.date}>
+                <th scope="row">{day.date}</th>
+                <td>{facts.value}</td>
+                {metric === "tokens" && (
+                  <>
+                    {(["input", "output", "cacheRead", "cacheWrite", "reasoning"] as const).map(
+                      (key) => (
+                        <td key={key}>
+                          {classes.state === "available" ? exact(classes[key]) : "Unavailable"}
                         </td>
-                      );
-                    })}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </fieldset>
+                      ),
+                    )}
+                    <td>
+                      {recordedValue(day, "tokens") === null
+                        ? "Unavailable"
+                        : exact(classes.unclassified)}
+                    </td>
+                  </>
+                )}
+                {metric === "tokens" && view.query.includeUncertain && (
+                  <td>{exact(day.uncertain?.totalTokens ?? 0)}</td>
+                )}
+                <td>{facts.coverage}</td>
+                <td>{facts.exclusions}</td>
+                {facts.pricing && <td>{facts.pricing}</td>}
+                {stacked &&
+                  models.map((series) => {
+                    const row = rows.find((entry) => entry.date === day.date);
+                    const value = row?.modelFacts[series.key];
+                    return <td key={series.key}>{seriesCell(metric, row, series.key, value)}</td>;
+                  })}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 };

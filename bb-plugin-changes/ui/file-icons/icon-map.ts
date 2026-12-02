@@ -102,7 +102,7 @@ export const getFileIconName = function getFileIconName(filename: string): FileI
   if (base.endsWith(".d.ts")) {
     return "typescript-def";
   }
-  if (base === "readme" || /^readme\.[^.]+$/.test(base)) {
+  if (base === "readme" || /^readme\.[^.]+$/u.test(base)) {
     return "readme";
   }
   if (base === ".env" || base.startsWith(".env.")) {

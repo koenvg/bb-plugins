@@ -1,5 +1,5 @@
 import { lstat } from "node:fs/promises";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { safeDirectory } from "../collection/collector-control.js";
 import { validHostDataDir } from "../collection/collector-compatibility.js";
 import { loadHistoryStorage, inspectHistoryStorage } from "../storage/history-storage.js";
@@ -13,12 +13,43 @@ import type { ImportOptions } from "./import-engine.js";
 import { importUnavailable } from "./import-contract.js";
 import type { ImportCommand, ImportView } from "./import-contract.js";
 
+const { join } = nodePath;
 export interface ImportContext {
   hostId: string;
   dataDir: string;
   signal: AbortSignal;
   knownWorkspaces: string[];
 }
+const importStorageAvailability = async function importStorageAvailability(
+  factory: HistoryDatabaseFactory,
+  directory: string,
+  path: string,
+): Promise<"missing" | "existing" | "storage-incompatible" | "storage-unavailable"> {
+  let exists = false;
+  try {
+    const dir = await lstat(directory);
+    if (!dir.isDirectory() || dir.isSymbolicLink()) {
+      return "storage-incompatible";
+    }
+    const file = await lstat(path);
+    if (!file.isFile() || file.isSymbolicLink()) {
+      return "storage-incompatible";
+    }
+    exists = true;
+    const state = await inspectHistoryStorage(factory, path);
+    if (state !== "compatible") {
+      return state === "incompatible" ? "storage-incompatible" : "storage-unavailable";
+    }
+  } catch (error) {
+    if (!error || typeof error !== "object" || !("code" in error) || error.code !== "ENOENT") {
+      throw error;
+    }
+  }
+  return exists ? "existing" : "missing";
+};
+const needsRetention = function needsRetention(action: ImportCommand["action"]): boolean {
+  return action === "status" || action === "start" || action === "resume";
+};
 export const createImportOperation = function createImportOperation(
   deps: {
     storage?: () => Promise<HistoryDatabaseFactory | null>;
@@ -40,28 +71,11 @@ export const createImportOperation = function createImportOperation(
       if (!factory || !validHostDataDir(context.dataDir)) {
         return importUnavailable("storage-unavailable");
       }
-      let exists = false;
-      try {
-        const dir = await lstat(directory);
-        if (!dir.isDirectory() || dir.isSymbolicLink()) {
-          return importUnavailable("storage-incompatible");
-        }
-        const file = await lstat(path);
-        if (!file.isFile() || file.isSymbolicLink()) {
-          return importUnavailable("storage-incompatible");
-        }
-        exists = true;
-        const state = await inspectHistoryStorage(factory, path);
-        if (state !== "compatible") {
-          return importUnavailable(
-            state === "incompatible" ? "storage-incompatible" : "storage-unavailable",
-          );
-        }
-      } catch (error) {
-        if (!error || typeof error !== "object" || !("code" in error) || error.code !== "ENOENT") {
-          throw error;
-        }
+      const availability = await importStorageAvailability(factory, directory, path);
+      if (availability === "storage-incompatible" || availability === "storage-unavailable") {
+        return importUnavailable(availability);
       }
+      const exists = availability === "existing";
       if (!exists && command.action !== "configure") {
         return importUnavailable(
           command.action === "status" || command.action === "start"
@@ -78,11 +92,7 @@ export const createImportOperation = function createImportOperation(
       try {
         initializeHistory(db, new Date((deps.now ?? Date.now)()).toISOString(), false);
         initializeIdentityStorage(db);
-        if (
-          command.action === "status" ||
-          command.action === "start" ||
-          command.action === "resume"
-        ) {
+        if (needsRetention(command.action)) {
           maintainHistory(db, (deps.now ?? Date.now)());
           context.signal.throwIfAborted();
           if (command.action !== "status" && !retentionState(db).backfill_done) {

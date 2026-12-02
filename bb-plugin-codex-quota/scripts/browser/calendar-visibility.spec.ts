@@ -26,7 +26,7 @@ for (const width of [375, 1280]) {
       await expect(markers).toHaveCount(2);
       expect(
         await markers.evaluateAll((nodes) =>
-          nodes.map((node) => node.getAttribute("data-ts-key")?.replace("positive:", "")),
+          nodes.map((node) => node.dataset.tsKey?.replace("positive:", "")),
         ),
       ).toEqual([daily[15][0], daily[16][0]]);
       expect(daily[15].slice(1, 8)).toEqual(["4", "1", "1", "1", "1", "0", "0"]);

@@ -88,6 +88,6 @@ describe("conditional guidance", () => {
     const result2 = await replacement.harness.behavior.resolveAgentConfiguration(context("proj_a"));
     const defaultText = result2.instructions ?? "";
     expect(defaultText).toBe(defaultGuidance("proj_a"));
-    expect(defaultText.match(/Code Cleanup for BB project/g)).toHaveLength(1);
+    expect(defaultText.match(/Code Cleanup for BB project/gu)).toHaveLength(1);
   });
 });

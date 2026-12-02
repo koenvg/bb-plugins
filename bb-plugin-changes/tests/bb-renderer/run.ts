@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import nodePath from "node:path";
 import { chromium, expect } from "@playwright/test";
 import type { Browser, Page, Response } from "@playwright/test";
 import {
@@ -56,10 +56,10 @@ if (!threadId || !expectedEnvironment || !evidence) {
     "Run in an owned BB thread with BB_THREAD_ID, BB_ENVIRONMENT_ID, and a new BB_RENDERER_EVIDENCE directory",
   );
 }
-await mkdir(resolve(evidence), { mode: 0o700 });
-const evidenceDir = resolve(evidence);
-const bundle = await readFile(new URL("../../dist/app.js", import.meta.url), "utf8");
-const css = await readFile(new URL("../../dist/app.css", import.meta.url), "utf8");
+await mkdir(nodePath.resolve(evidence), { mode: 0o700 });
+const evidenceDir = nodePath.resolve(evidence);
+const bundle = await readFile(new URL("../../dist/app.js", import.meta.url), "utf-8");
+const css = await readFile(new URL("../../dist/app.css", import.meta.url), "utf-8");
 const hash = (bytes: string | Buffer) => createHash("sha256").update(bytes).digest("hex");
 const checks: string[] = [];
 const candidateTargets: CandidateTarget[] = [];
@@ -69,7 +69,7 @@ const report: Record<string, unknown> = {
   browserExecutable: chromium.executablePath(),
   bundleSha256: hash(bundle),
   candidateTargets,
-  checkout: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
+  checkout: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf-8" }).trim(),
   checks,
   environmentId: expectedEnvironment,
   origin,
@@ -83,7 +83,7 @@ const json = async function json<T>(path: string): Promise<T> {
 };
 const installed = function installed(list: PluginList) {
   const plugin = list.plugins.find((item) => item.id === "changes");
-  assert(
+  assert.ok(
     plugin?.enabled && plugin.status === "running" && plugin.app.bundle?.compatible,
     "An enabled, compatible Changes plugin must already be running. This check never installs or reloads it.",
   );
@@ -125,7 +125,7 @@ const candidate = async function candidate(
   const cssUrl = `${assetPath}/app.css`;
   const selectCandidate = function selectCandidate(list: PluginList) {
     const changes = list.plugins.find((item) => item.id === "changes");
-    assert(changes?.app.bundle, "BB's frontend list must include the Changes bundle");
+    assert.ok(changes?.app.bundle, "BB's frontend list must include the Changes bundle");
     changes.app.bundle = {
       ...changes.app.bundle,
       cssUrl,
@@ -233,20 +233,20 @@ const candidate = async function candidate(
       url.pathname === "/api/v1/plugins/bb--git/rpc/status"
     ) {
       await route.fulfill({ json: { ok: true, result: {} } });
-    } else if (!["GET", "HEAD"].includes(request.method())) {
-      unexpected.push(`${request.method()} ${url.pathname}`);
-      await route.abort();
-    } else {
+    } else if (["GET", "HEAD"].includes(request.method())) {
       const decoded = decodeURIComponent(url.pathname + url.search);
       if (decoded.includes(WORKSPACE_PATH) || decoded.includes(RENAMED_PATH)) {
         fileReads.push(url.pathname + url.search);
       }
       await route.continue();
+    } else {
+      unexpected.push(`${request.method()} ${url.pathname}`);
+      await route.abort();
     }
   });
   await page.goto(origin + threadPath);
-  await page.getByRole("button", { name: /^Show right panel/ }).click();
-  await page.getByRole("button", { name: /^Open new tab/ }).click();
+  await page.getByRole("button", { name: /^Show right panel/u }).click();
+  await page.getByRole("button", { name: /^Open new tab/u }).click();
   await page.getByRole("button", { exact: true, name: "Changes" }).click();
   const section = page.getByRole("region", { exact: true, name: WORKSPACE_PATH });
   await expect(section.locator("diffs-container")).toBeVisible();
@@ -286,7 +286,7 @@ try {
     await expect(
       good.section.getByRole("checkbox", { exact: true, name: `Viewed ${WORKSPACE_PATH}` }),
     ).not.toBeChecked();
-    await good.section.screenshot({ path: resolve(evidenceDir, "filename-controls.png") });
+    await good.section.screenshot({ path: nodePath.resolve(evidenceDir, "filename-controls.png") });
     await expect(bad.section.locator("[data-diffs-header]")).toBeVisible();
     await expect(bad.section.locator("[data-title]")).toContainText("workspace.txt");
     let rejected = false;
@@ -295,7 +295,7 @@ try {
     } catch {
       rejected = true;
     }
-    assert(rejected, "The visibility gate accepted the unsupported filename slot");
+    assert.ok(rejected, "The visibility gate accepted the unsupported filename slot");
     await expect(
       bad.section.getByRole("button", {
         exact: true,
@@ -325,7 +325,7 @@ try {
         await good.page
           .locator("[data-file-preview-scroll-container]")
           .getByText(WORKSPACE_TEXT, { exact: true })
-          .screenshot({ path: resolve(evidenceDir, "native-file-content.png") });
+          .screenshot({ path: nodePath.resolve(evidenceDir, "native-file-content.png") });
       }
       await good.page.getByRole("button", { exact: true, name: "Changes" }).click();
       await expect(
@@ -383,10 +383,16 @@ try {
       .getByRole("combobox", { exact: true, name: "Diff target" })
       .selectOption("branch_committed");
     await expect
-      .poll(
-        () =>
-          good.fixture.calls.filter((call) => call.method === "getChanges").at(-1)?.input.target,
-      )
+      .poll(() => {
+        const { calls } = good.fixture;
+        for (let index = calls.length - 1; index >= 0; index -= 1) {
+          const call = calls[index];
+          if (call.method === "getChanges") {
+            return call.input.target;
+          }
+        }
+        return undefined;
+      })
       .toEqual({ kind: "branch_committed" });
     const control = await filenameControl(good.page, WORKSPACE_PATH);
     await control.click();
@@ -472,7 +478,10 @@ try {
       await expect(contextSection.getByRole("textbox", { name: "Comment" })).toHaveCount(0);
       await changedLine.scrollIntoViewIfNeeded();
       await good.page.screenshot({
-        path: resolve(evidenceDir, `${view === "Unified view" ? "unified" : "split"}-context.png`),
+        path: nodePath.resolve(
+          evidenceDir,
+          `${view === "Unified view" ? "unified" : "split"}-context.png`,
+        ),
       });
       const collapseLoaded = contextSection.getByRole("button", {
         exact: true,
@@ -563,13 +572,13 @@ try {
     );
     report.nativeFileReads = good.fileReads;
     report.rpcCalls = good.fixture.calls;
-    assert(
+    assert.ok(
       good.fileReads.includes(
         `/api/v1/environments/${expectedEnvironment}/files/${WORKSPACE_PATH}`,
       ),
       "Native file reads must target the thread environment and workspace path",
     );
-    assert(
+    assert.ok(
       good.fileReads.includes(`/api/v1/environments/${expectedEnvironment}/files/${RENAMED_PATH}`),
       "Renamed-file reads must use the current path in the thread environment",
     );
@@ -608,7 +617,10 @@ try {
     failure ??= error instanceof Error ? error : new Error(String(error));
   } finally {
     report.status = report.error || report.cleanupError ? "failed" : "passed";
-    await writeFile(resolve(evidenceDir, "report.json"), JSON.stringify(report, null, 2) + "\n");
+    await writeFile(
+      nodePath.resolve(evidenceDir, "report.json"),
+      `${JSON.stringify(report, null, 2)}\n`,
+    );
     console.log(`BB renderer evidence: ${evidenceDir}`);
   }
 }

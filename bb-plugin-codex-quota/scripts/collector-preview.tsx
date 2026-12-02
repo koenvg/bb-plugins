@@ -4,7 +4,7 @@ import { useState } from "react";
 import { QuotaDashboard } from "../src/quota/quota-view.js";
 import { AccountActivity } from "../src/activity/activity-view.js";
 import { HistoryReadinessPanel } from "../src/history/history-view.js";
-import type { HistoryReadiness } from "../src/history/history-contract.js";
+import type { CollectorAction, HistoryReadiness } from "../src/history/history-contract.js";
 import { requireFixtureValue } from "../src/require-fixture-value.test-support.js";
 
 const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
@@ -29,6 +29,54 @@ const previewState = parameters.get("state") ?? "recovered";
 const legacyPhase = parameters.get("legacy");
 let history: HistoryReadiness = missing;
 const now = Date.now();
+const applyLegacyState = function applyLegacyState(
+  history: HistoryReadiness,
+  action: CollectorAction,
+): void {
+  if (
+    history.health &&
+    (legacyPhase || action === "prepare-legacy" || action === "retire-legacy")
+  ) {
+    let phase;
+    if (action === "prepare-legacy") {
+      phase = "awaiting-confirmation";
+    } else if (action === "retire-legacy") {
+      phase = "ingesting";
+    } else {
+      phase = legacyPhase;
+    }
+    if (
+      [
+        "required",
+        "awaiting-confirmation",
+        "ingesting",
+        "retaining",
+        "complete",
+        "blocked",
+      ].includes(requireFixtureValue(phase))
+    ) {
+      history.health.legacyRetirement = {
+        phase: phase as NonNullable<
+          NonNullable<HistoryReadiness["health"]>["legacyRetirement"]
+        >["phase"],
+        ...(phase === "awaiting-confirmation"
+          ? {
+              expiresAt: new Date(now + 15 * 60_000).toISOString(),
+              token: "00000000-0000-4000-8000-000000000123",
+            }
+          : {}),
+        ...(phase === "blocked" ? { reason: "source-changed" as const } : {}),
+      };
+      if (phase === "blocked") {
+        history.state = "unavailable";
+        history.reason = "retirement-incomplete";
+      }
+      requireFixtureValue(history.collection).enabled = false;
+      history.health.legacyLogsPending = phase !== "complete";
+    }
+  }
+};
+
 const Preview = () => {
   const [hostId, setHostId] = useState<string | null>("synthetic-host");
   return (
@@ -50,7 +98,7 @@ const Preview = () => {
                 id: "primary_window",
                 name: "5 hours",
                 remainingPercent: 42,
-                resetAt: new Date(now + 3600000).toISOString(),
+                resetAt: new Date(now + 3_600_000).toISOString(),
               },
             ],
             observedAt: new Date(now).toISOString(),
@@ -71,14 +119,19 @@ const Preview = () => {
             }}
             importCall={fixtureReply(({ command }) => {
               document.body.dataset.importAction = command.action;
+              const job = parameters.get("job");
+              let jobState: "completed" | "canceled" | "stopped" = "stopped";
+              if (job === "completed" || job === "canceled") {
+                jobState = job;
+              }
               return {
                 configuration: {
                   bbRoot: "/synthetic/provider-sessions",
                   ordinaryRoots: [],
-                  workspaces: ["/synthetic/shared-workspace/" + "long-path-".repeat(16)],
+                  workspaces: [`/synthetic/shared-workspace/${"long-path-".repeat(16)}`],
                 },
                 generation:
-                  parameters.get("job") === "configured"
+                  job === "configured"
                     ? null
                     : {
                         bytes: 128,
@@ -93,12 +146,7 @@ const Preview = () => {
                         replayed: 3,
                         sourceRoots: ["/synthetic/provider-sessions"],
                         startAt: "2026-08-01T00:00:00.000Z",
-                        state:
-                          parameters.get("job") === "completed"
-                            ? "completed"
-                            : parameters.get("job") === "canceled"
-                              ? "canceled"
-                              : "stopped",
+                        state: jobState,
                         workspaces: ["/synthetic/shared-workspace"],
                       },
                 reason: "ok",
@@ -144,7 +192,7 @@ const Preview = () => {
                       {
                         events: 2,
                         totalTokens: Number.MAX_SAFE_INTEGER,
-                        workspace: "/synthetic/shared-workspace/" + "long-path-".repeat(16),
+                        workspace: `/synthetic/shared-workspace/${"long-path-".repeat(16)}`,
                       },
                     ],
                   },
@@ -173,46 +221,7 @@ const Preview = () => {
                     state: previewState,
                   };
                 }
-                if (
-                  history.health &&
-                  (legacyPhase || action === "prepare-legacy" || action === "retire-legacy")
-                ) {
-                  const phase =
-                    action === "prepare-legacy"
-                      ? "awaiting-confirmation"
-                      : action === "retire-legacy"
-                        ? "ingesting"
-                        : legacyPhase;
-                  if (
-                    [
-                      "required",
-                      "awaiting-confirmation",
-                      "ingesting",
-                      "retaining",
-                      "complete",
-                      "blocked",
-                    ].includes(requireFixtureValue(phase))
-                  ) {
-                    history.health.legacyRetirement = {
-                      phase: phase as NonNullable<
-                        NonNullable<HistoryReadiness["health"]>["legacyRetirement"]
-                      >["phase"],
-                      ...(phase === "awaiting-confirmation"
-                        ? {
-                            expiresAt: new Date(now + 15 * 60000).toISOString(),
-                            token: "00000000-0000-4000-8000-000000000123",
-                          }
-                        : {}),
-                      ...(phase === "blocked" ? { reason: "source-changed" as const } : {}),
-                    };
-                    if (phase === "blocked") {
-                      history.state = "unavailable";
-                      history.reason = "retirement-incomplete";
-                    }
-                    requireFixtureValue(history.collection).enabled = false;
-                    history.health.legacyLogsPending = phase !== "complete";
-                  }
-                }
+                applyLegacyState(history, action);
                 if (previewState === "unavailable" || previewState === "incompatible") {
                   history = {
                     collector: "compatible-v1",
@@ -243,4 +252,4 @@ const Preview = () => {
     </>
   );
 };
-createRoot(requireFixtureValue(document.getElementById("root"))).render(<Preview />);
+createRoot(requireFixtureValue(document.querySelector("#root"))).render(<Preview />);

@@ -2,13 +2,11 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
-import { fileURLToPath } from "node:url";
-
-const scriptDir = fileURLToPath(new URL(".", import.meta.url));
-
+const { join } = nodePath;
+const scriptDir = import.meta.dirname;
 const runCheck = async function runCheck(body) {
   const temp = mkdtempSync(join(tmpdir(), "bundle-fixture-test-"));
   try {
@@ -16,9 +14,9 @@ const runCheck = async function runCheck(body) {
     writeFileSync(sentinel, "unowned");
     const result = spawnSync(process.execPath, ["--input-type=module", "--eval", body], {
       cwd: scriptDir,
-      encoding: "utf8",
+      encoding: "utf-8",
       env: { ...process.env, TMPDIR: temp },
-      timeout: 10_000,
+      timeout: 10000,
     });
     assert.ifError(result.error);
     const root = result.stdout.trim();
@@ -26,13 +24,12 @@ const runCheck = async function runCheck(body) {
     const absentAtCompletion = !existsSync(root);
     await sleep(100);
     assert.equal(existsSync(root), false, "Owned root remains absent after a bounded delay");
-    assert.equal(readFileSync(sentinel, "utf8"), "unowned");
+    assert.equal(readFileSync(sentinel, "utf-8"), "unowned");
     return { ...result, absentAtCompletion };
   } finally {
     rmSync(temp, { force: true, recursive: true });
   }
 };
-
 test("natural exit drains late owned writes before exact fixture deletion", async () => {
   const result = await runCheck(`
     import { existsSync, writeFileSync } from "node:fs";
@@ -47,7 +44,6 @@ test("natural exit drains late owned writes before exact fixture deletion", asyn
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.absentAtCompletion, true);
 });
-
 test("a failed check keeps its original error and still removes its root", async () => {
   const result = await runCheck(`
     import { createBundleFixture } from "./bundle-fixture.mjs";
@@ -55,10 +51,9 @@ test("a failed check keeps its original error and still removes its root", async
     throw Error("original synthetic check failure");
   `);
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /original synthetic check failure/);
+  assert.match(result.stderr, /original synthetic check failure/u);
   assert.equal(result.absentAtCompletion, true);
 });
-
 for (const status of [0, 7]) {
   test(`cleanup errors preserve an existing exit status, status ${status}`, () => {
     // The observer owns and removes the retained root after the injected failure.
@@ -81,14 +76,14 @@ for (const status of [0, 7]) {
         ],
         {
           cwd: scriptDir,
-          encoding: "utf8",
+          encoding: "utf-8",
           env: { ...process.env, TMPDIR: temp },
-          timeout: 10_000,
+          timeout: 10000,
         },
       );
       assert.ifError(result.error);
       assert.equal(result.status, status || 1);
-      assert.match(result.stderr, /synthetic cleanup failure/);
+      assert.match(result.stderr, /synthetic cleanup failure/u);
       assert.ok(result.stdout.trim().startsWith(join(temp, "owned-")));
       assert.ok(existsSync(result.stdout.trim()), "Failed cleanup retains ownership evidence");
     } finally {

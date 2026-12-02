@@ -1,11 +1,10 @@
 import { createServer } from "node:http";
-import type { IncomingMessage } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { createServer as createViteServer } from "vite";
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import plugin from "../server";
-
 const readBody = async function readBody(req: IncomingMessage, maxBytes: number): Promise<string> {
   const chunks: Buffer[] = [];
   let bytes = 0;
@@ -16,9 +15,8 @@ const readBody = async function readBody(req: IncomingMessage, maxBytes: number)
     }
     chunks.push(chunk);
   }
-  return Buffer.concat(chunks, bytes).toString("utf8");
+  return Buffer.concat(chunks, bytes).toString("utf-8");
 };
-
 // This host owns temporary SQLite storage. It has no connection to the live BB host.
 const host = createFakePluginHost({
   pluginId: "code-cleanup",
@@ -60,112 +58,131 @@ await host.harness.behavior.runCli([
   "Disabled custom guidance",
 ]);
 let failedRefreshRead = false;
+const sendEvents = function sendEvents(req: IncomingMessage, res: ServerResponse, url: URL) {
+  const since = Number(url.searchParams.get("since") ?? 0);
+  if (req.method !== "GET" || !Number.isSafeInteger(since) || since < 0) {
+    res.statusCode = 400;
+    res.end("A nonnegative event cursor and GET are required");
+    return;
+  }
+  const events = host.harness.inspection.realtimeSignals;
+  res.setHeader("Content-Type", "application/json");
+  res.end(JSON.stringify({ cursor: events.length, signals: events.slice(since) }));
+};
+const sendDefaults = async function sendDefaults(
+  req: IncomingMessage,
+  res: ServerResponse,
+  url: URL,
+) {
+  try {
+    if (req.method === "POST") {
+      const body = await readBody(req, 1024);
+      await host.harness.behavior.setSettings(JSON.parse(body));
+      if (url.searchParams.get("scenario") === "refresh-failure") {
+        failedRefreshRead = true;
+      }
+    } else if (req.method !== "GET") {
+      throw new Error("GET or POST required");
+    }
+    const state = (await host.harness.behavior.callRpc("getProject", {
+      projectId: "fixture_beta",
+    })) as {
+      enableByDefault: boolean;
+    };
+    res.setHeader("Content-Type", "application/json");
+    res.end(
+      JSON.stringify({
+        descriptor: host.harness.inspection.registrations.settingsDescriptors.enableByDefault,
+        signals: req.method === "POST" ? host.harness.inspection.realtimeSignals.slice(-1) : [],
+        value: state.enableByDefault,
+      }),
+    );
+  } catch (error) {
+    res.statusCode = 400;
+    res.setHeader("Content-Type", "application/json");
+    res.end(
+      JSON.stringify({
+        error: error instanceof Error ? error.message : "Fixture settings request failed",
+      }),
+    );
+  }
+};
+const sendFixtureRpc = async function sendFixtureRpc(
+  req: IncomingMessage,
+  res: ServerResponse,
+  url: URL,
+) {
+  try {
+    if (req.method !== "POST") {
+      throw new Error("POST required");
+    }
+    const method = url.pathname.slice("/fixture-rpc/".length);
+    if (
+      ![
+        "listProjects",
+        "listProjectSummaries",
+        "getProject",
+        "setEnablement",
+        "setPrompt",
+      ].includes(method)
+    ) {
+      throw new Error("Unknown fixture operation");
+    }
+    // Two 4096-character strings can each expand sixfold in JSON.
+    const body = await readBody(req, 64 * 1024);
+    const scenario = url.searchParams.get("scenario");
+    await setTimeout(scenario === "slow" ? 2000 : 200);
+    if (scenario === "refresh-failure" && method === "listProjectSummaries" && failedRefreshRead) {
+      throw new Error("Fixture refresh failure");
+    }
+    if (scenario === "load-failure" && ["getProject", "listProjectSummaries"].includes(method)) {
+      throw new Error("Fixture load failure");
+    }
+    if (scenario === "save-failure" && ["setEnablement", "setPrompt"].includes(method)) {
+      throw new Error("Fixture save failure");
+    }
+    const result =
+      scenario === "empty" && ["listProjects", "listProjectSummaries"].includes(method)
+        ? []
+        : await host.harness.behavior.callRpc(method, JSON.parse(body));
+    res.setHeader("Content-Type", "application/json");
+    res.end(JSON.stringify({ result }));
+  } catch (error) {
+    res.statusCode = 400;
+    res.setHeader("Content-Type", "application/json");
+    res.end(
+      JSON.stringify({
+        error: error instanceof Error ? error.message : "Fixture request failed",
+      }),
+    );
+  }
+};
 const server = createServer(async (req, res) => {
-  if (!/^(localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i.test(req.headers.host ?? "")) {
+  if (
+    !/^(?:[Ll][Oo][Cc][Aa][Ll][Hh][Oo][Ss][Tt]|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/u.test(
+      req.headers.host ?? "",
+    )
+  ) {
     res.statusCode = 403;
     res.end("Unapproved preview host");
     return;
   }
   const url = new URL(req.url ?? "/", "http://localhost");
   if (url.pathname === "/fixture-events") {
-    const since = Number(url.searchParams.get("since") ?? 0);
-    if (req.method !== "GET" || !Number.isSafeInteger(since) || since < 0) {
-      res.statusCode = 400;
-      res.end("A nonnegative event cursor and GET are required");
-      return;
-    }
-    const events = host.harness.inspection.realtimeSignals;
-    res.setHeader("Content-Type", "application/json");
-    res.end(JSON.stringify({ cursor: events.length, signals: events.slice(since) }));
+    sendEvents(req, res, url);
     return;
   }
   if (url.pathname === "/fixture-default") {
-    try {
-      if (req.method === "POST") {
-        const body = await readBody(req, 1024);
-        await host.harness.behavior.setSettings(JSON.parse(body));
-        if (url.searchParams.get("scenario") === "refresh-failure") {
-          failedRefreshRead = true;
-        }
-      } else if (req.method !== "GET") {
-        throw new Error("GET or POST required");
-      }
-      const state = (await host.harness.behavior.callRpc("getProject", {
-        projectId: "fixture_beta",
-      })) as { enableByDefault: boolean };
-      res.setHeader("Content-Type", "application/json");
-      res.end(
-        JSON.stringify({
-          descriptor: host.harness.inspection.registrations.settingsDescriptors.enableByDefault,
-          signals: req.method === "POST" ? host.harness.inspection.realtimeSignals.slice(-1) : [],
-          value: state.enableByDefault,
-        }),
-      );
-    } catch (error) {
-      res.statusCode = 400;
-      res.setHeader("Content-Type", "application/json");
-      res.end(
-        JSON.stringify({
-          error: error instanceof Error ? error.message : "Fixture settings request failed",
-        }),
-      );
-    }
+    await sendDefaults(req, res, url);
     return;
   }
   if (url.pathname.startsWith("/fixture-rpc/")) {
-    try {
-      if (req.method !== "POST") {
-        throw new Error("POST required");
-      }
-      const method = url.pathname.slice("/fixture-rpc/".length);
-      if (
-        ![
-          "listProjects",
-          "listProjectSummaries",
-          "getProject",
-          "setEnablement",
-          "setPrompt",
-        ].includes(method)
-      ) {
-        throw new Error("Unknown fixture operation");
-      }
-      // Two 4096-character strings can each expand sixfold in JSON.
-      const body = await readBody(req, 64 * 1024);
-      const scenario = url.searchParams.get("scenario");
-      await setTimeout(scenario === "slow" ? 2000 : 200);
-      if (
-        scenario === "refresh-failure" &&
-        method === "listProjectSummaries" &&
-        failedRefreshRead
-      ) {
-        throw new Error("Fixture refresh failure");
-      }
-      if (scenario === "load-failure" && ["getProject", "listProjectSummaries"].includes(method)) {
-        throw new Error("Fixture load failure");
-      }
-      if (scenario === "save-failure" && ["setEnablement", "setPrompt"].includes(method)) {
-        throw new Error("Fixture save failure");
-      }
-      const result =
-        scenario === "empty" && ["listProjects", "listProjectSummaries"].includes(method)
-          ? []
-          : await host.harness.behavior.callRpc(method, JSON.parse(body));
-      res.setHeader("Content-Type", "application/json");
-      res.end(JSON.stringify({ result }));
-    } catch (error) {
-      res.statusCode = 400;
-      res.setHeader("Content-Type", "application/json");
-      res.end(
-        JSON.stringify({
-          error: error instanceof Error ? error.message : "Fixture request failed",
-        }),
-      );
-    }
+    await sendFixtureRpc(req, res, url);
     return;
   }
   if (url.pathname === "/") {
     const { readFile } = await import("node:fs/promises");
-    const html = await readFile(new URL("./index.html", import.meta.url), "utf8");
+    const html = await readFile(new URL("index.html", import.meta.url), "utf-8");
     res.setHeader("Content-Type", "text/html");
     res.end(await vite.transformIndexHtml(url.pathname, html));
     return;

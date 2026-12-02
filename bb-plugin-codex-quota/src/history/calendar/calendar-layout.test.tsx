@@ -35,7 +35,7 @@ it("renders the real library's axes and keyboard-accessible chart", () => {
     0,
   );
   expect(page.container.querySelector("[data-ts-key^='x-tick-label:']")?.textContent).toMatch(
-    /Mon|Tue|Wed|Thu|Fri|Sat|Sun/,
+    /Mon|Tue|Wed|Thu|Fri|Sat|Sun/u,
   );
   expect(
     screen.getByRole("table", { name: "Daily recorded usage" }).querySelectorAll("tbody tr"),
@@ -57,7 +57,7 @@ it("names the focusable chart for the current metric without replacing it", () =
 });
 it("keeps just date navigation and two local metrics", async () => {
   const read = vi.fn(
-    fixtureReply(({ query }: { query: CalendarQuery }) => calendarSnapshot(query)),
+    fixtureReply(({ query: inputQuery }: { query: CalendarQuery }) => calendarSnapshot(inputQuery)),
   );
   render(
     <CalendarReportPanel selection={{ generation: 1, hostId: "host_a" }} now={now} read={read} />,
@@ -123,9 +123,9 @@ it("stacks models separately from uncertainty and retains token class facts", ()
   render(<CalendarValues view={view} metric="tokens" />);
   expect(screen.getByLabelText("Models").textContent).toContain("gpt-5");
   expect(screen.getByLabelText("Models").textContent).not.toContain("Cache write");
-  const row = screen
+  const { 14: row } = screen
     .getByRole("table", { name: "Daily recorded usage" })
-    .querySelectorAll("tbody tr")[14];
+    .querySelectorAll("tbody tr");
   expect(Array.from(row.children, (cell) => cell.textContent).slice(1, 9)).toEqual([
     "600",
     "40",
@@ -146,7 +146,7 @@ it.each([
   "preserves $total recorded tokens with $state category detail",
   ({ state, total, available, remainder }) => {
     const view = calendarSnapshot(query);
-    const day = view.days[14];
+    const { 14: day } = view.days;
     day.totalTokens = total;
     view.summary.totalTokens = total;
     if (state === "missing") {
@@ -155,7 +155,7 @@ it.each([
     // Otherwise retain the recorded example: 40 input + 360 output + 200 cache read.
     // Its 100 reasoning tokens are part of output, not another contribution to the total.
     const data = chartData(view.days, "tokens");
-    const row = data.rows[14];
+    const { 14: row } = data.rows;
     expect(data.maximum).toBe(total);
     expect(row.value).toBe(total);
     expect(row.height).toBe(1);
@@ -171,7 +171,10 @@ it.each([
     );
     const definitions = Array.from(
       screen.getByRole("tooltip").querySelectorAll("dl > div"),
-      (row) => [row.querySelector("dt")?.textContent, row.querySelector("dd")?.textContent],
+      (candidateRow) => [
+        candidateRow.querySelector("dt")?.textContent,
+        candidateRow.querySelector("dd")?.textContent,
+      ],
     );
     expect(definitions).toEqual([
       ["Recorded tokens", String(total)],
@@ -184,7 +187,9 @@ it.each([
     expect(Array.from(cells, (cell) => cell.textContent)).toEqual([
       day.date,
       String(total),
-      ...(available ? ["40", "360", "200", "0", "100"] : Array<string>(5).fill("Unavailable")),
+      ...(available
+        ? ["40", "360", "200", "0", "100"]
+        : Array.from({ length: 5 }, () => "Unavailable")),
       String(remainder),
       "Partial, recorded usage",
       "2 excluded tokens",
@@ -194,7 +199,7 @@ it.each([
   },
 );
 it("shows only the recorded total and caveats in the tooltip", () => {
-  const day = calendarSnapshot(query).days[14];
+  const { 14: day } = calendarSnapshot(query).days;
   render(<UsageTooltip day={day} metric="tokens" />);
   const definitions = Array.from(
     screen.getByRole("tooltip").querySelectorAll("dl > div"),
@@ -206,7 +211,7 @@ it("shows only the recorded total and caveats in the tooltip", () => {
   ]);
 });
 it("keeps the total and unclassified caveat without unavailable category detail", () => {
-  const day = calendarSnapshot(query).days[14];
+  const { 14: day } = calendarSnapshot(query).days;
   day.classes = { state: "unavailable" };
   render(<UsageTooltip day={day} metric="tokens" />);
   const definitions = Array.from(
@@ -221,7 +226,7 @@ it("keeps the total and unclassified caveat without unavailable category detail"
 });
 it("rounds captured prices and keeps model pricing details in the title", () => {
   const view = calendarSnapshot(query);
-  const day = view.days[14];
+  const { 14: day } = view.days;
   day.money = {
     capturedCost: 0.39813160000000003,
     pricedEntities: 1,
@@ -240,11 +245,11 @@ it("rounds captured prices and keeps model pricing details in the title", () => 
   expect(within(tip).getByRole("listitem").getAttribute("title")).toBe(
     "$0.40 · 1 of 3 records priced · pricing partial; captured USD 0.39813160000000003",
   );
-  expect(tip.textContent).not.toMatch(/accepted records priced|priced active entities/i);
+  expect(tip.textContent).not.toMatch(/accepted records priced|priced active entities/iu);
   expect(within(tip).queryByText("Captured estimate, not billed charges.")).toBeNull();
 });
 it("shows weekdays and exact values without zero-estimate clutter", () => {
-  const day = calendarSnapshot(query).days[14];
+  const { 14: day } = calendarSnapshot(query).days;
   day.uncertain = { records: 0, totalTokens: 0 };
   render(<UsageTooltip day={day} metric="tokens" />);
   const tip = screen.getByRole("tooltip");
@@ -260,7 +265,7 @@ it("shows weekdays and exact values without zero-estimate clutter", () => {
 it.each(["tokens", "cost"] as const)(
   "keeps positive estimates distinct and token-only for %s",
   (metric) => {
-    const day = calendarSnapshot(query).days[14];
+    const { 14: day } = calendarSnapshot(query).days;
     day.uncertain = { records: 1, totalTokens: 350 };
     render(<UsageTooltip day={day} metric={metric} />);
     const tip = screen.getByRole("tooltip");
@@ -273,7 +278,7 @@ it.each([
   [0.39813160000000003, "<$1", "$0.40"],
   [1.384036, "$1", "$1.38"],
   [287.24, "$287", "$287.24"],
-  [1234567.89, "$1M", "$1,234,567.89"],
+  [1_234_567.89, "$1M", "$1,234,567.89"],
   [Number.MAX_SAFE_INTEGER, "$9007T", "$9,007,199,254,740,991.00"],
   [0.0000001, "<$1", "<$0.01"],
   [Number.MIN_VALUE, "<$1", "<$0.01"],
@@ -300,7 +305,7 @@ it.each([
 });
 it("keeps billing limits and daily attribution exclusions in the screen-reader table", () => {
   const view = calendarSnapshot(query);
-  const day = view.days[14];
+  const { 14: day } = view.days;
   day.money = {
     capturedCost: 0.39813160000000003,
     pricedEntities: 1,
@@ -316,7 +321,7 @@ it("keeps billing limits and daily attribution exclusions in the screen-reader t
     "Captured estimate, not billed charges.",
   );
   expect(within(table).getByRole("columnheader", { name: "Recorded exclusions" })).toBeTruthy();
-  const row = table.querySelectorAll("tbody tr")[14];
+  const { 14: row } = table.querySelectorAll("tbody tr");
   expect(row.textContent).toContain("$0.40");
   expect(row.textContent).toContain(
     "1 of 60 accepted records priced; 1 priced active entities; pricing partial",
@@ -328,7 +333,9 @@ it("keeps date arrows visually compact with larger coarse-pointer hit areas", as
     <CalendarReportPanel
       selection={{ generation: 1, hostId: "host_a" }}
       now={now}
-      read={fixtureReply(({ query }: { query: CalendarQuery }) => calendarSnapshot(query))}
+      read={fixtureReply(({ query: inputQuery }: { query: CalendarQuery }) =>
+        calendarSnapshot(inputQuery),
+      )}
     />,
   );
   await screen.findByRole("group", { name: "Daily recorded values" });
@@ -355,7 +362,6 @@ it("keeps date arrows visually compact with larger coarse-pointer hit areas", as
     true,
   );
 });
-
 it.each([
   [1_174_600_000, "1B"],
   [587_300_000, "587M"],
@@ -365,7 +371,6 @@ it.each([
 ] as const)("shows whole-number token axis labels for %s", (value, expected) => {
   expect(axisValue(value, "tokens")).toBe(expected);
 });
-
 it("rounds displayed token averages without changing the chart values", () => {
   const view = calendarSnapshot(query);
   view.days[14].totalTokens = 1000;
@@ -373,13 +378,12 @@ it("rounds displayed token averages without changing the chart values", () => {
   const data = chartData(view.days, "per-entity");
   expect(data.rows[14].value).toBe(1000 / 3);
   render(<CalendarValues view={view} metric="per-entity" />);
-  const row = screen
+  const { 14: row } = screen
     .getByRole("table", { name: "Daily recorded usage" })
-    .querySelectorAll("tbody tr")[14];
+    .querySelectorAll("tbody tr");
   expect(within(row as HTMLElement).getByRole("cell", { name: "333" })).toBeTruthy();
   expect(view.days[14].totalTokens).toBe(1000);
 });
-
 it("uses the same model counts and labels in legend, tooltip, and accessible daily cells", () => {
   const view = calendarSnapshot(query);
   view.days[14].models = { named: [{ model: "gpt.5[fast]", totalTokens: 400 }], otherTokens: 100 };
@@ -397,17 +401,14 @@ it("uses the same model counts and labels in legend, tooltip, and accessible dai
   ).toEqual(["400 tokens", "100 tokens", "100 tokens"]);
   const table = screen.getByRole("table", { name: "Daily recorded usage" });
   expect(
-    Array.from(table.querySelectorAll("thead th"))
-      .slice(-3)
-      .map((node) => node.textContent),
+    Array.from(table.querySelectorAll("thead th"), (node) => node.textContent).slice(-3),
   ).toEqual(["gpt.5[fast] tokens", "Other models tokens", "Unknown model tokens"]);
   expect(
-    Array.from(table.querySelectorAll("tbody tr")[14].children)
-      .slice(-3)
-      .map((node) => node.textContent),
+    Array.from(table.querySelectorAll("tbody tr")[14].children, (node) => node.textContent).slice(
+      -3,
+    ),
   ).toEqual(["400", "100", "100"]);
 });
-
 it.each([14, 0])(
   "omits duplicate or empty model details for day %s in a mixed-model range",
   (index) => {
@@ -435,6 +436,8 @@ it.each([14, 0])(
     const cells = screen
       .getByRole("table", { name: "Daily recorded usage" })
       .querySelectorAll("tbody tr")[index].children;
-    expect(cells[cells.length - 1].textContent).toBe(index === 14 ? "600" : "Unavailable");
+    expect(requireFixtureValue(cells.item(cells.length - 1)).textContent).toBe(
+      index === 14 ? "600" : "Unavailable",
+    );
   },
 );

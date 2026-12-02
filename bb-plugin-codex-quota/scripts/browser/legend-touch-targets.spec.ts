@@ -16,13 +16,20 @@ for (const coarse of [false, true]) {
           await expect(model).toHaveAttribute("aria-pressed", "true");
           const measurements: unknown[] = [];
           await runInOrder([100, 200], async (scale) => {
-            await page.evaluate((scale) => {
-              document.documentElement.style.fontSize = `${scale}%`;
+            await page.evaluate((fontScale) => {
+              document.documentElement.style.fontSize = `${fontScale}%`;
             }, scale);
             await expect(legend.getByRole("button")).toHaveText(["gpt-6.1", "gpt-6.1-sol"]);
             await expect(legend.getByRole("button").first()).toHaveAccessibleName("gpt-6.1");
             await expect(model).toHaveAccessibleName("gpt-6.1-sol");
-            const expectedHeight = coarse ? 44 : scale === 100 ? 16 : 32;
+            let expectedHeight;
+            if (coarse) {
+              expectedHeight = 44;
+            } else if (scale === 100) {
+              expectedHeight = 16;
+            } else {
+              expectedHeight = 32;
+            }
             const boxes = await legend.getByRole("button").evaluateAll((nodes) =>
               nodes.map((node) => {
                 const box = node.getBoundingClientRect();
@@ -88,23 +95,17 @@ for (const coarse of [false, true]) {
             }
             const box = requireFixtureValue(await model.boundingBox());
             const position = { x: box.width / 2, y: box.height - 2 };
-            if (coarse) {
-              await model.tap({ position });
-            } else {
-              await model.click({ position });
-            }
+            await (coarse ? model.tap({ position }) : model.click({ position }));
             await expect(model).toHaveAttribute("aria-pressed", "false");
             const restore = legend.getByRole("button", { exact: true, name: "Restore all series" });
             const restoreBox = requireFixtureValue(await restore.boundingBox());
             expect(restoreBox.height).toBe(expectedHeight);
             if (coarse) {
               expect(restoreBox.width).toBeGreaterThanOrEqual(44);
-              await restore.tap({
-                position: { x: restoreBox.width / 2, y: restoreBox.height - 2 },
-              });
-            } else {
-              await restore.click();
             }
+            await (coarse
+              ? restore.tap({ position: { x: restoreBox.width / 2, y: restoreBox.height - 2 } })
+              : restore.click());
             await expect(model).toHaveAttribute("aria-pressed", "true");
             await expect(model).toBeFocused();
             await expect(restore).toHaveCount(0);

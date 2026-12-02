@@ -15,7 +15,8 @@ const receipts = (page: Page) =>
   page.evaluate(() => (window as unknown as { savedFixture: Fixture }).savedFixture.events);
 const release = (page: Page, name: string) =>
   page.evaluate(
-    (name) => (window as unknown as { savedFixture: Fixture }).savedFixture.release(name),
+    (candidateName) =>
+      (window as unknown as { savedFixture: Fixture }).savedFixture.release(candidateName),
     name,
   );
 const chartInPanel = (page: Page) =>
@@ -36,7 +37,7 @@ for (const width of sizes) {
       "1,200 tokens",
     );
     await expect(page.getByLabel("Captured cost subtotal")).toHaveText("$6.00");
-    await expect(page.getByText(/Last-known summaries retained/)).toBeVisible();
+    await expect(page.getByText(/Last-known summaries retained/u)).toBeVisible();
     await expect(page.getByText("Refreshing recorded usage…")).toBeVisible();
     await expect(page.getByRole("button", { name: "Previous 30 days" })).toBeEnabled();
     const held = await receipts(page);
@@ -72,7 +73,7 @@ for (const width of sizes) {
       "1,800 tokens",
     );
     await expect(page.getByLabel("Captured cost subtotal")).toHaveText("$9.00");
-    await expect(page.getByText(/Last-known summaries retained/)).toHaveCount(0);
+    await expect(page.getByText(/Last-known summaries retained/u)).toHaveCount(0);
     await chart(page);
     const chartAfter = await chartInPanel(page);
     expect(chartAfter).toEqual(chartBefore);
@@ -88,7 +89,7 @@ for (const width of sizes) {
     await expect(page.getByLabel("Recorded token subtotal")).toHaveText("1.8 thousand");
     await page.reload();
     await expect(page.getByLabel("Recorded token subtotal")).toHaveText("1.2 thousand");
-    await expect(page.getByText(/Last-known summaries retained/)).toBeVisible();
+    await expect(page.getByText(/Last-known summaries retained/u)).toBeVisible();
     await release(page, "live");
     await release(page, "preparation");
     await expect(page.getByLabel("Recorded token subtotal")).toHaveText("1.8 thousand");
@@ -143,7 +144,7 @@ for (const width of sizes) {
       .toBe(1);
     await expect(page.getByLabel("Recorded token subtotal")).toHaveText("1.8 thousand");
     await expect(page.getByLabel("Captured cost subtotal")).toHaveText("$9.00");
-    await expect(page.getByText(/Last-known summaries retained/)).toHaveCount(0);
+    await expect(page.getByText(/Last-known summaries retained/u)).toHaveCount(0);
     await noOverflow(page);
     await capture(page, info, "cold-live-before-snapshot");
     await jsonEvidence(info, "request-order.json", {

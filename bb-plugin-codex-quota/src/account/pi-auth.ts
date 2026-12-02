@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { getAgentDir, ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { registerBunOAuthFlows } from "@earendil-works/pi-ai/bun-oauth";
 import { openaiCodexProvider } from "@earendil-works/pi-ai/providers/openai-codex";
 import type { QuotaReason } from "../quota/quota-cache.js";
+
+const { join } = nodePath;
 
 // Static OAuth loaders are required in the self-contained host artifact.
 registerBunOAuthFlows();

@@ -23,14 +23,13 @@ const missing: HistoryReadiness = {
   writer: "unconfirmed",
 };
 afterEach(cleanup);
-
 describe("visible history readiness independent from quota", () => {
   it("shows no selection without a history request or setup side effect", () => {
     const read = vi.fn();
     render(<HistoryReadinessPanel selection={{ generation: 0, hostId: null }} read={read} />);
-    expect(screen.getByText(/Select a host to check history readiness/)).toBeTruthy();
+    expect(screen.getByText(/Select a host to check history readiness/u)).toBeTruthy();
     expect(read).not.toHaveBeenCalled();
-    expect(screen.queryByRole("button", { name: /install|import/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /install|import/iu })).toBeNull();
   });
   it("shows a fixed unavailable state but leaves quota, refresh, countdown and official link usable", async () => {
     const refresh = vi.fn();
@@ -51,7 +50,7 @@ describe("visible history readiness independent from quota", () => {
                 id: "primary_window",
                 name: "Primary",
                 remainingPercent: 42,
-                resetAt: new Date(now + 3_600_000).toISOString(),
+                resetAt: new Date(now + 3600000).toISOString(),
               },
             ],
             observedAt: new Date(now).toISOString(),
@@ -75,10 +74,10 @@ describe("visible history readiness independent from quota", () => {
         }
       />,
     );
-    expect(await screen.findByText(/History storage is unavailable/)).toBeTruthy();
+    expect(await screen.findByText(/History storage is unavailable/u)).toBeTruthy();
     expect(screen.getByText("42% remaining")).toBeTruthy();
-    expect(screen.getAllByText(/1 hour.*left/).length).toBeGreaterThan(0);
-    expect(screen.getByRole("link", { name: /Open Codex Usage/ }).getAttribute("href")).toBe(
+    expect(screen.getAllByText(/1 hour.*left/u).length).toBeGreaterThan(0);
+    expect(screen.getByRole("link", { name: /Open Codex Usage/u }).getAttribute("href")).toBe(
       "https://chatgpt.com/settings/usage?tab=overview",
     );
     fireEvent.click(screen.getByRole("button", { name: "Refresh allowance" }));
@@ -96,7 +95,7 @@ describe("visible history readiness independent from quota", () => {
     view.rerender(
       <HistoryReadinessPanel selection={{ generation: 2, hostId: "host_b" }} read={read} />,
     );
-    await screen.findByText(/Collector: missing/);
+    await screen.findByText(/Collector: missing/u);
     view.rerender(
       <HistoryReadinessPanel selection={{ generation: 3, hostId: "host_a" }} read={read} />,
     );
@@ -110,8 +109,8 @@ describe("visible history readiness independent from quota", () => {
         });
       }),
     );
-    expect(screen.queryByText(/Collector is incompatible/)).toBeNull();
-    expect(screen.getByText(/Collector: missing/)).toBeTruthy();
+    expect(screen.queryByText(/Collector is incompatible/u)).toBeNull();
+    expect(screen.getByText(/Collector: missing/u)).toBeTruthy();
   });
   it("does not request quota or create a polling timer when checking readiness", async () => {
     const intervals = vi.spyOn(globalThis, "setInterval");
@@ -161,17 +160,17 @@ describe("visible history readiness independent from quota", () => {
       const summary = await screen.findByText("Storage health and retention");
       expect(summary.closest("details")?.open).toBe(false);
       fireEvent.click(summary);
-      expect(screen.getByText(new RegExp(`Storage health: ${state}`))).toBeTruthy();
-      expect(screen.getByText(/Older token classes are unavailable, not zero/)).toBeTruthy();
-      expect(screen.getByText(/Legacy retirement: required/)).toBeTruthy();
+      expect(screen.getByText(new RegExp(`Storage health: ${state}`, "u"))).toBeTruthy();
+      expect(screen.getByText(/Older token classes are unavailable, not zero/u)).toBeTruthy();
+      expect(screen.getByText(/Legacy retirement: required/u)).toBeTruthy();
       expect(
-        screen.getByText(/Quiet files, repair and one new event are not stop proof/),
+        screen.getByText(/Quiet files, repair and one new event are not stop proof/u),
       ).toBeTruthy();
       if (state === "recovered") {
-        expect(screen.getByText(/Recovery gap:/)).toBeTruthy();
+        expect(screen.getByText(/Recovery gap:/u)).toBeTruthy();
       }
       if (state === "maintenance") {
-        expect(screen.getByText(/Bounded retention or backfill work remains/)).toBeTruthy();
+        expect(screen.getByText(/Bounded retention or backfill work remains/u)).toBeTruthy();
       }
       expect(read).toHaveBeenCalledOnce();
     },

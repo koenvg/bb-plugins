@@ -30,7 +30,7 @@ export const syntheticHistory: HistoryReadiness = {
       threads: [
         {
           events: 1,
-          label: "Synthetic verified title " + "long-title-".repeat(16),
+          label: `Synthetic verified title ${"long-title-".repeat(16)}`,
           state: "available",
           threadId: "thr_exact",
           totalTokens: 3,
@@ -68,7 +68,7 @@ export const syntheticHistory: HistoryReadiness = {
     truncated: false,
     unconfirmedEvents: 0,
     workspaces: [
-      { events: 6, totalTokens: 18, workspace: "/synthetic/shared/" + "long-path-".repeat(12) },
+      { events: 6, totalTokens: 18, workspace: `/synthetic/shared/${"long-path-".repeat(12)}` },
     ],
   },
   collector: "compatible-v1",
@@ -121,6 +121,6 @@ const Preview = ({ now }: { now: number }) => {
     </>
   );
 };
-createRoot(requireFixtureValue(document.getElementById("root"))).render(
+createRoot(requireFixtureValue(document.querySelector("#root"))).render(
   <Preview now={Date.now()} />,
 );

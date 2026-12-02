@@ -10,10 +10,10 @@ import {
   renameSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
-
 import { execFileSync } from "node:child_process";
+const { join } = nodePath;
 // BB's public guide specifies a Node 22 ESM host artifact. Copy it away from package dependencies.
 assert.ok(Number(process.versions.node.split(".")[0]) >= 22, "Node host runtime required");
 const root = mkdtempSync(join(tmpdir(), "bbp17-bundle-"));
@@ -36,7 +36,7 @@ try {
   const artifact = join(root, "host.mjs");
   copyFileSync(new URL("../dist/host.js", import.meta.url), artifact);
   const bundled = await import(pathToFileURL(artifact).href);
-  const signal = new AbortController().signal;
+  const { signal } = new AbortController();
   const context = {
     experimental_paths: { dataDir, tempDir: join(root, "temp") },
     lifecycle: { signal },
@@ -48,7 +48,6 @@ try {
   assert.equal(initial.collector, "missing");
   assert.deepEqual(readdirSync(dataDir), []);
   assert.deepEqual(readdirSync(agentDir), []);
-
   const unconfiguredMaintenance = await bundled.default.handlers.collectorMaintenance(
     { operation: "repair-existing" },
     context,
@@ -96,7 +95,6 @@ try {
     "Packaged Node host: create/commit/rollback/close/reopen/query passed with persistent temporary SQLite. Runtime:",
     process.versions.node,
   );
-
   // Only this isolated fixture installs an asset. Production readiness has no install path.
   const extension = join(agentDir, "extensions/bb-codex-usage");
   mkdirSync(extension, { recursive: true });
@@ -117,16 +115,16 @@ try {
   const loaderOutput = execFileSync(
     process.execPath,
     [
-      fileURLToPath(new URL("./check-collector-loading.mjs", import.meta.url)),
+      fileURLToPath(new URL("check-collector-loading.mjs", import.meta.url)),
       agentDir,
       cwd,
       dataDir,
     ],
     { env: { ...process.env, HOME: root, PI_CODING_AGENT_DIR: agentDir }, stdio: "pipe" },
   );
-  console.log(loaderOutput.toString("utf8").trim());
-  assert.equal(readFileSync(unrelated, "utf8"), unrelatedSource);
-  assert.equal(readFileSync(join(agentDir, "settings.json"), "utf8"), settings);
+  console.log(loaderOutput.toString("utf-8").trim());
+  assert.equal(readFileSync(unrelated, "utf-8"), unrelatedSource);
+  assert.equal(readFileSync(join(agentDir, "settings.json"), "utf-8"), settings);
   assert.deepEqual(readdirSync(dataDir), ["history"]);
   const readiness3 = await bundled.default.handlers.historyReadiness(null, context);
   assert.equal(readiness3.collector, "compatible-v1");
@@ -162,7 +160,10 @@ try {
   });
   assert.equal(maintained.readiness.collector, "compatible-v1");
   assert.equal(maintained.readiness.collection.workspaces[0].totalTokens, 9);
-  assert.equal(readFileSync(maintenanceAssetPath, "utf8"), bundled.packagedCollectorAsset(dataDir));
+  assert.equal(
+    readFileSync(maintenanceAssetPath, "utf-8"),
+    bundled.packagedCollectorAsset(dataDir),
+  );
   const maintainedControl = readFileSync(maintenanceControlPath);
   const maintainedAsset = readFileSync(maintenanceAssetPath);
   const unchangedMaintenance = await bundled.default.handlers.collectorMaintenance(
@@ -185,29 +186,29 @@ try {
     dataDir,
     `history/confirmations-v1-${new Date().toISOString().slice(0, 10)}.jsonl`,
   );
-  const original = JSON.parse(readFileSync(eventLog, "utf8").split("\n")[0]);
-  const binding = readFileSync(confirmationLog, "utf8")
+  const original = JSON.parse(readFileSync(eventLog, "utf-8").split("\n")[0]);
+  const binding = readFileSync(confirmationLog, "utf-8")
     .trim()
     .split("\n")
     .map((line) => JSON.parse(line))
     .find((row) => row.eventId === original.eventId);
   const { appendFileSync, unlinkSync } = await import("node:fs");
   const replayId = "00000000-0000-4000-8000-000000000101";
-  appendFileSync(eventLog, JSON.stringify({ ...original, eventId: replayId }) + "\n");
-  appendFileSync(confirmationLog, JSON.stringify({ ...binding, eventId: replayId }) + "\n");
+  appendFileSync(eventLog, `${JSON.stringify({ ...original, eventId: replayId })}\n`);
+  appendFileSync(confirmationLog, `${JSON.stringify({ ...binding, eventId: replayId })}\n`);
   const readiness4 = await bundled.default.handlers.historyReadiness(null, context);
   assert.equal(readiness4.collection.workspaces[0].totalTokens, 9);
   const conflictId = "00000000-0000-4000-8000-000000000102";
   appendFileSync(
     eventLog,
-    JSON.stringify({
+    `${JSON.stringify({
       ...original,
       eventId: conflictId,
       totalTokens: 9,
       workspace: "/synthetic-conflict",
-    }) + "\n",
+    })}\n`,
   );
-  appendFileSync(confirmationLog, JSON.stringify({ ...binding, eventId: conflictId }) + "\n");
+  appendFileSync(confirmationLog, `${JSON.stringify({ ...binding, eventId: conflictId })}\n`);
   const conflicted = await bundled.default.handlers.historyReadiness(null, context);
   assert.equal(conflicted.collection.conflictingEntries, 1);
   assert.equal(conflicted.collection.workspaces[0].totalTokens, 6);
@@ -244,7 +245,7 @@ try {
     "Packaged review regressions: lost paused control fails closed; stable replay ownership/conflict exclusion and indexed persistent totals passed.",
   );
   // Reload the copied self-contained module and verify durable source progress/totals.
-  const reopened = await import(pathToFileURL(artifact).href + "?reload=1");
+  const reopened = await import(`${pathToFileURL(artifact).href}?reload=1`);
   const readiness5 = await reopened.default.handlers.historyReadiness(null, context);
   assert.equal(readiness5.collection.workspaces[0].totalTokens, 6);
   // Approved retirement control, only against the owned legacy fixture below.
@@ -252,38 +253,38 @@ try {
     ...original,
     capturedCost: 0.456,
     eventId: "00000000-0000-4000-8000-000000000301",
-    occurredAt: new Date(Date.now() - 3600000).toISOString(),
+    occurredAt: new Date(Date.now() - 3_600_000).toISOString(),
     sessionId: "synthetic-legacy",
     workspace: "/legacy-original",
   };
   const expiredLegacy = {
     ...legacyEvent,
     eventId: "00000000-0000-4000-8000-000000000302",
-    occurredAt: new Date(Date.now() - 60 * 86400000).toISOString(),
+    occurredAt: new Date(Date.now() - 60 * 86_400_000).toISOString(),
   };
-  const legacyBody = JSON.stringify(legacyEvent) + "\n";
-  const expiredBody = JSON.stringify(expiredLegacy) + "\n";
+  const legacyBody = `${JSON.stringify(legacyEvent)}\n`;
+  const expiredBody = `${JSON.stringify(expiredLegacy)}\n`;
   const legacyDirectory = join(dataDir, "history");
   const legacyEvents = join(legacyDirectory, "events-v1.jsonl");
   const legacyConfirmations = join(legacyDirectory, "confirmations-v1.jsonl");
   writeFileSync(legacyEvents, legacyBody + expiredBody);
-  const keptConfirmation =
-    JSON.stringify({
-      entryId: "retained-entry",
-      eventId: legacyEvent.eventId,
-      sessionId: legacyEvent.sessionId,
-      version: 1,
-    }) + "\n";
+  const keptConfirmation = `${JSON.stringify({
+    entryId: "retained-entry",
+    eventId: legacyEvent.eventId,
+    sessionId: legacyEvent.sessionId,
+    version: 1,
+  })}\n`;
   writeFileSync(
     legacyConfirmations,
-    keptConfirmation +
+    `${
+      keptConfirmation +
       JSON.stringify({
         entryId: "expired-entry",
         eventId: expiredLegacy.eventId,
         sessionId: expiredLegacy.sessionId,
         version: 1,
-      }) +
-      "\n",
+      })
+    }\n`,
   );
   await reopened.default.handlers.collectorControl({ action: "pause" }, context);
   const prepared = await reopened.default.handlers.collectorControl(
@@ -302,7 +303,7 @@ try {
     context,
   );
   assert.equal(controlResult.reason, "retirement-incomplete");
-  assert.equal(readFileSync(legacyEvents, "utf8"), legacyBody + expiredBody);
+  assert.equal(readFileSync(legacyEvents, "utf-8"), legacyBody + expiredBody);
   let retired = await reopened.default.handlers.collectorControl(
     {
       action: "retire-legacy",
@@ -321,16 +322,16 @@ try {
   assert.equal(retired.health.legacyRetirement.phase, "complete");
   assert.equal(retired.collection.enabled, false);
   assert.equal(
-    readFileSync(join(legacyDirectory, "events-legacy-retained-v1.jsonl"), "utf8"),
+    readFileSync(join(legacyDirectory, "events-legacy-retained-v1.jsonl"), "utf-8"),
     legacyBody,
   );
   assert.equal(
-    readFileSync(join(legacyDirectory, "confirmations-legacy-retained-v1.jsonl"), "utf8"),
+    readFileSync(join(legacyDirectory, "confirmations-legacy-retained-v1.jsonl"), "utf-8"),
     keptConfirmation,
   );
   assert.ok(!readdirSync(legacyDirectory).includes("events-v1.jsonl"));
   assert.ok(!readdirSync(legacyDirectory).includes("confirmations-v1.jsonl"));
-  const legacyReload = await import(pathToFileURL(artifact).href + "?legacy-reload=1");
+  const legacyReload = await import(`${pathToFileURL(artifact).href}?legacy-reload=1`);
   const readiness6 = await legacyReload.default.handlers.historyReadiness(null, context);
   assert.equal(readiness6.health.legacyRetirement.phase, "complete");
   const legacyDb = await bundled.openHistoryDatabase(path, true);
@@ -354,11 +355,11 @@ try {
     "Packaged legacy retirement: paused fresh consent, invalid-token rejection, bounded tail/copy, original body/time/workspace/cost/ownership and disabled durable reopen passed. Synthetic only.",
   );
   // Retention/recovery proof uses only owned persistent fixture data, never installed user storage.
-  const oldTime = new Date(Date.now() - 60 * 86400000).toISOString();
+  const oldTime = new Date(Date.now() - 60 * 86_400_000).toISOString();
   const oldId = "00000000-0000-4000-8000-000000000123";
   appendFileSync(
     eventLog,
-    JSON.stringify({
+    `${JSON.stringify({
       ...original,
       capturedCost: 0.321,
       eventId: oldId,
@@ -366,7 +367,7 @@ try {
       sessionId: "retained-session",
       totalTokens: 17,
       workspace: "/retained-original",
-    }) + "\n",
+    })}\n`,
   );
   const retained = await reopened.default.handlers.historyReadiness(null, context);
   assert.equal(
@@ -389,7 +390,7 @@ try {
     .get(oldId).recorded_host;
   retainedDb.close();
   writeFileSync(path, "confirmed-corrupt-fixture");
-  writeFileSync(path + "-wal", "fixture-sidecar");
+  writeFileSync(`${path}-wal`, "fixture-sidecar");
   const recovered = await reopened.default.handlers.historyReadiness(null, context);
   assert.equal(recovered.health.state, "recovered");
   assert.equal(recovered.health.recoveryGaps.length, 1);
@@ -402,7 +403,7 @@ try {
     name.startsWith("quarantine-"),
   );
   assert.equal(
-    readFileSync(join(dataDir, "history", quarantine, "usage-v1.sqlite-wal"), "utf8"),
+    readFileSync(join(dataDir, "history", quarantine, "usage-v1.sqlite-wal"), "utf-8"),
     "fixture-sidecar",
   );
   retainedDb = await bundled.openHistoryDatabase(path, true);

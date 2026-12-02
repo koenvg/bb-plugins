@@ -1,15 +1,13 @@
 import { whileAsync } from "../serial.js";
 import { normalizeQuota } from "../quota/quota.js";
 import type { QuotaSnapshot } from "../quota/quota.js";
-
 const QUOTA_URL = "https://chatgpt.com/backend-api/wham/usage";
 const MAX_RESPONSE_BYTES = 64 * 1024;
-
 type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 export const accountClaim = function accountClaim(token: string): string | null {
   try {
     const jwt = JSON.parse(
-      Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8"),
+      Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf-8"),
     ) as Record<string, unknown>;
     const claim = jwt["https://api.openai.com/auth"];
     if (!claim || typeof claim !== "object" || Array.isArray(claim)) {
@@ -21,7 +19,6 @@ export const accountClaim = function accountClaim(token: string): string | null 
     return null;
   }
 };
-
 const boundedJson = async function boundedJson(response: Response): Promise<unknown> {
   const size = Number(response.headers.get("content-length"));
   if (Number.isFinite(size) && size > MAX_RESPONSE_BYTES) {
@@ -47,19 +44,23 @@ const boundedJson = async function boundedJson(response: Response): Promise<unkn
       return true;
     });
   } finally {
-    await reader.cancel().catch(() => undefined);
+    await reader.cancel().catch(() => {});
   }
-  return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
+  return JSON.parse(Buffer.concat(chunks).toString("utf-8")) as unknown;
 };
-
 /** Only the host process can observe raw upstream payloads and credentials. */
 const quotaPayload = async function quotaPayload(
   token: string,
   signal: AbortSignal,
   fetchImpl: FetchLike,
 ): Promise<
-  | { status: "ok"; payload: unknown }
-  | { status: "auth-expired" | "network" | "service" | "unsupported" }
+  | {
+      status: "ok";
+      payload: unknown;
+    }
+  | {
+      status: "auth-expired" | "network" | "service" | "unsupported";
+    }
 > {
   const headers: Record<string, string> = {
     Accept: "application/json",
@@ -87,15 +88,20 @@ const quotaPayload = async function quotaPayload(
     return { status: "unsupported" };
   }
 };
-
 export const fetchNormalizedQuota = async function fetchNormalizedQuota(
   token: string,
   signal: AbortSignal,
   fetchImpl: FetchLike = fetch,
   observedAtMs = Date.now(),
 ): Promise<
-  | { status: "ok"; snapshot: QuotaSnapshot }
-  | { status: "auth-expired" | "network" | "service" | "unsupported"; snapshot: null }
+  | {
+      status: "ok";
+      snapshot: QuotaSnapshot;
+    }
+  | {
+      status: "auth-expired" | "network" | "service" | "unsupported";
+      snapshot: null;
+    }
 > {
   const read = await quotaPayload(token, signal, fetchImpl);
   if (read.status !== "ok") {

@@ -1,6 +1,6 @@
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { experimental_createHostEntryHarness } from "@get-bb/plugin-sdk/testing/host";
 import { createQuotaHostEntry } from "../plugin/host.js";
@@ -11,6 +11,8 @@ import { usageRecordSchema } from "./collection/usage-record.js";
 import type { z } from "zod";
 import type { hostPreparationSchema } from "./report-preparation-contract.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
+
+const { join } = nodePath;
 
 const roots: string[] = [];
 const now = Date.parse("2026-10-01T12:00:00Z");
@@ -125,8 +127,8 @@ it("prepares multiple host batches without reading bodies, maintaining history, 
       threads: [{ threadId: "thr_verified", totalTokens: 2403 }],
     });
     expect(bodyRead).not.toHaveBeenCalled();
-    expect(await readFile(join(directory, "collector-control-v1.json"), "utf8")).toBe(control);
-    expect(await readFile(join(directory, "usage-v1.jsonl"), "utf8")).toBe(body);
+    expect(await readFile(join(directory, "collector-control-v1.json"), "utf-8")).toBe(control);
+    expect(await readFile(join(directory, "usage-v1.jsonl"), "utf-8")).toBe(body);
     const after = requireFixtureValue(await openHistoryDatabase(path));
     try {
       expect(after.prepare("SELECT * FROM history_retention").all()).toEqual(retention);

@@ -1,9 +1,8 @@
 import { z } from "zod";
 import type { ChangedFile, ChangesBasis } from "./changes";
 import { imagePath, imagePathSchema, imageShaSchema } from "./image-content";
-
 export const MAX_CONTEXT_BYTES = 1024 * 1024;
-export const MAX_CONTEXT_LINES = 20_000;
+export const MAX_CONTEXT_LINES = 20000;
 export type Snapshot = Readonly<{
   threadId: string;
   basis: ChangesBasis;
@@ -11,7 +10,6 @@ export type Snapshot = Readonly<{
   file: ChangedFile;
   patch: string;
 }>;
-
 const presentRevisionSchema = z.discriminatedUnion("kind", [
   z
     .object({
@@ -55,12 +53,15 @@ export const textContextResultSchema = z.discriminatedUnion("kind", [
     .strict(),
 ]);
 export type TextContextResult = z.infer<typeof textContextResultSchema>;
-export type ContextFailure = Extract<TextContextResult, { kind: "error" }>;
-
+export type ContextFailure = Extract<
+  TextContextResult,
+  {
+    kind: "error";
+  }
+>;
 export class ContextError extends Error {
   override name = "ContextError";
   readonly code: ContextFailure["code"];
-
   constructor(code: ContextFailure["code"], message: string) {
     super(message);
     this.code = code;
@@ -74,7 +75,6 @@ export const contextFailure = function contextFailure(error: unknown): ContextFa
 const mismatch: () => never = function mismatch(): never {
   throw new ContextError("stale", "Context does not match this diff. Refresh changes.");
 };
-
 const validateContextFile = function validateContextFile(file: ChangedFile): void {
   if (file.binary || file.loadMode === "too_large" || file.status === "type_changed") {
     throw new ContextError("unsupported", "Context is unavailable for this file.");
@@ -83,7 +83,7 @@ const validateContextFile = function validateContextFile(file: ChangedFile): voi
     if (!imagePathSchema.safeParse(path).success) {
       throw new ContextError("unsupported", "Context requires a safe relative file path.");
     }
-    if (/[^!-~]|["\\]/.test(path)) {
+    if (/[^!-~]|["\\]/u.test(path)) {
       throw new ContextError("unsupported", "Context is unavailable for quoted file paths.");
     }
   }
@@ -91,7 +91,6 @@ const validateContextFile = function validateContextFile(file: ChangedFile): voi
     mismatch();
   }
 };
-
 export const textRevisions = function textRevisions(
   basis: ChangesBasis,
   file: ChangedFile,
@@ -102,16 +101,18 @@ export const textRevisions = function textRevisions(
     if (path === null) {
       return { kind: "absent" };
     }
-    const target = basis.target;
+    const { target } = basis;
     if (side === "after" && (target.kind === "all" || target.kind === "uncommitted")) {
       return { kind: "working_tree", path };
     }
-    const sha =
-      target.kind === "commit"
-        ? target.sha
-        : side === "before" && target.kind !== "uncommitted"
-          ? basis.mergeBaseRef
-          : basis.headSha;
+    let sha;
+    if (target.kind === "commit") {
+      ({ sha } = target);
+    } else if (side === "before" && target.kind !== "uncommitted") {
+      sha = basis.mergeBaseRef;
+    } else {
+      sha = basis.headSha;
+    }
     const revisionSha = imageShaSchema.safeParse(sha);
     if (!revisionSha.success) {
       throw new ContextError("stale", "Context revision unavailable. Refresh changes.");
@@ -126,11 +127,9 @@ export const textRevisions = function textRevisions(
   const old = revision("before");
   return { new: revision("after"), old };
 };
-
 const splitLines = function splitLines(text: string): string[] {
-  return text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+  return text.match(/[^\n]*\n|[^\n]+$/gu) ?? [];
 };
-
 export const validateText = function validateText(contents: string, sizeBytes: number): void {
   const bytes = new TextEncoder().encode(contents);
   if (
@@ -149,6 +148,162 @@ export const validateText = function validateText(contents: string, sizeBytes: n
     throw new ContextError("unsupported", "Context is not valid UTF-8 text.");
   }
 };
+const validateHeaderRow = function validateHeaderRow(
+  row: string,
+  {
+    oldPath,
+    path,
+    added,
+    deleted,
+    status,
+    oldHeader,
+    newHeader,
+  }: {
+    oldPath: string;
+    path: string;
+    added: boolean;
+    deleted: boolean;
+    status: ChangedFile["status"];
+    oldHeader: string;
+    newHeader: string;
+  },
+): void {
+  if (row === oldHeader || row === newHeader) {
+    return;
+  }
+  if (/^index [a-f\d]+\.\.[a-f\d]+(?: 100(?:644|755))?$/u.test(row)) {
+    return;
+  }
+  if (/^new file mode 100(?:644|755)$/u.test(row) && added) {
+    return;
+  }
+  if (/^deleted file mode 100(?:644|755)$/u.test(row) && deleted) {
+    return;
+  }
+  if (/^(?:old|new) mode 100(?:644|755)$/u.test(row) && !added && !deleted) {
+    return;
+  }
+  if (/^similarity index (?:100|\d{1,2})%$/u.test(row) && ["renamed", "copied"].includes(status)) {
+    return;
+  }
+  if (
+    row === `${status === "copied" ? "copy" : "rename"} from ${oldPath}` &&
+    ["renamed", "copied"].includes(status)
+  ) {
+    return;
+  }
+  if (
+    row === `${status === "copied" ? "copy" : "rename"} to ${path}` &&
+    ["renamed", "copied"].includes(status)
+  ) {
+    return;
+  }
+  mismatch();
+};
+const validateHeader = function validateHeader(
+  file: ChangedFile,
+  rows: string[],
+  firstHunk: number,
+): void {
+  const header = rows.slice(0, firstHunk).map((row) => row.replace(/\n$/u, ""));
+  const oldPath = file.previousPath ?? file.path;
+  const added = file.status === "added" || file.status === "untracked";
+  const deleted = file.status === "deleted";
+  const oldHeader = `--- ${added ? "/dev/null" : `a/${oldPath}`}`;
+  const newHeader = `+++ ${deleted ? "/dev/null" : `b/${file.path}`}`;
+  if (
+    header[0] !== `diff --git a/${oldPath} b/${file.path}` ||
+    header.filter((row) => row.startsWith("--- ")).join(",") !== oldHeader ||
+    header.filter((row) => row.startsWith("+++ ")).join(",") !== newHeader
+  ) {
+    mismatch();
+  }
+  for (const row of header.slice(1)) {
+    validateHeaderRow(row, {
+      added,
+      deleted,
+      newHeader,
+      oldHeader,
+      oldPath,
+      path: file.path,
+      status: file.status,
+    });
+  }
+};
+const hunkRange = function hunkRange(
+  line: string,
+  oldIndex: number,
+  newIndex: number,
+  oldLength: number,
+) {
+  const match =
+    /^@@ -(?<oldStart>\d+)(?:,(?<oldCount>\d+))? \+(?<newStart>\d+)(?:,(?<newCount>\d+))? @@[^\n]*\n$/u.exec(
+      line,
+    );
+  if (!match) {
+    mismatch();
+  }
+  const oldCount = Number(match[2] ?? 1);
+  const newCount = Number(match[4] ?? 1);
+  const oldStart = Number(match[1]) - (oldCount === 0 ? 0 : 1);
+  const newStart = Number(match[3]) - (newCount === 0 ? 0 : 1);
+  if (
+    ![oldCount, newCount, oldStart, newStart].every(Number.isSafeInteger) ||
+    oldStart < oldIndex ||
+    oldStart > oldLength ||
+    newStart < newIndex ||
+    oldCount + newCount === 0
+  ) {
+    mismatch();
+  }
+  return { newCount, newStart, oldCount, oldStart };
+};
+const applyHunk = function applyHunk(
+  rows: string[],
+  index: number,
+  oldLines: string[],
+  newLines: string[],
+  oldIndex: number,
+  newIndex: number,
+  output: string[],
+) {
+  let usedOld = 0;
+  let usedNew = 0;
+  while (index < rows.length && !rows[index].startsWith("@@ ")) {
+    const row = rows[index];
+    index += 1;
+    const { 0: sign } = row;
+    if (![" ", "-", "+"].includes(sign) || !row.endsWith("\n")) {
+      mismatch();
+    }
+    let text = row.slice(1);
+    if (
+      rows[index] === "\\ No newline at end of file\n" ||
+      rows[index] === "\\ No newline at end of file"
+    ) {
+      text = text.slice(0, -1);
+      index += 1;
+    }
+    if (sign !== "+") {
+      const oldLine = oldLines[oldIndex];
+      oldIndex += 1;
+      if (oldLine !== text) {
+        mismatch();
+      }
+      usedOld += 1;
+    }
+    if (sign !== "-") {
+      const newLine = newLines[newIndex];
+      newIndex += 1;
+      if (newLine !== text) {
+        mismatch();
+      }
+      output.push(text);
+      usedNew += 1;
+    }
+  }
+  return { index, newIndex, oldIndex, usedNew, usedOld };
+};
 // Pierre accepts changes outside hunks. Exact application is the revision boundary.
 export const validatePatch = function validatePatch(
   file: ChangedFile,
@@ -163,58 +318,10 @@ export const validatePatch = function validatePatch(
   validateText(patch, new TextEncoder().encode(patch).length);
   const rows = splitLines(patch);
   const firstHunk = rows.findIndex((row) => row.startsWith("@@ "));
-  if (firstHunk < 0) {
+  if (firstHunk === -1) {
     mismatch();
   }
-  const header = rows.slice(0, firstHunk).map((row) => row.replace(/\n$/, ""));
-  const oldPath = file.previousPath ?? file.path;
-  const added = file.status === "added" || file.status === "untracked";
-  const deleted = file.status === "deleted";
-  const oldHeader = `--- ${added ? "/dev/null" : `a/${oldPath}`}`;
-  const newHeader = `+++ ${deleted ? "/dev/null" : `b/${file.path}`}`;
-  if (
-    header[0] !== `diff --git a/${oldPath} b/${file.path}` ||
-    header.filter((row) => row.startsWith("--- ")).join() !== oldHeader ||
-    header.filter((row) => row.startsWith("+++ ")).join() !== newHeader
-  ) {
-    mismatch();
-  }
-  for (const row of header.slice(1)) {
-    if (row === oldHeader || row === newHeader) {
-      continue;
-    }
-    if (/^index [a-f\d]+\.\.[a-f\d]+(?: 100(?:644|755))?$/.test(row)) {
-      continue;
-    }
-    if (/^new file mode 100(?:644|755)$/.test(row) && added) {
-      continue;
-    }
-    if (/^deleted file mode 100(?:644|755)$/.test(row) && deleted) {
-      continue;
-    }
-    if (/^(old|new) mode 100(?:644|755)$/.test(row) && !added && !deleted) {
-      continue;
-    }
-    if (
-      /^similarity index (?:100|\d{1,2})%$/.test(row) &&
-      ["renamed", "copied"].includes(file.status)
-    ) {
-      continue;
-    }
-    if (
-      row === `${file.status === "copied" ? "copy" : "rename"} from ${oldPath}` &&
-      ["renamed", "copied"].includes(file.status)
-    ) {
-      continue;
-    }
-    if (
-      row === `${file.status === "copied" ? "copy" : "rename"} to ${file.path}` &&
-      ["renamed", "copied"].includes(file.status)
-    ) {
-      continue;
-    }
-    mismatch();
-  }
+  validateHeader(file, rows, firstHunk);
   const oldLines = splitLines(oldText);
   const newLines = splitLines(newText);
   const output: string[] = [];
@@ -224,23 +331,12 @@ export const validatePatch = function validatePatch(
   while (i < rows.length) {
     const headerIndex = i;
     i += 1;
-    const match = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@[^\n]*\n$/.exec(rows[headerIndex]);
-    if (!match) {
-      mismatch();
-    }
-    const oldCount = Number(match[2] ?? 1);
-    const newCount = Number(match[4] ?? 1);
-    const oldStart = Number(match[1]) - (oldCount === 0 ? 0 : 1);
-    const newStart = Number(match[3]) - (newCount === 0 ? 0 : 1);
-    if (
-      ![oldCount, newCount, oldStart, newStart].every(Number.isSafeInteger) ||
-      oldStart < oldIndex ||
-      oldStart > oldLines.length ||
-      newStart < newIndex ||
-      oldCount + newCount === 0
-    ) {
-      mismatch();
-    }
+    const { oldStart, oldCount, newStart, newCount } = hunkRange(
+      rows[headerIndex],
+      oldIndex,
+      newIndex,
+      oldLines.length,
+    );
     const gap = oldLines.slice(oldIndex, oldStart);
     if (newIndex + gap.length !== newStart) {
       mismatch();
@@ -248,41 +344,9 @@ export const validatePatch = function validatePatch(
     output.push(...gap);
     oldIndex = oldStart;
     newIndex = newStart;
-    let usedOld = 0;
-    let usedNew = 0;
-    while (i < rows.length && !rows[i].startsWith("@@ ")) {
-      const row = rows[i];
-      i += 1;
-      const sign = row[0];
-      if (![" ", "-", "+"].includes(sign) || !row.endsWith("\n")) {
-        mismatch();
-      }
-      let text = row.slice(1);
-      if (
-        rows[i] === "\\ No newline at end of file\n" ||
-        rows[i] === "\\ No newline at end of file"
-      ) {
-        text = text.slice(0, -1);
-        i += 1;
-      }
-      if (sign !== "+") {
-        const oldLine = oldLines[oldIndex];
-        oldIndex += 1;
-        if (oldLine !== text) {
-          mismatch();
-        }
-        usedOld += 1;
-      }
-      if (sign !== "-") {
-        const newLine = newLines[newIndex];
-        newIndex += 1;
-        if (newLine !== text) {
-          mismatch();
-        }
-        output.push(text);
-        usedNew += 1;
-      }
-    }
+    const consumed = applyHunk(rows, i, oldLines, newLines, oldIndex, newIndex, output);
+    ({ index: i, oldIndex, newIndex } = consumed);
+    const { usedOld, usedNew } = consumed;
     if (usedOld !== oldCount || usedNew !== newCount) {
       mismatch();
     }
@@ -292,11 +356,13 @@ export const validatePatch = function validatePatch(
     mismatch();
   }
 };
-
 export const validateContext = function validateContext(
   snapshot: Snapshot,
   input: unknown,
-): { old: string; new: string } {
+): {
+  old: string;
+  new: string;
+} {
   const parsed = textContextResultSchema.safeParse(input);
   if (!parsed.success) {
     throw new ContextError("unsupported", "Invalid context response. Refresh changes.");

@@ -223,8 +223,7 @@ it("disposal settles an uncooperative host call and suppresses late publication"
     release();
   }
 });
-
-it.each(["revoked", "offline", "canceled"])(
+it.each(["revoked", "offline", "canceled"] as const)(
   "rechecks %s after pending identity discovery, before host dispatch",
   async (state) => {
     const { promise: held, resolve: release } = Promise.withResolvers<void>();
@@ -254,11 +253,11 @@ it.each(["revoked", "offline", "canceled"])(
       );
     }
     release();
+    const reasons = { canceled: "canceled", offline: "host-offline", revoked: "host-unapproved" };
     expect(await pending).toEqual({
       hostWork: "not-started",
       kind: "unavailable",
-      reason:
-        state === "revoked" ? "host-unapproved" : state === "offline" ? "host-offline" : "canceled",
+      reason: reasons[state],
     });
     expect(h.experimental_hostRpcCalls).toHaveLength(0);
     if (state !== "canceled") {
@@ -267,7 +266,6 @@ it.each(["revoked", "offline", "canceled"])(
     await h.lifecycle.dispose();
   },
 );
-
 it.each(["readiness", "repair-existing"])(
   "invalidates only the target before and finally for %s",
   async (operation) => {
@@ -302,7 +300,6 @@ it.each(["readiness", "repair-existing"])(
     await h.lifecycle.dispose();
   },
 );
-
 it.each(
   ["revoked", "offline"].flatMap((state) =>
     ["checked", "unchanged", "repaired", "refused"].map((kind) => ({ kind, state })),
@@ -398,7 +395,6 @@ it.each(
     await h.lifecycle.dispose();
   }
 });
-
 it("does not dispatch repair when canceled in the awaited guard continuation gap", async () => {
   const controller = new AbortController();
   let checks = 0;
@@ -429,7 +425,6 @@ it("does not dispatch repair when canceled in the awaited guard continuation gap
     maintenance.dispose();
   }
 });
-
 it("delivers and acknowledges public identity metadata through maintenance readiness", async () => {
   const view = {
     ...readiness,
@@ -484,7 +479,10 @@ it("delivers and acknowledges public identity metadata through maintenance readi
       }),
     ).toEqual({ kind: "checked", readiness: view });
     const input = h.experimental_hostRpcCalls.at(-1)?.input as {
-      identities?: { total: number | null; rows: unknown[] };
+      identities?: {
+        total: number | null;
+        rows: unknown[];
+      };
     };
     if (input.identities?.total === 2 && input.identities.rows.length === 2) {
       delivered = input;
@@ -527,7 +525,6 @@ it("delivers and acknowledges public identity metadata through maintenance readi
 const unexpected = (): Promise<never> => {
   return Promise.reject(new Error("Unrelated operation"));
 };
-
 it.each(["throw", "cancel"])(
   "invalidates the target finally after %s and late host work",
   async (mode) => {

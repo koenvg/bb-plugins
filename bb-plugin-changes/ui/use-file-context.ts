@@ -11,14 +11,26 @@ import {
   validateText,
 } from "../core/text-context";
 import type { ContextFailure, Snapshot } from "../core/text-context";
-
 export type ContextState =
-  | { kind: "idle" }
-  | { kind: "loading"; snapshot: Snapshot; requestId: number }
-  | { kind: "ready"; snapshot: Snapshot; diff: FileDiffMetadata }
-  | { kind: "failed"; snapshot: Snapshot; error: ContextFailure };
+  | {
+      kind: "idle";
+    }
+  | {
+      kind: "loading";
+      snapshot: Snapshot;
+      requestId: number;
+    }
+  | {
+      kind: "ready";
+      snapshot: Snapshot;
+      diff: FileDiffMetadata;
+    }
+  | {
+      kind: "failed";
+      snapshot: Snapshot;
+      error: ContextFailure;
+    };
 const IDLE: ContextState = { kind: "idle" };
-
 const expandContext = function expandContext(
   captured: Snapshot,
   texts: ReturnType<typeof validateContext>,
@@ -54,19 +66,20 @@ const expandContext = function expandContext(
   }
   return diff;
 };
-
 interface Session {
   key: string;
   state: ContextState;
   requestId: number;
 }
-
 export const useFileContext = function useFileContext(snapshot: Snapshot | null) {
   const rpc = useRpc<typeof rpcContract>();
   const id = useId();
   const key = snapshot === null ? null : JSON.stringify(snapshot);
   const session = useRef<Session | null>(null);
-  const [published, setPublished] = useState<{ key: string; state: ContextState } | null>(null);
+  const [published, setPublished] = useState<{
+    key: string;
+    state: ContextState;
+  } | null>(null);
   if (published !== null && published.key !== key) {
     setPublished(null);
   }
@@ -81,7 +94,6 @@ export const useFileContext = function useFileContext(snapshot: Snapshot | null)
     },
     [],
   );
-
   const activate = useCallback(async () => {
     const source = session.current;
     const captured = snapshot;
@@ -131,7 +143,6 @@ export const useFileContext = function useFileContext(snapshot: Snapshot | null)
     state: published?.key === key ? published.state : IDLE,
   };
 };
-
 export const contextEligibility = function contextEligibility(
   snapshot: Snapshot | null,
   diff: FileDiffMetadata | null,
@@ -147,34 +158,50 @@ export const contextEligibility = function contextEligibility(
     return contextFailure(error).message;
   }
 };
-
 // BB's diff renderer exposes pointer-only div buttons. Keep its native expansion behavior.
 export const prepareContextControls = function prepareContextControls(node: HTMLElement): void {
   const root = node.shadowRoot;
-  root?.querySelectorAll<HTMLElement>("[data-expand-button]").forEach((button) => {
+  if (!root) {
+    return;
+  }
+  const buttons = root.querySelectorAll<HTMLElement>("[data-expand-button]");
+  for (let index = 0; index < buttons.length; index += 1) {
+    const button = buttons.item(index);
     button.tabIndex = 0;
-    button.setAttribute(
-      "aria-label",
-      button.hasAttribute("data-expand-all-button")
-        ? "Expand all unchanged lines"
-        : button.hasAttribute("data-expand-down")
-          ? "Expand unchanged lines above"
-          : button.hasAttribute("data-expand-up")
-            ? "Expand unchanged lines below"
-            : "Expand unchanged lines",
-    );
-    button.onkeydown = (event) => {
-      if (event.key !== "Enter" && event.key !== " ") {
-        return;
-      }
-      event.preventDefault();
-      if (event.repeat) {
-        return;
-      }
-      const index = Array.from(root.querySelectorAll("[data-expand-button]")).indexOf(button);
-      button.click();
-      const controls = root.querySelectorAll<HTMLElement>("[data-expand-button]");
-      controls[Math.min(index, controls.length - 1)]?.focus();
-    };
-  });
+    button.setAttribute("aria-label", expansionLabel(button.dataset));
+    button.addEventListener("keydown", activateContextControl);
+  }
+};
+const expansionLabel = function expansionLabel(data: DOMStringMap): string {
+  if (Object.hasOwn(data, "expandAllButton")) {
+    return "Expand all unchanged lines";
+  }
+  if (Object.hasOwn(data, "expandDown")) {
+    return "Expand unchanged lines above";
+  }
+  if (Object.hasOwn(data, "expandUp")) {
+    return "Expand unchanged lines below";
+  }
+  return "Expand unchanged lines";
+};
+const activateContextControl = function activateContextControl(
+  this: HTMLElement,
+  event: KeyboardEvent,
+): void {
+  if (event.key !== "Enter" && event.key !== " ") {
+    return;
+  }
+  event.preventDefault();
+  if (event.repeat) {
+    return;
+  }
+  const root = this.getRootNode();
+  if (!(root instanceof ShadowRoot)) {
+    return;
+  }
+  const buttons = root.querySelectorAll<HTMLElement>("[data-expand-button]");
+  const index = Array.prototype.indexOf.call(buttons, this);
+  this.click();
+  const controls = root.querySelectorAll<HTMLElement>("[data-expand-button]");
+  controls[Math.min(index, controls.length - 1)]?.focus();
 };

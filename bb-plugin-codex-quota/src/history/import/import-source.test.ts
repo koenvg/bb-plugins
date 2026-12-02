@@ -1,9 +1,9 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { expect, it } from "vitest";
-
+const { join } = nodePath;
 it.each([false, true])(
   "rejects an owned FIFO within a hard deadline, replacement race=%s",
   async (race) => {
@@ -29,14 +29,14 @@ it.each([false, true])(
         return original(path,flags);
       };
       syncBuiltinESMExports();
-      const {proveRoot,confinedFile}=await import(${JSON.stringify(new URL("./import-source.ts", import.meta.url).href)});
+      const {proveRoot,confinedFile}=await import(${JSON.stringify(new URL("import-source.ts", import.meta.url).href)});
       try { const source=await confinedFile(await proveRoot(process.argv[1]),'pipe.jsonl'); await source.file.close();console.log(JSON.stringify({rejected:false,opens})); }
       catch {console.log(JSON.stringify({rejected:true,opens}));}
     `;
       const result = spawnSync(
         process.execPath,
         ["--experimental-strip-types", "--input-type=module", "-e", program, root],
-        { encoding: "utf8", killSignal: "SIGKILL", timeout: 3000 },
+        { encoding: "utf-8", killSignal: "SIGKILL", timeout: 3000 },
       );
       expect(result.error?.message).toBeUndefined();
       expect(result.status).toBe(0);
@@ -48,5 +48,5 @@ it.each([false, true])(
       await rm(root, { force: true, recursive: true });
     }
   },
-  10000,
+  10_000,
 );

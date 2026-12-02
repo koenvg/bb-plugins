@@ -67,9 +67,9 @@ export const calendarSnapshot = function calendarSnapshot(
   };
   if (query.includeUncertain) {
     value.summary.uncertain = { records: 0, totalTokens: 0 };
-    value.days.forEach((day) => {
+    for (const day of value.days) {
       day.uncertain = { records: 0, totalTokens: 0 };
-    });
+    }
   }
   if (query.comparison) {
     const priorQuery = { ...query, startDate: shiftDate(query.startDate, -30) };
@@ -92,13 +92,13 @@ export const calendarSnapshot = function calendarSnapshot(
   }
   return value;
 };
-
 export const calendarModelCostSnapshot = function calendarModelCostSnapshot(
   query: CalendarQuery,
 ): CalendarSnapshot {
   const view = calendarSnapshot(query);
-  const day = view.days[14];
-  day.excludedTokens = view.summary.excludedTokens = 0;
+  const { 14: day } = view.days;
+  view.summary.excludedTokens = 0;
+  day.excludedTokens = 0;
   day.money = {
     capturedCost: 323.7267296,
     pricedEntities: 3,
@@ -154,7 +154,6 @@ export const calendarModelCostSnapshot = function calendarModelCostSnapshot(
   view.summary.money = { ...day.money };
   return view;
 };
-
 // Empty unknown history is not zero. Inactivity fixtures contain no accepted usage.
 export const calendarEmptySnapshot = function calendarEmptySnapshot(
   query: CalendarQuery,
@@ -205,14 +204,13 @@ export const calendarEmptySnapshot = function calendarEmptySnapshot(
   }
   return value;
 };
-
 // Tiny recorded totals beside a large day, with and without retained detail.
 export const calendarMixedMagnitudeSnapshot = function calendarMixedMagnitudeSnapshot(
   query: CalendarQuery,
 ): CalendarSnapshot {
   const view = calendarEmptySnapshot(query, "unknown");
   for (const [index, totalTokens] of [
-    [14, 1_000_000_000],
+    [14, 1000000000],
     [15, 4],
     [16, 1],
   ] as const) {
@@ -245,11 +243,11 @@ export const calendarMixedMagnitudeSnapshot = function calendarMixedMagnitudeSna
     zero: true,
   };
   if (query.includeUncertain) {
-    view.days[18].uncertain = { records: 1, totalTokens: 10_000_000 };
-    view.summary.uncertain = { records: 1, totalTokens: 10_000_000 };
+    view.days[18].uncertain = { records: 1, totalTokens: 10000000 };
+    view.summary.uncertain = { records: 1, totalTokens: 10000000 };
   }
   view.state = "partial";
-  view.summary.totalTokens = 1_000_000_005;
+  view.summary.totalTokens = 1000000005;
   view.summary.activeEntities = 3;
   view.summary.money = { ...view.summary.money, records: 3 };
   return view;

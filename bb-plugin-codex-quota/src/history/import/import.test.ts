@@ -1,6 +1,6 @@
 import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { openHistoryDatabase } from "../storage/history-storage.js";
 import { initializeHistory, projectCompactRecord } from "../storage/history-projection.js";
@@ -9,6 +9,7 @@ import { executeImport } from "./import-engine.js";
 import type { ImportCommand, ImportConfiguration } from "./import-contract.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
 
+const { join } = nodePath;
 const owned: string[] = [];
 afterEach(async () => {
   await Promise.all(owned.splice(0).map((p) => rm(p, { force: true, recursive: true })));
@@ -85,7 +86,7 @@ const fixture = async function fixture() {
   const path = join(sources, "provider-a.jsonl");
   await writeFile(
     path,
-    [header("pi-a", workspace), message()].map((row) => JSON.stringify(row)).join("\n") + "\n",
+    `${[header("pi-a", workspace), message()].map((row) => JSON.stringify(row)).join("\n")}\n`,
   );
   return {
     config,
@@ -98,7 +99,6 @@ const fixture = async function fixture() {
     workspace,
   };
 };
-
 it("does not admit unresolved live overlap after detail expiry and reopen", async () => {
   const f = await fixture();
   const time = "2026-08-01T00:00:00.000Z";
@@ -110,7 +110,7 @@ it("does not admit unresolved live overlap after detail expiry and reopen", asyn
     };
     await writeFile(
       f.path,
-      [header("pi-a", f.workspace), old].map((row) => JSON.stringify(row)).join("\n") + "\n",
+      `${[header("pi-a", f.workspace), old].map((row) => JSON.stringify(row)).join("\n")}\n`,
     );
     projectCompactRecord(f.db, {
       cacheReadTokens: 0,
@@ -166,7 +166,6 @@ it("does not admit unresolved live overlap after detail expiry and reopen", asyn
     f.db.close();
   }
 });
-
 it.each(["missing", "invalid", "empty", "canceled"])(
   "feeds real frozen import %s evidence into scoped coverage",
   async (kind) => {
@@ -178,17 +177,17 @@ it.each(["missing", "invalid", "empty", "canceled"])(
         await unlink(f.path);
       }
       if (kind === "empty") {
-        await writeFile(f.path, JSON.stringify(header("pi-a", f.workspace)) + "\n");
+        await writeFile(f.path, `${JSON.stringify(header("pi-a", f.workspace))}\n`);
       }
       if (kind === "invalid") {
         await writeFile(
           f.path,
-          [
+          `${[
             header("pi-a", f.workspace),
             { ...message(), message: { ...message().message, usage: { input: -1 } } },
           ]
             .map((row) => JSON.stringify(row))
-            .join("\n") + "\n",
+            .join("\n")}\n`,
         );
       }
       await f.run({ action: "configure", configuration: f.config });
@@ -350,7 +349,7 @@ it("omits candidate symlinks before reading bytes", async () => {
   try {
     const { symlink } = await import("node:fs/promises");
     const outside = join(f.root, "outside.jsonl");
-    await writeFile(outside, JSON.stringify(header("outside", f.workspace)) + "\n");
+    await writeFile(outside, `${JSON.stringify(header("outside", f.workspace))}\n`);
     await rm(f.path);
     await symlink(outside, f.path);
     await start(f);
@@ -367,16 +366,13 @@ it("omits wrong-workspace, invalid headers and malformed UTF-8 records with cont
   try {
     await writeFile(
       f.path,
-      JSON.stringify(header("pi-a", f.workspace + "-other")) +
-        "\n" +
-        JSON.stringify(message()) +
-        "\n",
+      `${JSON.stringify(header("pi-a", `${f.workspace}-other`))}\n${JSON.stringify(message())}\n`,
     );
     await start(f);
     let v = await finish(f);
     expect(v.generation?.diagnostics).toContain("workspace-unverified");
     expect(f.db.prepare("SELECT * FROM workspace_totals").all()).toEqual([]);
-    await writeFile(f.path, JSON.stringify(header("pi-a", f.workspace)) + "\n");
+    await writeFile(f.path, `${JSON.stringify(header("pi-a", f.workspace))}\n`);
     const { appendFile } = await import("node:fs/promises");
     await appendFile(f.path, Buffer.from([0xff, 0x0a]));
     await appendFile(f.path, "{PRIVATE_MALFORMED_SECRET}\n");
@@ -399,9 +395,9 @@ it("freezes identities at header verification and omits replaced or truncated so
       const old = f.reads();
       if (replace) {
         const { rename } = await import("node:fs/promises");
-        await rename(f.path, f.path + ".old");
+        await rename(f.path, `${f.path}.old`);
       }
-      await writeFile(f.path, JSON.stringify(header("pi-a", f.workspace)) + "\n");
+      await writeFile(f.path, `${JSON.stringify(header("pi-a", f.workspace))}\n`);
       const v = await finish(f);
       expect(v.generation?.diagnostics).toContain("source-changed");
       expect(f.reads()).toBe(old);
@@ -416,19 +412,19 @@ it("bounds oversized UTF-8 records, preserves original values and accepts distin
   try {
     await writeFile(
       f.path,
-      [
+      `${[
         header("pi-a", f.workspace),
         {
           id: "large",
           parentId: null,
-          payload: "秘密".repeat(400000),
+          payload: "秘密".repeat(400_000),
           type: "message",
         },
         message("first"),
         message("second", "first"),
       ]
         .map((row) => JSON.stringify(row))
-        .join("\n") + "\n",
+        .join("\n")}\n`,
     );
     await start(f);
     const v = await finish(f, { bytes: 2 * 1024 * 1024, rows: 2 });
@@ -539,9 +535,9 @@ it("imports proven fork ancestry once and accepts the new child branch", async (
     await mkdir(ordinary);
     await writeFile(
       join(ordinary, "fork.jsonl"),
-      [header("pi-fork", f.workspace, f.path), message(), message("novel", "entry-a")]
+      `${[header("pi-fork", f.workspace, f.path), message(), message("novel", "entry-a")]
         .map((row) => JSON.stringify(row))
-        .join("\n") + "\n",
+        .join("\n")}\n`,
     );
     await start(f, { ...f.config, ordinaryRoots: [ordinary] });
     const v = await finish(f);
@@ -572,14 +568,15 @@ it("does not count unsupported ancestry or copied IDs without parent proof", asy
     await mkdir(ordinary);
     await writeFile(
       join(ordinary, "uncertain.jsonl"),
-      [header("pi-copy", f.workspace), message()].map((row) => JSON.stringify(row)).join("\n") +
-        "\n",
+      `${[header("pi-copy", f.workspace), message()]
+        .map((row) => JSON.stringify(row))
+        .join("\n")}\n`,
     );
     await writeFile(
       join(ordinary, "foreign-parent.jsonl"),
-      [header("pi-fork", f.workspace, join(f.root, "outside.jsonl")), message()]
+      `${[header("pi-fork", f.workspace, join(f.root, "outside.jsonl")), message()]
         .map((row) => JSON.stringify(row))
-        .join("\n") + "\n",
+        .join("\n")}\n`,
     );
     await start(f, { ...f.config, ordinaryRoots: [ordinary] });
     const v = await finish(f);
@@ -600,7 +597,7 @@ it("supports owning-host workspace aliases but never retargets roots after freez
     await start(f, { ...f.config, workspaces: [alias] });
     const result = await f.run({ action: "status" });
     const saved = result.generation;
-    await rename(f.sources, f.sources + "-old");
+    await rename(f.sources, `${f.sources}-old`);
     await mkdir(f.sources);
     const old = f.reads();
     const v = await f.run({ action: "resume" });
@@ -620,9 +617,9 @@ it("yields to cancellation without committing an interrupted message slice", asy
   try {
     await writeFile(
       f.path,
-      [header("pi-a", f.workspace), ...Array.from({ length: 100 }, (_, i) => message("e" + i))]
+      `${[header("pi-a", f.workspace), ...Array.from({ length: 100 }, (_, i) => message(`e${i}`))]
         .map((row) => JSON.stringify(row))
-        .join("\n") + "\n",
+        .join("\n")}\n`,
     );
     await start(f);
     await f.run({ action: "resume" });
@@ -761,7 +758,7 @@ it("reserves unresolved scalar exclusions across later imports and never resurre
   }
 });
 it("classifies malformed and oversize headers without binding their claims", async () => {
-  await [Buffer.from([0xff, 10]), Buffer.from("PRIVATE_HEADER".repeat(6000) + "\n")].reduce(
+  await [Buffer.from([0xff, 10]), Buffer.from(`${"PRIVATE_HEADER".repeat(6000)}\n`)].reduce(
     async (previous, bytes) => {
       await previous;
       const f = await fixture();
@@ -771,7 +768,7 @@ it("classifies malformed and oversize headers without binding their claims", asy
         const v = await finish(f);
         expect(v.generation?.omissions).toBe(1);
         expect(v.generation?.diagnostics).toEqual([
-          bytes.length > 65536 ? "oversize-record" : "invalid-record",
+          bytes.length > 65_536 ? "oversize-record" : "invalid-record",
         ]);
         expect(f.db.prepare("SELECT * FROM identity_imports").all()).toEqual([]);
         expect(JSON.stringify(v)).not.toContain("PRIVATE_");
@@ -795,7 +792,7 @@ it("rejects a source replacement during the read and persists no body fragments"
         bodyRead: () => {
           if (!replaced) {
             replaced = true;
-            renameSync(f.path, f.path + ".old");
+            renameSync(f.path, `${f.path}.old`);
             writeFileSync(f.path, "PRIVATE_REPLACEMENT\n");
           }
         },
@@ -819,7 +816,7 @@ it("clamps the retained month boundary and keeps missing prices explicit", async
     m.message.usage.cost.total = 0;
     await writeFile(
       f.path,
-      [header("pi-a", f.workspace), m].map((row) => JSON.stringify(row)).join("\n") + "\n",
+      `${[header("pi-a", f.workspace), m].map((row) => JSON.stringify(row)).join("\n")}\n`,
     );
     await f.run({ action: "configure", configuration: f.config });
     const v = await f.run(
@@ -874,21 +871,21 @@ it.each([false, true])(
       const fork = join(ordinary, "fork.jsonl");
       await writeFile(
         fork,
-        [header("pi-fork", f.workspace, f.path), message(), message("novel", "entry-a")]
+        `${[header("pi-fork", f.workspace, f.path), message(), message("novel", "entry-a")]
           .map((row) => JSON.stringify(row))
-          .join("\n") + "\n",
+          .join("\n")}\n`,
       );
       if (chained) {
         await writeFile(
           join(ordinary, "chained.jsonl"),
-          [
+          `${[
             header("pi-chained", f.workspace, fork),
             message(),
             message("novel", "entry-a"),
             message("grandchild", "novel"),
           ]
             .map((row) => JSON.stringify(row))
-            .join("\n") + "\n",
+            .join("\n")}\n`,
         );
       }
       await start(f, { ...f.config, ordinaryRoots: [ordinary] });
@@ -951,9 +948,9 @@ it("does not use an excluded canonical owner as fork evidence", async () => {
     await mkdir(ordinary);
     await writeFile(
       join(ordinary, "fork.jsonl"),
-      [header("pi-fork", f.workspace, f.path), message(), message("novel", "entry-a")]
+      `${[header("pi-fork", f.workspace, f.path), message(), message("novel", "entry-a")]
         .map((row) => JSON.stringify(row))
-        .join("\n") + "\n",
+        .join("\n")}\n`,
     );
     await start(f, { ...f.config, ordinaryRoots: [ordinary] });
     const v = await finish(f);

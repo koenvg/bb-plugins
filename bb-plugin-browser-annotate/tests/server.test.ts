@@ -6,7 +6,6 @@ import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import type { Annotation } from "../lib/annotation";
 import plugin from "../server";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
-
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString("base64");
 
 const setup = function setup() {
@@ -22,7 +21,6 @@ const setup = function setup() {
   );
   return { call, harness, provider };
 };
-
 const createInput = {
   comment: "Too much padding",
   imageBase64: JPEG,
@@ -34,13 +32,10 @@ const createInput = {
   url: "https://example.com/page#top",
   viewport: { height: 900, width: 1440 },
 };
-
 describe("annotation RPC", () => {
   it("creates an annotation with a pill label and lists it by URL and thread", async () => {
     const { call } = setup();
-
     const created = await call<Annotation>("create", createInput);
-
     expect(created).toMatchObject({
       label: "1 · button",
       number: 1,
@@ -53,7 +48,6 @@ describe("annotation RPC", () => {
     expect(await call<Annotation[]>("listForThread", { threadId: "thr" })).toHaveLength(1);
     expect(await call<Annotation[]>("listForThread", { threadId: "other" })).toEqual([]);
   });
-
   it.each([
     ["a blank comment", { comment: "   " }],
     ["a comment over 4000 characters", { comment: "x".repeat(4001) }],
@@ -61,14 +55,11 @@ describe("annotation RPC", () => {
     ["a thread id with a path", { threadId: "../x" }],
   ])("rejects %s", async (_name, override) => {
     const { call } = setup();
-
     await expect(call("create", { ...createInput, ...override })).rejects.toThrow();
   });
-
   it("updates a comment only within its thread", async () => {
     const { call } = setup();
     const { id } = await call<Annotation>("create", createInput);
-
     await expect(call("update", { comment: "x", id, threadId: "other" })).rejects.toThrow(
       "Unknown annotation",
     );
@@ -80,31 +71,25 @@ describe("annotation RPC", () => {
       comment: "Less padding",
     });
   });
-
   it("removes an annotation of its own thread and ignores unknown ids", async () => {
     const { call } = setup();
     const { id } = await call<Annotation>("create", createInput);
-
     expect(await call("remove", { id, threadId: "other" })).toEqual({ removed: [] });
     expect(await call("remove", { id: "missing", threadId: "thr" })).toEqual({ removed: [] });
     expect(await call("remove", { id, threadId: "thr" })).toEqual({ removed: [id] });
     expect(await call<Annotation[]>("listForThread", { threadId: "thr" })).toEqual([]);
   });
-
   it("rejects a number that is not the next one", async () => {
     const { call } = setup();
     await call<Annotation>("create", createInput);
-
     await expect(call("create", createInput)).rejects.toThrow("Save again");
     expect(await call<Annotation[]>("listForThread", { threadId: "thr" })).toHaveLength(1);
   });
-
   it("publishes a change for each mutation", async () => {
     const { call, harness } = setup();
     const { id } = await call<Annotation>("create", createInput);
     await call("update", { comment: "x", id, threadId: "thr" });
     await call("remove", { id, threadId: "thr" });
-
     expect(
       harness.inspection.realtimeSignals.filter(
         (signal) => signal.channel === "annotations:changed",
@@ -112,34 +97,31 @@ describe("annotation RPC", () => {
     ).toHaveLength(3);
   });
 });
-
 describe("annotation mention provider", () => {
   it("is hidden from the mention menu", async () => {
     const { provider } = setup();
-
     expect(
       await provider.search({ projectId: null, query: "", threadId: "thr", trigger: "@" } as never),
     ).toEqual([]);
   });
-
   it("gives the agent the image and the comment at send time", async () => {
     const { call, provider } = setup();
     const { id } = await call<Annotation>("create", createInput);
     await call("update", { comment: "Use 8px padding", id, threadId: "thr" });
-
     const resolved = await provider.resolve(id);
-
     expect(resolved.context).toContain("Browser annotation 1");
     expect(resolved.context).toContain("URL: https://example.com/page#top");
     expect(resolved.context).toContain("Viewport: 1440 x 900 CSS px");
     expect(resolved.context).toContain("Use 8px padding");
     expect(resolved.context).toContain("not part of the page");
-    expect(resolved.context).not.toMatch(/selector|<[a-z]+[ >]|computed style|\.tsx?:/i);
+    expect(resolved.context).not.toMatch(/selector|<[a-z]+[ >]|computed style|\.tsx?:/iu);
     expect(resolved.experimental_images).toEqual([
-      expect.objectContaining({ path: expect.stringMatching(/thr\/.+\.jpg$/), type: "localImage" }),
+      expect.objectContaining({
+        path: expect.stringMatching(/thr\/.+\.jpg$/u),
+        type: "localImage",
+      }),
     ]);
   });
-
   it("sends the text with a note when the image is missing", async () => {
     const { call, provider } = setup();
     const { id } = await call<Annotation>("create", createInput);
@@ -149,21 +131,16 @@ describe("annotation mention provider", () => {
       throw new Error("Expected a local image.");
     }
     await rm(image.path);
-
     const resolved = await provider.resolve(id);
-
     expect(resolved.context).toContain("screenshot for this annotation is not available");
     expect(resolved.experimental_images).toBeUndefined();
   });
-
   it("does not throw for a deleted annotation", async () => {
     const { provider } = setup();
-
     await expect(provider.resolve("gone")).resolves.toMatchObject({
       context: expect.stringContaining("deleted"),
     });
   });
-
   it.each(["before", "after"] as const)(
     "preserves sent captures when mentions resolve %s submission cleanup",
     async (order) => {
@@ -179,14 +156,12 @@ describe("annotation mention provider", () => {
       if (image.type !== "localImage") {
         throw new Error("Expected a local image.");
       }
-
       expect(await call("clearResolved", { threadId: "thr" })).toEqual({ removed: [sent.id] });
       const response = await call<Annotation[]>("listForThread", { threadId: "thr" });
       expect(response.map((found: { id: string }) => found.id)).toEqual([kept.id]);
       expect(existsSync(image.path)).toBe(true);
     },
   );
-
   it("deletes the image of an unsent annotation right away", async () => {
     const { call, provider } = setup();
     const unsent = await call<Annotation>("create", createInput);
@@ -198,9 +173,7 @@ describe("annotation mention provider", () => {
     }
     const unsentPath = image.path.replace(probe.id, unsent.id);
     expect(existsSync(unsentPath)).toBe(true);
-
     await call("remove", { id: unsent.id, threadId: "thr" });
-
     expect(existsSync(unsentPath)).toBe(false);
   });
 });

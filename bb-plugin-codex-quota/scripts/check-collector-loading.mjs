@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { writeFileSync, readFileSync, existsSync } from "node:fs";
-
+const { join } = nodePath;
 // This process receives only the isolated fixture. Pi extensions run in Pi's Node runtime.
 const [agentDir, cwd, dataDir] = process.argv.slice(2);
 assert.ok(agentDir && cwd);
@@ -74,11 +74,11 @@ for (let i = 0; i < 3; i += 1) {
   for (const handler of collector.handlers.get("message_end")) {
     handler({ message }, context);
   }
-  entries.set("entry-" + i, { id: "entry-" + i, message, parentId: leaf, type: "message" });
-  leaf = "entry-" + i;
+  entries.set(`entry-${i}`, { id: `entry-${i}`, message, parentId: leaf, type: "message" });
+  leaf = `entry-${i}`;
 }
 await dispatch("session_shutdown", {});
-const text = readFileSync(logs, "utf8");
+const text = readFileSync(logs, "utf-8");
 const records = text
   .trim()
   .split("\n")
@@ -97,7 +97,7 @@ assert.ok(
 );
 const confirmations = readFileSync(
   join(dataDir, `history/confirmations-v1-${new Date().toISOString().slice(0, 10)}.jsonl`),
-  "utf8",
+  "utf-8",
 );
 assert.equal(confirmations.trim().split("\n").length, 3);
 assert.equal(
@@ -110,7 +110,7 @@ writeFileSync(
   JSON.stringify({ enabled: false, protocol: 2, revision: "00000000-0000-4000-8000-000000000001" }),
 );
 await dispatch("message_end", event);
-assert.equal(readFileSync(logs, "utf8"), text);
+assert.equal(readFileSync(logs, "utf-8"), text);
 console.log(
   "Actual packaged writer: serialized capture, original time/price, missing prices, object-identity confirmation, pause, and shutdown draining passed.",
 );

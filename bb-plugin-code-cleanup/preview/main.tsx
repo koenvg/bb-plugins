@@ -37,7 +37,7 @@ const FixtureNotifications = () => {
           if (!current) {
             return;
           }
-          cursor = body.cursor;
+          ({ cursor } = body);
           for (const signal of body.signals) {
             signals.dispatchEvent(new CustomEvent(signal.channel, { detail: signal.payload }));
           }
@@ -83,7 +83,7 @@ const FixtureDefault = () => {
     value: boolean;
   } | null>(null);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setError] = useState<string | null>(null);
   const load = useCallback(
     (value?: boolean) =>
       requestDefault(value)
@@ -133,7 +133,7 @@ const FixtureDefault = () => {
       ) : (
         <p>Loading default setting…</p>
       )}
-      {error && <p role="alert">{error}</p>}
+      {loadError && <p role="alert">{loadError}</p>}
     </section>
   );
 };
@@ -173,7 +173,7 @@ if (!section) {
   throw new Error("The actual app did not register Settings");
 }
 const Component = section.component;
-createRoot(requireFixtureValue(document.getElementById("app"))).render(
+createRoot(requireFixtureValue(document.querySelector("#app"))).render(
   <>
     <FixtureNotifications />
     <FixtureDefault />

@@ -1,5 +1,4 @@
 import type { HistoryDatabase } from "./history-storage.js";
-
 type Layout = Record<string, readonly string[]>;
 const base: Layout = {
   collector_meta: ["id", "first_observed"],
@@ -139,7 +138,9 @@ const imports: Layout = {
 };
 const matches = function matches(db: HistoryDatabase, layout: Layout) {
   return Object.entries(layout).every(([table, columns]) => {
-    const actual = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+    const actual = db.prepare(`PRAGMA table_info(${table})`).all() as {
+      name: string;
+    }[];
     return (
       actual.length === columns.length &&
       columns.every((column) => actual.some((row) => row.name === column))
@@ -157,6 +158,34 @@ const singleton = function singleton(db: HistoryDatabase, table: string) {
     !db.prepare(`SELECT id FROM ${table} WHERE id<>1 LIMIT 1`).get()
   );
 };
+const validRetentionLayout = function validRetentionLayout(db: HistoryDatabase): boolean {
+  if (
+    !matches(db, retention) ||
+    !singleton(db, "history_retention") ||
+    !singleton(db, "history_owner")
+  ) {
+    return false;
+  }
+  const state = db
+    .prepare(
+      "SELECT backfill_done,detail_cutoff,compact_cutoff,backfill_cursor FROM history_retention WHERE id=1",
+    )
+    .get() as Record<string, unknown>;
+  const owner = db.prepare("SELECT host_key FROM history_owner WHERE id=1").get() as {
+    host_key: unknown;
+  };
+  if (
+    ![0, 1].includes(state.backfill_done as number) ||
+    ![state.detail_cutoff, state.compact_cutoff, state.backfill_cursor].every(
+      (value) => typeof value === "string",
+    ) ||
+    typeof owner.host_key !== "string" ||
+    !owner.host_key.length
+  ) {
+    return false;
+  }
+  return true;
+};
 /** Complete version-specific ownership layouts. Optional additive groups must be complete too. */
 const coreHistoryLayout = function coreHistoryLayout(db: HistoryDatabase, version: number) {
   if (!matches(db, base) || !singleton(db, "history_counters")) {
@@ -165,32 +194,8 @@ const coreHistoryLayout = function coreHistoryLayout(db: HistoryDatabase, versio
   if (version === 1 && present(db, retention)) {
     return false;
   }
-  if (version >= 2) {
-    if (
-      !matches(db, retention) ||
-      !singleton(db, "history_retention") ||
-      !singleton(db, "history_owner")
-    ) {
-      return false;
-    }
-    const state = db
-      .prepare(
-        "SELECT backfill_done,detail_cutoff,compact_cutoff,backfill_cursor FROM history_retention WHERE id=1",
-      )
-      .get() as Record<string, unknown>;
-    const owner = db.prepare("SELECT host_key FROM history_owner WHERE id=1").get() as {
-      host_key: unknown;
-    };
-    if (
-      ![0, 1].includes(state.backfill_done as number) ||
-      ![state.detail_cutoff, state.compact_cutoff, state.backfill_cursor].every(
-        (value) => typeof value === "string",
-      ) ||
-      typeof owner.host_key !== "string" ||
-      !owner.host_key.length
-    ) {
-      return false;
-    }
+  if (version >= 2 && !validRetentionLayout(db)) {
+    return false;
   }
   if ((version >= 3 || present(db, legacy)) && !matches(db, legacy)) {
     return false;
@@ -208,7 +213,6 @@ const coreHistoryLayout = function coreHistoryLayout(db: HistoryDatabase, versio
   }
   return true;
 };
-
 const native: Layout = {
   native_discovery: ["id", "value", "pending", "incomplete"],
   native_sources: ["name", "identity", "size", "stamp", "offset", "edge", "context", "incomplete"],
@@ -230,7 +234,6 @@ const native: Layout = {
   ],
 };
 const uncertainty: Layout = { identity_uncertain: ["thread_id", "provider_identity"] };
-
 export const supportedHistoryLayout = function supportedHistoryLayout(
   db: HistoryDatabase,
   version: number,
@@ -241,7 +244,6 @@ export const supportedHistoryLayout = function supportedHistoryLayout(
     (!(version >= 4 || present(db, identity)) || matches(db, uncertainty))
   );
 };
-
 // Legacy compatibility is reserved for the explicit offline upgrader, not normal reads.
 /** Only the known pre-uncertainty schema-4 layout is eligible for an explicit upgrade. */
 export const legacyIdentityUpgradeLayout = function legacyIdentityUpgradeLayout(

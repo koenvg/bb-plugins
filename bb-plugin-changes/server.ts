@@ -38,22 +38,17 @@ import type {
 } from "./core/changes";
 import { storedViewedSchema } from "./core/viewed-files";
 import type { GetViewedResult, UpdateViewedResult, ViewedMarks } from "./core/viewed-files";
-
 export type { rpcContract } from "./contract";
-
 type Sdk = BbPluginApi["sdk"];
 type Kv = BbPluginApi["storage"]["kv"];
-
 class ChangesUnavailableError extends Error {
   override name = "ChangesUnavailableError";
   readonly noGit: boolean;
-
   constructor(message: string, noGit = false) {
     super(message);
     this.noGit = noGit;
   }
 }
-
 const environmentIdOf = async function environmentIdOf(
   sdk: Sdk,
   threadId: string,
@@ -64,18 +59,22 @@ const environmentIdOf = async function environmentIdOf(
   }
   return thread.environmentId;
 };
-
 const workspaceBasis = async function workspaceBasis(
   sdk: Sdk,
   environmentId: string,
-): Promise<{ baseBranch: string; headSha: string | null }> {
-  const branches = sdk.plugins.callRpc<{ remoteBranches: string[] }>({
+): Promise<{
+  baseBranch: string;
+  headSha: string | null;
+}> {
+  const branches = sdk.plugins.callRpc<{
+    remoteBranches: string[];
+  }>({
     input: { environmentId },
     method: "branches",
     outputSchema: gitBranchesSchema,
     pluginId: "bb--git",
   });
-  branches.catch(() => undefined);
+  branches.catch(() => {});
   const status = await sdk.plugins.callRpc<GitStatus>({
     input: { environmentId },
     method: "workspaceStatus",
@@ -88,7 +87,7 @@ const workspaceBasis = async function workspaceBasis(
   if (status.outcome === "unavailable") {
     throw new ChangesUnavailableError(status.failure.message);
   }
-  const defaultBranch = status.workspace.branch.defaultBranch;
+  const { defaultBranch } = status.workspace.branch;
   const { remoteBranches } = await branches;
   // A local default branch is often behind the remote, which would pull merged work into the diff.
   const remoteDefault = `origin/${defaultBranch}`;
@@ -98,7 +97,6 @@ const workspaceBasis = async function workspaceBasis(
     headSha: "headSha" in checkout ? checkout.headSha : null,
   };
 };
-
 const branchCommits = async function branchCommits(
   sdk: Sdk,
   environmentId: string,
@@ -121,16 +119,19 @@ const branchCommits = async function branchCommits(
     return [];
   }
 };
-
-const failure = function failure(
-  error: unknown,
-): { kind: "no_git" } | { kind: "error"; message: string } {
+const failure = function failure(error: unknown):
+  | {
+      kind: "no_git";
+    }
+  | {
+      kind: "error";
+      message: string;
+    } {
   if (error instanceof ChangesUnavailableError && error.noGit) {
     return { kind: "no_git" };
   }
   return { kind: "error", message: messageOf(error) };
 };
-
 const checkoutHead = async function checkoutHead(
   sdk: Sdk,
   environmentId: string,
@@ -149,7 +150,6 @@ const checkoutHead = async function checkoutHead(
     return null;
   }
 };
-
 const getTextContext = async function getTextContext(
   sdk: Sdk,
   threadId: string,
@@ -237,7 +237,6 @@ const getTextContext = async function getTextContext(
     return contextFailure(error);
   }
 };
-
 const getImage = async function getImage(
   sdk: Sdk,
   threadId: string,
@@ -253,14 +252,16 @@ const getImage = async function getImage(
     if (path === null) {
       return { kind: "absent" };
     }
-    const target = basis.target;
+    const { target } = basis;
     const live = side === "after" && (target.kind === "all" || target.kind === "uncommitted");
-    const sha =
-      target.kind === "commit"
-        ? target.sha
-        : side === "before" && target.kind !== "uncommitted"
-          ? basis.mergeBaseRef
-          : basis.headSha;
+    let sha;
+    if (target.kind === "commit") {
+      ({ sha } = target);
+    } else if (side === "before" && target.kind !== "uncommitted") {
+      sha = basis.mergeBaseRef;
+    } else {
+      sha = basis.headSha;
+    }
     if (!live && (sha === null || !imageShaSchema.safeParse(sha).success)) {
       return imageError("stale", "Image revision unavailable. Refresh changes.");
     }
@@ -293,7 +294,6 @@ const getImage = async function getImage(
     return imageError("read", "Could not read image at this revision");
   }
 };
-
 const getChanges = async function getChanges(
   sdk: Sdk,
   warn: (message: string) => void,
@@ -312,17 +312,17 @@ const getChanges = async function getChanges(
         warn,
       ),
       (async () => {
-        let headSha = startHead;
-        let diff = await sdk.plugins.callRpc<GitFiles>({
+        let capturedHeadSha = startHead;
+        let changesValue = await sdk.plugins.callRpc<GitFiles>({
           input: { environmentId, ignoreWhitespace: false, target: patchTarget(query) },
           method: "files",
           outputSchema: gitFilesSchema,
           pluginId: "bb--git",
         });
         let endHead = await checkoutHead(sdk, environmentId);
-        if (headSha !== endHead) {
-          headSha = endHead;
-          diff = await sdk.plugins.callRpc<GitFiles>({
+        if (capturedHeadSha !== endHead) {
+          capturedHeadSha = endHead;
+          changesValue = await sdk.plugins.callRpc<GitFiles>({
             input: { environmentId, ignoreWhitespace: false, target: patchTarget(query) },
             method: "files",
             outputSchema: gitFilesSchema,
@@ -330,7 +330,11 @@ const getChanges = async function getChanges(
           });
           endHead = await checkoutHead(sdk, environmentId);
         }
-        return { diff, headSha, stable: headSha !== null && headSha === endHead };
+        return {
+          diff: changesValue,
+          headSha: capturedHeadSha,
+          stable: capturedHeadSha !== null && capturedHeadSha === endHead,
+        };
       })(),
     ]);
     if (diff.outcome === "not_applicable") {
@@ -368,7 +372,6 @@ const getChanges = async function getChanges(
     return failure(error);
   }
 };
-
 const getPatches = async function getPatches(
   sdk: Sdk,
   threadId: string,
@@ -432,7 +435,6 @@ const getPatches = async function getPatches(
     return { kind: "error", message: messageOf(error) };
   }
 };
-
 const sendFeedback = async function sendFeedback(
   sdk: Sdk,
   threadId: string,
@@ -449,22 +451,18 @@ const sendFeedback = async function sendFeedback(
     return { kind: "error", message: messageOf(error) };
   }
 };
-
 const keyOf = function keyOf(threadId: string, target: DiffTarget): string {
   return `viewed:v1:${threadId}:${targetKey(target)}`;
 };
-
 const createViewedMarksKv = function createViewedMarksKv(kv: Kv) {
   const queues = new Map<string, Promise<unknown>>();
-
   const read = async function read(key: string): Promise<ViewedMarks> {
     const stored = storedViewedSchema.safeParse(await kv.get(key));
     return stored.success ? stored.data.marks : {};
   };
-
   const inOrder = function inOrder<T>(key: string, task: () => Promise<T>): Promise<T> {
     const run = (queues.get(key) ?? Promise.resolve()).then(task, task);
-    const settled = run.catch(() => undefined);
+    const settled = run.catch(() => {});
     queues.set(key, settled);
     void (async () => {
       await settled;
@@ -474,7 +472,6 @@ const createViewedMarksKv = function createViewedMarksKv(kv: Kv) {
     })();
     return run;
   };
-
   return {
     async get(threadId: string, target: DiffTarget): Promise<GetViewedResult> {
       try {
@@ -495,11 +492,7 @@ const createViewedMarksKv = function createViewedMarksKv(kv: Kv) {
         const marks = Object.fromEntries(
           Object.entries({ ...(await read(key)), ...set }).filter(([path]) => !removed.has(path)),
         );
-        if (Object.keys(marks).length === 0) {
-          await kv.delete(key);
-        } else {
-          await kv.set(key, { marks, v: 1 });
-        }
+        await (Object.keys(marks).length === 0 ? kv.delete(key) : kv.set(key, { marks, v: 1 }));
         return { kind: "ok" as const };
       });
       return (async () => {
@@ -539,23 +532,28 @@ export default function plugin(bb: BbPluginApi) {
         if (!environment.path) {
           return videoError("read", "Workspace path unavailable");
         }
-        const target = basis.target;
+        const { target } = basis;
         const live = side === "after" && (target.kind === "all" || target.kind === "uncommitted");
-        const sha =
-          target.kind === "commit"
-            ? target.sha
-            : side === "before" && target.kind !== "uncommitted"
-              ? basis.mergeBaseRef
-              : basis.headSha;
-        const revision = live
-          ? { kind: "working-tree" as const }
-          : sha === null
-            ? null
-            : {
-                firstParent: target.kind === "commit" && side === "before",
-                kind: "commit" as const,
-                sha,
-              };
+        let sha;
+        if (target.kind === "commit") {
+          ({ sha } = target);
+        } else if (side === "before" && target.kind !== "uncommitted") {
+          sha = basis.mergeBaseRef;
+        } else {
+          sha = basis.headSha;
+        }
+        let revision;
+        if (live) {
+          revision = { kind: "working-tree" as const };
+        } else if (sha === null) {
+          revision = null;
+        } else {
+          revision = {
+            firstParent: target.kind === "commit" && side === "before",
+            kind: "commit" as const,
+            sha,
+          };
+        }
         if (
           !revision ||
           (revision.kind === "commit" && !imageShaSchema.safeParse(revision.sha).success)
@@ -569,7 +567,7 @@ export default function plugin(bb: BbPluginApi) {
             revision,
             root: environment.path,
           },
-          { hostId: environment.hostId, timeoutMs: 25_000 },
+          { hostId: environment.hostId, timeoutMs: 25000 },
         );
         return (await environmentIdOf(bb.sdk, threadId)) === basis.environmentId
           ? result

@@ -81,11 +81,15 @@ it.each([
     startDate: "2026-09-01",
     timezone: "UTC",
   },
-])("rejects invalid calendar inputs before dispatch %#", async (query) => {
+])("rejects invalid calendar inputs before dispatch %#", async (inputQuery) => {
   const { bb, harness } = createFakePluginHost({ pluginId: "codex-quota" });
   await plugin(bb);
   await expect(
-    harness.behavior.callRpc("calendarReport", { generation: 0, hostId: "host_a", query }),
+    harness.behavior.callRpc("calendarReport", {
+      generation: 0,
+      hostId: "host_a",
+      query: inputQuery,
+    }),
   ).rejects.toThrow();
   expect(harness.experimental_hostRpcCalls).toHaveLength(0);
   await harness.lifecycle.dispose();
@@ -113,11 +117,9 @@ it.each(["switch", "dispose"])("suppresses a late report after %s", async (actio
     query,
   });
   await started;
-  if (action === "switch") {
-    await harness.behavior.callRpc("selectHost", { hostId: "host_b" });
-  } else {
-    await harness.lifecycle.dispose();
-  }
+  await (action === "switch"
+    ? harness.behavior.callRpc("selectHost", { hostId: "host_b" })
+    : harness.lifecycle.dispose());
   finish({ reason: "not-configured", state: "unavailable" });
   expect(await pending).toEqual({ reason: "selection-changed", state: "unavailable" });
   expect(harness.experimental_hostRpcCalls[0]?.signal?.aborted).toBe(true);
@@ -263,7 +265,7 @@ it.each([
   { capturedCost: 0 },
   { capturedCost: -1 },
   { capturedCost: Infinity },
-  { capturedCost: NaN },
+  { capturedCost: Number.NaN },
   { capturedCost: Number.MAX_SAFE_INTEGER + 1 },
   { pricedRecords: 61 },
   { pricedEntities: 61 },
@@ -311,7 +313,6 @@ it.each([
   ).toEqual({ reason: "unsupported", state: "unavailable" });
   await harness.lifecycle.dispose();
 });
-
 it.each([
   (v: CalendarSnapshot) => {
     requireFixtureValue(v.comparison).query.startDate = "2026-08-01";
@@ -407,7 +408,6 @@ it("routes a frozen comparison once and cancels it before dispatch after enrollm
   expect(await pending).toEqual({ reason: "selection-changed", state: "unavailable" });
   expect(harness.experimental_hostRpcCalls).toHaveLength(0);
 });
-
 it("rejects any monetary or token percentage in the conservative contract", async () => {
   const { calendarSnapshot } = await import("./calendar-test-support.js");
   const input = {
@@ -441,7 +441,6 @@ it("rejects any monetary or token percentage in the conservative contract", asyn
   ).toEqual({ reason: "unsupported", state: "unavailable" });
   await harness.lifecycle.dispose();
 });
-
 const invalidZeroCoverage = [
   { state: "uncovered" as const },
   { backlog: true, state: "incomplete" as const },

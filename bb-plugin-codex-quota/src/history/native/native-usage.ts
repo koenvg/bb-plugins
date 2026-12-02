@@ -2,7 +2,7 @@ import { opendir, lstat } from "node:fs/promises";
 import type { Dir } from "node:fs";
 import { homedir } from "node:os";
 import { whileAsync } from "../../serial.js";
-import { join, resolve, isAbsolute } from "node:path";
+import nodePath from "node:path";
 import { z } from "zod";
 import type { HistoryDatabase } from "../storage/history-storage.js";
 import type { RecordedUsageFact } from "../recorded-usage.js";
@@ -10,6 +10,8 @@ import { hash, responseId, responseKey } from "../storage/usage-metadata.js";
 import { missing, openSource, proveDirectory, stamp } from "./native-source.js";
 import { count, object, readBoundedNativeFile, scalar, uuid } from "./native-common.js";
 import type { NativeSourceReader, NativeSourceRow } from "./native-common.js";
+
+const { isAbsolute, join, resolve } = nodePath;
 
 const sourcePath = function sourcePath(home: string, relative: string) {
   const parts = relative.split("/");
@@ -19,7 +21,7 @@ const sourcePath = function sourcePath(home: string, relative: string) {
       (part) =>
         !part || part === "." || part === ".." || part.includes("\\") || part.includes("\0"),
     ) ||
-    relative.length > 16384
+    relative.length > 16_384
   ) {
     throw new Error("Native confinement unavailable");
   }
@@ -59,27 +61,7 @@ interface Options {
   lines?: number;
 }
 
-const decodeFact = function decodeFact(
-  db: HistoryDatabase,
-  row: Record<string, unknown>,
-  context: Context,
-  now: number,
-): RecordedUsageFact | null {
-  const payload = object(row.payload);
-  const usage = object(payload.usage);
-  const id = responseId(payload.response_id);
-  const timestamp = z.iso.datetime({ offset: true }).safeParse(row.timestamp);
-  if (
-    context.blocked ||
-    !context.thread ||
-    !context.workspace ||
-    !id ||
-    payload.thread_id !== context.thread ||
-    !timestamp.success ||
-    Date.parse(timestamp.data) > now
-  ) {
-    return null;
-  }
+const decodeTokens = (usage: Record<string, unknown>) => {
   const input = usage.input_tokens;
   const cached = usage.cached_input_tokens;
   const output = usage.output_tokens;
@@ -101,6 +83,35 @@ const decodeFact = function decodeFact(
   ) {
     return null;
   }
+  return { cached, input, output, reasoning, total, write };
+};
+
+const decodeFact = function decodeFact(
+  db: HistoryDatabase,
+  row: Record<string, unknown>,
+  context: Context,
+  now: number,
+): RecordedUsageFact | null {
+  const payload = object(row.payload);
+  const usage = object(payload.usage);
+  const id = responseId(payload.response_id);
+  const timestamp = z.iso.datetime({ offset: true }).safeParse(row.timestamp);
+  if (
+    context.blocked ||
+    !context.thread ||
+    !context.workspace ||
+    !id ||
+    payload.thread_id !== context.thread ||
+    !timestamp.success ||
+    Date.parse(timestamp.data) > now
+  ) {
+    return null;
+  }
+  const tokens = decodeTokens(usage);
+  if (!tokens) {
+    return null;
+  }
+  const { cached, input, output, reasoning, total, write } = tokens;
   const turnMatches = !!context.turn && payload.turn_id === context.turn;
   const key = responseKey(db, id);
   return {
@@ -155,6 +166,140 @@ export const createNativeUsage = function createNativeUsage(
   const available = async function available() {
     return (await rootExists("sessions")) || (await rootExists("archived_sessions"));
   };
+  const discoverSources = async (
+    db: HistoryDatabase,
+    discovery: Discovery,
+    deadline: number,
+    signal: AbortSignal,
+    incomplete: number,
+  ) => {
+    let discovered = 0;
+    await whileAsync(async () => {
+      if (discovered >= 128 || performance.now() >= deadline) {
+        return false;
+      }
+      signal.throwIfAborted();
+      if (!directory) {
+        const name = discovery.reading || discovery.directories.shift();
+        if (!name) {
+          return false;
+        }
+        discovery.reading = name;
+        directoryPath = sourcePath(discovery.home, name);
+        try {
+          directoryProof = await proveDirectory(directoryPath);
+          directory = await opendir(directoryPath, { bufferSize: 1 });
+          entry = 0;
+        } catch (error) {
+          discovery.reading = "";
+          discovery.entry = 0;
+          if (!missing(error)) {
+            incomplete = 1;
+          }
+          return true;
+        }
+      }
+      // Reopen after a process interruption. Skipped entries consume the same bounded discovery budget.
+      const item = await directory.read();
+      discovered += 1;
+      if (!item) {
+        await close();
+        discovery.reading = "";
+        discovery.entry = 0;
+        return true;
+      }
+      entry += 1;
+      if (entry <= discovery.entry) {
+        return true;
+      }
+      discovery.entry = entry;
+      if ((await proveDirectory(directoryPath)) !== directoryProof) {
+        throw new Error("Native directory changed");
+      }
+      const relative = join(discovery.reading, item.name);
+      const path = sourcePath(discovery.home, relative);
+      if (item.isSymbolicLink()) {
+        incomplete = 1;
+        return true;
+      }
+      if (item.isDirectory()) {
+        discovery.directories.push(relative);
+        return true;
+      }
+      if (!item.isFile() || !item.name.endsWith(".jsonl")) {
+        if (!item.isFile()) {
+          incomplete = 1;
+        }
+        return true;
+      }
+      const stat = await lstat(path);
+      if (!stat.isFile() || stat.isSymbolicLink()) {
+        incomplete = 1;
+        return true;
+      }
+      db.prepare(`INSERT INTO native_sources VALUES (?,?,?, ?,0,'',?,0)
+        ON CONFLICT(name) DO UPDATE SET size=CASE WHEN native_sources.stamp!=excluded.stamp THEN max(excluded.size,native_sources.offset+1) ELSE excluded.size END`).run(
+        relative,
+        "",
+        stat.size,
+        stamp(stat),
+        JSON.stringify(emptyContext()),
+      );
+      return true;
+    });
+    return incomplete;
+  };
+  const collectFact = (
+    db: HistoryDatabase,
+    decoded: string,
+    context: Context,
+    facts: RecordedUsageFact[],
+  ): boolean => {
+    const row = object(JSON.parse(decoded));
+    const payload = object(row.payload);
+    if (row.type === "session_meta") {
+      const thread = scalar(payload.id);
+      const workspace = scalar(payload.cwd, 16_384);
+      if (!context.thread) {
+        if (!thread || !workspace || !isAbsolute(workspace)) {
+          context.blocked = true;
+          return false;
+        }
+        context.thread = thread;
+        context.root = scalar(payload.session_id);
+        context.workspace = workspace;
+        return true;
+      }
+      if (thread !== context.thread) {
+        context.turn = null;
+        return false;
+      }
+      return true;
+    }
+    if (row.type === "turn_context") {
+      context.turn = scalar(payload.turn_id);
+      context.model = scalar(payload.model, 128);
+      return true;
+    }
+    if (row.type === "token_usage_record") {
+      const fact = decodeFact(db, row, context, now());
+      if (!fact) {
+        return false;
+      }
+      facts.push(fact);
+      return true;
+    }
+    if (
+      row.type === "event_msg" &&
+      payload.type === "token_count" &&
+      payload.info !== null &&
+      payload.info !== undefined
+    ) {
+      // Snapshots have no stable request identity. Never admit them, including legacy-only segments.
+      return false;
+    }
+    return true;
+  };
   const prepareNativeUsage = async function prepareNativeUsage(
     db: HistoryDatabase,
     signal: AbortSignal,
@@ -180,85 +325,12 @@ export const createNativeUsage = function createNativeUsage(
       discovery.directories = ["sessions", "archived_sessions"];
     }
     let incomplete = saved?.incomplete ?? 0;
-    let discovered = 0;
     db.prepare("INSERT OR REPLACE INTO native_discovery VALUES (1,?,1,?)").run(
       JSON.stringify(discovery),
       incomplete,
     );
     try {
-      await whileAsync(async () => {
-        if (discovered >= 128 || performance.now() >= deadline) {
-          return false;
-        }
-        signal.throwIfAborted();
-        if (!directory) {
-          const name = discovery.reading || discovery.directories.shift();
-          if (!name) {
-            return false;
-          }
-          discovery.reading = name;
-          directoryPath = sourcePath(discovery.home, name);
-          try {
-            directoryProof = await proveDirectory(directoryPath);
-            directory = await opendir(directoryPath, { bufferSize: 1 });
-            entry = 0;
-          } catch (error) {
-            discovery.reading = "";
-            discovery.entry = 0;
-            if (!missing(error)) {
-              incomplete = 1;
-            }
-            return true;
-          }
-        }
-        // Reopen after a process interruption. Skipped entries consume the same bounded discovery budget.
-        const item = await directory.read();
-        discovered += 1;
-        if (!item) {
-          await close();
-          discovery.reading = "";
-          discovery.entry = 0;
-          return true;
-        }
-        entry += 1;
-        if (entry <= discovery.entry) {
-          return true;
-        }
-        discovery.entry = entry;
-        if ((await proveDirectory(directoryPath)) !== directoryProof) {
-          throw new Error("Native directory changed");
-        }
-        const relative = join(discovery.reading, item.name);
-        const path = sourcePath(discovery.home, relative);
-        if (item.isSymbolicLink()) {
-          incomplete = 1;
-          return true;
-        }
-        if (item.isDirectory()) {
-          discovery.directories.push(relative);
-          return true;
-        }
-        if (!item.isFile() || !item.name.endsWith(".jsonl")) {
-          if (!item.isFile()) {
-            incomplete = 1;
-          }
-          return true;
-        }
-        const stat = await lstat(path);
-        if (!stat.isFile() || stat.isSymbolicLink()) {
-          incomplete = 1;
-          return true;
-        }
-        db.prepare(`INSERT INTO native_sources VALUES (?,?,?, ?,0,'',?,0)
-          ON CONFLICT(name) DO UPDATE SET size=CASE WHEN native_sources.stamp!=excluded.stamp THEN max(excluded.size,native_sources.offset+1) ELSE excluded.size END`).run(
-          relative,
-          "",
-          stat.size,
-          stamp(stat),
-          JSON.stringify(emptyContext()),
-        );
-        return true;
-      });
+      incomplete = await discoverSources(db, discovery, deadline, signal, incomplete);
       const budget = {
         bytes: 2 * 1024 * 1024,
         deadline,
@@ -293,51 +365,7 @@ export const createNativeUsage = function createNativeUsage(
         await readBoundedNativeFile({
           budget,
           db,
-          handleLine: (decoded, context, facts) => {
-            const row = object(JSON.parse(decoded));
-            const payload = object(row.payload);
-            if (row.type === "session_meta") {
-              const thread = scalar(payload.id);
-              const workspace = scalar(payload.cwd, 16384);
-              if (!context.thread) {
-                if (!thread || !workspace || !isAbsolute(workspace)) {
-                  context.blocked = true;
-                  return false;
-                }
-                context.thread = thread;
-                context.root = scalar(payload.session_id);
-                context.workspace = workspace;
-                return true;
-              }
-              if (thread !== context.thread) {
-                context.turn = null;
-                return false;
-              }
-              return true;
-            }
-            if (row.type === "turn_context") {
-              context.turn = scalar(payload.turn_id);
-              context.model = scalar(payload.model, 128);
-              return true;
-            }
-            if (row.type === "token_usage_record") {
-              const fact = decodeFact(db, row, context, now());
-              if (!fact) {
-                return false;
-              }
-              facts.push(fact);
-              return true;
-            }
-            if (
-              row.type === "event_msg" &&
-              payload.type === "token_count" &&
-              payload.info != null
-            ) {
-              // Snapshots have no stable request identity. Never admit them, including legacy-only segments.
-              return false;
-            }
-            return true;
-          },
+          handleLine: (decoded, context, facts) => collectFact(db, decoded, context, facts),
           loadContext: (raw) => {
             const parsed = JSON.parse(raw) as Context & { tier?: unknown };
             delete parsed.tier;

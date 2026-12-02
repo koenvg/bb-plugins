@@ -35,7 +35,7 @@ const read: ActivityApi = fixtureReply(() => {
           })),
           lifetime_tokens: Number.MAX_SAFE_INTEGER,
           longest_running_turn_sec: 12.5,
-          peak_daily_tokens: 150000,
+          peak_daily_tokens: 150_000,
         },
       },
       now,
@@ -91,4 +91,4 @@ const Preview = () => {
     </>
   );
 };
-createRoot(requireFixtureValue(document.getElementById("root"))).render(<Preview />);
+createRoot(requireFixtureValue(document.querySelector("#root"))).render(<Preview />);

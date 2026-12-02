@@ -23,13 +23,18 @@ afterEach(() => {
 const toggle = async function toggle(container: HTMLElement, open: boolean) {
   await act(() =>
     resolveSyncFixture(() => {
-      const details = requireFixtureValue(
-        Array.from(container.querySelectorAll("details")).find(
-          (item) => item.querySelector("summary")?.textContent === "Account details and activity",
-        ),
-      );
-      details.open = open;
-      fireEvent(details, new Event("toggle"));
+      const candidates = container.querySelectorAll("details");
+      let details: HTMLDetailsElement | undefined;
+      for (let index = 0; index < candidates.length; index += 1) {
+        const candidate = candidates.item(index);
+        if (candidate.querySelector("summary")?.textContent === "Account details and activity") {
+          details = candidate;
+          break;
+        }
+      }
+      const target = requireFixtureValue(details);
+      target.open = open;
+      fireEvent(target, new Event("toggle"));
     }),
   );
 };
@@ -39,8 +44,8 @@ describe("account activity disclosure and presentation", () => {
     const refresh = vi.fn();
     const page = render(<ActivityPanel view={view} now={Date.now()} onRefresh={refresh} />);
     expect(page.getAllByText("Unknown")).toHaveLength(4);
-    expect(page.getByText(/not selected-host Pi usage/)).toBeTruthy();
-    expect(page.getByText(/do not fill local gaps or set prices/)).toBeTruthy();
+    expect(page.getByText(/not selected-host Pi usage/u)).toBeTruthy();
+    expect(page.getByText(/do not fill local gaps or set prices/u)).toBeTruthy();
     const table = page.getByRole("region", { name: "Account-wide daily token table" });
     expect(within(table).getByRole("columnheader", { name: "Tokens" })).toBeTruthy();
     fireEvent.change(page.getByRole("combobox"), { target: { value: "weekly" } });

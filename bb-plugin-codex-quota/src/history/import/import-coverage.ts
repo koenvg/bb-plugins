@@ -1,6 +1,5 @@
 import type { HistoryDatabase } from "../storage/history-storage.js";
 import type { HistoryScope } from "../collection/history-coverage.js";
-
 interface Progress {
   state: string;
   records: number;
@@ -42,27 +41,11 @@ export const readImportCoverage = function readImportCoverage(
     .all(end, start) as Progress[];
   result.truncated = rows.length > 1000;
   for (const row of rows.slice(0, 1000)) {
-    let workspaces: string[] = [];
-    try {
-      const values = JSON.parse(row.workspaces ?? "null");
-      if (
-        !Array.isArray(values) ||
-        !values.length ||
-        values.length > 50 ||
-        values.some(
-          (value) => typeof value?.recorded !== "string" || !value.recorded.startsWith("/"),
-        )
-      ) {
-        throw new Error("Recorded workspace coverage is invalid");
-      }
-      workspaces = values.map((value) => value.recorded);
-    } catch {
-      /* Unknown original scope is not absence of evidence. */
-    }
+    const workspaces = recordedWorkspaces(row.workspaces);
     const unknown =
       !workspaces.length ||
       !!row.unknown ||
-      (row.omissions > 0 && /"(?:source-changed|discovery-limit)"/.test(row.diagnostics));
+      (row.omissions > 0 && /"(?:source-changed|discovery-limit)"/u.test(row.diagnostics));
     const workspace = scope.kind === "host" ? undefined : scope.workspace;
     if (!unknown && workspace && !workspaces.includes(workspace)) {
       continue;
@@ -78,4 +61,20 @@ export const readImportCoverage = function readImportCoverage(
     }
   }
   return result;
+};
+const recordedWorkspaces = function recordedWorkspaces(serialized: string | null): string[] {
+  try {
+    const values = JSON.parse(serialized ?? "null");
+    if (
+      Array.isArray(values) &&
+      values.length > 0 &&
+      values.length <= 50 &&
+      values.every((value) => typeof value?.recorded === "string" && value.recorded.startsWith("/"))
+    ) {
+      return values.map((value) => value.recorded);
+    }
+  } catch {
+    // Unknown original scope is not absence of evidence.
+  }
+  return [];
 };
