@@ -1,6 +1,11 @@
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import { vi } from "vitest";
-import { accountsFixture, machineFixture, reportsFixture } from "./machines.test-support.js";
+import {
+  accountsFixture,
+  machineFixture,
+  reportsFixture,
+  resolveSyncFixture,
+} from "./machines.test-support.js";
 import type { MachineAccounts, MachineReports } from "./machines-contract.js";
 import type { CalendarQuery, CalendarReport } from "../history/calendar/calendar-contract.js";
 import type { QuotaStatus } from "../quota/contract.js";
@@ -70,29 +75,32 @@ export const missingHistory = {
 export const dashboardFixture = async function dashboardFixture() {
   const app = await loadPluginApp(() => import("../plugin/app.js"));
   const data = accountsFixture();
-  const machineAccounts = vi.fn(async (_input: unknown): Promise<unknown> => data);
-  const machineReports = vi.fn(async (input: unknown): Promise<unknown> =>
-    reportsFixture((input as { query: CalendarQuery }).query),
+  const machineAccounts = vi.fn((_input: unknown): Promise<unknown> => Promise.resolve(data));
+  const machineReports = vi.fn((input: unknown): Promise<unknown> =>
+    resolveSyncFixture(() => reportsFixture((input as { query: CalendarQuery }).query)),
   );
-  const machineReportSnapshot = vi.fn(async (_input: unknown): Promise<unknown> => ({
-    cache: "saved",
-    machines: [],
-    truncated: false,
-  }));
-  const machinePreparation = vi.fn(async (_input: unknown): Promise<unknown> => ({
-    progress: "ready",
-    state: "settled",
-  }));
+  const machineReportSnapshot = vi.fn((_input: unknown): Promise<unknown> =>
+    Promise.resolve({ cache: "saved", machines: [], truncated: false }),
+  );
+  const machinePreparation = vi.fn((_input: unknown): Promise<unknown> =>
+    Promise.resolve({ progress: "ready", state: "settled" }),
+  );
   let generation = 0;
-  const selectHost = vi.fn(async (input: unknown) => ({
-    generation: (generation += 1),
-    hostId: (input as { hostId: string }).hostId,
-  }));
-  const historyReadiness = vi.fn(async (_input: unknown): Promise<unknown> => missingHistory);
-  const historicalImport = vi.fn(async (_input: unknown): Promise<unknown> =>
-    importUnavailable("not-configured"),
+  const selectHost = vi.fn((input: unknown) =>
+    resolveSyncFixture(() => ({
+      generation: (generation += 1),
+      hostId: (input as { hostId: string }).hostId,
+    })),
   );
-  const collectorControl = vi.fn(async (_input: unknown): Promise<unknown> => missingHistory);
+  const historyReadiness = vi.fn((_input: unknown): Promise<unknown> =>
+    Promise.resolve(missingHistory),
+  );
+  const historicalImport = vi.fn((_input: unknown): Promise<unknown> =>
+    resolveSyncFixture(() => importUnavailable("not-configured")),
+  );
+  const collectorControl = vi.fn((_input: unknown): Promise<unknown> =>
+    Promise.resolve(missingHistory),
+  );
   const options = {
     rpc: {
       collectorControl,

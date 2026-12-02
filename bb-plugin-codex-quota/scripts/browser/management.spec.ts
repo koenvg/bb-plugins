@@ -1,4 +1,13 @@
-import { test, expect, sizes, viewport, noOverflow, officialLink, capture } from "./fixtures.js";
+import {
+  test,
+  expect,
+  sizes,
+  viewport,
+  noOverflow,
+  officialLink,
+  capture,
+  runInOrder,
+} from "./fixtures.js";
 
 test("collector desktop and 375px controls", async ({ page }, info) => {
   await page.goto("/collector.html");
@@ -48,11 +57,11 @@ for (const width of sizes) {
     await page.getByRole("button", { exact: true, name: "Open thread thr_archived" }).focus();
     await page.keyboard.press("Space");
     await expect(page.locator("body")).toHaveAttribute("data-opened-thread", "thr_archived");
-    for (const id of ["deleted", "missing"]) {
+    await runInOrder(["deleted", "missing"], async (id) => {
       await expect(
         page.getByRole("button", { exact: true, name: `Open thread thr_${id}` }),
       ).toHaveCount(0);
-    }
+    });
     await officialLink(page);
     await capture(page, info, `final-${width}-complete`);
     await page.getByRole("combobox", { name: "Codex host" }).selectOption("partial-host");

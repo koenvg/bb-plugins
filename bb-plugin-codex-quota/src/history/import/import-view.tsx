@@ -89,7 +89,7 @@ export const ImportPanel = ({
             return;
           }
           const parsed = importViewSchema.safeParse(value);
-          setObservation({
+          return setObservation({
             key,
             view: parsed.success ? parsed.data : importUnavailable("unsupported"),
           });

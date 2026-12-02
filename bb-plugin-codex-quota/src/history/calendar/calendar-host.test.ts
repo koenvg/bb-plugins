@@ -33,13 +33,9 @@ const calendarFixture = async function calendarFixture(clock = now) {
   const history = createHostHistory({ agentDir: () => join(root, "agent"), now: () => clock });
   const harness = experimental_createHostEntryHarness(
     createQuotaHostEntry({
-      auth: async () => {
-        throw new Error("no account");
-      },
+      auth: () => Promise.reject(new Error("no account")),
       history,
-      read: async () => {
-        throw new Error("no account");
-      },
+      read: () => Promise.reject(new Error("no account")),
     }),
     { experimental_paths: { dataDir, tempDir: join(root, "temp") } },
   );
@@ -212,7 +208,8 @@ it("keeps whole-range navigation within retained bounds through today", async ()
     timezone: "UTC",
   });
   expect(oldest.previous).toBe(false);
-  for (const startDate of ["2026-06-04", "2026-09-03"]) {
+  await ["2026-06-04", "2026-09-03"].reduce(async (previous, startDate) => {
+    await previous;
     expect(
       await f.harness.experimental_call("calendarReport", {
         group: "workspace",
@@ -221,7 +218,7 @@ it("keeps whole-range navigation within retained bounds through today", async ()
         timezone: "UTC",
       }),
     ).toEqual({ reason: "range-unavailable", state: "unavailable" });
-  }
+  }, Promise.resolve());
   await f.harness.experimental_dispose();
 });
 it("uses scoped evidence for reliable zero and keeps paused, recovery and uncovered days as gaps", async () => {
@@ -254,17 +251,15 @@ it("uses scoped evidence for reliable zero and keeps paused, recovery and uncove
     state: "incomplete",
     zero: false,
   });
-  expect((await f.read()).days[0].coverage).toMatchObject({ state: "uncovered", zero: false });
-  expect(
-    (
-      await f.read({
-        group: "workspace",
-        scope: { kind: "workspace", workspace: "/other" },
-        startDate: "2026-09-01",
-        timezone: "UTC",
-      })
-    ).days[0].coverage.zero,
-  ).toBe(false);
+  const storedValue = await f.read();
+  expect(storedValue.days[0].coverage).toMatchObject({ state: "uncovered", zero: false });
+  const storedValue2 = await f.read({
+    group: "workspace",
+    scope: { kind: "workspace", workspace: "/other" },
+    startDate: "2026-09-01",
+    timezone: "UTC",
+  });
+  expect(storedValue2.days[0].coverage.zero).toBe(false);
   await f.harness.experimental_dispose();
 });
 it("keeps expired classes unavailable and recorded tokens intact after reopen", async () => {
@@ -326,23 +321,21 @@ it("preserves deleted verified history and never allocates unknown workspace sha
     timezone: "UTC",
   });
   expect(threads.summary).toMatchObject({ activeEntities: 1, excludedTokens: 50, totalTokens: 10 });
-  expect(
-    (
-      await f.read({
-        group: "thread",
-        scope: { kind: "thread", threadId: "thr_deleted" },
-        startDate: "2026-09-01",
-        timezone: "UTC",
-      })
-    ).summary.totalTokens,
-  ).toBe(10);
+  const storedValue = await f.read({
+    group: "thread",
+    scope: { kind: "thread", threadId: "thr_deleted" },
+    startDate: "2026-09-01",
+    timezone: "UTC",
+  });
+  expect(storedValue.summary.totalTokens).toBe(10);
   await f.harness.experimental_dispose();
 });
 it("returns exact safe totals but refuses unsafe aggregate overflow", async () => {
   const f = await calendarFixture();
   put(f.db, 1, undefined, "/huge", Number.MAX_SAFE_INTEGER);
   f.db.close();
-  expect((await f.read()).summary.totalTokens).toBe(Number.MAX_SAFE_INTEGER);
+  const storedValue = await f.read();
+  expect(storedValue.summary.totalTokens).toBe(Number.MAX_SAFE_INTEGER);
   const db = requireFixtureValue(await openHistoryDatabase(f.path));
   put(db, 2, undefined, "/another", 1);
   db.close();
@@ -450,7 +443,8 @@ it("keeps unsupported headers and WAL databases untouched and no-query readiness
       timezone: "UTC",
     }),
   ).toEqual({ reason: "storage-incompatible", state: "unavailable" });
-  expect((await readFile(f.path)).equals(before)).toBe(true);
+  const contents = await readFile(f.path);
+  expect(contents.equals(before)).toBe(true);
   const repaired = requireFixtureValue(await openHistoryDatabase(f.path));
   repaired.exec("PRAGMA user_version=4; PRAGMA journal_mode=WAL");
   repaired.close();
@@ -463,7 +457,8 @@ it("keeps unsupported headers and WAL databases untouched and no-query readiness
       timezone: "UTC",
     }),
   ).toEqual({ reason: "storage-unavailable", state: "unavailable" });
-  expect((await readFile(f.path)).equals(walBefore)).toBe(true);
+  const contents2 = await readFile(f.path);
+  expect(contents2.equals(walBefore)).toBe(true);
   await f.harness.experimental_dispose();
 });
 it("does not aggregate calendar data on a no-query readiness read", async () => {
@@ -474,9 +469,11 @@ it("does not aggregate calendar data on a no-query readiness read", async () => 
   expect(await f.harness.experimental_call("historyReadiness", null)).toMatchObject({
     state: "not-configured",
   });
-  expect(
-    (await f.history.read({ dataDir: f.dataDir, signal: new AbortController().signal })).calendar,
-  ).toBeUndefined();
+  const storedValue = await f.history.read({
+    dataDir: f.dataDir,
+    signal: new AbortController().signal,
+  });
+  expect(storedValue.calendar).toBeUndefined();
   expect(
     await f.harness.experimental_call("calendarReport", {
       group: "workspace",
@@ -538,13 +535,9 @@ it("reports retained import-only usage independently of collector assets without
   db.close();
   const history = createHostHistory({ agentDir: () => join(root, "agent"), now: () => now });
   const entry = createQuotaHostEntry({
-    auth: async () => {
-      throw new Error("no auth");
-    },
+    auth: () => Promise.reject(new Error("no auth")),
     history,
-    read: async () => {
-      throw new Error("no account");
-    },
+    read: () => Promise.reject(new Error("no account")),
   });
   const harness = experimental_createHostEntryHarness(entry, {
     experimental_paths: { dataDir, tempDir: join(root, "temp") },
@@ -631,7 +624,8 @@ it.each(["missing", "malformed", "symlink", "oversized"] as const)(
     expect(
       await f.harness.experimental_call("collectorControl", { action: "install" }),
     ).toMatchObject({ state: "available" });
-    expect((await f.read()).summary.totalTokens).toBe(10);
+    const storedValue = await f.read();
+    expect(storedValue.summary.totalTokens).toBe(10);
     const controlPath = join(f.dataDir, "history/collector-control-v1.json");
     const control = await readFile(controlPath);
     const database = await readFile(f.path);
@@ -656,14 +650,16 @@ it.each(["missing", "malformed", "symlink", "oversized"] as const)(
         timezone: "UTC",
       }),
     ).toEqual({ reason: "storage-unavailable", state: "unavailable" });
-    expect((await readFile(f.path)).equals(database)).toBe(true);
+    const contents = await readFile(f.path);
+    expect(contents.equals(database)).toBe(true);
     if (mode === "missing") {
       await expect(lstat(controlPath)).rejects.toMatchObject({ code: "ENOENT" });
     } else {
       expect(await readFile(controlPath)).toEqual(before);
     }
     if (mode === "symlink") {
-      expect((await lstat(controlPath)).isSymbolicLink()).toBe(true);
+      const fileInfo = await lstat(controlPath);
+      expect(fileInfo.isSymbolicLink()).toBe(true);
       expect(await readFile(target)).toEqual(control);
     }
     await f.harness.experimental_dispose();
@@ -673,7 +669,8 @@ it("refuses malformed present control even with no established collector", async
   const f = await calendarFixture();
   put(f.db, 1);
   f.db.close();
-  expect((await f.read()).summary.totalTokens).toBe(10);
+  const storedValue = await f.read();
+  expect(storedValue.summary.totalTokens).toBe(10);
   const path = join(f.dataDir, "history/collector-control-v1.json");
   await writeFile(path, "{");
   expect(
@@ -691,7 +688,8 @@ it("expires dormant detail and ranges by the read clock after persistent reopen,
   const f = await calendarFixture();
   put(f.db, 1);
   f.db.close();
-  expect((await f.read()).days[14].classes.state).toBe("available");
+  const storedValue = await f.read();
+  expect(storedValue.days[14].classes.state).toBe("available");
   const before = await readFile(f.path);
   await f.harness.experimental_dispose();
   let clock = Date.parse("2026-11-15T12:00:00Z");
@@ -726,7 +724,8 @@ it("expires dormant detail and ranges by the read clock after persistent reopen,
     compactFrom: "2026-10-23T00:00:00.000Z",
     previous: false,
   });
-  expect((await readFile(f.path)).equals(before)).toBe(true);
+  const contents = await readFile(f.path);
+  expect(contents.equals(before)).toBe(true);
   const db = requireFixtureValue(await openHistoryDatabase(f.path, true));
   expect(db.prepare("SELECT count(*) AS n FROM usage_events").get()).toEqual({ n: 1 });
   db.close();
@@ -772,7 +771,8 @@ it("keeps comparison on the explicit read-only history report interface without 
     query,
     summary: { money: { capturedCost: null }, totalTokens: 10 },
   });
-  expect((await readFile(f.path)).equals(before)).toBe(true);
+  const contents = await readFile(f.path);
+  expect(contents.equals(before)).toBe(true);
   expect(
     await f.history.report(query, { dataDir: f.dataDir, signal: AbortSignal.abort() }),
   ).toEqual({ reason: "selection-changed", state: "unavailable" });

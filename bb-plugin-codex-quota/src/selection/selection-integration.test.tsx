@@ -5,13 +5,23 @@ import { dashboardFixture } from "../machines/app.test-support.js";
 import { setHistoryManagementOpen } from "../history/history-test-support.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
+function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+}
+
 afterEach(cleanup);
 const deferred = <T,>() => {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => {
-    resolve = done;
+  let resolvePending!: (value: T) => void;
+  const promise = new Promise<T>((resolve) => {
+    resolvePending = resolve;
   });
-  return { promise, resolve };
+  return { promise, resolve: resolvePending };
 };
 it.each([
   [false, false],
@@ -54,19 +64,21 @@ it.each([
     if (back) {
       fireEvent.click(q.getAllByRole("button", { name: "Manage history" })[0]);
     }
-    await act(async () => {
-      if (late) {
-        stale.resolve({
-          collection: null,
-          collector: "incompatible",
-          reason: "collector-incompatible",
-          state: "unavailable",
-          storage: "unavailable",
-          writer: "unavailable",
-        });
-      }
-      selection.resolve({ generation: 2, hostId: "host_two" });
-    });
+    await act(
+      fixtureReply(() => {
+        if (late) {
+          stale.resolve({
+            collection: null,
+            collector: "incompatible",
+            reason: "collector-incompatible",
+            state: "unavailable",
+            storage: "unavailable",
+            writer: "unavailable",
+          });
+        }
+        selection.resolve({ generation: 2, hostId: "host_two" });
+      }),
+    );
     await q.findByText("History not configured on this host.");
     expect(requireFixtureValue(f.historyReadiness.mock.lastCall)[0]).toEqual({
       generation: back ? 3 : 2,
@@ -86,7 +98,7 @@ it("does not dispatch management reads while an explicit machine choice is pendi
   const f = await dashboardFixture();
   const pending = deferred<{ hostId: string; generation: number }>();
   f.selectHost
-    .mockImplementationOnce(async () => ({ generation: 1, hostId: "host_one" }))
+    .mockImplementationOnce(() => Promise.resolve({ generation: 1, hostId: "host_one" }))
     .mockImplementationOnce(async () => pending.promise);
   const page = f.settings();
   const q = within(page.container);
@@ -97,9 +109,11 @@ it("does not dispatch management reads while an explicit machine choice is pendi
   await q.findByText("Opening machine history…");
   expect(f.historyReadiness).toHaveBeenCalledTimes(reads);
   expect(f.collectorControl).not.toHaveBeenCalled();
-  await act(async () => {
-    pending.resolve({ generation: 2, hostId: "host_two" });
-  });
+  await act(
+    fixtureReply(() => {
+      pending.resolve({ generation: 2, hostId: "host_two" });
+    }),
+  );
   await q.findByText("History not configured on this host.");
   expect(requireFixtureValue(f.historyReadiness.mock.lastCall)[0]).toEqual({
     generation: 2,
@@ -110,7 +124,7 @@ it("blocks a queued collector request when a same-turn machine choice starts", a
   const f = await dashboardFixture();
   const pending = deferred<{ hostId: string; generation: number }>();
   f.selectHost
-    .mockImplementationOnce(async () => ({ generation: 1, hostId: "host_one" }))
+    .mockImplementationOnce(() => Promise.resolve({ generation: 1, hostId: "host_one" }))
     .mockImplementationOnce(async () => pending.promise);
   const page = f.settings();
   const q = within(page.container);
@@ -121,12 +135,15 @@ it("blocks a queued collector request when a same-turn machine choice starts", a
   await act(async () => {
     fireEvent.click(install);
     fireEvent.click(q.getAllByRole("button", { name: "Manage history" })[1]);
-    for (let i = 0; i < 10; i += 1) {
+    await Array.from({ length: 10 }).reduce(async (previous) => {
+      await previous;
       await Promise.resolve();
-    }
+    }, Promise.resolve());
   });
   expect(f.collectorControl).not.toHaveBeenCalled();
-  await act(async () => {
-    pending.resolve({ generation: 2, hostId: "host_two" });
-  });
+  await act(
+    fixtureReply(() => {
+      pending.resolve({ generation: 2, hostId: "host_two" });
+    }),
+  );
 });

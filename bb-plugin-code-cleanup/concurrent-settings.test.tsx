@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { PluginSettingsSectionProps } from "@get-bb/plugin-sdk/app";
 import "./dialog-test-support";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { act, cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
@@ -11,13 +11,17 @@ import type { ProjectSummary, ProjectState, PromptResult, SettingsContract } fro
 import plugin from "./server";
 import { requireFixtureValue } from "./require-fixture-value.test-support.js";
 
-const hosts: ReturnType<typeof createFakePluginHost>["harness"][] = [];
-afterEach(async () => {
-  cleanup();
-  while (hosts.length) {
-    await requireFixtureValue(hosts.pop()).lifecycle.dispose();
-  }
-});
+const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+};
+
+afterEach(cleanup);
 const choices = [
   { id: "proj_a", name: "Alpha" },
   { id: "proj_b", name: "Beta" },
@@ -31,13 +35,13 @@ const state = (projectId: string, prompt: string | null = "Loaded\n"): ProjectSt
   prompt,
 });
 const deferred = function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: Error) => void;
-  const promise = new Promise<T>((r, j) => {
-    resolve = r;
-    reject = j;
+  let resolvePending!: (value: T) => void;
+  let rejectPending!: (error: Error) => void;
+  const promise = new Promise<T>((resolve, reject) => {
+    resolvePending = resolve;
+    rejectPending = reject;
   });
-  return { promise, reject, resolve };
+  return { promise, reject: rejectPending, resolve: resolvePending };
 };
 const mount = async function mount(
   overrides: Partial<PluginRpcTestHandlers<SettingsContract>> = {},
@@ -93,11 +97,11 @@ const setupHost = async function setupHost() {
     pluginId: "code-cleanup",
     sdk: {
       projects: {
-        list: async () => choices.map((p) => ({ ...p, kind: "standard" })) as never,
+        list: fixtureReply(() => choices.map((p) => ({ ...p, kind: "standard" })) as never),
       },
     },
   });
-  hosts.push(host.harness);
+  onTestFinished(() => host.harness.lifecycle.dispose());
   await plugin(host.bb);
   const call = host.harness.behavior.callRpc;
   const handlers: PluginRpcTestHandlers<SettingsContract> = {
@@ -242,7 +246,7 @@ describe("Settings invalidation and conflict recovery", () => {
     await ui.findByText("Refreshing saved settings…");
     await view.behavior.emitRealtime("settings.changed", { kind: "default" });
     expect((ui.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Read 3");
-    await act(async () => late.resolve(state("proj_a", "Late stale read")));
+    await act(fixtureReply(() => late.resolve(state("proj_a", "Late stale read"))));
     expect((ui.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Read 3");
   });
 
@@ -255,7 +259,7 @@ describe("Settings invalidation and conflict recovery", () => {
     const ui = await select(view);
     await view.behavior.emitRealtime("settings.changed", { kind: "project", projectId: "proj_a" });
     await edit(ui, "Typed during refresh");
-    await act(async () => late.resolve(state("proj_a", "New saved text")));
+    await act(fixtureReply(() => late.resolve(state("proj_a", "New saved text"))));
     await ui.findByText(/Saved settings changed/);
     expect((ui.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Typed during refresh");
     await userEvent.click(ui.getByRole("button", { name: "Save" }));
@@ -284,10 +288,10 @@ describe("Settings invalidation and conflict recovery", () => {
     expect(editor.disabled).toBe(true);
     await userEvent.click(ui.getByRole("button", { name: "Save" }));
     await view.behavior.emitRealtime("settings.changed", { kind: "project", projectId: "proj_a" });
-    await act(async () => oldRead.resolve(state("proj_a", "Old read")));
+    await act(fixtureReply(() => oldRead.resolve(state("proj_a", "Old read"))));
     expect(editor.value).toBe("Saved draft");
-    await act(async () =>
-      saved.resolve({ state: state("proj_a", "Saved draft"), status: "saved" }),
+    await act(
+      fixtureReply(() => saved.resolve({ state: state("proj_a", "Saved draft"), status: "saved" })),
     );
     expect(ui.queryByRole("dialog")).toBeNull();
     await select(view);
@@ -335,7 +339,7 @@ describe("Settings invalidation and conflict recovery", () => {
     const ui = await select(view);
     await view.behavior.emitRealtime("settings.changed", { kind: "project", projectId: "proj_a" });
     await select(view, "Beta");
-    await act(async () => late.resolve(state("proj_a", "Late Alpha")));
+    await act(fixtureReply(() => late.resolve(state("proj_a", "Late Alpha"))));
     expect((ui.getByRole("textbox") as HTMLTextAreaElement).value).toBe("proj_b");
     const save = deferred<PromptResult>();
     cleanup();
@@ -346,8 +350,10 @@ describe("Settings invalidation and conflict recovery", () => {
     old.unmount();
     const fresh = await mount();
     await select(fresh, "Beta");
-    await act(async () =>
-      save.resolve({ state: state("proj_a", "Old client draft"), status: "saved" }),
+    await act(
+      fixtureReply(() =>
+        save.resolve({ state: state("proj_a", "Old client draft"), status: "saved" }),
+      ),
     );
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Loaded\n");
     expect(screen.queryByText("Saved prompt for Alpha.")).toBeNull();
@@ -405,7 +411,7 @@ describe("Settings invalidation and conflict recovery", () => {
     const editor = await edit(ui, "Retry draft");
     await userEvent.click(ui.getByRole("button", { name: "Save" }));
     await view.behavior.emitRealtime("settings.changed", { kind: "project", projectId: "proj_a" });
-    await act(async () => late.reject(new Error("lost response")));
+    await act(fixtureReply(() => late.reject(new Error("lost response"))));
     await ui.findByText(/Could not save: lost response/);
     await ui.findByText(/Saved settings changed/);
     expect(editor.value).toBe("Retry draft");

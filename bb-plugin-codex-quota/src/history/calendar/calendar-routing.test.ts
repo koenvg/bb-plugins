@@ -10,12 +10,25 @@ const query = {
   startDate: "2026-09-01",
   timezone: "UTC",
 };
+
+function replyWith<T>(build: () => T) {
+  try {
+    return Promise.resolve(build());
+  } catch (error) {
+    return Promise.reject(error);
+  }
+}
+
+const getFixtureHost = (input: { hostId: string }) =>
+  replyWith(() => makeHostResponse({ id: input.hostId }));
+
 it("routes only the frozen calendar query without metadata, account, quota or import work", async () => {
   const { bb, harness } = createFakePluginHost({
-    experimental_callHostRpc: async () => ({ reason: "not-configured", state: "unavailable" }),
+    experimental_callHostRpc: () =>
+      Promise.resolve({ reason: "not-configured", state: "unavailable" }),
     pluginId: "codex-quota",
     sdk: {
-      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
+      hosts: { get: getFixtureHost },
     },
   });
   await plugin(bb);
@@ -93,7 +106,7 @@ it.each(["switch", "dispose"])("suppresses a late report after %s", async (actio
     },
     pluginId: "codex-quota",
     sdk: {
-      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
+      hosts: { get: getFixtureHost },
     },
   });
   await plugin(bb);
@@ -128,12 +141,10 @@ it("cancels immediately before dispatch when enrollment preparation is disposed"
     entered = resolve;
   });
   const { bb, harness } = createFakePluginHost({
-    experimental_callHostRpc: async () => {
-      throw new Error("must not dispatch");
-    },
+    experimental_callHostRpc: () => Promise.reject(new Error("must not dispatch")),
     pluginId: "codex-quota",
     sdk: {
-      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
+      hosts: { get: getFixtureHost },
     },
   });
   await plugin(bb);
@@ -159,16 +170,18 @@ it("cancels immediately before dispatch when enrollment preparation is disposed"
 it("rejects a valid-shaped report for a different frozen query", async () => {
   const { calendarSnapshot } = await import("./calendar-test-support.js");
   const { bb, harness } = createFakePluginHost({
-    experimental_callHostRpc: async () =>
-      calendarSnapshot({
-        group: "workspace",
-        scope: { kind: "host" },
-        startDate: "2026-08-02",
-        timezone: "UTC",
-      }),
+    experimental_callHostRpc: () =>
+      replyWith(() =>
+        calendarSnapshot({
+          group: "workspace",
+          scope: { kind: "host" },
+          startDate: "2026-08-02",
+          timezone: "UTC",
+        }),
+      ),
     pluginId: "codex-quota",
     sdk: {
-      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
+      hosts: { get: getFixtureHost },
     },
   });
   await plugin(bb);
@@ -193,14 +206,15 @@ it("rejects daily values outside the request range even when the echoed query ma
     timezone: "UTC",
   };
   const { bb, harness } = createFakePluginHost({
-    experimental_callHostRpc: async () => {
-      const value = calendarSnapshot(input);
-      value.days[0].date = "2026-08-01";
-      return value;
-    },
+    experimental_callHostRpc: () =>
+      replyWith(() => {
+        const value = calendarSnapshot(input);
+        value.days[0].date = "2026-08-01";
+        return value;
+      }),
     pluginId: "codex-quota",
     sdk: {
-      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
+      hosts: { get: getFixtureHost },
     },
   });
   await plugin(bb);
@@ -225,22 +239,23 @@ it("rejects priced entity counts that exceed the corresponding accepted token en
     timezone: "UTC",
   };
   const { bb, harness } = createFakePluginHost({
-    experimental_callHostRpc: async () => {
-      const value = calendarSnapshot(input);
-      value.days[14].activeEntities = 1;
-      value.days[14].money = {
-        capturedCost: 10,
-        pricedEntities: 2,
-        pricedRecords: 2,
-        reason: "missing-prices",
-        records: 60,
-        state: "partial",
-      };
-      return value;
-    },
+    experimental_callHostRpc: () =>
+      replyWith(() => {
+        const value = calendarSnapshot(input);
+        value.days[14].activeEntities = 1;
+        value.days[14].money = {
+          capturedCost: 10,
+          pricedEntities: 2,
+          pricedRecords: 2,
+          reason: "missing-prices",
+          records: 60,
+          state: "partial",
+        };
+        return value;
+      }),
     pluginId: "codex-quota",
     sdk: {
-      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
+      hosts: { get: getFixtureHost },
     },
   });
   await plugin(bb);
@@ -276,22 +291,23 @@ it.each([
     timezone: "UTC",
   };
   const { bb, harness } = createFakePluginHost({
-    experimental_callHostRpc: async () => {
-      const value = calendarSnapshot(input);
-      value.summary.money = {
-        capturedCost: 10,
-        pricedEntities: 60,
-        pricedRecords: 60,
-        reason: "ok",
-        records: 60,
-        state: "available",
-        ...change,
-      };
-      return value;
-    },
+    experimental_callHostRpc: () =>
+      replyWith(() => {
+        const value = calendarSnapshot(input);
+        value.summary.money = {
+          capturedCost: 10,
+          pricedEntities: 60,
+          pricedRecords: 60,
+          reason: "ok",
+          records: 60,
+          state: "available",
+          ...change,
+        };
+        return value;
+      }),
     pluginId: "codex-quota",
     sdk: {
-      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
+      hosts: { get: getFixtureHost },
     },
   });
   await plugin(bb);
@@ -349,14 +365,15 @@ it.each([
     timezone: "UTC",
   };
   const { bb, harness } = createFakePluginHost({
-    experimental_callHostRpc: async () => {
-      const value = calendarSnapshot(input);
-      change(value);
-      return value;
-    },
+    experimental_callHostRpc: () =>
+      replyWith(() => {
+        const value = calendarSnapshot(input);
+        change(value);
+        return value;
+      }),
     pluginId: "codex-quota",
     sdk: {
-      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
+      hosts: { get: getFixtureHost },
     },
   });
   await plugin(bb);
@@ -382,12 +399,10 @@ it("routes a frozen comparison once and cancels it before dispatch after enrollm
     entered = resolve;
   });
   const { bb, harness } = createFakePluginHost({
-    experimental_callHostRpc: async () => {
-      throw new Error("must not dispatch");
-    },
+    experimental_callHostRpc: () => Promise.reject(new Error("must not dispatch")),
     pluginId: "codex-quota",
     sdk: {
-      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
+      hosts: { get: getFixtureHost },
     },
   });
   await plugin(bb);
@@ -421,13 +436,14 @@ it("rejects any monetary or token percentage in the conservative contract", asyn
     timezone: "UTC",
   };
   const { bb, harness } = createFakePluginHost({
-    experimental_callHostRpc: async () => {
-      const value = calendarSnapshot(input);
-      return { ...value, comparison: { ...value.comparison, percentage: 5 } };
-    },
+    experimental_callHostRpc: () =>
+      replyWith(() => {
+        const value = calendarSnapshot(input);
+        return { ...value, comparison: { ...value.comparison, percentage: 5 } };
+      }),
     pluginId: "codex-quota",
     sdk: {
-      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
+      hosts: { get: getFixtureHost },
     },
   });
   await plugin(bb);
@@ -468,21 +484,22 @@ it.each(
     timezone: "UTC",
   };
   const { bb, harness } = createFakePluginHost({
-    experimental_callHostRpc: async () => {
-      const value = calendarEmptySnapshot(input, "observed-inactivity");
-      if (location === "day") {
-        value.days[14].coverage = { ...value.days[14].coverage, ...change };
-      } else {
-        const { prior } = requireFixtureValue(value.comparison);
-        if (prior.state !== "unavailable") {
-          prior.coverage = { ...prior.coverage, ...change };
+    experimental_callHostRpc: () =>
+      replyWith(() => {
+        const value = calendarEmptySnapshot(input, "observed-inactivity");
+        if (location === "day") {
+          value.days[14].coverage = { ...value.days[14].coverage, ...change };
+        } else {
+          const { prior } = requireFixtureValue(value.comparison);
+          if (prior.state !== "unavailable") {
+            prior.coverage = { ...prior.coverage, ...change };
+          }
         }
-      }
-      return value;
-    },
+        return value;
+      }),
     pluginId: "codex-quota",
     sdk: {
-      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
+      hosts: { get: getFixtureHost },
     },
   });
   await plugin(bb);

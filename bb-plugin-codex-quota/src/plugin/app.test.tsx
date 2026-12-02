@@ -2,7 +2,11 @@
 import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
-import { accountsFixture, reportsFixture } from "../machines/machines.test-support.js";
+import {
+  accountsFixture,
+  reportsFixture,
+  resolveSyncFixture,
+} from "../machines/machines.test-support.js";
 import type { CalendarQuery } from "../history/calendar/calendar-contract.js";
 import { emptyActivity } from "../activity/activity-contract.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
@@ -20,15 +24,17 @@ afterEach(() => {
 const fixture = function fixture(multiple = false) {
   const now = Date.now();
   const data = accountsFixture(now, multiple);
-  const machineAccounts = vi.fn(async () => data);
-  const machineReports = vi.fn(async (input: unknown) =>
-    reportsFixture((input as { query: CalendarQuery }).query, now),
+  const machineAccounts = vi.fn(() => Promise.resolve(data));
+  const machineReports = vi.fn((input: unknown) =>
+    resolveSyncFixture(() => reportsFixture((input as { query: CalendarQuery }).query, now)),
   );
-  const selectHost = vi.fn(async (input: unknown) => ({
-    generation: 1,
-    hostId: (input as { hostId: string }).hostId,
-  }));
-  const machinePreparation = vi.fn(async () => ({ progress: "ready", state: "settled" }));
+  const selectHost = vi.fn((input: unknown) =>
+    resolveSyncFixture(() => ({
+      generation: 1,
+      hostId: (input as { hostId: string }).hostId,
+    })),
+  );
+  const machinePreparation = vi.fn(() => Promise.resolve({ progress: "ready", state: "settled" }));
   const options = {
     rpc: {
       machineAccountsV2: machineAccounts,
@@ -100,9 +106,11 @@ describe("all-machine Codex slots", () => {
     expect(metric.getAttribute("aria-pressed")).toBe("false");
     const before = f.machineReports.mock.calls.length;
     const preparations = f.machinePreparation.mock.calls.length;
-    await act(async () => {
-      fireEvent.click(metric);
-    });
+    await act(() =>
+      resolveSyncFixture(() => {
+        fireEvent.click(metric);
+      }),
+    );
     expect(metric.getAttribute("aria-pressed")).toBe("true");
     expect(tokens.getAttribute("aria-pressed")).toBe("false");
     const costTable = within(page.getByRole("table", { name: "Daily recorded usage" }));
@@ -113,9 +121,11 @@ describe("all-machine Codex slots", () => {
     expect(costTable.queryByRole("columnheader", { name: "Tokens" })).toBeNull();
     expect(f.machineReports).toHaveBeenCalledTimes(before);
     expect(f.machinePreparation).toHaveBeenCalledTimes(preparations);
-    await act(async () => {
-      fireEvent.click(tokens);
-    });
+    await act(() =>
+      resolveSyncFixture(() => {
+        fireEvent.click(tokens);
+      }),
+    );
     expect(tokens.getAttribute("aria-pressed")).toBe("true");
     expect(metric.getAttribute("aria-pressed")).toBe("false");
     const tokenTable = within(page.getByRole("table", { name: "Daily recorded usage" }));
@@ -202,12 +212,14 @@ describe("all-machine Codex slots", () => {
     expect(unavailable.queryByText(/12 resets/u)).toBeNull();
     expect(unavailable.getByLabelText("5-hour unavailable").textContent).toBe("—");
     expect(unavailable.getByLabelText("Weekly unavailable").textContent).toBe("—");
-    await act(async () => {
-      requireFixtureValue(expired).quota = requireFixtureValue(
-        accountsFixture(f.now, true).accounts[1],
-      ).quota;
-      fireEvent.click(page.getByRole("button", { name: "Refresh" }));
-    });
+    await act(() =>
+      resolveSyncFixture(() => {
+        requireFixtureValue(expired).quota = requireFixtureValue(
+          accountsFixture(f.now, true).accounts[1],
+        ).quota;
+        fireEvent.click(page.getByRole("button", { name: "Refresh" }));
+      }),
+    );
     expect(unavailable.getByText("38%").textContent).toBe("38%");
     expect(stale.getByText("Stale").textContent).toBe("Stale");
     const allowance = within(page.getByRole("region", { name: "Account allowance" }));

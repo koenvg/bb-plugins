@@ -15,7 +15,8 @@ test("large mobile token tooltip fits when the cost subtotal wraps", async ({ pa
     requireFixtureValue(await page.getByLabel("Captured cost subtotal").boundingBox()).height,
   ).toBeGreaterThan(24);
   await tooltip(page, "tokens", await rows(page));
-  expect((await layout(page)).tooltipContained).toBe(true);
+  const result = await layout(page);
+  expect(result.tooltipContained).toBe(true);
 });
 
 test("large-value hover proof keeps the chart in the viewport", async ({ page }) => {
@@ -58,14 +59,14 @@ test("metric switch waits for keyboard frames before proving hover", async ({ pa
         window.tooltipFrameCounts.push(frames.size);
       }
     });
-    window.requestAnimationFrame = (callback) => {
+    window.requestAnimationFrame = (onFrame) => {
       const id = (nextId += 1);
       const pending: { timer?: number; frame?: number } = {};
       pending.timer = window.setTimeout(() => {
         delete pending.timer;
         pending.frame = request((time) => {
           frames.delete(id);
-          callback(time);
+          onFrame(time);
         });
       }, 500);
       frames.set(id, pending);

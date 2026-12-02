@@ -8,11 +8,14 @@ import { defaultGuidance } from "./guidance";
 import { requireFixtureValue } from "./require-fixture-value.test-support.js";
 
 const hosts: ReturnType<typeof createFakePluginHost>["harness"][] = [];
-afterEach(async () => {
-  while (hosts.length) {
-    await requireFixtureValue(hosts.pop()).lifecycle.dispose();
+const disposeNext = async function disposeNext(): Promise<void> {
+  if (!hosts.length) {
+    return;
   }
-});
+  await requireFixtureValue(hosts.pop()).lifecycle.dispose();
+  await disposeNext();
+};
+afterEach(disposeNext);
 const projects = ["enabled", "disabled", "prompt_only", "absent", "new_prompt"].map((id) => ({
   id,
   kind: "standard",
@@ -21,7 +24,7 @@ const projects = ["enabled", "disabled", "prompt_only", "absent", "new_prompt"].
 const fixture = function fixture() {
   const host = createFakePluginHost({
     pluginId: "code-cleanup",
-    sdk: { projects: { list: async () => projects as never } },
+    sdk: { projects: { list: () => Promise.resolve(projects as never) } },
   });
   hosts.push(host.harness);
   return host;
@@ -114,34 +117,44 @@ describe("enablement inheritance through the official host", () => {
     expect(
       await host.harness.behavior.callRpc("getProject", { projectId: "absent" }),
     ).toMatchObject({ enableByDefault: false, enabled: false, enabledOverride: null });
-    for (const [projectId, enabled] of [
-      ["enabled", true],
-      ["disabled", false],
-      ["prompt_only", false],
-    ] as const) {
+    await (
+      [
+        ["enabled", true],
+        ["disabled", false],
+        ["prompt_only", false],
+      ] as const
+    ).reduce(async (previous, [projectId, enabled]) => {
+      await previous;
       expect(await host.harness.behavior.callRpc("getProject", { projectId })).toMatchObject({
         enableByDefault: false,
         enabled,
         enabledOverride: enabled,
       });
-    }
+    }, Promise.resolve());
     await host.harness.behavior.setSettings({ enableByDefault: true });
-    for (const [projectId, enabled, prompt] of [
-      ["enabled", true, exact],
-      ["disabled", false, null],
-      ["prompt_only", false, exact],
-    ] as const) {
+    await (
+      [
+        ["enabled", true, exact],
+        ["disabled", false, null],
+        ["prompt_only", false, exact],
+      ] as const
+    ).reduce(async (previous, [projectId, enabled, prompt]) => {
+      await previous;
       expect(await host.harness.behavior.callRpc("getProject", { projectId })).toMatchObject({
         enabled,
         enabledOverride: enabled,
         prompt,
       });
-    }
-    expect(
-      (await host.harness.behavior.runCli(["enablement", "reset", "--project", "prompt_only"]))
-        .exitCode,
-    ).toBe(0);
-    for (let i = 0; i < 2; i += 1) {
+    }, Promise.resolve());
+    const result = await host.harness.behavior.runCli([
+      "enablement",
+      "reset",
+      "--project",
+      "prompt_only",
+    ]);
+    expect(result.exitCode).toBe(0);
+    await Array.from({ length: 2 }).reduce(async (previous) => {
+      await previous;
       host = await host.harness.lifecycle.reload(plugin);
       hosts.pop();
       hosts.push(host.harness);
@@ -154,7 +167,7 @@ describe("enablement inheritance through the official host", () => {
       expect(
         await host.harness.behavior.callRpc("getProject", { projectId: "disabled" }),
       ).toMatchObject({ enabled: false, enabledOverride: false, prompt: null });
-    }
+    }, Promise.resolve());
   });
 
   it("starts off, keeps prompt writes independent, and shares CLI and RPC resolution", async () => {
@@ -167,7 +180,8 @@ describe("enablement inheritance through the official host", () => {
       enabled: false,
       enabledOverride: null,
     });
-    for (const enableByDefault of [false, true]) {
+    await [false, true].reduce(async (previous, enableByDefault) => {
+      await previous;
       await host.harness.behavior.setSettings({ enableByDefault });
       await rpc("setPrompt", { expectedPrompt: null, projectId: "new_prompt", prompt: exact });
       expect(await rpc("getProject", { projectId: "new_prompt" })).toMatchObject({
@@ -181,21 +195,19 @@ describe("enablement inheritance through the official host", () => {
         enabledOverride: null,
         prompt: null,
       });
-    }
+    }, Promise.resolve());
     await rpc("setPrompt", { expectedPrompt: null, projectId: "absent", prompt: exact });
     await rpc("setEnablement", { enabledOverride: false, projectId: "absent" });
-    expect((await cli(["show", "--project", "absent"])).stdout).toContain(
-      "disabled; prompt: custom; enablement: project override",
-    );
+    const result = await cli(["show", "--project", "absent"]);
+    expect(result.stdout).toContain("disabled; prompt: custom; enablement: project override");
     await rpc("setEnablement", { enabledOverride: null, projectId: "absent" });
     expect(await rpc("getProject", { projectId: "absent" })).toMatchObject({
       enabled: true,
       enabledOverride: null,
       prompt: exact,
     });
-    expect((await cli(["show", "--project", "absent"])).stdout).toContain(
-      "enabled; prompt: custom; enablement: default",
-    );
+    const result2 = await cli(["show", "--project", "absent"]);
+    expect(result2.stdout).toContain("enabled; prompt: custom; enablement: default");
   });
 
   it("updates fresh sessions without reload, preserves explicit choices and excludes other contexts", async () => {
@@ -212,36 +224,38 @@ describe("enablement inheritance through the official host", () => {
       "--text",
       exact,
     ]);
-    for (const enableByDefault of [true, false, true]) {
+    await [true, false, true].reduce(async (previous, enableByDefault) => {
+      await previous;
       await host.harness.behavior.setSettings({ enableByDefault });
       const resolve = host.harness.behavior.resolveAgentConfiguration;
-      expect((await resolve(context("absent"))).instructions).toBe(
-        enableByDefault ? defaultGuidance("absent") : null,
-      );
-      expect((await resolve(context("new_prompt"))).instructions).toBe(
-        enableByDefault ? exact : null,
-      );
-      expect((await resolve(context("enabled"))).instructions).toBe(defaultGuidance("enabled"));
-      expect((await resolve(context("disabled"))).instructions).toBeNull();
-      for (const excluded of [
+      const resolvedValue = await resolve(context("absent"));
+      expect(resolvedValue.instructions).toBe(enableByDefault ? defaultGuidance("absent") : null);
+      const resolvedValue2 = await resolve(context("new_prompt"));
+      expect(resolvedValue2.instructions).toBe(enableByDefault ? exact : null);
+      const resolvedValue3 = await resolve(context("enabled"));
+      expect(resolvedValue3.instructions).toBe(defaultGuidance("enabled"));
+      const resolvedValue4 = await resolve(context("disabled"));
+      expect(resolvedValue4.instructions).toBeNull();
+      await [
         context(""),
         makePluginAgentConfigurationContext({ project: { id: "absent", kind: "personal" } }),
         makePluginAgentConfigurationContext({
           origin: { kind: "fork", pluginId: "side-chat" },
           project: { id: "absent" },
         }),
-      ]) {
-        expect((await resolve(excluded)).instructions).toBeNull();
-      }
-    }
+      ].reduce(async (previous, excluded) => {
+        await previous;
+        const resolvedValue = await resolve(excluded);
+        expect(resolvedValue.instructions).toBeNull();
+      }, Promise.resolve());
+    }, Promise.resolve());
     expect(initial.instructions).toBeNull();
     // Atomic reload is the official stop/start seam. Stored host settings survive it.
     host = await host.harness.lifecycle.reload(plugin);
     hosts.pop();
     hosts.push(host.harness);
-    expect(
-      (await host.harness.behavior.resolveAgentConfiguration(context("new_prompt"))).instructions,
-    ).toBe(exact);
+    const result = await host.harness.behavior.resolveAgentConfiguration(context("new_prompt"));
+    expect(result.instructions).toBe(exact);
     expect(
       await host.harness.behavior.callRpc("getProject", { projectId: "disabled" }),
     ).toMatchObject({ enableByDefault: true, enabled: false, enabledOverride: false });

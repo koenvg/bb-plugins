@@ -477,7 +477,7 @@ export const createIdentityDiscovery = function createIdentityDiscovery(
       });
     }
   };
-  const next = async function next(
+  const readNextBatch = async function readNextBatch(
     hostId: string,
     signal: AbortSignal,
     refresh: boolean,
@@ -506,8 +506,15 @@ export const createIdentityDiscovery = function createIdentityDiscovery(
     if (state.retained && state.phase !== "complete") {
       pruneCatalogSnapshots(database, state.generation, signal);
     }
-    for (let calls = 0; calls < 4 && state.phase !== "complete"; calls += 1) {
+    const advanceWithinLimit = async function advanceWithinLimit(remaining: number): Promise<void> {
+      if (remaining === 0 || state.phase === "complete") {
+        return;
+      }
       await advance(database, state, signal);
+      await advanceWithinLimit(remaining - 1);
+    };
+    if (state.phase !== "complete") {
+      await advanceWithinLimit(4);
     }
     signal.throwIfAborted();
     if (state.phase !== "complete") {
@@ -590,7 +597,7 @@ export const createIdentityDiscovery = function createIdentityDiscovery(
         .run(batch.offset + batch.rows.length, lastId, batch.generation, batch.hostId);
     },
     next(hostId: string, signal: AbortSignal, refresh = true) {
-      const result = queue.then(() => next(hostId, signal, refresh));
+      const result = queue.then(() => readNextBatch(hostId, signal, refresh));
       queue = result.catch(() => null);
       return result;
     },

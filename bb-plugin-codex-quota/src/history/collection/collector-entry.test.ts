@@ -81,12 +81,14 @@ it.each(["gpt-6.1-terra", "gpt-6.2-astra", "gpt-6.2-sol"])(
   "preserves %s usage with captured or missing money",
   async (model) => {
     const f = await fixture();
-    for (const cost of [0.125, undefined]) {
+    await [0.125, undefined].reduce(async (previous, cost) => {
+      await previous;
       const message = { ...f.message(cost), model };
       await requireFixtureValue(f.handlers.get("message_end"))({ message }, f.ctx);
-    }
+    }, Promise.resolve());
     await requireFixtureValue(f.handlers.get("session_shutdown"))({}, f.ctx);
-    const records = (await readFile(f.log, "utf8"))
+    const contents = await readFile(f.log, "utf8");
+    const records = contents
       .trim()
       .split("\n")
       .map((line) => usageRecordSchema.parse(JSON.parse(line)));
@@ -132,9 +134,11 @@ it("serializes actual compact writes, validates metadata, preserves original pri
     totalTokens: 10,
     workspace: f.ctx.cwd,
   });
-  const confirmations = (
-    await readFile(join(f.root, "history/confirmations-v1-2009-02-13.jsonl"), "utf8")
-  )
+  const contents = await readFile(
+    join(f.root, "history/confirmations-v1-2009-02-13.jsonl"),
+    "utf8",
+  );
+  const confirmations = contents
     .trim()
     .split("\n")
     .map((line) => confirmationSchema.parse(JSON.parse(line)));
@@ -145,14 +149,15 @@ it("serializes actual compact writes, validates metadata, preserves original pri
 it("ignores non-Codex and invalid fields, paused or incompatible controls; no raw exception reaches diagnostics", async () => {
   const f = await fixture();
   const diagnostic = vi.spyOn(console, "error").mockImplementation(() => {});
-  for (const message of [
+  await [
     { ...f.message(), provider: "anthropic" },
     { ...f.message(), model: "" },
     { ...f.message(), timestamp: NaN },
     { ...f.message(), usage: { ...f.message().usage, input: -1 } },
-  ]) {
+  ].reduce(async (previous, message) => {
+    await previous;
     await requireFixtureValue(f.handlers.get("message_end"))({ message }, f.ctx);
-  }
+  }, Promise.resolve());
   await expect(readFile(f.log)).rejects.toThrow();
   await writeFile(
     join(f.root, "history/collector-control-v1.json"),
@@ -185,9 +190,8 @@ it("bounds confirmation traversal, does not match equal message values, and reso
   await expect(
     readFile(join(f.root, "history/confirmations-v1-2009-02-13.jsonl")),
   ).rejects.toThrow();
-  expect(JSON.parse((await readFile(f.log, "utf8")).trim()).workspace).toBe(
-    join(f.root, "workspace"),
-  );
+  const contents = await readFile(f.log, "utf8");
+  expect(JSON.parse(contents.trim()).workspace).toBe(join(f.root, "workspace"));
 });
 
 it("captures assistant response IDs without subscribing to obsolete legacy tier events", async () => {

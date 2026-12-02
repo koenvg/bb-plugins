@@ -1,3 +1,4 @@
+import { setTimeout } from "node:timers/promises";
 import { expect, it } from "vitest";
 import { experimental_createHostEntryHarness } from "@get-bb/plugin-sdk/testing/host";
 import { createQuotaHostEntry } from "../plugin/host.js";
@@ -32,17 +33,15 @@ it.each(["auth", "quota"])(
     const pending = harness.experimental_call("quota", {});
     await started;
     await harness.experimental_dispose();
-    let deadline: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new AbortController();
     try {
       const result = await Promise.race([
         pending,
-        new Promise((resolve) => {
-          deadline = setTimeout(() => resolve("still waiting"), 50);
-        }),
+        setTimeout(50, "still waiting", { signal: deadline.signal }),
       ]);
       expect(result).toEqual({ reason: "selection-changed", snapshot: null, state: "unavailable" });
     } finally {
-      clearTimeout(deadline);
+      deadline.abort();
       release();
       await pending;
     }

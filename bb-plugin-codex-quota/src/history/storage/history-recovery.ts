@@ -104,7 +104,8 @@ const quarantineFiles = async function quarantineFiles(
   signal: AbortSignal,
 ) {
   await safeDirectory(join(directory, quarantine));
-  for (const name of names) {
+  await names.reduce(async (previous, name) => {
+    await previous;
     signal.throwIfAborted();
     const source = join(directory, name);
     const target = join(directory, quarantine, name);
@@ -127,7 +128,7 @@ const quarantineFiles = async function quarantineFiles(
         throw error;
       }
     }
-  }
+  }, Promise.resolve());
 };
 /** Closed database only. A receipt makes interrupted fixed-name moves resumable. */
 export const recoverHistory = async function recoverHistory(
@@ -161,7 +162,8 @@ export const recoverHistory = async function recoverHistory(
       phase: "quarantine",
       start: boundary.compact > cutoff.compact ? boundary.compact : cutoff.compact,
     };
-    for (const name of names) {
+    await names.reduce(async (previous, name) => {
+      await previous;
       try {
         const stat = await lstat(join(directory, name));
         if (!stat.isFile() || stat.isSymbolicLink()) {
@@ -172,7 +174,7 @@ export const recoverHistory = async function recoverHistory(
           throw error;
         }
       }
-    }
+    }, Promise.resolve());
     await atomicWrite(path, JSON.stringify(receipt), signal);
   }
   const enabled = await readControl(directory);

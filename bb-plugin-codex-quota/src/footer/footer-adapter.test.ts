@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { setTimeout } from "node:timers/promises";
 import { afterEach, describe, expect, it } from "vitest";
 import { waitFor } from "@testing-library/react";
 import { mountFooterAdapter } from "./footer-adapter.js";
@@ -104,7 +105,7 @@ describe("quota footer attachment", () => {
 
     // Radix modal menus isolate the background with aria-hidden, not display:none.
     sidebar.setAttribute("aria-hidden", "true");
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    await setTimeout(0);
     expect(adapter.getSnapshot()[0]).toBe(target);
     expect(target.container.parentElement).toBe(button);
     expect(sidebar.getAttribute("aria-hidden")).toBe("true");
@@ -112,7 +113,7 @@ describe("quota footer attachment", () => {
 
     sidebar.removeAttribute("aria-hidden");
     menu.remove();
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    await setTimeout(0);
     expect(adapter.getSnapshot()[0]).toBe(target);
     expect(getComputedStyle(row).display).toBe("none");
   });

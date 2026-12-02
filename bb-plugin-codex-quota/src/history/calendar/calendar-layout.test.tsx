@@ -6,6 +6,17 @@ import { CalendarReportPanel } from "./calendar-panel.js";
 import { calendarSnapshot } from "./calendar-test-support.js";
 import { axisValue, chartData } from "./calendar-chart-data.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
+import type { CalendarQuery } from "./calendar-contract.js";
+
+function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+}
 
 const now = Date.parse("2026-10-01T12:00:00Z");
 const query = {
@@ -45,7 +56,9 @@ it("names the focusable chart for the current metric without replacing it", () =
   ).toHaveLength(30);
 });
 it("keeps just date navigation and two local metrics", async () => {
-  const read = vi.fn(async ({ query }) => calendarSnapshot(query));
+  const read = vi.fn(
+    fixtureReply(({ query }: { query: CalendarQuery }) => calendarSnapshot(query)),
+  );
   render(
     <CalendarReportPanel selection={{ generation: 1, hostId: "host_a" }} now={now} read={read} />,
   );
@@ -315,7 +328,7 @@ it("keeps date arrows visually compact with larger coarse-pointer hit areas", as
     <CalendarReportPanel
       selection={{ generation: 1, hostId: "host_a" }}
       now={now}
-      read={async ({ query }) => calendarSnapshot(query)}
+      read={fixtureReply(({ query }: { query: CalendarQuery }) => calendarSnapshot(query))}
     />,
   );
   await screen.findByRole("group", { name: "Daily recorded values" });

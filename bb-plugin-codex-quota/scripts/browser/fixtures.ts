@@ -52,6 +52,25 @@ export const reportTheme = async function reportTheme(page: Page, theme: "light"
     theme,
   );
 };
+export const runInOrder = function runInOrder<T>(
+  items: readonly T[],
+  run: (item: T, index: number) => Promise<void>,
+) {
+  return items.reduce(
+    (ready, item, index) => ready.then(() => run(item, index)),
+    Promise.resolve(),
+  );
+};
+
+export const repeatUntil = async function repeatUntil(
+  limit: number,
+  step: () => Promise<boolean>,
+): Promise<void> {
+  if (limit === 0 || (await step())) {
+    return;
+  }
+  await repeatUntil(limit - 1, step);
+};
 export const sizes = [1280, 375];
 export const viewport = async function viewport(page: Page, width: number) {
   await page.setViewportSize({ height: width === 375 ? 812 : 1100, width });
@@ -140,12 +159,15 @@ export const capture = async function capture(
   let data: Buffer;
   if (tiled) {
     try {
-      for (let top = 0; ; top = Math.min(top + viewport.height, content.height - viewport.height)) {
+      const tops = Array.from({ length: Math.ceil(content.height / viewport.height) }, (_, index) =>
+        Math.min(index * viewport.height, content.height - viewport.height),
+      );
+      await runInOrder(tops, async (top) => {
         const position = await page.evaluate(async (top) => {
           window.scrollTo({ behavior: "instant", left: 0, top });
-          await new Promise<void>((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-          );
+          await new Promise<void>((resolve) => {
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+          });
           return { x: scrollX, y: scrollY };
         }, top);
         expect(position, "Each tile must cover the requested document offset").toEqual({
@@ -154,10 +176,7 @@ export const capture = async function capture(
         });
         const tile = await page.screenshot({ fullPage: false, scale: "css" });
         tiles.push({ ...position, data: tile.toString("base64") });
-        if (top + viewport.height >= content.height) {
-          break;
-        }
-      }
+      });
       const base64 = await page.evaluate(
         async ({ tiles, width, height }) => {
           const canvas = document.createElement("canvas");
@@ -167,12 +186,13 @@ export const capture = async function capture(
           if (context == null) {
             throw new Error('Missing browser fixture value: canvas.getContext("2d")');
           }
-          for (const tile of tiles) {
+          await tiles.reduce(async (previous, tile) => {
+            await previous;
             const image = new Image();
             image.src = `data:image/png;base64,${tile.data}`;
             await image.decode();
             context.drawImage(image, tile.x, tile.y);
-          }
+          }, Promise.resolve());
           return canvas.toDataURL("image/png").split(",")[1];
         },
         { height: content.height, tiles, width: viewport.width },

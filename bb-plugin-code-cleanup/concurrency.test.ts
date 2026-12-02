@@ -10,20 +10,25 @@ import { requireFixtureValue } from "./require-fixture-value.test-support.js";
 const hosts: ReturnType<typeof createFakePluginHost>["harness"][] = [];
 afterEach(async () => {
   vi.restoreAllMocks();
-  while (hosts.length) {
+  const disposeNext = async function disposeNext(): Promise<void> {
+    if (!hosts.length) {
+      return;
+    }
     await requireFixtureValue(hosts.pop()).lifecycle.dispose();
-  }
+    await disposeNext();
+  };
+  await disposeNext();
 });
 const setup = async function setup() {
   const host = createFakePluginHost({
     pluginId: "code-cleanup",
     sdk: {
       projects: {
-        list: async () =>
-          [
+        list: () =>
+          Promise.resolve([
             { id: "proj_a", kind: "standard", name: "Alpha" },
             { id: "proj_b", kind: "standard", name: "Beta" },
-          ] as never,
+          ] as never),
       },
     },
   });
@@ -52,14 +57,15 @@ describe("concurrent public configuration writes", () => {
     const exact = `  # CLI\r\n\n\`$(name)\` and \${HOME}\n `;
     await cli(["prompt", "set", "--project", "proj_a", "--text", exact]);
     const signals = host.harness.inspection.realtimeSignals.length;
-    for (const prompt of ["Stale save", null]) {
+    await ["Stale save", null].reduce(async (previous, prompt) => {
+      await previous;
       expect(
         await rpc("setPrompt", { expectedPrompt: before.prompt, projectId: "proj_a", prompt }),
       ).toEqual({
         state: { ...before, effectivePrompt: exact, prompt: exact },
         status: "conflict",
       });
-    }
+    }, Promise.resolve());
     expect(host.harness.inspection.realtimeSignals).toHaveLength(signals);
     expect(await rpc("getProject", { projectId: "proj_b" })).toMatchObject({
       enabledOverride: null,
@@ -73,11 +79,12 @@ describe("concurrent public configuration writes", () => {
   it("requires an exact nullable precondition, preserves inheritance, and emits only confirmed changes", async () => {
     const host = await setup();
     const rpc = host.harness.behavior.callRpc;
-    for (const expectedPrompt of [undefined, false, 1]) {
+    await [undefined, false, 1].reduce(async (previous, expectedPrompt) => {
+      await previous;
       await expect(
         rpc("setPrompt", { expectedPrompt, projectId: "proj_a", prompt: "Draft" }),
       ).rejects.toThrow();
-    }
+    }, Promise.resolve());
     await host.harness.behavior.setSettings({ enableByDefault: true });
     await rpc("setPrompt", { expectedPrompt: null, projectId: "proj_a", prompt: "Exact\n " });
     await rpc("setEnablement", { enabledOverride: false, projectId: "proj_b" });
@@ -94,9 +101,8 @@ describe("concurrent public configuration writes", () => {
       await rpc("setPrompt", { expectedPrompt: "Exact\n", projectId: "proj_a", prompt: "Wrong" }),
     ).toMatchObject({ status: "conflict" });
     const context = makePluginAgentConfigurationContext({ project: { id: "proj_a" } });
-    expect((await host.harness.behavior.resolveAgentConfiguration(context)).instructions).toBe(
-      "Exact\n ",
-    );
+    const result = await host.harness.behavior.resolveAgentConfiguration(context);
+    expect(result.instructions).toBe("Exact\n ");
   });
 
   it("notification failure does not turn persisted UI, CLI, or default writes into failures", async () => {
@@ -108,9 +114,8 @@ describe("concurrent public configuration writes", () => {
     expect(
       await rpc("setPrompt", { expectedPrompt: null, projectId: "proj_a", prompt: "Saved" }),
     ).toMatchObject({ state: { prompt: "Saved" }, status: "saved" });
-    expect((await host.harness.behavior.runCli(["enable", "--project", "proj_a"])).exitCode).toBe(
-      0,
-    );
+    const result = await host.harness.behavior.runCli(["enable", "--project", "proj_a"]);
+    expect(result.exitCode).toBe(0);
     await host.harness.behavior.setSettings({ enableByDefault: true });
     expect(await rpc("getProject", { projectId: "proj_a" })).toMatchObject({
       enableByDefault: true,

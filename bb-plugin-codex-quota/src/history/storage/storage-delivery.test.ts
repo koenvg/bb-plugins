@@ -14,6 +14,16 @@ import { requireFixtureValue } from "../../require-fixture-value.test-support.js
 
 const { join } = nodePath;
 
+function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+}
+
 it("redelivers an unchanged cached catalog after host recovery without changing its fingerprint or generation", async () => {
   const root = await mkdtemp(join(tmpdir(), "bbp16-delivery-"));
   const directory = join(root, "data/history");
@@ -25,14 +35,14 @@ it("redelivers an unchanged cached catalog after host recovery without changing 
     pluginId: "storage-delivery",
     sdk: {
       environments: {
-        list: async () => {
+        list: fixtureReply(() => {
           sdkCalls += 1;
           return [{ hostId: "host-one", id: "env_owned" }];
-        },
+        }),
       },
       threads: {
         events: {
-          list: async () => {
+          list: fixtureReply(() => {
             sdkCalls += 1;
             return [
               {
@@ -45,9 +55,9 @@ it("redelivers an unchanged cached catalog after host recovery without changing 
                 type: "thread/identity",
               },
             ];
-          },
+          }),
         },
-        list: async (args = {}) => {
+        list: fixtureReply((args = {}) => {
           sdkCalls += 1;
           return args.archived
             ? []
@@ -58,7 +68,7 @@ it("redelivers an unchanged cached catalog after host recovery without changing 
                   providerId: "pi",
                 }),
               ];
-        },
+        }),
       },
     },
   });
@@ -76,15 +86,13 @@ it("redelivers an unchanged cached catalog after host recovery without changing 
   } as unknown as BbPluginApi;
   const history = createHostHistory({
     agentDir: () => join(root, "agent"),
-    collector: async () => "compatible-v1",
+    collector: () => Promise.resolve("compatible-v1"),
     now: () => Date.parse("2026-10-01T12:00:00Z"),
   });
   const entry = createQuotaHostEntry({
-    auth: async () => ({ status: "auth-required" }),
+    auth: () => Promise.resolve({ status: "auth-required" }),
     history,
-    read: async () => {
-      throw new Error("No network");
-    },
+    read: () => Promise.reject(new Error("No network")),
   });
   const harness = experimental_createHostEntryHarness(entry, {
     experimental_paths: { dataDir, tempDir: join(root, "temp") },
@@ -128,9 +136,14 @@ it("redelivers an unchanged cached catalog after host recovery without changing 
     const read = async () =>
       historyReadinessSchema.parse(await call("host-one", new AbortController().signal));
     let before = await read();
-    for (let n = 0; before.collection?.attribution?.discovery !== "complete" && n < 12; n += 1) {
+    async function readUntilComplete(remaining: number): Promise<void> {
+      if (remaining === 0 || before.collection?.attribution?.discovery === "complete") {
+        return;
+      }
       before = await read();
+      await readUntilComplete(remaining - 1);
     }
+    await readUntilComplete(12);
     expect(before.collection?.attribution?.threads).toMatchObject([
       { threadId: "thr_owned", totalTokens: 5 },
     ]);
@@ -140,9 +153,14 @@ it("redelivers an unchanged cached catalog after host recovery without changing 
     const calls = sdkCalls;
     await writeFile(join(directory, "usage-v1.sqlite"), "owned-confirmed-corruption");
     let recovered = await read();
-    for (let n = 0; recovered.collection?.attribution?.discovery !== "complete" && n < 5; n += 1) {
+    async function readUntilRecovered(remaining: number): Promise<void> {
+      if (remaining === 0 || recovered.collection?.attribution?.discovery === "complete") {
+        return;
+      }
       recovered = await read();
+      await readUntilRecovered(remaining - 1);
     }
+    await readUntilRecovered(5);
     expect(recovered.health?.state).toBe("recovered");
     expect(recovered.collection?.enabled).toBe(false);
     expect(recovered.collection?.attribution?.threads).toMatchObject([
@@ -154,7 +172,8 @@ it("redelivers an unchanged cached catalog after host recovery without changing 
         .get(),
     ).toEqual(catalog);
     expect(sdkCalls).toBe(calls);
-    expect((await harness.experimental_call("quota", {})).reason).toBe("auth-required");
+    const response = await harness.experimental_call("quota", {});
+    expect(response.reason).toBe("auth-required");
   } finally {
     await harness.experimental_dispose();
     await fake.harness.lifecycle.dispose();

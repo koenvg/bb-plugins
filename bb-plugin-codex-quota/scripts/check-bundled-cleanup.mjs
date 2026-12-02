@@ -25,7 +25,8 @@ const results = [];
 try {
   const sentinel = join(root, "not-a-fixture.txt");
   writeFileSync(sentinel, "Preserve unowned data");
-  for (const [index, command] of commands.entries()) {
+  await Array.from(commands.entries()).reduce(async (previous, [index, command]) => {
+    await previous;
     assert.match(command, /^node scripts\/check-[\w-]+\.mjs(?: --[\w-]+)*$/);
     const temp = join(root, String(index));
     mkdirSync(temp);
@@ -103,7 +104,7 @@ try {
       `${command}\n${result.error ?? ""}\n${result.stdout}\n${result.stderr}`,
     );
     assert.ok(owned.length > 0, `${command}: fixture ownership recorded`);
-  }
+  }, Promise.resolve());
   assert.equal(readFileSync(sentinel, "utf8"), "Preserve unowned data");
   assert.ok(
     results.every((result) => result.absentAtCompletion),

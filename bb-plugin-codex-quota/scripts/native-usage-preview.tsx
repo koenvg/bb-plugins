@@ -35,7 +35,9 @@ const report = function report(query: CalendarQuery) {
 const read = async function read(query: CalendarQuery) {
   calls.push(JSON.stringify(query));
   if (first && state === "loading") {
-    await new Promise<void>((resolve) => pending.push(resolve));
+    await new Promise<void>((resolve) => {
+      pending.push(resolve);
+    });
   }
   if (retryBlocked) {
     first = false;
@@ -44,7 +46,7 @@ const read = async function read(query: CalendarQuery) {
   first = false;
   return report(query);
 };
-const settled = async () => ({ progress: "backend-fixture", state: "settled" as const });
+const settled = () => Promise.resolve({ progress: "backend-fixture", state: "settled" as const });
 const Preview = () => {
   const [scope, setScope] = useState(new URLSearchParams(location.search).get("scope") ?? "all");
   return (

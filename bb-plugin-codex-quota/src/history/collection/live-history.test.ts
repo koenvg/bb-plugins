@@ -98,8 +98,10 @@ it("persists transactions and unchanged-source progress, bounds backlog, exclude
       JSON.stringify({ ...event(ids[0]), content: "secret-sentinel" }) +
       "\n",
   );
-  expect((await f.history.read(f.context)).collection).toMatchObject({ backlog: true });
-  expect((await f.history.read(f.context)).collection).toMatchObject({ invalidRecords: 1 });
+  const storedValue = await f.history.read(f.context);
+  expect(storedValue.collection).toMatchObject({ backlog: true });
+  const storedValue2 = await f.history.read(f.context);
+  expect(storedValue2.collection).toMatchObject({ invalidRecords: 1 });
   await writeFile(
     join(f.dataDir, "history/confirmations-v1.jsonl"),
     ids
@@ -115,9 +117,8 @@ it("persists transactions and unchanged-source progress, bounds backlog, exclude
       )
       .join(""),
   );
-  expect(
-    requireFixtureValue((await f.history.read(f.context)).collection).workspaces[0],
-  ).toMatchObject({
+  const storedValue3 = await f.history.read(f.context);
+  expect(requireFixtureValue(storedValue3.collection).workspaces[0]).toMatchObject({
     events: 2,
     totalTokens: 12,
   });
@@ -125,9 +126,8 @@ it("persists transactions and unchanged-source progress, bounds backlog, exclude
   await f.history.read(f.context);
   expect(f.reads()).toBe(before);
   const reload = createHostHistory({ agentDir: () => f.agent, now });
-  expect(
-    requireFixtureValue((await reload.read(f.context)).collection).workspaces[0].totalTokens,
-  ).toBe(12);
+  const storedValue4 = await reload.read(f.context);
+  expect(requireFixtureValue(storedValue4.collection).workspaces[0].totalTokens).toBe(12);
   const db = await openHistoryDatabase(join(f.dataDir, "history/usage-v1.sqlite"), true);
   expect(
     JSON.stringify(
@@ -137,14 +137,12 @@ it("persists transactions and unchanged-source progress, bounds backlog, exclude
   requireFixtureValue(db).close();
   // truncation and replay
   await writeFile(f.log, line(ids[0]));
-  expect(
-    requireFixtureValue((await f.history.read(f.context)).collection).workspaces[0].totalTokens,
-  ).toBe(12);
+  const storedValue5 = await f.history.read(f.context);
+  expect(requireFixtureValue(storedValue5.collection).workspaces[0].totalTokens).toBe(12);
   await writeFile(f.log + ".new", line(ids[2]));
   await rename(f.log + ".new", f.log);
-  expect(
-    requireFixtureValue((await f.history.read(f.context)).collection).workspaces[0].totalTokens,
-  ).toBe(12);
+  const storedValue6 = await f.history.read(f.context);
+  expect(requireFixtureValue(storedValue6.collection).workspaces[0].totalTokens).toBe(12);
 });
 it("does not activate after cancellation or overwrite unsupported storage", async () => {
   const f = await fixture();
@@ -167,10 +165,12 @@ it("handles oversized and partial UTF-8 lines without storing body fragments or 
   await f.history.control("install", f.context);
   const id = "00000000-0000-4000-8000-000000000009";
   await writeFile(f.log, "x".repeat(300000) + "\n" + line(id));
-  for (let i = 0; i < 8; i += 1) {
+  await Array.from({ length: 8 }).reduce(async (previous) => {
+    await previous;
     await f.history.read(f.context);
-  }
-  expect((await f.history.read(f.context)).collection).toMatchObject({
+  }, Promise.resolve());
+  const storedValue = await f.history.read(f.context);
+  expect(storedValue.collection).toMatchObject({
     backlog: false,
     invalidRecords: 1,
   });
@@ -178,14 +178,14 @@ it("handles oversized and partial UTF-8 lines without storing body fragments or 
     f.log,
     JSON.stringify(event("00000000-0000-4000-8000-000000000010")).slice(0, -1),
   );
-  expect(requireFixtureValue((await f.history.read(f.context)).collection).backlog).toBe(true);
+  const storedValue2 = await f.history.read(f.context);
+  expect(requireFixtureValue(storedValue2.collection).backlog).toBe(true);
   const reads = f.reads();
   await f.history.read(f.context);
   expect(f.reads()).toBe(reads);
   await appendFile(f.log, "}\n");
-  expect(
-    requireFixtureValue((await f.history.read(f.context)).collection).workspaces[0].totalTokens,
-  ).toBe(12);
+  const storedValue3 = await f.history.read(f.context);
+  expect(requireFixtureValue(storedValue3.collection).workspaces[0].totalTokens).toBe(12);
 });
 it("keeps identical paths on different hosts separate and never uses claims as per-thread totals", async () => {
   const a = await fixture();
@@ -193,10 +193,10 @@ it("keeps identical paths on different hosts separate and never uses claims as p
   await a.history.control("install", a.context);
   await b.history.control("install", b.context);
   await writeFile(a.log, line("00000000-0000-4000-8000-000000000011"));
-  expect(
-    requireFixtureValue((await a.history.read(a.context)).collection).workspaces[0].totalTokens,
-  ).toBe(6);
-  expect(requireFixtureValue((await b.history.read(b.context)).collection).workspaces).toEqual([]);
+  const storedValue = await a.history.read(a.context);
+  expect(requireFixtureValue(storedValue.collection).workspaces[0].totalTokens).toBe(6);
+  const storedValue2 = await b.history.read(b.context);
+  expect(requireFixtureValue(storedValue2.collection).workspaces).toEqual([]);
 });
 it("fails closed on lost control after pause, including repair and reinstall", async () => {
   const f = await fixture();
@@ -206,9 +206,10 @@ it("fails closed on lost control after pause, including repair and reinstall", a
   const control = join(f.dataDir, "history/collector-control-v1.json");
   await unlink(control);
   const asset = await readFile(join(f.agent, "extensions/bb-codex-usage/index.js"));
-  for (const action of ["repair", "install", "resume"] as const) {
+  await (["repair", "install", "resume"] as const).reduce(async (previous, action) => {
+    await previous;
     expect(await f.history.control(action, f.context)).toMatchObject({ state: "unavailable" });
-  }
+  }, Promise.resolve());
   await expect(readFile(control)).rejects.toThrow();
   expect(await readFile(join(f.agent, "extensions/bb-codex-usage/index.js"))).toEqual(asset);
   expect(await f.history.read(f.context)).toMatchObject({ state: "unavailable" });
@@ -228,7 +229,8 @@ it("keeps first capture ownership on lower-UUID replay and excludes conflicting 
   await f.history.read(f.context);
   await appendFile(f.log, line(replay));
   await appendFile(confirmations, confirmation(replay));
-  expect(requireFixtureValue((await f.history.read(f.context)).collection).workspaces).toEqual([
+  const storedValue2 = await f.history.read(f.context);
+  expect(requireFixtureValue(storedValue2.collection).workspaces).toEqual([
     { events: 1, totalTokens: 6, workspace: "/shared/work" },
   ]);
   await appendFile(
@@ -258,7 +260,8 @@ it("keeps first capture ownership on lower-UUID replay and excludes conflicting 
   ).toMatchObject({ capturedCost: null, totalTokens: 6, workspace: "/shared/work" });
   requireFixtureValue(db).close();
   const reload = createHostHistory({ agentDir: () => f.agent, now });
-  expect((await reload.read(f.context)).collection).toMatchObject({
+  const storedValue = await reload.read(f.context);
+  expect(storedValue.collection).toMatchObject({
     conflictingEntries: 1,
     workspaces: [],
   });
@@ -274,19 +277,19 @@ it("reads persisted bounded projections after reload without rescanning detailed
   const reload = createHostHistory({
     agentDir: () => f.agent,
     now,
-    storage: async () => (path, readonly) => {
-      const db = factory(path, readonly);
-      return {
-        ...db,
-        prepare: (query: string) => {
-          sql.push(query);
-          return db.prepare(query);
-        },
-      };
-    },
+    storage: () =>
+      Promise.resolve((path, readonly) => {
+        const db = factory(path, readonly);
+        return {
+          ...db,
+          prepare: (query: string) => {
+            sql.push(query);
+            return db.prepare(query);
+          },
+        };
+      }),
   });
-  expect(
-    requireFixtureValue((await reload.read(f.context)).collection).workspaces[0].totalTokens,
-  ).toBe(6);
+  const storedValue = await reload.read(f.context);
+  expect(requireFixtureValue(storedValue.collection).workspaces[0].totalTokens).toBe(6);
   expect(sql.filter((query) => /^SELECT.*usage_(events|confirmations)/s.test(query))).toEqual([]);
 });

@@ -10,12 +10,23 @@ import { initializeHistory } from "../storage/history-projection.js";
 import { initializeIdentityStorage, acceptIdentityBatch } from "./identity-storage.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
 
+const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+};
+
 const fixtures: { root: string; db: HistoryDatabase }[] = [];
 afterEach(async () => {
-  for (const { root, db } of fixtures.splice(0)) {
+  await fixtures.splice(0).reduce(async (previous, { root, db }) => {
+    await previous;
     db.close();
     await rm(root, { force: true, recursive: true });
-  }
+  }, Promise.resolve());
 });
 const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp147-retention-"));
@@ -34,14 +45,15 @@ it.each([101, 501])(
       pluginId: "identity-retention-test",
       sdk: {
         environments: {
-          list: async () => [
-            { hostId: "host_a", id: "env_a" },
-            { hostId: "host_b", id: "env_b" },
-          ],
+          list: () =>
+            Promise.resolve([
+              { hostId: "host_a", id: "env_a" },
+              { hostId: "host_b", id: "env_b" },
+            ]),
         },
         threads: {
           events: {
-            list: async (args) =>
+            list: fixtureReply((args) =>
               Array.from({ length: args.threadId === "thr_a" ? identities : 1 }, (_, n) => ({
                 data: { providerThreadId: `${args.threadId}_${n}` },
                 seq: n + 1,
@@ -50,8 +62,9 @@ it.each([101, 501])(
               }))
                 .filter((r) => r.seq > Number(args.afterSeq))
                 .slice(0, Number(args.limit)),
+            ),
           },
-          list: async (args = {}) =>
+          list: fixtureReply((args = {}) =>
             args.archived
               ? []
               : [
@@ -63,6 +76,7 @@ it.each([101, 501])(
                     title,
                   }),
                 ],
+          ),
         },
       },
     });
@@ -73,20 +87,25 @@ it.each([101, 501])(
         () => now,
       );
     let discovery = restart();
-    const complete = async (hostId: string) => {
-      for (let n = 0; n < 100; n += 1) {
-        const batch = await discovery.next(hostId, new AbortController().signal);
-        if (batch.total !== null) {
-          return batch;
-        }
-        discovery = restart();
+    const complete = async (
+      hostId: string,
+      remaining = 100,
+    ): Promise<Awaited<ReturnType<typeof discovery.next>>> => {
+      if (remaining === 0) {
+        throw new Error("Discovery did not complete");
       }
-      throw new Error("Discovery did not complete");
+      const batch = await discovery.next(hostId, new AbortController().signal);
+      if (batch.total !== null) {
+        return batch;
+      }
+      discovery = restart();
+      return complete(hostId, remaining - 1);
     };
     const a = await complete("host_a");
     discovery.delivered(a);
     const staleB = await complete("host_b");
-    for (let n = 0; n < 40; n += 1) {
+    await Array.from({ length: 40 }).reduce(async (previous, _, n) => {
+      await previous;
       now += 60_000;
       if (n >= 20) {
         title = `Changed ${n}`;
@@ -132,21 +151,27 @@ it.each([101, 501])(
       const pages = db.prepare("PRAGMA page_count").get() as { page_count: number };
       const size = db.prepare("PRAGMA page_size").get() as { page_size: number };
       expect(pages.page_count * size.page_size).toBeLessThan(512_000);
-    }
+    }, Promise.resolve());
     const remaining = await complete("host_a");
     discovery.resetDelivery(remaining);
     const replay = await complete("host_a");
     expect(replay.offset).toBe(0);
     expect(replay.rows).toEqual(a.rows);
     discovery.delivered(replay);
-    for (let n = 0; n < 10; n += 1) {
+    const deliverRemaining = async function deliverRemaining(limit: number): Promise<void> {
+      if (limit === 0) {
+        return;
+      }
       const rest = await complete("host_a");
       discovery.delivered(rest);
       if (rest.offset + rest.rows.length === rest.total) {
-        break;
+        return;
       }
-    }
-    expect((await complete("host_a")).offset).toBe(identities + 1);
+      await deliverRemaining(limit - 1);
+    };
+    await deliverRemaining(10);
+    const result = await complete("host_a");
+    expect(result.offset).toBe(identities + 1);
     await host.harness.lifecycle.dispose();
   },
   // Forty real SQLite generations can exceed the default five-second budget on CI.
@@ -164,23 +189,24 @@ it("retains canonical evidence and ownership resolution for hosts that miss many
     pluginId: "identity-retention-evidence-test",
     sdk: {
       environments: {
-        list: async () => [
-          { hostId: "host_a", id: "env_a" },
-          { hostId: "host_b", id: "env_b" },
-        ],
+        list: () =>
+          Promise.resolve([
+            { hostId: "host_a", id: "env_a" },
+            { hostId: "host_b", id: "env_b" },
+          ]),
       },
       threads: {
         events: {
-          list: async (args) => [
+          list: fixtureReply((args) => [
             {
               data: { providerThreadId: args.threadId === "thr_known" ? "known" : "unknown" },
               seq: 1,
               threadId: args.threadId,
               type: "thread/identity",
             },
-          ],
+          ]),
         },
-        list: async (args = {}) =>
+        list: fixtureReply((args = {}) =>
           args.archived || stage === "absent" || stage === "gone"
             ? []
             : [
@@ -197,6 +223,7 @@ it("retains canonical evidence and ownership resolution for hosts that miss many
                   title: "Private unknown title",
                 }),
               ],
+        ),
       },
     },
   });
@@ -207,15 +234,19 @@ it("retains canonical evidence and ownership resolution for hosts that miss many
       () => now,
     );
   let discovery = restart();
-  const complete = async (hostId: string) => {
-    for (let n = 0; n < 100; n += 1) {
-      const batch = await discovery.next(hostId, new AbortController().signal);
-      if (batch.total !== null) {
-        return batch;
-      }
-      discovery = restart();
+  const complete = async (
+    hostId: string,
+    remaining = 100,
+  ): Promise<Awaited<ReturnType<typeof discovery.next>>> => {
+    if (remaining === 0) {
+      throw new Error("Discovery did not complete");
     }
-    throw new Error("Discovery did not complete");
+    const batch = await discovery.next(hostId, new AbortController().signal);
+    if (batch.total !== null) {
+      return batch;
+    }
+    discovery = restart();
+    return complete(hostId, remaining - 1);
   };
   const original = await complete("host_a");
   discovery.delivered(original);
@@ -223,11 +254,12 @@ it("retains canonical evidence and ownership resolution for hosts that miss many
   acceptIdentityBatch(offline, oldOffline);
   discovery.delivered(oldOffline);
   stage = "absent";
-  for (let n = 0; n < 12; n += 1) {
+  await Array.from({ length: 12 }).reduce(async (previous) => {
+    await previous;
     now += 60_000;
     const batch = await complete("host_driver");
     discovery.delivered(batch);
-  }
+  }, Promise.resolve());
   // A new delivery recipient still receives uncertainty after metadata disappears.
   const uncertain = await complete("host_new");
   expect(uncertain.rows).toEqual(oldOffline.rows);
@@ -239,10 +271,11 @@ it("retains canonical evidence and ownership resolution for hosts that miss many
   now += 60_000;
   discovery.delivered(await complete("host_driver"));
   stage = "gone";
-  for (let n = 0; n < 12; n += 1) {
+  await Array.from({ length: 12 }).reduce(async (previous) => {
+    await previous;
     now += 60_000;
     discovery.delivered(await complete("host_driver"));
-  }
+  }, Promise.resolve());
   const resolution = await complete("host_offline");
   expect(resolution.generation).toBeGreaterThan(oldOffline.generation);
   expect(resolution.rows).toEqual([
@@ -278,7 +311,10 @@ it.each(["complete", "uncertainty", "fingerprint"])(
     const db = await fixture();
     const host = createFakePluginHost({
       pluginId: "identity-retention-upgrade",
-      sdk: { environments: { list: async () => [] }, threads: { list: async () => [] } },
+      sdk: {
+        environments: { list: () => Promise.resolve([]) },
+        threads: { list: () => Promise.resolve([]) },
+      },
     });
     let now = 1;
     let discovery = createIdentityDiscovery(
@@ -286,9 +322,10 @@ it.each(["complete", "uncertainty", "fingerprint"])(
       () => db,
       () => now,
     );
-    for (let n = 0; n < 6; n += 1) {
+    await Array.from({ length: 6 }).reduce(async (previous) => {
+      await previous;
       await discovery.next("host_a", new AbortController().signal);
-    }
+    }, Promise.resolve());
     // A pre-retention installation has many snapshots and an old completed state.
     const state = JSON.parse(
       (db.prepare("SELECT value FROM discovery_state").get() as { value: string }).value,
@@ -318,14 +355,19 @@ it.each(["complete", "uncertainty", "fingerprint"])(
     expect(db.prepare("SELECT count(DISTINCT generation) AS n FROM discovery_rows").get()).toEqual({
       n: 20,
     });
-    for (let n = 0; batch.total === null && n < 100; n += 1) {
+    const restartUntilReady = async function restartUntilReady(remaining: number): Promise<void> {
+      if (remaining === 0 || batch.total !== null) {
+        return;
+      }
       discovery = createIdentityDiscovery(
         host.bb.sdk,
         () => db,
         () => now,
       );
       batch = await discovery.next("host_a", new AbortController().signal);
-    }
+      await restartUntilReady(remaining - 1);
+    };
+    await restartUntilReady(100);
     expect(batch.total).toBe(121);
     const received = [...batch.rows];
     discovery.delivered(batch);
@@ -339,9 +381,10 @@ it.each(["complete", "uncertainty", "fingerprint"])(
     });
     expect(received.find((r) => r.providerIdentity === "provider_0")?.title).toBe("Title 20");
     discovery.delivered(rest);
-    for (let n = 0; n < 20; n += 1) {
+    await Array.from({ length: 20 }).reduce(async (previous) => {
+      await previous;
       await discovery.next("host_a", new AbortController().signal, false);
-    }
+    }, Promise.resolve());
     expect(db.prepare("SELECT count(*) AS n FROM discovery_rows").get()).toEqual({ n: 241 });
     expect(db.prepare("SELECT count(DISTINCT generation) AS n FROM discovery_rows").get()).toEqual({
       n: 2,
@@ -354,7 +397,10 @@ it("rolls back canceled cleanup and leaves usage and public metadata unchanged",
   const db = await fixture();
   const host = createFakePluginHost({
     pluginId: "identity-retention-cancellation",
-    sdk: { environments: { list: async () => [] }, threads: { list: async () => [] } },
+    sdk: {
+      environments: { list: () => Promise.resolve([]) },
+      threads: { list: () => Promise.resolve([]) },
+    },
   });
   let now = 1;
   let discovery = createIdentityDiscovery(
@@ -362,14 +408,15 @@ it("rolls back canceled cleanup and leaves usage and public metadata unchanged",
     () => db,
     () => now,
   );
-  const complete = async () => {
-    for (let n = 0; n < 10; n += 1) {
-      const batch = await discovery.next("host_a", new AbortController().signal);
-      if (batch.total !== null) {
-        return batch;
-      }
+  const complete = async (remaining = 10): Promise<Awaited<ReturnType<typeof discovery.next>>> => {
+    if (remaining === 0) {
+      throw new Error("Discovery did not complete");
     }
-    throw new Error("Discovery did not complete");
+    const batch = await discovery.next("host_a", new AbortController().signal);
+    if (batch.total !== null) {
+      return batch;
+    }
+    return complete(remaining - 1);
   };
   await complete();
   now += 60_000;

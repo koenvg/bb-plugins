@@ -37,30 +37,38 @@ try {
   process.env.PI_CODING_AGENT_DIR = agentDir;
   let quotaCalls = 0;
   let refreshCalls = 0;
-  globalThis.fetch = async (url, init) => {
-    if (url === "https://auth.openai.com/oauth/token") {
-      assert.equal(init?.method, "POST");
-      assert.equal(init?.body?.get("grant_type"), "refresh_token");
-      assert.equal(init?.body?.get("refresh_token"), "synthetic-refresh-token");
-      refreshCalls += 1;
-      return new Response(
-        JSON.stringify({
-          access_token: refreshedAccess,
-          expires_in: 3600,
-          refresh_token: "synthetic-rotated-refresh",
-        }),
+  globalThis.fetch = (url, init) => {
+    try {
+      if (url === "https://auth.openai.com/oauth/token") {
+        assert.equal(init?.method, "POST");
+        assert.equal(init?.body?.get("grant_type"), "refresh_token");
+        assert.equal(init?.body?.get("refresh_token"), "synthetic-refresh-token");
+        refreshCalls += 1;
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              access_token: refreshedAccess,
+              expires_in: 3600,
+              refresh_token: "synthetic-rotated-refresh",
+            }),
+          ),
+        );
+      }
+      assert.equal(url, "https://chatgpt.com/backend-api/wham/usage");
+      assert.equal(init?.method, "GET");
+      assert.equal(init?.headers?.Authorization, `Bearer ${refresh ? refreshedAccess : access}`);
+      quotaCalls += 1;
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            rate_limit: { primary_window: { used_percent: 20 } },
+            rate_limit_reset_credits: { available_count: 0 },
+          }),
+        ),
       );
+    } catch (error) {
+      return Promise.reject(error);
     }
-    assert.equal(url, "https://chatgpt.com/backend-api/wham/usage");
-    assert.equal(init?.method, "GET");
-    assert.equal(init?.headers?.Authorization, `Bearer ${refresh ? refreshedAccess : access}`);
-    quotaCalls += 1;
-    return new Response(
-      JSON.stringify({
-        rate_limit: { primary_window: { used_percent: 20 } },
-        rate_limit_reset_credits: { available_count: 0 },
-      }),
-    );
   };
   const { default: entry } = await import("../dist/host.js");
   harness = experimental_createHostEntryHarness(entry);

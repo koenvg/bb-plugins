@@ -10,14 +10,20 @@ export const proveDirectory = async function proveDirectory(path: string): Promi
   if (!isAbsolute(path) || resolve(path) !== path || path === sep) {
     throw new Error("Native source unavailable");
   }
-  const proofs = [];
-  for (let parent = path; parent !== dirname(parent); parent = dirname(parent)) {
-    const stat = await lstat(parent);
+  const proofs: string[] = [];
+  const proveAncestor = async function proveAncestor(ancestor: string): Promise<void> {
+    const parent = dirname(ancestor);
+    if (ancestor === parent) {
+      return;
+    }
+    const stat = await lstat(ancestor);
     if (!stat.isDirectory() || stat.isSymbolicLink()) {
       throw new Error("Native source unavailable");
     }
-    proofs.push(`${parent}:${identity(stat)}`);
-  }
+    proofs.push(`${ancestor}:${identity(stat)}`);
+    await proveAncestor(parent);
+  };
+  await proveAncestor(path);
   return proofs.join("\n");
 };
 export const openSource = async function openSource(path: string): Promise<{

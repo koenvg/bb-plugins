@@ -1,5 +1,13 @@
 import type { Page } from "@playwright/test";
-import { test, expect, noOverflow, capture, jsonEvidence, reportTheme } from "./fixtures.js";
+import {
+  test,
+  expect,
+  noOverflow,
+  capture,
+  jsonEvidence,
+  reportTheme,
+  runInOrder,
+} from "./fixtures.js";
 import { chart, rows, calls, tooltip } from "./calendar-driver.js";
 import { requireFixtureValue } from "../../src/require-fixture-value.test-support.js";
 
@@ -57,9 +65,9 @@ const settled = async function settled(page: Page) {
   await chart(page);
   await page.evaluate(
     () =>
-      new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      ),
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
   );
 };
 for (const width of [375, 1280]) {
@@ -112,22 +120,25 @@ for (const width of [375, 1280]) {
           row: getComputedStyle(node).rowGap,
         })),
       ).toEqual({ column: "16px", margin: "0px", row: "4px" });
-      for (const node of [
-        page.getByRole("group", { name: "Daily recorded values" }).locator("output"),
-        page.locator(`[id="${await legend.getAttribute("aria-describedby")}"]`),
-      ]) {
-        expect(
-          await node.evaluate((node) => ({
-            height: getComputedStyle(node).height,
-            position: getComputedStyle(node).position,
-            width: getComputedStyle(node).width,
-          })),
-        ).toEqual({ height: "1px", position: "absolute", width: "1px" });
-      }
+      await runInOrder(
+        [
+          page.getByRole("group", { name: "Daily recorded values" }).locator("output"),
+          page.locator(`[id="${await legend.getAttribute("aria-describedby")}"]`),
+        ],
+        async (node) => {
+          expect(
+            await node.evaluate((node) => ({
+              height: getComputedStyle(node).height,
+              position: getComputedStyle(node).position,
+              width: getComputedStyle(node).width,
+            })),
+          ).toEqual({ height: "1px", position: "absolute", width: "1px" });
+        },
+      );
       const fast = series(page, names[1]);
       await fast.focus();
       await expect(restore(page)).toHaveCount(0);
-      for (const name of names) {
+      await runInOrder(names, async (name) => {
         expect(
           await series(page, name).evaluate((node) => {
             const style = getComputedStyle(node);
@@ -159,7 +170,7 @@ for (const width of [375, 1280]) {
           swatchHeight: "10px",
           swatchWidth: "10px",
         });
-      }
+      });
       await capture(page, info, `compact-default-${width}-${theme}`);
       await settled(page);
       const application = await page.getByRole("img").elementHandle();
@@ -208,7 +219,7 @@ for (const width of [375, 1280]) {
       await expect.poll(() => bars(page)).toEqual(initial);
       await expect(restore(page)).toHaveCount(0);
       await expect(fast).toBeFocused();
-      for (const hiddenIndex of [0, 1]) {
+      await runInOrder([0, 1], async (hiddenIndex) => {
         await series(page, names[hiddenIndex]).click();
         const remaining = await bars(page);
         const expected = initial.filter((_group, index) => index !== hiddenIndex);
@@ -229,7 +240,7 @@ for (const width of [375, 1280]) {
         expect(
           await application.evaluate((node) => node === document.querySelector('[role="img"]')),
         ).toBe(true);
-      }
+      });
       await fast.focus();
       await page.keyboard.press("Space");
       await page.keyboard.press("Tab");
@@ -258,10 +269,10 @@ for (const width of [375, 1280]) {
         .getByRole("group", { name: "Chart metric" })
         .getByRole("button", { exact: true, name: "Tokens" })
         .click();
-      for (let cycle = 0; cycle < 2; cycle += 1) {
-        for (const name of names) {
+      await runInOrder([0, 1], async () => {
+        await runInOrder(names, async (name) => {
           await series(page, name).click();
-        }
+        });
         await expect(
           page.getByRole("group", { name: "Daily recorded values" }).locator("output"),
         ).toHaveText("All model series hidden. Recorded usage is not zero.");
@@ -285,7 +296,7 @@ for (const width of [375, 1280]) {
         await expect.poll(() => bars(page)).toEqual(initial);
         await expect(series(page, names[1])).toBeFocused();
         await expect(restore(page)).toHaveCount(0);
-      }
+      });
       expect(await calls(page)).toEqual(requests);
       expect(writes).toEqual(stored);
       expect(await page.getByLabel("Codex allowance").textContent()).toBe(allowance);
@@ -329,7 +340,8 @@ test("uncertainty restacks unfiltered on the visible daily scale", async ({ page
   );
   await series(page, "Unknown model").click();
   const filtered = await bars(page);
-  expect(filtered).toEqual([[{ ...uncertainty, ...(await expectedStack(page, [300], 300))[0] }]]);
+  const expected = await expectedStack(page, [300], 300);
+  expect(filtered).toEqual([[{ ...uncertainty, ...expected[0] }]]);
   expect(await axis(page)).toEqual(["0", "75", "150", "225", "300"]);
   expect(await rows(page)).toEqual(daily);
   await tooltip(page, "tokens", daily);
@@ -413,19 +425,18 @@ for (const width of [375, 1280]) {
       const box = requireFixtureValue(await long.boundingBox());
       expect(box.height).toBe(width === 375 ? 64 : 44);
       expect(await long.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
-      for (let index = 0; index < names.length; index += 1) {
-        await series(page, names[index]).click();
-        await expect(series(page, names[index])).toHaveAttribute("aria-pressed", "false");
-        for (let sibling = index + 1; sibling < names.length; sibling += 1) {
-          await expect(series(page, names[sibling])).toHaveAttribute("aria-pressed", "true");
-        }
+      await runInOrder(names, async (name, index) => {
+        await series(page, name).click();
+        await expect(series(page, name)).toHaveAttribute("aria-pressed", "false");
+        await runInOrder(names.slice(index + 1), async (sibling) => {
+          await expect(series(page, sibling)).toHaveAttribute("aria-pressed", "true");
+        });
         expect(await rows(page)).toEqual(daily);
-      }
+      });
       const filtered = await bars(page);
       expect(filtered.map((group) => group[0].uncertain)).toEqual([true]);
-      expect(filtered).toEqual([
-        [{ ...initial[7][0], ...(await expectedStack(page, [300], 300))[0] }],
-      ]);
+      const expected = await expectedStack(page, [300], 300);
+      expect(filtered).toEqual([[{ ...initial[7][0], ...expected[0] }]]);
       expect(await axis(page)).toEqual(["0", "75", "150", "225", "300"]);
       await tooltip(page, "tokens", daily);
       await expect(page.getByLabel("Tokens by model", { exact: true }).locator("li")).toHaveCount(
@@ -440,18 +451,21 @@ for (const width of [375, 1280]) {
       const labelBox = requireFixtureValue(await long.locator("span").last().boundingBox());
       await page.touchscreen.tap(labelBox.x + labelBox.width - 1, labelBox.y + labelBox.height - 1);
       await expect(long).toHaveAttribute("aria-pressed", "false");
-      for (const name of names.filter((name) => name !== names[2])) {
-        await expect(series(page, name)).toHaveAttribute("aria-pressed", "true");
-      }
+      await runInOrder(
+        names.filter((name) => name !== names[2]),
+        async (name) => {
+          await expect(series(page, name)).toHaveAttribute("aria-pressed", "true");
+        },
+      );
       await long.click();
       const swatchBox = requireFixtureValue(
         await series(page, names[0]).locator("span").first().boundingBox(),
       );
       await page.touchscreen.tap(swatchBox.x + 5, swatchBox.y + 5);
       await expect(series(page, names[0])).toHaveAttribute("aria-pressed", "false");
-      for (const name of names.slice(1)) {
+      await runInOrder(names.slice(1), async (name) => {
         await expect(series(page, name)).toHaveAttribute("aria-pressed", "true");
-      }
+      });
       await series(page, names[0]).click();
       await noOverflow(page);
       expect(
@@ -480,9 +494,8 @@ for (const state of ["unknown", "inactive", "filter-uncertain-only"]) {
     if (state === "filter-uncertain-only") {
       expect(daily[14][8]).toBe("300");
       expect(await axis(page)).toEqual(["0", "75", "150", "225", "300"]);
-      expect((await bars(page)).map((group) => group.map((bar) => bar.uncertain))).toEqual([
-        [true],
-      ]);
+      const result = await bars(page);
+      expect(result.map((group) => group.map((bar) => bar.uncertain))).toEqual([[true]]);
       await tooltip(page, "tokens", daily);
       await expect(page.getByRole("tooltip")).toContainText("Recorded tokensUnavailable");
       await expect(page.getByRole("tooltip")).toContainText("Uncertain estimate300 tokens");

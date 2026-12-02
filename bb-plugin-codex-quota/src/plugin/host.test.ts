@@ -4,9 +4,17 @@ import hostEntry, { createQuotaHostEntry } from "./host.js";
 import type { QuotaSnapshot } from "../quota/quota.js";
 import type { HostHistory } from "../history/history-host.js";
 
-const unexpected = async (): Promise<never> => {
-  throw new Error("Unrelated host operation");
-};
+const unexpected = (): Promise<never> => Promise.reject(new Error("Unrelated host operation"));
+
+function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+}
 
 describe("Codex Quota host entry", () => {
   it("answers a validated RPC without exposing host data", async () => {
@@ -20,9 +28,9 @@ describe("Codex Quota host entry", () => {
     let account = "account-a";
     let calls = 0;
     const entry = createQuotaHostEntry({
-      auth: async () => ({ identity: account, status: "ok", token: "secret" }),
+      auth: fixtureReply(() => ({ identity: account, status: "ok", token: "secret" })),
       now: () => now,
-      read: async () => {
+      read: fixtureReply(() => {
         const remainingPercent = (calls += 1) === 1 ? 42 : 65;
         return {
           snapshot: {
@@ -36,20 +44,17 @@ describe("Codex Quota host entry", () => {
           },
           status: "ok",
         };
-      },
+      }),
     });
     const harness = experimental_createHostEntryHarness(entry);
-    expect((await harness.experimental_call("quota", {})).snapshot?.bindingRemainingPercent).toBe(
-      42,
-    );
-    expect((await harness.experimental_call("quota", {})).snapshot?.bindingRemainingPercent).toBe(
-      42,
-    );
+    const response = await harness.experimental_call("quota", {});
+    expect(response.snapshot?.bindingRemainingPercent).toBe(42);
+    const response2 = await harness.experimental_call("quota", {});
+    expect(response2.snapshot?.bindingRemainingPercent).toBe(42);
     expect(calls).toBe(1);
     account = "account-b";
-    expect((await harness.experimental_call("quota", {})).snapshot?.bindingRemainingPercent).toBe(
-      65,
-    );
+    const response3 = await harness.experimental_call("quota", {});
+    expect(response3.snapshot?.bindingRemainingPercent).toBe(65);
     expect(calls).toBe(2);
     await harness.experimental_dispose();
   });
@@ -66,15 +71,15 @@ describe("Codex Quota host entry", () => {
     };
     let active = "account-a";
     let resolveRead!: (result: { status: "ok"; snapshot: QuotaSnapshot }) => void;
-    const read = new Promise<{ status: "ok"; snapshot: QuotaSnapshot }>((done) => {
-      resolveRead = done;
+    const read = new Promise<{ status: "ok"; snapshot: QuotaSnapshot }>((resolve) => {
+      resolveRead = resolve;
     });
     let started!: () => void;
-    const readStarted = new Promise<void>((done) => {
-      started = done;
+    const readStarted = new Promise<void>((resolve) => {
+      started = resolve;
     });
     const entry = createQuotaHostEntry({
-      auth: async () => ({ identity: active, status: "ok", token: "secret" }),
+      auth: fixtureReply(() => ({ identity: active, status: "ok", token: "secret" })),
       now: () => observedAt,
       read: async () => {
         started();
@@ -108,15 +113,15 @@ describe("Codex Quota host entry", () => {
     };
     let finish!: () => void;
     let started!: () => void;
-    const delayed = new Promise<void>((done) => {
-      finish = done;
+    const delayed = new Promise<void>((resolve) => {
+      finish = resolve;
     });
-    const entered = new Promise<void>((done) => {
-      started = done;
+    const entered = new Promise<void>((resolve) => {
+      started = resolve;
     });
     let calls = 0;
     const entry = createQuotaHostEntry({
-      auth: async () => ({ identity: "account-a", status: "ok", token: "secret" }),
+      auth: () => Promise.resolve({ identity: "account-a", status: "ok", token: "secret" }),
       now: () => observedAt,
       read: async () => {
         if ((calls += 1) === 1) {
@@ -137,7 +142,8 @@ describe("Codex Quota host entry", () => {
       snapshot: null,
       state: "unavailable",
     });
-    expect((await harness.experimental_call("quota", {})).state).toBe("fresh");
+    const response = await harness.experimental_call("quota", {});
+    expect(response.state).toBe("fresh");
     expect(calls).toBe(2);
     await harness.experimental_dispose();
   });
@@ -146,12 +152,13 @@ describe("Codex Quota host entry", () => {
     let calls = 0;
     let checkable = true;
     const entry = createQuotaHostEntry({
-      auth: async () =>
+      auth: fixtureReply(() =>
         checkable
           ? { identity: "account-a", status: "ok", token: "secret" }
           : { status: "auth-unavailable" },
+      ),
       now: () => observedAt,
-      read: async () => {
+      read: fixtureReply(() => {
         calls += 1;
         return {
           snapshot: {
@@ -167,11 +174,13 @@ describe("Codex Quota host entry", () => {
           },
           status: "ok" as const,
         };
-      },
+      }),
     });
     const first = experimental_createHostEntryHarness(entry);
-    expect((await first.experimental_call("quota", {})).state).toBe("fresh");
-    expect((await first.experimental_call("quota", {})).state).toBe("fresh");
+    const response = await first.experimental_call("quota", {});
+    expect(response.state).toBe("fresh");
+    const response2 = await first.experimental_call("quota", {});
+    expect(response2.state).toBe("fresh");
     expect(calls).toBe(1);
     checkable = false;
     expect(await first.experimental_call("quota", {})).toEqual({
@@ -182,12 +191,12 @@ describe("Codex Quota host entry", () => {
     await first.experimental_dispose();
     const second = experimental_createHostEntryHarness(
       createQuotaHostEntry({
-        auth: async () => ({ identity: "account-a", status: "ok", token: "secret" }),
+        auth: () => Promise.resolve({ identity: "account-a", status: "ok", token: "secret" }),
         now: () => observedAt,
-        read: async () => {
+        read: fixtureReply(() => {
           calls += 1;
           return { snapshot: null, status: "network" as const };
-        },
+        }),
       }),
     );
     expect(await second.experimental_call("quota", {})).toEqual({
@@ -205,10 +214,10 @@ describe("Codex Quota host entry", () => {
       controlImport: unexpected,
       dispose() {},
       read: unexpected,
-      repairExisting: async (context) => {
+      repairExisting: fixtureReply((context) => {
         captured = context;
         return { hostWork: "not-started", kind: "unavailable", reason: "canceled" };
-      },
+      }),
       report: unexpected,
     };
     const h = experimental_createHostEntryHarness(

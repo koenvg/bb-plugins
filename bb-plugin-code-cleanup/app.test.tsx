@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { PluginSettingsSectionProps } from "@get-bb/plugin-sdk/app";
 import "./dialog-test-support";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { cleanup, screen, act, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
@@ -9,15 +9,18 @@ import type { PluginRpcTestHandlers } from "@get-bb/plugin-sdk/testing/app";
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import plugin from "./server";
 import type { ProjectState, ProjectSummary, PromptResult, SettingsContract } from "./rpc";
-import { requireFixtureValue } from "./require-fixture-value.test-support.js";
 
-const hosts: ReturnType<typeof createFakePluginHost>["harness"][] = [];
-afterEach(async () => {
-  cleanup();
-  while (hosts.length) {
-    await requireFixtureValue(hosts.pop()).lifecycle.dispose();
-  }
-});
+const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+};
+
+afterEach(cleanup);
 const choices = [
   { id: "proj_a", name: "Alpha" },
   { id: "proj_b", name: "Beta" },
@@ -40,11 +43,11 @@ const summaries = (enabled = false): ProjectSummary[] =>
     promptSource: "custom",
   }));
 const deferred = function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((r) => {
-    resolve = r;
+  let resolvePending!: (value: T) => void;
+  const promise = new Promise<T>((resolve) => {
+    resolvePending = resolve;
   });
-  return { promise, resolve };
+  return { promise, resolve: resolvePending };
 };
 const mount = async function mount(
   overrides: Partial<PluginRpcTestHandlers<SettingsContract>> = {},
@@ -128,7 +131,7 @@ describe("project Settings", () => {
     await open();
     await screen.findByText("Loading project settings…");
     await view.behavior.emitRealtime("settings.changed", { kind: "default" });
-    await act(async () => initial.resolve(state("proj_a")));
+    await act(fixtureReply(() => initial.resolve(state("proj_a"))));
     expect(((await screen.findByRole("textbox")) as HTMLTextAreaElement).value).toBe("Latest");
   });
 
@@ -137,15 +140,17 @@ describe("project Settings", () => {
       pluginId: "code-cleanup",
       sdk: {
         projects: {
-          list: async () =>
-            [
-              ...choices.map((p) => ({ ...p, kind: "standard" })),
-              { id: "personal", kind: "personal", name: "Personal" },
-            ] as never,
+          list: fixtureReply(
+            () =>
+              [
+                ...choices.map((p) => ({ ...p, kind: "standard" })),
+                { id: "personal", kind: "personal", name: "Personal" },
+              ] as never,
+          ),
         },
       },
     });
-    hosts.push(host.harness);
+    onTestFinished(() => host.harness.lifecycle.dispose());
     await plugin(host.bb);
     const call = host.harness.behavior.callRpc;
     await call("setPrompt", { expectedPrompt: null, projectId: "proj_a", prompt: exact });
@@ -229,7 +234,7 @@ describe("project Settings", () => {
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await open("Beta");
     await screen.findByRole("textbox");
-    await act(async () => late.resolve(state("proj_a")));
+    await act(fixtureReply(() => late.resolve(state("proj_a"))));
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Beta guidance");
     expect(screen.getByText("Saved prompt source: Plugin default")).toBeTruthy();
   });

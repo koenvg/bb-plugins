@@ -12,19 +12,27 @@ export const freeze = async function freeze(
   catalog: number,
 ): Promise<Frozen> {
   const workspaces: Frozen["workspaces"] = [];
-  for (const recorded of configuration.workspaces) {
+  const verifyWorkspace = async function verifyWorkspace(index: number): Promise<void> {
+    const recorded = configuration.workspaces[index];
+    if (recorded === undefined) {
+      return;
+    }
     const proof = await proveRoot(recorded);
-    let verified = false;
-    for (const path of known) {
+    const isKnown = async function isKnown(index: number): Promise<boolean> {
+      const path = known[index];
+      if (path === undefined) {
+        return false;
+      }
       try {
         if ((await realpath(path)) === proof.resolved) {
-          verified = true;
-          break;
+          return true;
         }
       } catch {
-        continue;
+        // An unavailable metadata path cannot confirm the workspace.
       }
-    }
+      return isKnown(index + 1);
+    };
+    const verified = await isKnown(0);
     if (!verified) {
       throw new Error("Import workspace unavailable");
     }
@@ -33,6 +41,10 @@ export const freeze = async function freeze(
       recorded: normalize(recorded),
       resolved: proof.resolved,
     });
+    await verifyWorkspace(index + 1);
+  };
+  if (configuration.workspaces.length > 0) {
+    await verifyWorkspace(0);
   }
   const roots = await Promise.all(
     [configuration.bbRoot, ...configuration.ordinaryRoots].map(proveRoot),
@@ -43,16 +55,18 @@ export const freeze = async function freeze(
   return { catalog, roots, workspaces };
 };
 export const validateFrozen = async function validateFrozen(frozen: Frozen) {
-  for (const root of frozen.roots) {
+  await frozen.roots.reduce(async (previous, root) => {
+    await previous;
     await revalidateRoot(root);
-  }
-  for (const w of frozen.workspaces) {
+  }, Promise.resolve());
+  await frozen.workspaces.reduce(async (previous, w) => {
+    await previous;
     await revalidateRoot({
       configured: w.recorded,
       identity: w.identity,
       resolved: w.resolved,
     });
-  }
+  }, Promise.resolve());
 };
 const addCandidate = function addCandidate(
   db: HistoryDatabase,
@@ -106,17 +120,22 @@ export const discover = async function discover(
     const directory = await opendir(root.resolved);
     let seen = 0;
     try {
-      while (seen < 256) {
+      const readEntries = async function readEntries(): Promise<void> {
+        if (seen === 256) {
+          return;
+        }
         signal.throwIfAborted();
         const entry = await directory.read();
         if (!entry) {
-          break;
+          return;
         }
         seen += 1;
         if (entry.name.endsWith(".jsonl")) {
           addCandidate(db, g, f, g.root_cursor, entry.name, null);
         }
-      }
+        await readEntries();
+      };
+      await readEntries();
       if (seen === 256) {
         diagnostic(db, g, "discovery-limit");
       }

@@ -1,4 +1,4 @@
-import { test, expect, capture, jsonEvidence, reportTheme } from "./fixtures.js";
+import { test, expect, capture, jsonEvidence, reportTheme, runInOrder } from "./fixtures.js";
 import { requireFixtureValue } from "../../src/require-fixture-value.test-support.js";
 
 for (const coarse of [false, true]) {
@@ -14,8 +14,8 @@ for (const coarse of [false, true]) {
           const legend = page.getByRole("group", { exact: true, name: "Models" });
           const model = legend.getByRole("button", { exact: true, name: "gpt-6.1-sol" });
           await expect(model).toHaveAttribute("aria-pressed", "true");
-          const measurements = [];
-          for (const scale of [100, 200]) {
+          const measurements: unknown[] = [];
+          await runInOrder([100, 200], async (scale) => {
             await page.evaluate((scale) => {
               document.documentElement.style.fontSize = `${scale}%`;
             }, scale);
@@ -117,7 +117,7 @@ for (const coarse of [false, true]) {
             await expect(model).toHaveAttribute("aria-pressed", "true");
             await expect(model).toBeFocused();
             await expect(restore).toHaveCount(0);
-          }
+          });
           await jsonEvidence(info, "legend-targets.json", { coarse, measurements, theme, width });
         });
       }

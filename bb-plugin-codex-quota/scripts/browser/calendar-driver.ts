@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect } from "./fixtures.js";
+import { expect, runInOrder } from "./fixtures.js";
 import { accessibleFacts, verifyTooltip } from "./proof.js";
 import type { Metric, AxNode } from "./proof.js";
 import { requireFixtureValue } from "../../src/require-fixture-value.test-support.js";
@@ -127,11 +127,11 @@ export const tooltip = async function tooltip(page: Page, metric: Metric, dailyR
   await page.keyboard.press("Home");
   const date = page.locator(".calendar-tooltip time");
   await expect(date).toHaveAttribute("datetime", dailyRows[0][0]);
-  for (let step = 0; step < 14; step += 1) {
+  await runInOrder(Array.from({ length: 14 }), async (_, step) => {
     await renderedInputFrames(page);
     await page.keyboard.press("ArrowRight");
     await expect(date).toHaveAttribute("datetime", dailyRows[step + 1][0]);
-  }
+  });
   const keyboard = await tooltipFacts(page, metric, dailyRows[14]);
   await renderedInputFrames(page);
   await page.keyboard.press("ArrowLeft");
@@ -164,25 +164,27 @@ export const axFacts = async function axFacts(page: Page, dailyRows: string[][],
 export const interactions = async function interactions(page: Page, state: string, suite: string) {
   const click = (name: string) => page.getByRole("button", { exact: true, name }).click();
   const daily = page.locator('table[aria-label="Daily recorded usage"]');
-  const chartReads = async () =>
-    (await calls(page)).filter(
+  const chartReads = async () => {
+    const requests = await calls(page);
+    return requests.filter(
       (call) =>
         call.method === "machineReports" &&
         requireFixtureValue(call.input.query).group === "workspace",
     ).length;
+  };
   if (state === "partial" && suite === "calendar") {
     const start = await chartReads();
-    for (const date of ["2026-08-03", "2026-07-04"]) {
+    await runInOrder(["2026-08-03", "2026-07-04"], async (date) => {
       await click("Previous 30 days");
       await expect(daily).toContainText(date);
-    }
+    });
     await expect(
       page.getByRole("button", { exact: true, name: "Previous 30 days" }),
     ).toBeDisabled();
-    for (const date of ["2026-08-03", "2026-09-02"]) {
+    await runInOrder(["2026-08-03", "2026-09-02"], async (date) => {
       await click("Next 30 days");
       await expect(daily).toContainText(date);
-    }
+    });
     expect(await chartReads()).toBe(start + 4);
   }
   if (state === "retry") {
@@ -199,7 +201,8 @@ export const interactions = async function interactions(page: Page, state: strin
     ).toBeVisible();
     await expect(page.getByRole("button", { exact: true, name: "Retry chart" })).toBeEnabled();
     expect(await chartReads()).toBe(start + 1);
-    expect((await rows(page))[14][1]).not.toMatch(/^(Unavailable|0)$/);
+    const visibleRows = await rows(page);
+    expect(visibleRows[14][1]).not.toMatch(/^(Unavailable|0)$/);
   }
   if (["latest", "cancel"].includes(state)) {
     const start = await chartReads();
@@ -215,7 +218,8 @@ export const interactions = async function interactions(page: Page, state: strin
     }
     await click("Latest");
     await chart(page);
-    expect((await rows(page))[0][0]).toBe("2026-09-02");
+    const visibleRows = await rows(page);
+    expect(visibleRows[0][0]).toBe("2026-09-02");
     expect(await chartReads()).toBe(start + 2);
     if (state === "cancel") {
       const before = await rows(page);
@@ -230,7 +234,8 @@ export const interactions = async function interactions(page: Page, state: strin
       page.getByText("Last-known summaries retained for Host B", { exact: false }),
     ).toBeVisible();
     await expect(page.getByLabel("Recorded token subtotal")).toHaveText("1.2 thousand");
-    expect((await calls(page)).some((call) => call.method === "selectHost")).toBe(false);
+    const requests = await calls(page);
+    expect(requests.some((call) => call.method === "selectHost")).toBe(false);
   }
   if (state === "settings") {
     const managementReads = () =>

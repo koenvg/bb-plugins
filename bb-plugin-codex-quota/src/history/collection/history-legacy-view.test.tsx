@@ -45,11 +45,11 @@ const view = function view(
   };
 };
 it("requires paused capture and an explicit unchecked stop acknowledgment", async () => {
-  const control = vi.fn(async (_input: CollectorRequest) => view(false, "ingesting"));
+  const control = vi.fn((_input: CollectorRequest) => Promise.resolve(view(false, "ingesting")));
   render(
     <HistoryReadinessPanel
       selection={{ generation: 1, hostId: "host_a" }}
-      read={async () => view()}
+      read={() => Promise.resolve(view())}
       control={control}
     />,
   );
@@ -71,8 +71,8 @@ it("disables preparation and acknowledgment while capture is enabled", async () 
   render(
     <HistoryReadinessPanel
       selection={{ generation: 1, hostId: "host_a" }}
-      read={async () => view(true)}
-      control={async () => view()}
+      read={() => Promise.resolve(view(true))}
+      control={() => Promise.resolve(view())}
     />,
   );
   expect(
@@ -89,8 +89,8 @@ it("clears acknowledgment when a readiness check returns a different challenge",
   render(
     <HistoryReadinessPanel
       selection={{ generation: 1, hostId: "host_a" }}
-      read={async () => view(false, "awaiting-confirmation", challenge)}
-      control={async () => view()}
+      read={() => Promise.resolve(view(false, "awaiting-confirmation", challenge))}
+      control={() => Promise.resolve(view())}
     />,
   );
   fireEvent.click(await screen.findByRole("checkbox"));
@@ -109,25 +109,30 @@ it("clears acknowledgment when a readiness check returns a different challenge",
   ).toBe(true);
 });
 it("cancels queued retirement before dispatch when selection becomes pending", async () => {
-  const control = vi.fn(async () => view());
+  const control = vi.fn(() => Promise.resolve(view()));
   const page = render(
     <HistoryReadinessPanel
       selection={{ generation: 1, hostId: "host_a" }}
-      read={async () => view()}
+      read={() => Promise.resolve(view())}
       control={control}
     />,
   );
   fireEvent.click(await screen.findByRole("checkbox"));
-  await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "Retire stopped legacy logs" }));
-    page.rerender(
-      <HistoryReadinessPanel
-        selection={{ generation: 1, hostId: "host_a" }}
-        selectionPending
-        read={async () => view()}
-        control={control}
-      />,
-    );
+  await act(() => {
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Retire stopped legacy logs" }));
+      page.rerender(
+        <HistoryReadinessPanel
+          selection={{ generation: 1, hostId: "host_a" }}
+          selectionPending
+          read={() => Promise.resolve(view())}
+          control={control}
+        />,
+      );
+      return Promise.resolve();
+    } catch (error) {
+      return Promise.reject(error);
+    }
   });
   expect(control).not.toHaveBeenCalled();
 });

@@ -405,11 +405,12 @@ export const createHistoryMaintenance = function createHistoryMaintenance(
       if (!factory) {
         return refuse("storage-ineligible");
       }
-      for (const target of [dataDir, directory]) {
+      const validDirectory = async (target: string) => {
         const stat = await lstat(target);
-        if (!stat.isDirectory() || stat.isSymbolicLink()) {
-          return refuse("storage-ineligible");
-        }
+        return stat.isDirectory() && !stat.isSymbolicLink();
+      };
+      if (!(await validDirectory(dataDir)) || !(await validDirectory(directory))) {
+        return refuse("storage-ineligible");
       }
       const file = await lstat(path);
       if (

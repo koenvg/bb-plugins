@@ -130,14 +130,16 @@ export default function plugin(bb: BbPluginApi) {
   };
   const machines = createMachineCoordinator({
     get: enrolledMachine,
-    list: async () =>
-      (await bb.sdk.hosts.list())
+    list: async () => {
+      const hosts = await bb.sdk.hosts.list();
+      return hosts
         .filter((host) => host.type === "persistent" && host.lifecycle.phase === "active")
         .map((host) => ({
           id: host.id,
           name: host.name.slice(0, 256) || "Machine",
           status: host.status,
-        })),
+        }));
+    },
     observe: async (hostId, input, signal) => {
       const options = { hostId, signal };
       try {

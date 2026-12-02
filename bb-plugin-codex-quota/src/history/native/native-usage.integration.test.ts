@@ -32,9 +32,10 @@ afterEach(async () => {
   for (const history of histories.splice(0)) {
     history.dispose();
   }
-  for (const root of roots.splice(0)) {
+  await roots.splice(0).reduce(async (previous, root) => {
+    await previous;
     await rm(root, { force: true, recursive: true });
-  }
+  }, Promise.resolve());
 });
 const now = Date.parse("2026-10-01T12:00:00Z");
 const query: CalendarQuery = {
@@ -135,17 +136,22 @@ const fixture = async function fixture(
   const history = make();
   const path = join(dataDir, "history", "usage-v1.sqlite");
   const prepare = async function prepare(h = history) {
-    let result;
-    for (let i = 0; i < 500; i += 1) {
-      result = await requireFixtureValue(h.prepare)(context);
+    const preparePage = requireFixtureValue(h.prepare);
+    const finish = async function finish(
+      remaining: number,
+    ): Promise<Extract<Awaited<ReturnType<typeof preparePage>>, { state: "available" }>> {
+      if (remaining === 0) {
+        throw new Error("Fixture did not settle");
+      }
+      const result = await preparePage(context);
       if (result.state !== "available") {
         throw new Error(result.reason);
       }
-      if (!result.ingestionPending && !result.attribution.backlog) {
-        return result;
-      }
-    }
-    throw new Error("Fixture did not settle");
+      return !result.ingestionPending && !result.attribution.backlog
+        ? result
+        : finish(remaining - 1);
+    };
+    return await finish(500);
   };
   const report = async function report(q = query, h = history) {
     const result = await h.report(q, context);
@@ -282,21 +288,26 @@ it("preserves historical metadata and native proof bytes while stripping legacy 
   };
   expect(JSON.parse(resumed.context)).not.toHaveProperty("tier");
   checked.close();
-  expect((await f.report()).summary.totalTokens).toBe(120);
-  expect((await f.report()).days[14].coverage.uncertain).toBe(false);
+  const result = await f.report();
+  expect(result.summary.totalTokens).toBe(120);
+  const result2 = await f.report();
+  expect(result2.days[14].coverage.uncertain).toBe(false);
 });
 it("installed-format usage keeps scalar totals; snapshots, identical counters, replay, archive move and reopen do not inflate it", async () => {
   const f = await fixture([header(), turn(), usage("a"), snapshot, usage("b"), snapshot, snapshot]);
   await f.prepare();
-  expect((await f.report()).summary).toMatchObject({
+  const result = await f.report();
+  expect(result.summary).toMatchObject({
     totalTokens: 240,
   });
   await appendFile(f.file, text([usage("a"), usage("b")]));
   await f.prepare();
-  expect((await f.report()).summary.totalTokens).toBe(240);
+  const result2 = await f.report();
+  expect(result2.summary.totalTokens).toBe(240);
   await rename(f.file, join(f.home, "archived_sessions", "moved.jsonl"));
   await f.prepare(f.make());
-  expect((await f.report()).summary.totalTokens).toBe(240);
+  const result3 = await f.report();
+  expect(result3.summary.totalTokens).toBe(240);
 });
 it("child-before-parent replay rejects inherited identities and conflicting headers without replacing ownership or dates", async () => {
   const child = usage("child", 120, { thread_id: "child" });
@@ -304,8 +315,10 @@ it("child-before-parent replay rejects inherited identities and conflicting head
   await f.prepare();
   await writeFile(join(f.sessions, "parent.jsonl"), text([header(), turn(), usage("parent")]));
   await f.prepare();
-  expect((await f.report()).summary.totalTokens).toBe(240);
-  expect((await f.report()).days[14].coverage.state).toBe("incomplete");
+  const result = await f.report();
+  expect(result.summary.totalTokens).toBe(240);
+  const result2 = await f.report();
+  expect(result2.days[14].coverage.state).toBe("incomplete");
 });
 it.each(["gpt-6.1-terra", "gpt-6.2-astra", "gpt-6.2-sol"])(
   "retains native %s tokens as unpriced usage",
@@ -368,12 +381,14 @@ it("separates obsolete legacy tier disagreement from token ownership, and quaran
     usage("conflict", 120, { service_tier: "ultrafast" }),
   ]);
   await f.prepare();
-  expect((await f.report()).summary).toMatchObject({
+  const result = await f.report();
+  expect(result.summary).toMatchObject({
     totalTokens: 120,
   });
   await appendFile(f.file, text([usage("conflict", 121, { service_tier: "fast" })]));
   await f.prepare();
-  expect((await f.report()).summary.totalTokens).toBe(0);
+  const result2 = await f.report();
+  expect(result2.summary.totalTokens).toBe(0);
 });
 for (const order of ["pi-first", "native-first"]) {
   it(`exact legacy response aliases count once in ${order} order and keep Pi price`, async () => {
@@ -402,13 +417,15 @@ for (const order of ["pi-first", "native-first"]) {
       await appendFile(f.file, text([usage("alias")]));
     }
     await f.prepare();
-    expect((await f.report()).summary).toMatchObject({
+    const result = await f.report();
+    expect(result.summary).toMatchObject({
       money: { capturedCost: 0.03, pricedRecords: 1, records: 1 },
       totalTokens: 120,
     });
     await appendFile(f.file, text([usage("alias", 121)]));
     await f.prepare();
-    expect((await f.report()).summary.totalTokens).toBe(120);
+    const result2 = await f.report();
+    expect(result2.summary.totalTokens).toBe(120);
   });
 }
 it("retains supported totals but leaves nonzero cache-write classes and native prices unavailable", async () => {
@@ -432,13 +449,16 @@ it("does not acknowledge partial lines, handles replacement/truncation, and neve
   await appendFile(f.file, full.slice(0, 80));
   const pending = await requireFixtureValue(f.history.prepare)(f.context);
   expect(pending).toMatchObject({ ingestionPending: true, state: "available" });
-  expect((await f.report()).summary.totalTokens).toBe(0);
+  const result = await f.report();
+  expect(result.summary.totalTokens).toBe(0);
   await appendFile(f.file, full.slice(80) + "\n");
   await f.prepare();
-  expect((await f.report()).summary.totalTokens).toBe(120);
+  const result2 = await f.report();
+  expect(result2.summary.totalTokens).toBe(120);
   await writeFile(f.file, text([header(), turn(), usage("partial"), usage("new")]));
   await f.prepare();
-  expect((await f.report()).summary.totalTokens).toBe(240);
+  const result3 = await f.report();
+  expect(result3.summary.totalTokens).toBe(240);
   const bytes = await readFile(f.path);
   expect(bytes.includes(Buffer.from("synthetic-private-sentinel"))).toBe(false);
 });
@@ -460,7 +480,8 @@ it("rolls back unacknowledged admission on cancellation and reopens without repl
   });
   cancel = false;
   await f.prepare(f.make());
-  expect((await f.report()).summary.totalTokens).toBe(120);
+  const result = await f.report();
+  expect(result.summary.totalTokens).toBe(120);
 });
 it("rejects symlink escapes and oversized lines with visible incomplete work", async () => {
   const f = await fixture([header(), turn(), usage()]);
@@ -484,27 +505,33 @@ it("bounds discovery and resumes it before ingesting usage from a deferred direc
     join(deferred, "rollout.jsonl"),
     text([header(), turn(), ...Array.from({ length: 135 }, (_, i) => usage(`deferred${i}`))]),
   );
-  for (let i = 0; i < 135; i += 1) {
+  await Array.from({ length: 135 }).reduce(async (previous, _, i) => {
+    await previous;
     await writeFile(join(f.sessions, `${i}.txt`), "");
-  }
+  }, Promise.resolve());
 
   const first = await requireFixtureValue(f.history.prepare)(f.context);
   expect(first).toMatchObject({ ingestionPending: true, state: "available" });
-  expect((await f.report()).summary.totalTokens).toBeLessThanOrEqual(120);
+  const result = await f.report();
+  expect(result.summary.totalTokens).toBeLessThanOrEqual(120);
   await f.prepare();
-  expect((await f.report()).summary.totalTokens).toBe(136 * 120);
+  const result2 = await f.report();
+  expect(result2.summary.totalTokens).toBe(136 * 120);
 });
 
 it("bounds lines, revisits pending files, and gives native identity only to the matching provider and host", async () => {
   const f = await fixture([header(), turn(), usage("base")], { lines: 12 });
-  for (let i = 0; i < 4; i += 1) {
+  await Array.from({ length: 4 }).reduce(async (previous, _, i) => {
+    await previous;
     await writeFile(join(f.sessions, `${i}.jsonl`), text([header(), turn(), usage(`file${i}`)]));
-  }
+  }, Promise.resolve());
   const first = await requireFixtureValue(f.history.prepare)(f.context);
   expect(first).toMatchObject({ ingestionPending: true, state: "available" });
-  expect((await f.report()).summary.totalTokens).toBeLessThanOrEqual(480);
+  const result = await f.report();
+  expect(result.summary.totalTokens).toBeLessThanOrEqual(480);
   await f.prepare();
-  expect((await f.report()).summary.totalTokens).toBe(5 * 120);
+  const result2 = await f.report();
+  expect(result2.summary.totalTokens).toBe(5 * 120);
   f.context.identities = {
     generation: 2,
     hostId: "host_fixture",
@@ -547,7 +574,8 @@ it("supports schema-4 read-only scalar projection and transactional writer migra
   );
   db.close();
   const before = await readFile(f.path);
-  expect((await f.report()).summary.totalTokens).toBe(20);
+  const result = await f.report();
+  expect(result.summary.totalTokens).toBe(20);
   expect(await readFile(f.path)).toEqual(before);
   await f.prepare();
   db = requireFixtureValue(await openHistoryDatabase(f.path, true));
@@ -560,8 +588,10 @@ it("compact usage survives detail expiry, physical expiry removes numbers, and e
   let db = requireFixtureValue(await openHistoryDatabase(f.path));
   maintainHistory(db, Date.parse("2026-11-10T12:00:00Z"));
   db.close();
-  expect((await f.report()).summary.totalTokens).toBe(120);
-  expect((await f.report()).days[14].classes.state).toBe("unavailable");
+  const result = await f.report();
+  expect(result.summary.totalTokens).toBe(120);
+  const result2 = await f.report();
+  expect(result2.days[14].classes.state).toBe("unavailable");
   db = requireFixtureValue(await openHistoryDatabase(f.path));
   maintainHistory(db, Date.parse("2027-02-01T12:00:00Z"));
   expect(db.prepare("SELECT count(*) AS n FROM usage_metadata").get()).toEqual({ n: 0 });
@@ -601,7 +631,8 @@ it("drains existing Pi logs even while native oversized work stays pending", asy
   await writeFile(join(f.sessions, "oversize.jsonl"), "x".repeat(1024 * 1024 + 1) + "\n");
   const pending = await requireFixtureValue(f.history.prepare)(f.context);
   expect(pending).toMatchObject({ ingestionPending: true, state: "available" });
-  expect((await f.report()).summary).toMatchObject({
+  const result = await f.report();
+  expect(result.summary).toMatchObject({
     totalTokens: 140,
   });
 });
@@ -635,9 +666,11 @@ it("does not acknowledge or admit a source replaced after its descriptor opens",
     reason: "storage-unavailable",
     state: "unavailable",
   });
-  expect((await f.report()).summary.totalTokens).toBe(0);
+  const result = await f.report();
+  expect(result.summary.totalTokens).toBe(0);
   await f.prepare();
-  expect((await f.report()).summary.totalTokens).toBe(120);
+  const result2 = await f.report();
+  expect(result2.summary.totalTokens).toBe(120);
 });
 
 it("rolls back schema-4 migration, facts and controls when version publication fails", async () => {
@@ -656,18 +689,19 @@ it("rolls back schema-4 migration, facts and controls when version publication f
   const failing = createHostHistory({
     codexHome: () => f.home,
     now: () => now,
-    storage: async () => (path, readonly) => {
-      const opened = real(path, readonly);
-      return {
-        ...opened,
-        exec(sql) {
-          if (/PRAGMA user_version = 5/u.test(sql)) {
-            throw new Error("synthetic-publication-failure");
-          }
-          opened.exec(sql);
-        },
-      };
-    },
+    storage: () =>
+      Promise.resolve((path, readonly) => {
+        const opened = real(path, readonly);
+        return {
+          ...opened,
+          exec(sql) {
+            if (/PRAGMA user_version = 5/u.test(sql)) {
+              throw new Error("synthetic-publication-failure");
+            }
+            opened.exec(sql);
+          },
+        };
+      }),
   });
   histories.push(failing);
   expect(await requireFixtureValue(failing.prepare)(f.context)).toEqual({
@@ -675,7 +709,8 @@ it("rolls back schema-4 migration, facts and controls when version publication f
     state: "unavailable",
   });
   expect(await readFile(f.path)).toEqual(before);
-  expect((await f.report()).summary.totalTokens).toBe(20);
+  const result = await f.report();
+  expect(result.summary.totalTokens).toBe(20);
   expect(await readdir(join(f.dataDir, "history"))).toEqual(["usage-v1.sqlite"]);
 });
 
@@ -710,13 +745,16 @@ it("drains the 80-token Pi backlog when native descriptor replacement fails and 
     reason: "storage-unavailable",
     state: "unavailable",
   });
-  expect((await f.report()).summary).toMatchObject({
+  const result = await f.report();
+  expect(result.summary).toMatchObject({
     totalTokens: 200,
   });
   await f.prepare();
-  expect((await f.report()).summary.totalTokens).toBe(320);
+  const result2 = await f.report();
+  expect(result2.summary.totalTokens).toBe(320);
   await f.prepare(f.make());
-  expect((await f.report()).summary.totalTokens).toBe(320);
+  const result3 = await f.report();
+  expect(result3.summary.totalTokens).toBe(320);
 });
 
 for (const field of ["id", "cwd"]) {

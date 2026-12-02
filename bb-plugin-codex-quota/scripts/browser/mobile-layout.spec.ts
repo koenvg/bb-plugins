@@ -1,4 +1,4 @@
-import { test, expect, noOverflow, capture } from "./fixtures.js";
+import { test, expect, noOverflow, capture, runInOrder } from "./fixtures.js";
 import { chart } from "./calendar-driver.js";
 import { layout } from "./chart-layout.js";
 import { requireFixtureValue } from "../../src/require-fixture-value.test-support.js";
@@ -49,7 +49,7 @@ for (const width of [320, 375, 430, 1280]) {
         .toBe(319);
       await check();
     }
-    for (const metric of ["Tokens", "Cost"]) {
+    await runInOrder(["Tokens", "Cost"], async (metric) => {
       await page
         .getByRole("group", { name: "Chart metric" })
         .getByRole("button", { exact: true, name: metric })
@@ -58,7 +58,7 @@ for (const width of [320, 375, 430, 1280]) {
       expect(measurements.y.every((label) => !label.includes("."))).toBe(true);
       expect(measurements.axisSpacing?.contained).toBe(true);
       expect(requireFixtureValue(measurements.axisSpacing).gap).toBeGreaterThanOrEqual(8);
-    }
+    });
     await capture(page, info, `quota-layout-${width}`);
   });
 }
@@ -67,15 +67,18 @@ test("coarse-pointer controls have 44px touch targets", async ({ page }) => {
   await page.setViewportSize({ height: 900, width: 375 });
   await page.goto("/calendar.html?state=partial");
   await chart(page);
-  for (const control of [
-    ...(await page.getByRole("group", { name: "Chart metric" }).getByRole("button").all()),
-    page.getByRole("button", { name: "Previous 30 days" }),
-    page.getByRole("button", { name: "Next 30 days" }),
-    page.getByRole("button", { exact: true, name: "Latest" }),
-    page.getByRole("button", { name: "Refresh" }),
-  ]) {
-    expect(requireFixtureValue(await control.boundingBox()).height).toBeGreaterThanOrEqual(44);
-  }
+  await runInOrder(
+    [
+      ...(await page.getByRole("group", { name: "Chart metric" }).getByRole("button").all()),
+      page.getByRole("button", { name: "Previous 30 days" }),
+      page.getByRole("button", { name: "Next 30 days" }),
+      page.getByRole("button", { exact: true, name: "Latest" }),
+      page.getByRole("button", { name: "Refresh" }),
+    ],
+    async (control) => {
+      expect(requireFixtureValue(await control.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    },
+  );
   await expect(page.getByText("Inspect a date", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Inspect / })).toHaveCount(0);
   await page.getByRole("button", { name: "Refresh" }).tap();

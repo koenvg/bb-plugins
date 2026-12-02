@@ -385,7 +385,8 @@ try {
           good.fixture.calls.filter((call) => call.method === "getChanges").at(-1)?.input.target,
       )
       .toEqual({ kind: "branch_committed" });
-    await (await filenameControl(good.page, WORKSPACE_PATH)).click();
+    const control = await filenameControl(good.page, WORKSPACE_PATH);
+    await control.click();
     await expect(
       good.page
         .locator("[data-file-preview-scroll-container]")
@@ -395,7 +396,8 @@ try {
     checks.push("A historical diff target still opens the live workspace file, not patch content.");
     const deleted = await filenameControl(good.page, DELETED_PATH);
     await expect(deleted).toBeDisabled();
-    await (await filenameControl(good.page, RENAMED_PATH)).click();
+    const renamedControl = await filenameControl(good.page, RENAMED_PATH);
+    await renamedControl.click();
     await expect(
       good.page
         .locator("[data-file-preview-scroll-container]")

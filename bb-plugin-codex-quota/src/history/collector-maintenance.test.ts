@@ -1,6 +1,7 @@
 import { mkdtemp, mkdir, writeFile, readFile, rm, symlink, readdir, lstat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setImmediate } from "node:timers/promises";
 import { afterEach, expect, it, vi } from "vitest";
 import { createHostHistory } from "./history-host.js";
 import { openHistoryDatabase, loadHistoryStorage } from "./storage/history-storage.js";
@@ -207,7 +208,7 @@ it("cancellation settles the caller but retains the real queue turn", async () =
       kind: "unavailable",
       reason: "canceled",
     });
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await setImmediate();
     expect(opens).toBe(1);
     release();
     expect(await queued).toEqual({
@@ -242,9 +243,8 @@ it.each(["asset", "control"])(
     );
     expect(await readFile(f.control)).toEqual(before);
     expect(await readdir(join(f.agent, "extensions/bb-codex-usage"))).toEqual(["index.js"]);
-    expect(
-      (await readdir(join(f.dataDir, "history"))).filter((name) => name.endsWith(".tmp")),
-    ).toEqual([]);
+    const directoryEntries = await readdir(join(f.dataDir, "history"));
+    expect(directoryEntries.filter((name) => name.endsWith(".tmp"))).toEqual([]);
     f.history.dispose();
   },
 );
@@ -364,12 +364,13 @@ it("does not report success when read-back fails after both durable publications
   const history = createHostHistory({
     agentDir: () => f.agent,
     now: () => Date.UTC(2026, 9, 1),
-    storage: async () => (path, readonly) => {
-      if (readFileSync(f.asset, "utf8") !== "old") {
-        throw new Error("private-readback-failure");
-      }
-      return factory(path, readonly);
-    },
+    storage: () =>
+      Promise.resolve((path, readonly) => {
+        if (readFileSync(f.asset, "utf8") !== "old") {
+          throw new Error("private-readback-failure");
+        }
+        return factory(path, readonly);
+      }),
   });
   expect(await history.repairExisting(f.context)).toEqual({
     hostWork: "may-have-run",

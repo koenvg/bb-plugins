@@ -19,16 +19,17 @@ afterEach(async () => {
   await Promise.all(disposers.splice(0).map((dispose) => dispose()));
 });
 const setup = async function setup() {
-  const read = vi.fn(async () => ready);
+  const read = vi.fn(() => Promise.resolve(ready));
   const { bb, harness } = createFakePluginHost({
     experimental_callHostRpc: read,
     pluginId: "changes",
     sdk: {
       environments: {
-        get: async () => ({ hostId: "remote-host", path: "/remote/worktree" }) as never,
+        get: () => Promise.resolve({ hostId: "remote-host", path: "/remote/worktree" } as never),
       },
       threads: {
-        get: async ({ threadId }) => makeThreadResponse({ environmentId: "env-1", id: threadId }),
+        get: (input) =>
+          Promise.try(() => makeThreadResponse({ environmentId: "env-1", id: input.threadId })),
       },
     },
   });
@@ -97,21 +98,19 @@ describe("Changes video public RPC", () => {
     ).toEqual({ kind: "absent" });
     expect(read).not.toHaveBeenCalled();
   });
-  it("rejects stale environments and unsafe paths before host access", async () => {
+  it.each([
+    { environmentId: "other", path: "new.mp4", scenario: "stale environment" },
+    { environmentId: "env-1", path: "../secret.mp4", scenario: "unsafe path" },
+  ])("rejects $scenario before host access", async ({ environmentId, path }) => {
     const { harness, read } = await setup();
-    for (const [environmentId, path] of [
-      ["other", "new.mp4"],
-      ["env-1", "../secret.mp4"],
-    ]) {
-      expect(
-        await harness.behavior.callRpc("getVideo", {
-          basis: { environmentId, headSha: head, mergeBaseRef: base, target: { kind: "all" } },
-          file: { ...file, path },
-          side: "after",
-          threadId: "thread",
-        }),
-      ).toMatchObject({ kind: "error" });
-    }
+    expect(
+      await harness.behavior.callRpc("getVideo", {
+        basis: { environmentId, headSha: head, mergeBaseRef: base, target: { kind: "all" } },
+        file: { ...file, path },
+        side: "after",
+        threadId: "thread",
+      }),
+    ).toMatchObject({ kind: "error" });
     expect(read).not.toHaveBeenCalled();
   });
 });

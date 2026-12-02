@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { createFakePluginHost, makeHostResponse } from "@get-bb/plugin-sdk/testing";
 import plugin from "./server.js";
-import { quotaFixture } from "../machines/machines.test-support.js";
+import { quotaFixture, resolveSyncFixture } from "../machines/machines.test-support.js";
 import { emptyActivity } from "../activity/activity-contract.js";
+
+const hostById = (input: { hostId: string }) =>
+  resolveSyncFixture(() => makeHostResponse({ id: input.hostId }));
 
 it.each(["missing method", "offline", "malformed reply"])(
   "new dashboard uses legacy allowance only when the host reports a %s",
@@ -10,25 +13,28 @@ it.each(["missing method", "offline", "malformed reply"])(
     const quota = quotaFixture(Date.now(), 63);
     quota.snapshot.bankedResets = 2;
     const { bb, harness } = createFakePluginHost({
-      experimental_callHostRpc: async ({ method }) => {
-        if (method === "accountObservation") {
-          return { activity: emptyActivity("unavailable"), proof: "a".repeat(64), quota };
-        }
-        if (failure === "malformed reply") return { quota: {} };
-        const missing = failure === "missing method";
-        const message = missing
-          ? 'unknown host method "accountObservationV2"'
-          : "Host is not connected";
-        throw Object.assign(new Error(message), {
-          body: { code: missing ? "command_failed" : "host_unavailable", message },
-          status: 502,
-        });
-      },
+      experimental_callHostRpc: (input) =>
+        resolveSyncFixture(() => {
+          if (input.method === "accountObservation") {
+            return { activity: emptyActivity("unavailable"), proof: "a".repeat(64), quota };
+          }
+          if (failure === "malformed reply") return { quota: {} };
+          const missing = failure === "missing method";
+          const message = missing
+            ? 'unknown host method "accountObservationV2"'
+            : "Host is not connected";
+          throw Object.assign(new Error(message), {
+            body: { code: missing ? "command_failed" : "host_unavailable", message },
+            status: 502,
+          });
+        }),
       pluginId: "codex-quota",
       sdk: {
         hosts: {
-          get: async () => makeHostResponse({ id: "old_host", status: "connected" }),
-          list: async () => [makeHostResponse({ id: "old_host", status: "connected" })],
+          get: () =>
+            resolveSyncFixture(() => makeHostResponse({ id: "old_host", status: "connected" })),
+          list: () =>
+            resolveSyncFixture(() => [makeHostResponse({ id: "old_host", status: "connected" })]),
         },
       },
     });
@@ -69,14 +75,20 @@ it("keeps paid credits and Antigravity accounts on the versioned dashboard route
   const credits = { balance: "740.25", kind: "balance" };
   const host = makeHostResponse({ id: "host_one", status: "connected" });
   const { bb, harness } = createFakePluginHost({
-    experimental_callHostRpc: async () => ({
-      activity: emptyActivity("unavailable"),
-      antigravity,
-      proof: "a".repeat(64),
-      quota: { ...quota, snapshot: { ...quota.snapshot, credits } },
-    }),
+    experimental_callHostRpc: () =>
+      resolveSyncFixture(() => ({
+        activity: emptyActivity("unavailable"),
+        antigravity,
+        proof: "a".repeat(64),
+        quota: { ...quota, snapshot: { ...quota.snapshot, credits } },
+      })),
     pluginId: "codex-quota",
-    sdk: { hosts: { get: async () => host, list: async () => [host] } },
+    sdk: {
+      hosts: {
+        get: () => resolveSyncFixture(() => host),
+        list: () => resolveSyncFixture(() => [host]),
+      },
+    },
   });
   await plugin(bb);
   try {
@@ -114,14 +126,15 @@ it("keeps paid credits and Antigravity accounts on the versioned dashboard route
 describe("Codex Quota scaffold", () => {
   it("only calls the selected enrolled host through the typed host RPC", async () => {
     const { bb, harness } = createFakePluginHost({
-      experimental_callHostRpc: async ({ hostId, method }) => {
-        expect(hostId).toBe("host_selected");
-        expect(method).toBe("ping");
-        return { reachable: true };
-      },
+      experimental_callHostRpc: (input) =>
+        resolveSyncFixture(() => {
+          expect(input.hostId).toBe("host_selected");
+          expect(input.method).toBe("ping");
+          return { reachable: true };
+        }),
       pluginId: "codex-quota",
       sdk: {
-        hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
+        hosts: { get: hostById },
       },
     });
     await plugin(bb);
@@ -152,11 +165,11 @@ describe("Codex Quota scaffold", () => {
   it("rejects a late host result after a selection generation change", async () => {
     let complete!: (value: unknown) => void;
     let started!: () => void;
-    const inFlight = new Promise<unknown>((done) => {
-      complete = done;
+    const inFlight = new Promise<unknown>((resolve) => {
+      complete = resolve;
     });
-    const called = new Promise<void>((done) => {
-      started = done;
+    const called = new Promise<void>((resolve) => {
+      started = resolve;
     });
     const { bb, harness } = createFakePluginHost({
       experimental_callHostRpc: async () => {
@@ -165,7 +178,7 @@ describe("Codex Quota scaffold", () => {
       },
       pluginId: "codex-quota",
       sdk: {
-        hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
+        hosts: { get: hostById },
       },
     });
     await plugin(bb);
@@ -204,11 +217,11 @@ describe("Codex Quota scaffold", () => {
   it("keeps the newest selection when an older enrollment finishes last", async () => {
     let release!: () => void;
     let started!: () => void;
-    const held = new Promise<void>((done) => {
-      release = done;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
     });
-    const entered = new Promise<void>((done) => {
-      started = done;
+    const entered = new Promise<void>((resolve) => {
+      started = resolve;
     });
     const { bb, harness } = createFakePluginHost({
       pluginId: "codex-quota",
@@ -238,8 +251,10 @@ describe("Codex Quota scaffold", () => {
       pluginId: "codex-quota",
       sdk: {
         hosts: {
-          get: async ({ hostId }: { hostId: string }) =>
-            makeHostResponse({ id: hostId, status: "disconnected" }),
+          get: (input: { hostId: string }) =>
+            resolveSyncFixture(() =>
+              makeHostResponse({ id: input.hostId, status: "disconnected" }),
+            ),
         },
       },
     });
@@ -279,23 +294,26 @@ describe("Codex Quota scaffold", () => {
   it("never forwards an accidental credential or raw upstream response in the quota snapshot", async () => {
     const secret = "sentinel-secret-never-cross-rpc";
     const { bb, harness } = createFakePluginHost({
-      experimental_callHostRpc: async () => ({
-        reason: "ok",
-        snapshot: {
-          additional: [],
-          bankedResets: 0,
-          bindingRemainingPercent: 42,
-          bindingWindowId: "primary_window",
-          general: [{ id: "primary_window", name: "Primary", remainingPercent: 42, resetAt: null }],
-          observedAt: "2026-04-23T12:00:00.000Z",
-          plan: null,
-          rawResponse: secret,
-        },
-        state: "fresh",
-      }),
+      experimental_callHostRpc: () =>
+        resolveSyncFixture(() => ({
+          reason: "ok",
+          snapshot: {
+            additional: [],
+            bankedResets: 0,
+            bindingRemainingPercent: 42,
+            bindingWindowId: "primary_window",
+            general: [
+              { id: "primary_window", name: "Primary", remainingPercent: 42, resetAt: null },
+            ],
+            observedAt: "2026-04-23T12:00:00.000Z",
+            plan: null,
+            rawResponse: secret,
+          },
+          state: "fresh",
+        })),
       pluginId: "codex-quota",
       sdk: {
-        hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
+        hosts: { get: hostById },
       },
     });
     await plugin(bb);

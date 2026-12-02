@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { experimental_createHostEntryHarness } from "@get-bb/plugin-sdk/testing/host";
 import { createQuotaHostEntry } from "../plugin/host.js";
-import { quotaFixture } from "../machines/machines.test-support.js";
+import { quotaFixture, resolveSyncFixture } from "../machines/machines.test-support.js";
 import { z } from "zod";
 import { fetchNormalizedQuota } from "./feasibility.js";
 
@@ -36,23 +36,26 @@ const token = (account: string, suffix: string, user = "shared-user") =>
   `header.${Buffer.from(JSON.stringify({ "https://api.openai.com/auth": { chatgpt_account_id: account, chatgpt_user_id: user } })).toString("base64url")}.${suffix}`;
 describe("host account observations", () => {
   it("serves old strict quota and observation clients while sharing the paid-credit reading with the dashboard", async () => {
-    const upstream = vi.fn(
-      async () =>
-        new Response(
-          JSON.stringify({
-            credits: { balance: "0.00", has_credits: false, unlimited: false },
-            rate_limit: { primary_window: { used_percent: 37 } },
-            rate_limit_reset_credits: { available_count: 2 },
-          }),
-        ),
+    const upstream = vi.fn(() =>
+      resolveSyncFixture(
+        () =>
+          new Response(
+            JSON.stringify({
+              credits: { balance: "0.00", has_credits: false, unlimited: false },
+              rate_limit: { primary_window: { used_percent: 37 } },
+              rate_limit_reset_credits: { available_count: 2 },
+            }),
+          ),
+      ),
     );
     const host = experimental_createHostEntryHarness(
       createQuotaHostEntry({
-        auth: async () => ({
-          identity: "account",
-          status: "ok",
-          token: token("account", "signature"),
-        }),
+        auth: () =>
+          resolveSyncFixture(() => ({
+            identity: "account",
+            status: "ok",
+            token: token("account", "signature"),
+          })),
         now: () => now,
         read: (access, signal) => fetchNormalizedQuota(access, signal, upstream, now),
       }),
@@ -78,13 +81,15 @@ describe("host account observations", () => {
     let suffix = "first";
     const harness = experimental_createHostEntryHarness(
       createQuotaHostEntry({
-        auth: async () => ({
-          identity: suffix,
-          status: "ok",
-          token: token("private-account-id", suffix),
-        }),
+        auth: () =>
+          resolveSyncFixture(() => ({
+            identity: suffix,
+            status: "ok",
+            token: token("private-account-id", suffix),
+          })),
         now: () => now,
-        read: async () => ({ snapshot: quotaFixture(now).snapshot, status: "ok" }),
+        read: () =>
+          resolveSyncFixture(() => ({ snapshot: quotaFixture(now).snapshot, status: "ok" })),
       }),
     );
     try {
@@ -108,12 +113,18 @@ describe("host account observations", () => {
     let account = "account-a";
     const harness = experimental_createHostEntryHarness(
       createQuotaHostEntry({
-        auth: async () => ({ identity: account, status: "ok", token: token(account, "signature") }),
+        auth: () =>
+          resolveSyncFixture(() => ({
+            identity: account,
+            status: "ok",
+            token: token(account, "signature"),
+          })),
         now: () => now,
-        read: async () => {
-          account = "account-b";
-          return { snapshot: quotaFixture(now).snapshot, status: "ok" };
-        },
+        read: () =>
+          resolveSyncFixture(() => {
+            account = "account-b";
+            return { snapshot: quotaFixture(now).snapshot, status: "ok" };
+          }),
       }),
     );
     try {
@@ -134,13 +145,15 @@ describe("host account observations", () => {
   it("leaves identity unverified if the credential has no stable account claim", async () => {
     const harness = experimental_createHostEntryHarness(
       createQuotaHostEntry({
-        auth: async () => ({
-          identity: "private-fingerprint",
-          status: "ok",
-          token: "opaque-secret-token",
-        }),
+        auth: () =>
+          Promise.resolve({
+            identity: "private-fingerprint",
+            status: "ok",
+            token: "opaque-secret-token",
+          }),
         now: () => now,
-        read: async () => ({ snapshot: quotaFixture(now).snapshot, status: "ok" }),
+        read: () =>
+          resolveSyncFixture(() => ({ snapshot: quotaFixture(now).snapshot, status: "ok" })),
       }),
     );
     try {
@@ -158,45 +171,46 @@ describe("host account observations", () => {
   });
   it("does not correlate different users in the same workspace", async () => {
     const proofs: (string | null)[] = [];
-    for (const user of ["member-a", "member-b"]) {
+    await ["member-a", "member-b"].reduce(async (previous, user) => {
+      await previous;
       const harness = experimental_createHostEntryHarness(
         createQuotaHostEntry({
-          auth: async () => ({
-            identity: user,
-            status: "ok",
-            token: token("shared-workspace", "signature", user),
-          }),
+          auth: () =>
+            resolveSyncFixture(() => ({
+              identity: user,
+              status: "ok",
+              token: token("shared-workspace", "signature", user),
+            })),
           now: () => now,
-          read: async () => ({ snapshot: quotaFixture(now).snapshot, status: "ok" }),
+          read: () =>
+            resolveSyncFixture(() => ({ snapshot: quotaFixture(now).snapshot, status: "ok" })),
         }),
       );
       try {
-        proofs.push(
-          (
-            await harness.experimental_call("accountObservation", {
-              challenge: "c".repeat(64),
-              includeActivity: false,
-              refresh: false,
-            })
-          ).proof,
-        );
+        const observation = await harness.experimental_call("accountObservation", {
+          challenge: "c".repeat(64),
+          includeActivity: false,
+          refresh: false,
+        });
+        proofs.push(observation.proof);
       } finally {
         await harness.experimental_dispose();
       }
-    }
+    }, Promise.resolve());
     expect(proofs.every((proof) => proof !== null)).toBe(true);
     expect(proofs[0]).not.toBe(proofs[1]);
   });
   it("keeps active credential correlation when allowance data is unavailable", async () => {
     const harness = experimental_createHostEntryHarness(
       createQuotaHostEntry({
-        auth: async () => ({
-          identity: "same",
-          status: "ok",
-          token: token("account-a", "signature"),
-        }),
+        auth: () =>
+          resolveSyncFixture(() => ({
+            identity: "same",
+            status: "ok",
+            token: token("account-a", "signature"),
+          })),
         now: () => now,
-        read: async () => ({ snapshot: null, status: "network" }),
+        read: () => Promise.resolve({ snapshot: null, status: "network" }),
       }),
     );
     try {

@@ -8,11 +8,14 @@ import { defaultGuidance } from "./guidance";
 import { requireFixtureValue } from "./require-fixture-value.test-support.js";
 
 const hosts: ReturnType<typeof createFakePluginHost>["harness"][] = [];
-afterEach(async () => {
-  while (hosts.length) {
-    await requireFixtureValue(hosts.pop()).lifecycle.dispose();
+const disposeNext = async function disposeNext(): Promise<void> {
+  if (!hosts.length) {
+    return;
   }
-});
+  await requireFixtureValue(hosts.pop()).lifecycle.dispose();
+  await disposeNext();
+};
+afterEach(disposeNext);
 
 const projectContext = (id: string, kind: "standard" | "personal" = "standard") =>
   makePluginAgentConfigurationContext({ project: { id, kind } });
@@ -22,11 +25,11 @@ const setup = async function setup() {
     pluginId: "code-cleanup",
     sdk: {
       projects: {
-        list: async () =>
-          [
+        list: () =>
+          Promise.resolve([
             { id: "proj_a", kind: "standard", name: "A" },
             { id: "proj_b", kind: "standard", name: "B" },
-          ] as never,
+          ] as never),
       },
     },
   });
@@ -72,9 +75,8 @@ describe("conditional guidance", () => {
       "--text",
       "Custom cleanup policy",
     ]);
-    expect(
-      (await host.harness.behavior.resolveAgentConfiguration(context("proj_a"))).instructions,
-    ).toBe("Custom cleanup policy");
+    const result = await host.harness.behavior.resolveAgentConfiguration(context("proj_a"));
+    expect(result.instructions).toBe("Custom cleanup policy");
     const replacement = await host.harness.lifecycle.reload(plugin);
     hosts.pop();
     hosts.push(replacement.harness);
@@ -83,9 +85,8 @@ describe("conditional guidance", () => {
     );
     expect(resolved).toEqual({ instructions: "Custom cleanup policy", skills: [], tools: [] });
     await replacement.harness.behavior.runCli(["prompt", "reset", "--project", "proj_a"]);
-    const defaultText =
-      (await replacement.harness.behavior.resolveAgentConfiguration(context("proj_a")))
-        .instructions ?? "";
+    const result2 = await replacement.harness.behavior.resolveAgentConfiguration(context("proj_a"));
+    const defaultText = result2.instructions ?? "";
     expect(defaultText).toBe(defaultGuidance("proj_a"));
     expect(defaultText.match(/Code Cleanup for BB project/g)).toHaveLength(1);
   });

@@ -13,10 +13,11 @@ const { join } = nodePath;
 
 const fixtures: { root: string; db: HistoryDatabase }[] = [];
 afterEach(async () => {
-  for (const f of fixtures.splice(0)) {
+  await fixtures.splice(0).reduce(async (previous, f) => {
+    await previous;
     f.db.close();
     await rm(f.root, { force: true, recursive: true });
-  }
+  }, Promise.resolve());
 });
 const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp23-retention-"));

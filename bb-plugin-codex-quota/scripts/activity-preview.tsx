@@ -8,9 +8,19 @@ import type { ActivityApi } from "../src/activity/activity-request-state.js";
 import { HistoryReadinessPanel } from "../src/history/history-view.js";
 import { requireFixtureValue } from "../src/require-fixture-value.test-support.js";
 
+const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+};
+
 const now = Date.now();
 let activityCalls = 0;
-const read: ActivityApi = async () => {
+const read: ActivityApi = fixtureReply(() => {
   activityCalls += 1;
   document.body.dataset.activityCalls = String(activityCalls);
   return {
@@ -32,7 +42,7 @@ const read: ActivityApi = async () => {
     ),
     state: "fresh",
   };
-};
+});
 const Preview = () => {
   const [hostId, setHostId] = useState<string | null>("synthetic-host");
   return (
@@ -64,13 +74,15 @@ const Preview = () => {
         history={
           <HistoryReadinessPanel
             selection={{ generation: 1, hostId }}
-            read={async () => ({
-              collector: "missing",
-              reason: "not-configured",
-              state: "not-configured",
-              storage: "unconfigured",
-              writer: "unconfirmed",
-            })}
+            read={() =>
+              Promise.resolve({
+                collector: "missing",
+                reason: "not-configured",
+                state: "not-configured",
+                storage: "unconfigured",
+                writer: "unconfirmed",
+              })
+            }
           />
         }
       >

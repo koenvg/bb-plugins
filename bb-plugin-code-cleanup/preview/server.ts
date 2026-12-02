@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
 import type { IncomingMessage } from "node:http";
+import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { createServer as createViteServer } from "vite";
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
@@ -23,8 +24,8 @@ const host = createFakePluginHost({
   pluginId: "code-cleanup",
   sdk: {
     projects: {
-      list: async () =>
-        [
+      list: () =>
+        Promise.resolve([
           { id: "fixture_alpha", kind: "standard", name: "Alpha · saved custom prompt" },
           { id: "fixture_beta", kind: "standard", name: "Beta · plugin default" },
           {
@@ -34,7 +35,7 @@ const host = createFakePluginHost({
           },
           { id: "fixture_delta", kind: "standard", name: "Delta · explicit Off, plugin default" },
           { id: "fixture_personal", kind: "personal", name: "Personal · excluded" },
-        ] as never,
+        ] as never),
     },
   },
 });
@@ -131,7 +132,7 @@ const server = createServer(async (req, res) => {
       // Two 4096-character strings can each expand sixfold in JSON.
       const body = await readBody(req, 64 * 1024);
       const scenario = url.searchParams.get("scenario");
-      await new Promise((resolve) => setTimeout(resolve, scenario === "slow" ? 2000 : 200));
+      await setTimeout(scenario === "slow" ? 2000 : 200);
       if (
         scenario === "refresh-failure" &&
         method === "listProjectSummaries" &&

@@ -1,4 +1,4 @@
-import { test, expect, jsonEvidence, reportTheme } from "./fixtures.js";
+import { test, expect, jsonEvidence, reportTheme, repeatUntil, runInOrder } from "./fixtures.js";
 import { chart, calls, rows } from "./calendar-driver.js";
 import { layout } from "./chart-layout.js";
 import { requireFixtureValue } from "../../src/require-fixture-value.test-support.js";
@@ -63,10 +63,10 @@ for (const theme of ["light", "dark"] as const) {
           await expect(native).toBeHidden();
           await surface.focus();
           await page.keyboard.press("Home");
-          for (let index = 0; index < 14; index += 1) {
+          await runInOrder(Array.from({ length: 14 }), async () => {
             await page.evaluate(() => new Promise(requestAnimationFrame));
             await page.keyboard.press("ArrowRight");
-          }
+          });
           await expect(card.locator("time")).toHaveAttribute("datetime", "2026-09-16");
           await page.keyboard.press("Enter");
           await expect(native).toHaveAttribute("data-sticky", "true");
@@ -127,7 +127,8 @@ for (const theme of ["light", "dark"] as const) {
           await jsonEvidence(info, "placement.json", geometry);
           await page.screenshot({ path: info.outputPath("pinned.png") });
           expect(geometry.portal).toBe(portalMode);
-          const themeFacts = (await layout(page)).tooltipTheme;
+          const result = await layout(page);
+          const themeFacts = result.tooltipTheme;
           expect(themeFacts.backgroundAlpha).toBe(1);
           expect(themeFacts.opacity).toBe(1);
           for (const text of themeFacts.textContrast) {
@@ -164,12 +165,12 @@ for (const theme of ["light", "dark"] as const) {
                 touchPoints: [{ x: 180, y: 500 }],
                 type: "touchStart",
               });
-              for (const y of [450, 350, 250, 150, 50]) {
+              await runInOrder([450, 350, 250, 150, 50], async (y) => {
                 await session.send("Input.dispatchTouchEvent", {
                   touchPoints: [{ x: 180, y }],
                   type: "touchMove",
                 });
-              }
+              });
               await session.send("Input.dispatchTouchEvent", { touchPoints: [], type: "touchEnd" });
               await expect
                 .poll(() => card.evaluate((element) => element.scrollTop))
@@ -273,10 +274,10 @@ for (const theme of ["light", "dark"] as const) {
             await expect(filter).toHaveAttribute("aria-pressed", "false");
             await surface.focus();
             await page.keyboard.press("Home");
-            for (let index = 0; index < 14; index += 1) {
+            await runInOrder(Array.from({ length: 14 }), async () => {
               await page.evaluate(() => new Promise(requestAnimationFrame));
               await page.keyboard.press("ArrowRight");
-            }
+            });
             await page.keyboard.press("Enter");
             await expect(card.locator("dd").first()).toHaveAttribute("title", "600 tokens");
             await expect(card.getByLabel("Tokens by model")).toContainText("gpt-6.1-sol500");
@@ -330,10 +331,10 @@ for (const portalMode of ["popover", "fallback"] as const) {
         .toBeLessThanOrEqual(1);
       await surface.focus();
       await page.keyboard.press("Home");
-      for (let index = 0; index < 14; index += 1) {
+      await runInOrder(Array.from({ length: 14 }), async () => {
         await page.evaluate(() => new Promise(requestAnimationFrame));
         await page.keyboard.press("ArrowRight");
-      }
+      });
       const native = page.locator(".calendar-tooltip");
       const card = native.locator('[role="tooltip"]');
       await expect(card.locator("time")).toHaveAttribute("datetime", "2026-09-16");
@@ -341,10 +342,10 @@ for (const portalMode of ["popover", "fallback"] as const) {
       await page.keyboard.press("Enter");
       await expect(native).toHaveAttribute("data-sticky", "true");
       await expect(native).toHaveAttribute("data-ts-chart-tooltip-portal", portalMode);
-      const trace = [];
-      for (let tabs = 0; tabs < 70; tabs += 1) {
+      const trace: unknown[] = [];
+      await repeatUntil(70, async () => {
         if (await card.evaluate((element) => element === document.activeElement)) {
-          break;
+          return true;
         }
         await page.keyboard.press("Tab");
         trace.push(
@@ -354,7 +355,8 @@ for (const portalMode of ["popover", "fallback"] as const) {
             text: document.activeElement?.textContent?.slice(0, 140),
           })),
         );
-      }
+        return false;
+      });
       await jsonEvidence(info, "keyboard-entry.json", trace);
       await expect(card).toBeFocused();
       await expect(native).toBeVisible();
@@ -362,14 +364,14 @@ for (const portalMode of ["popover", "fallback"] as const) {
       await expect(detail).toHaveCount(10);
       await expect(detail.locator("span.tabular-nums")).toHaveText(Array(10).fill("300"));
       await expect(card.locator("dd").first()).toHaveAttribute("title", "3,000 tokens");
-      const scroll = [];
-      for (let pages = 0; pages < 32; pages += 1) {
+      const scroll: number[] = [];
+      await repeatUntil(32, async () => {
         const before = await card.evaluate((element) => ({
           remaining: element.scrollHeight - element.clientHeight - element.scrollTop,
           top: element.scrollTop,
         }));
         if (before.remaining <= 1) {
-          break;
+          return true;
         }
         await page.keyboard.press("PageDown");
         await expect
@@ -386,7 +388,8 @@ for (const portalMode of ["popover", "fallback"] as const) {
           )
           .toBe(true);
         scroll.push(await card.evaluate((element) => element.scrollTop));
-      }
+        return false;
+      });
       expect(scroll.length).toBeGreaterThan(0);
       await expect
         .poll(() =>
@@ -409,10 +412,10 @@ for (const portalMode of ["popover", "fallback"] as const) {
       await expect(native).toBeHidden();
       await expect(surface).toBeFocused();
       await page.keyboard.press("Home");
-      for (let index = 0; index < 14; index += 1) {
+      await runInOrder(Array.from({ length: 14 }), async () => {
         await page.evaluate(() => new Promise(requestAnimationFrame));
         await page.keyboard.press("ArrowRight");
-      }
+      });
       await expect(card.locator("time")).toHaveAttribute("datetime", "2026-09-16");
       await page.evaluate(() => new Promise(requestAnimationFrame));
       await page.keyboard.press("ArrowLeft");

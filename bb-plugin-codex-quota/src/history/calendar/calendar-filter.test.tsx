@@ -7,6 +7,16 @@ import { calendarEmptySnapshot, calendarSnapshot } from "./calendar-test-support
 import type { CalendarQuery } from "./calendar-contract.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
 
+const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+};
+
 const query: CalendarQuery = {
   group: "workspace",
   scope: { kind: "host" },
@@ -263,18 +273,20 @@ it("keeps the host report request, money and facts unchanged by local filters", 
     ...options,
     timeZone: "UTC",
   });
-  const read = vi.fn(async (input: { query: CalendarQuery }) => {
-    const view = snapshot(input.query);
-    view.days[14].money = view.summary.money = {
-      capturedCost: 1.25,
-      pricedEntities: 60,
-      pricedRecords: 60,
-      reason: "ok",
-      records: 60,
-      state: "available",
-    };
-    return view;
-  });
+  const read = vi.fn(
+    fixtureReply((input: { query: CalendarQuery }) => {
+      const view = snapshot(input.query);
+      view.days[14].money = view.summary.money = {
+        capturedCost: 1.25,
+        pricedEntities: 60,
+        pricedRecords: 60,
+        reason: "ok",
+        records: 60,
+        state: "available",
+      };
+      return view;
+    }),
+  );
   render(
     <CalendarReportPanel
       selection={{ generation: 1, hostId: "host_a" }}

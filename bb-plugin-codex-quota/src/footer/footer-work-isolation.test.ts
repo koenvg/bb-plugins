@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { setTimeout } from "node:timers/promises";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mountFooterAdapter } from "./footer-adapter.js";
 import { footerFixture } from "./footer-fixture.test-support.js";
@@ -21,7 +22,7 @@ const mount = () => {
 };
 
 // A task-turn boundary drains MutationObserver delivery and queued reconciliation.
-const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+const settle = () => setTimeout(0);
 const workCounters = function workCounters(sidebar: HTMLElement) {
   const discovery = vi.spyOn(document, "querySelectorAll");
   const reconciliation = vi.spyOn(sidebar, "querySelectorAll");
@@ -38,7 +39,8 @@ describe("quota footer work isolation", () => {
     await settle();
     const target = adapter.getSnapshot()[0];
     const counters = workCounters(sidebar);
-    for (let i = 0; i < 4; i += 1) {
+    await Array.from({ length: 4 }).reduce(async (previous, _, i) => {
+      await previous;
       task.innerHTML = `<h2 class="selected">Task ${i}</h2><section><p>Description</p></section><div>Activity</div>`;
       task.className = `task-${i}`;
       task.style.visibility = "visible";
@@ -49,7 +51,7 @@ describe("quota footer work isolation", () => {
       );
       requireFixtureValue(task.lastElementChild).append(document.createElement("article"));
       await settle();
-    }
+    }, Promise.resolve());
     expect(counters.discovery).not.toHaveBeenCalled();
     expect(counters.reconciliation).not.toHaveBeenCalled();
     expect(counters.visibility).not.toHaveBeenCalled();
@@ -227,15 +229,15 @@ describe("quota footer work isolation", () => {
     adapter.getSnapshot()[0].commit();
     await settle();
     const queued: VoidFunction[] = [];
-    vi.spyOn(globalThis, "queueMicrotask").mockImplementation((callback) => {
-      queued.push(callback);
+    vi.spyOn(globalThis, "queueMicrotask").mockImplementation((runMicrotask) => {
+      queued.push(runMicrotask);
     });
     item.className = "changed";
     await settle();
     expect(queued).toHaveLength(1);
     adapter.dispose();
     const counters = workCounters(sidebar);
-    queued.forEach((callback) => callback());
+    queued.forEach((runMicrotask) => runMicrotask());
     item.className = "changed-again";
     await settle();
     expect(counters.reconciliation).not.toHaveBeenCalled();

@@ -5,6 +5,16 @@ import { afterEach, expect, it, vi } from "vitest";
 import { mountFooterAdapter } from "./footer-adapter.js";
 import { footerFixture } from "./footer-fixture.test-support.js";
 
+const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+};
+
 let dispose: (() => void) | undefined;
 afterEach(() => {
   dispose?.();
@@ -58,7 +68,8 @@ it("keeps quota details described through native tooltip open/close and removes 
   expectQuotaDescription();
 
   view.rerender(nativeFooter(true));
-  const tooltipId = (await within(document.body).findByRole("tooltip")).id;
+  const byRole = await within(document.body).findByRole("tooltip");
+  const tooltipId = byRole.id;
   await waitFor(() => expect(references()).toEqual([tooltipId, target.descriptionId]));
   expectQuotaDescription();
 
@@ -73,9 +84,11 @@ it("keeps quota details described through native tooltip open/close and removes 
   );
   expectQuotaDescription();
   const writes = vi.spyOn(button, "setAttribute");
-  await act(async () => {
-    sidebar.append(document.createElement("div"));
-  });
+  await act(
+    fixtureReply(() => {
+      sidebar.append(document.createElement("div"));
+    }),
+  );
   expect(writes.mock.calls.filter(([name]) => name === "aria-describedby")).toEqual([]);
   writes.mockRestore();
 
@@ -86,8 +99,10 @@ it("keeps quota details described through native tooltip open/close and removes 
   expect(references()).toEqual([tooltipId]);
   expect(within(document.body).getByRole("tooltip").id).toBe(tooltipId);
   expect(document.getElementById(target.descriptionId)).toBeNull();
-  await act(async () => {
-    view.rerender(nativeFooter(false));
-  });
+  await act(
+    fixtureReply(() => {
+      view.rerender(nativeFooter(false));
+    }),
+  );
   expect(button.hasAttribute("aria-describedby")).toBe(false);
 });

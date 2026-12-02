@@ -24,7 +24,8 @@ export const createImageStore = function createImageStore(root: string) {
   return {
     async exists(path: string): Promise<boolean> {
       try {
-        return (await stat(inside(path))).isFile();
+        const fileInfo = await stat(inside(path));
+        return fileInfo.isFile();
       } catch {
         return false;
       }

@@ -1,3 +1,4 @@
+import { setImmediate, setTimeout } from "node:timers/promises";
 import { expect, it } from "vitest";
 import { experimental_createHostEntryHarness } from "@get-bb/plugin-sdk/testing/host";
 import { createQuotaHostEntry } from "../plugin/host.js";
@@ -23,9 +24,9 @@ it("disposal settles active and queued history calls without opening queued stor
   });
   const harness = experimental_createHostEntryHarness(
     createQuotaHostEntry({
-      auth: async () => ({ status: "auth-required" }),
+      auth: () => Promise.resolve({ status: "auth-required" }),
       history,
-      read: async () => ({ snapshot: null, status: "service" }),
+      read: () => Promise.resolve({ snapshot: null, status: "service" }),
     }),
   );
   const active = harness.experimental_call("historyReadiness", null);
@@ -37,13 +38,11 @@ it("disposal settles active and queued history calls without opening queued stor
     timezone: "UTC",
   });
   await harness.experimental_dispose();
-  let deadline: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new AbortController();
   try {
     const results = await Promise.race([
       Promise.all([active, queued]),
-      new Promise((resolve) => {
-        deadline = setTimeout(() => resolve("still waiting"), 50);
-      }),
+      setTimeout(50, "still waiting", { signal: deadline.signal }),
     ]);
     expect(results).toEqual([
       expect.objectContaining({ reason: "selection-changed" }),
@@ -51,7 +50,7 @@ it("disposal settles active and queued history calls without opening queued stor
     ]);
     expect(opens).toBe(1);
   } finally {
-    clearTimeout(deadline);
+    deadline.abort();
     release();
     await Promise.all([active, queued]);
   }
@@ -75,9 +74,9 @@ it("retains an import worker until canceled storage work has actually drained", 
   });
   const harness = experimental_createHostEntryHarness(
     createQuotaHostEntry({
-      auth: async () => ({ status: "auth-required" }),
+      auth: () => Promise.resolve({ status: "auth-required" }),
       history,
-      read: async () => ({ snapshot: null, status: "service" }),
+      read: () => Promise.resolve({ snapshot: null, status: "service" }),
     }),
   );
   const controller = new AbortController();
@@ -93,7 +92,7 @@ it("retains an import worker until canceled storage work has actually drained", 
   await started;
   try {
     controller.abort();
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await setImmediate();
     expect(harness.experimental_getRetainedWorkerLeaseCount()).toBe(1);
   } finally {
     release();
@@ -129,7 +128,7 @@ it("caller cancellation does not let the next history operation enter storage ea
   const queued = history.read({ dataDir: "/unused", signal: new AbortController().signal });
   try {
     expect(await active).toMatchObject({ reason: "selection-changed" });
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await setImmediate();
     expect(opens).toBe(1);
     release();
     expect(await queued).toMatchObject({ reason: "storage-unavailable" });

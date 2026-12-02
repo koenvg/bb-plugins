@@ -1,20 +1,33 @@
 import { describe, expect, it, vi } from "vitest";
 import { fetchNormalizedActivity } from "./activity-fetch.js";
 
+function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+}
+
 const time = Date.UTC(2026, 3, 23, 12);
 const signal = () => new AbortController().signal;
 describe("bounded profile endpoint", () => {
   it("uses only the fixed activity endpoint and returns no credentials or account claims", async () => {
     const token = `e30.${Buffer.from(JSON.stringify({ "https://api.openai.com/auth": { chatgpt_account_id: "private-id" } })).toString("base64url")}.signature`;
-    const read = vi.fn(async (url, init) => {
-      expect(url).toBe("https://chatgpt.com/backend-api/wham/profiles/me");
-      expect(init.redirect).toBe("error");
-      expect(init.headers.Authorization).toBe(`Bearer ${token}`);
-      expect(init.headers["ChatGPT-Account-Id"]).toBe("private-id");
-      return new Response(
-        JSON.stringify({ email: "private@example.invalid", stats: { lifetime_tokens: 12 } }),
-      );
-    });
+    const read = vi.fn(
+      fixtureReply((url: string, init: RequestInit) => {
+        expect(url).toBe("https://chatgpt.com/backend-api/wham/profiles/me");
+        expect(init.redirect).toBe("error");
+        const headers = init.headers as Record<string, string>;
+        expect(headers.Authorization).toBe(`Bearer ${token}`);
+        expect(headers["ChatGPT-Account-Id"]).toBe("private-id");
+        return new Response(
+          JSON.stringify({ email: "private@example.invalid", stats: { lifetime_tokens: 12 } }),
+        );
+      }),
+    );
     const result = await fetchNormalizedActivity(token, signal(), read, () => time);
     expect(result.status).toBe("ok");
     expect(JSON.stringify(result)).not.toMatch(/private|signature|Authorization/);
@@ -28,7 +41,7 @@ describe("bounded profile endpoint", () => {
       const result = await fetchNormalizedActivity(
         "secret",
         signal(),
-        async () => response,
+        () => Promise.resolve(response),
         () => time,
       );
       expect(result).toEqual({
@@ -45,7 +58,7 @@ describe("bounded profile endpoint", () => {
         await fetchNormalizedActivity(
           "secret",
           signal(),
-          async () => new Response(body),
+          fixtureReply(() => new Response(body)),
           () => time,
         ),
       ).toEqual({ snapshot: null, status: "unsupported" });
@@ -65,7 +78,7 @@ describe("bounded profile endpoint", () => {
       await fetchNormalizedActivity(
         "secret",
         signal(),
-        async () => new Response(body),
+        fixtureReply(() => new Response(body)),
         () => time,
       ),
     ).toEqual({ snapshot: null, status: "unsupported" });
@@ -78,12 +91,13 @@ describe("bounded profile endpoint", () => {
     const result = fetchNormalizedActivity(
       "secret",
       controller.signal,
-      async () => new Response(new ReadableStream({ cancel })),
+      fixtureReply(() => new Response(new ReadableStream({ cancel }))),
       () => time,
     );
     await Promise.resolve();
     controller.abort();
-    expect((await result).snapshot).toBeNull();
+    const result2 = await result;
+    expect(result2.snapshot).toBeNull();
     expect(cancel).toHaveBeenCalled();
   });
   it("returns no arbitrary thrown error", async () => {
@@ -91,9 +105,7 @@ describe("bounded profile endpoint", () => {
       await fetchNormalizedActivity(
         "secret",
         signal(),
-        async () => {
-          throw new Error("private error");
-        },
+        () => Promise.reject(new Error("private error")),
         () => time,
       ),
     ).toEqual({ snapshot: null, status: "network" });

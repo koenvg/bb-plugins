@@ -7,7 +7,10 @@ import { accountsFixture, quotaFixture } from "./machines.test-support.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
 const start = Date.UTC(2026, 3, 23, 12);
-const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const wait = (ms: number) =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
 
 const pollingAccount = function pollingAccount(rpcMs = 12_000, cachedRpcMs = rpcMs) {
   const cache = new QuotaCache();

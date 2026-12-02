@@ -14,6 +14,16 @@ import { execFileSync } from "node:child_process";
 import { chartData } from "../calendar/calendar-chart-data.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
 
+const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+};
+
 const roots: string[] = [];
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((p) => rm(p, { force: true, recursive: true })));
@@ -33,11 +43,9 @@ const fixture = async function fixture() {
     now: () => Date.parse("2026-10-03T00:00:00.000Z"),
   });
   const entry = createQuotaHostEntry({
-    auth: async () => ({ status: "auth-required" }),
+    auth: () => Promise.resolve({ status: "auth-required" }),
     history,
-    read: async () => {
-      throw new Error("No account request");
-    },
+    read: () => Promise.reject(new Error("No account request")),
   });
   const harness = experimental_createHostEntryHarness(entry, {
     experimental_paths: paths,
@@ -129,7 +137,8 @@ it.each([
     const f = await fixture();
     try {
       const path = join(f.source, "provider-a.jsonl");
-      const [header, entry] = (await readFile(path, "utf8"))
+      const contents = await readFile(path, "utf8");
+      const [header, entry] = contents
         .trim()
         .split("\n")
         .map((line) => JSON.parse(line));
@@ -155,9 +164,14 @@ it.each([
         "historicalImport",
         f.input({ action: "start" }),
       );
-      for (let i = 0; i < 10 && view.generation?.state === "stopped"; i += 1) {
+      const resumeImport = async function resumeImport(remaining: number): Promise<void> {
+        if (remaining === 0 || view.generation?.state !== "stopped") {
+          return;
+        }
         view = await f.harness.experimental_call("historicalImport", f.input({ action: "resume" }));
-      }
+        await resumeImport(remaining - 1);
+      };
+      await resumeImport(10);
       expect(view.generation).toMatchObject({ records: 2, state: "completed" });
       const report = await f.harness.experimental_call("calendarReport", {
         group: "workspace",
@@ -197,9 +211,11 @@ it.each([
 it("opens status without setup, supports import-only storage, persists reload and releases every lease", async () => {
   const f = await fixture();
   try {
-    expect(
-      (await f.harness.experimental_call("historicalImport", f.input({ action: "status" }))).reason,
-    ).toBe("not-configured");
+    const response = await f.harness.experimental_call(
+      "historicalImport",
+      f.input({ action: "status" }),
+    );
+    expect(response.reason).toBe("not-configured");
     expect(await f.configure()).toMatchObject({ reason: "ok" });
     const ready = await f.harness.experimental_call("historyReadiness", {
       identities: f.identities,
@@ -223,9 +239,14 @@ it("opens status without setup, supports import-only storage, persists reload an
     expect(saved.generation?.state).toBe("stopped");
     expect(saved.generation?.bytes).toBe(0);
     let view = saved;
-    for (let i = 0; i < 10 && view.generation?.state === "stopped"; i += 1) {
+    const resumeImport = async function resumeImport(remaining: number): Promise<void> {
+      if (remaining === 0 || view.generation?.state !== "stopped") {
+        return;
+      }
       view = await history.controlImport({ action: "resume" }, context);
-    }
+      await resumeImport(remaining - 1);
+    };
+    await resumeImport(10);
     expect(view.generation?.state).toBe("completed");
     const db = requireFixtureValue(
       await openHistoryDatabase(join(f.paths.dataDir, "history/usage-v1.sqlite"), true),
@@ -257,7 +278,8 @@ it("leaves newer schemas untouched and quota usable", async () => {
     db.exec("PRAGMA user_version=99");
     db.close();
     const before = await readFile(path);
-    expect((await f.configure()).reason).toBe("storage-incompatible");
+    const result = await f.configure();
+    expect(result.reason).toBe("storage-incompatible");
     expect(await readFile(path)).toEqual(before);
     expect(await f.harness.experimental_call("quota", {})).toMatchObject({
       reason: "auth-required",
@@ -282,7 +304,8 @@ it("cancels queued work before dispatch and releases lifecycle-aborted leases", 
     };
     const start = f.history.controlImport({ action: "start" }, ctx);
     const cancel = f.history.controlImport({ action: "cancel" }, ctx);
-    expect((await start).reason).toBe("selection-changed");
+    const result = await start;
+    expect(result.reason).toBe("selection-changed");
     await cancel;
     expect(f.reads()).toBe(0);
     const pending = f.harness.experimental_call("historicalImport", f.input({ action: "start" }));
@@ -311,8 +334,12 @@ it.each([
       }
       let release!: () => void;
       let entered!: () => void;
-      const wait = new Promise<void>((r) => (release = r));
-      const blocked = new Promise<void>((r) => (entered = r));
+      const wait = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const blocked = new Promise<void>((resolve) => {
+        entered = resolve;
+      });
       let releaseAccount!: () => void;
       let enteredAccount!: () => void;
       const accountHeld = new Promise<void>((resolve) => {
@@ -352,7 +379,7 @@ it.each([
         pluginId: "codex-quota",
         sdk: {
           hosts: {
-            get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }),
+            get: fixtureReply(({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId })),
           },
         },
       });

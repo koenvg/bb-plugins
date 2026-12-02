@@ -459,11 +459,12 @@ const createViewedMarksKv = function createViewedMarksKv(kv: Kv) {
     const run = (queues.get(key) ?? Promise.resolve()).then(task, task);
     const settled = run.catch(() => undefined);
     queues.set(key, settled);
-    void settled.then(() => {
+    void (async () => {
+      await settled;
       if (queues.get(key) === settled) {
         queues.delete(key);
       }
-    });
+    })();
     return run;
   };
 
@@ -482,7 +483,7 @@ const createViewedMarksKv = function createViewedMarksKv(kv: Kv) {
       remove: readonly string[],
     ): Promise<UpdateViewedResult> {
       const key = keyOf(threadId, target);
-      return inOrder(key, async () => {
+      const write = inOrder(key, async () => {
         const removed = new Set(remove);
         const marks = Object.fromEntries(
           Object.entries({ ...(await read(key)), ...set }).filter(([path]) => !removed.has(path)),
@@ -493,7 +494,14 @@ const createViewedMarksKv = function createViewedMarksKv(kv: Kv) {
           await kv.set(key, { marks, v: 1 });
         }
         return { kind: "ok" as const };
-      }).catch((error: unknown) => ({ kind: "error" as const, message: messageOf(error) }));
+      });
+      return (async () => {
+        try {
+          return await write;
+        } catch (error) {
+          return { kind: "error", message: messageOf(error) };
+        }
+      })();
     },
   };
 };

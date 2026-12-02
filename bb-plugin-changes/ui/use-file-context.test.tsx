@@ -49,10 +49,7 @@ const response = function response(source = snapshot) {
   };
 };
 const deferred = function deferred() {
-  let resolve!: (result: unknown) => void;
-  const promise = new Promise((done) => {
-    resolve = done;
-  });
+  const { promise, resolve } = Promise.withResolvers<unknown>();
   return { promise, resolve };
 };
 const Harness = ({ source, wait }: { source: Snapshot | null; wait?: () => never }) => {
@@ -102,7 +99,7 @@ describe("per-file lazy context", () => {
         },
       ],
     ]);
-    await act(async () => pending.resolve(response()));
+    await act(() => Promise.try(() => pending.resolve(response())));
     expect(screen.getByRole("status").textContent).toBe("prefix\nnew\nsuffix\n");
     fireEvent.click(screen.getByRole("button"));
     expect(transport.call.mock.calls).toHaveLength(1);
@@ -155,7 +152,7 @@ describe("per-file lazy context", () => {
     screen.rerender(<Harness source={changed} />);
     expect(screen.getByRole("status").textContent).toBe("idle");
     screen.rerender(<Harness source={snapshot} />);
-    await act(async () => pending.resolve(response()));
+    await act(() => Promise.try(() => pending.resolve(response())));
     expect(screen.getByRole("status").textContent).toBe("idle");
     fireEvent.click(screen.getByRole("button"));
     await waitFor(() =>
@@ -176,12 +173,14 @@ describe("per-file lazy context", () => {
     transport.call.mockReturnValue(pending.promise);
     const screen = render(display(snapshot));
     fireEvent.click(screen.getByRole("button", { name: "Load context" }));
-    await act(async () => {
-      startTransition(() => screen.rerender(display({ ...snapshot, generation: 2 }, wait)));
-    });
+    await act(() =>
+      Promise.try(() => {
+        startTransition(() => screen.rerender(display({ ...snapshot, generation: 2 }, wait)));
+      }),
+    );
     expect(wait).toHaveBeenCalled();
     expect(screen.getByRole("status").textContent).toBe("loading");
-    await act(async () => pending.resolve(response()));
+    await act(() => Promise.try(() => pending.resolve(response())));
     expect(screen.getByRole("status").textContent).toBe("prefix\nnew\nsuffix\n");
     expect(transport.call).toHaveBeenCalledTimes(1);
   });
@@ -191,7 +190,7 @@ describe("per-file lazy context", () => {
     const first = render(<Harness source={snapshot} />);
     fireEvent.click(first.getByRole("button"));
     first.unmount();
-    await act(async () => pending.resolve(response()));
+    await act(() => Promise.try(() => pending.resolve(response())));
     const second = render(<Harness source={snapshot} />);
     expect(second.getByRole("status").textContent).toBe("idle");
     fireEvent.click(second.getByRole("button"));

@@ -51,12 +51,13 @@ it("guards isolated fixture requests and preserves split UTF-8 prompt text", asy
         req.once("error", reject);
         req.end(body);
       });
-    for (const host of [
+    await [
       "attacker.example",
       "127.0.0.1.attacker.example",
       "attacker@localhost",
       "localhost/attacker",
-    ]) {
+    ].reduce(async (previous, host) => {
+      await previous;
       expect(await withHost("/", host)).toBe(403);
       expect(await withHost("/app.tsx", host)).toBe(403);
       expect(
@@ -76,11 +77,13 @@ it("guards isolated fixture requests and preserves split UTF-8 prompt text", asy
           JSON.stringify({ projectId: "fixture_beta", prompt: "Hostile write" }),
         ),
       ).toBe(403);
-    }
-    expect((await fetch(base + "/")).status).toBe(200);
-    expect(
-      (await fetch(base + "/", { headers: { Host: "localhost:" + new URL(base).port } })).status,
-    ).toBe(200);
+    }, Promise.resolve());
+    const response2 = await fetch(base + "/");
+    expect(response2.status).toBe(200);
+    const response3 = await fetch(base + "/", {
+      headers: { Host: "localhost:" + new URL(base).port },
+    });
+    expect(response3.status).toBe(200);
     const rpc = async (method: string, input: unknown) => {
       const response = await fetch(base + "/fixture-rpc/" + method, {
         body: JSON.stringify(input),
@@ -88,7 +91,8 @@ it("guards isolated fixture requests and preserves split UTF-8 prompt text", asy
         method: "POST",
       });
       expect(response.status).toBe(200);
-      return (await response.json()).result;
+      const body2 = await response.json();
+      return body2.result;
     };
     const splitRpc = async (method: string, input: unknown, character: string) => {
       const body = Buffer.from(JSON.stringify(input));
@@ -118,7 +122,8 @@ it("guards isolated fixture requests and preserves split UTF-8 prompt text", asy
       expect(response.status).toBe(200);
       return JSON.parse(response.body).result;
     };
-    const events = await (await fetch(base + "/fixture-events")).json();
+    const response4 = await fetch(base + "/fixture-events");
+    const events = await response4.json();
     expect(events.signals).toHaveLength(5);
     const before = await rpc("getProject", { projectId: "fixture_beta" });
     expect(before.enabled).toBe(false);
@@ -153,14 +158,16 @@ it("guards isolated fixture requests and preserves split UTF-8 prompt text", asy
       },
       status: "saved",
     });
-    const updates = await (await fetch(base + `/fixture-events?since=${events.cursor}`)).json();
+    const updateResponse = await fetch(base + `/fixture-events?since=${events.cursor}`);
+    const updates = await updateResponse.json();
     expect(updates.signals.map((s: { payload: unknown }) => s.payload)).toEqual(
       Array(3).fill({ kind: "project", projectId: "fixture_beta" }),
     );
-    expect(
-      (await (await fetch(base + `/fixture-events?since=${updates.cursor}`)).json()).signals,
-    ).toEqual([]);
-    expect((await fetch(base + "/fixture-events?since=-1")).status).toBe(400);
+    const afterUpdateResponse = await fetch(base + `/fixture-events?since=${updates.cursor}`);
+    const eventsAfterUpdate = await afterUpdateResponse.json();
+    expect(eventsAfterUpdate.signals).toEqual([]);
+    const invalidCursorResponse = await fetch(base + "/fixture-events?since=-1");
+    expect(invalidCursorResponse.status).toBe(400);
     const defaults = await fetch(base + "/fixture-default");
     expect(defaults.status).toBe(200);
     expect(await defaults.json()).toMatchObject({
@@ -185,7 +192,8 @@ it("guards isolated fixture requests and preserves split UTF-8 prompt text", asy
       await rpc("setEnablement", { enabledOverride: null, projectId: "fixture_beta" }),
     ).toEqual({ ...before, enableByDefault: true, enabled: true, enabledOverride: null });
     const unicodePrompt = "  # Split 💡 é 漢 text\n\n`$literal`\n";
-    for (const character of ["💡", "é", "漢"]) {
+    await ["💡", "é", "漢"].reduce(async (previous, character) => {
+      await previous;
       expect(
         await splitRpc(
           "setPrompt",
@@ -204,24 +212,29 @@ it("guards isolated fixture requests and preserves split UTF-8 prompt text", asy
           character,
         ),
       ).toMatchObject({ state: { prompt: null }, status: "saved" });
-    }
+    }, Promise.resolve());
     // Both saved and submitted prompts must fit, including JSON escape expansion.
     let expectedPrompt: string | null = null;
-    for (const prompt of ["x".repeat(4096), "\u0001".repeat(4096), "\u0002".repeat(4096)]) {
-      expect(
-        await rpc("setPrompt", { expectedPrompt, projectId: "fixture_beta", prompt }),
-      ).toMatchObject({
-        state: { prompt },
-        status: "saved",
-      });
-      expectedPrompt = prompt;
-    }
-    for (const [path, body] of [
+    await ["x".repeat(4096), "\u0001".repeat(4096), "\u0002".repeat(4096)].reduce(
+      async (previous, prompt) => {
+        await previous;
+        expect(
+          await rpc("setPrompt", { expectedPrompt, projectId: "fixture_beta", prompt }),
+        ).toMatchObject({
+          state: { prompt },
+          status: "saved",
+        });
+        expectedPrompt = prompt;
+      },
+      Promise.resolve(),
+    );
+    await [
       ["/fixture-rpc/setPrompt", "x".repeat(65537)],
       ["/fixture-rpc/setPrompt", "💡".repeat(16385)],
       ["/fixture-default", "x".repeat(1025)],
       ["/fixture-default", "é".repeat(513)],
-    ]) {
+    ].reduce(async (previous, [path, body]) => {
+      await previous;
       const oversized = await fetch(base + path, {
         body,
         headers: { "Content-Type": "application/json" },
@@ -229,11 +242,12 @@ it("guards isolated fixture requests and preserves split UTF-8 prompt text", asy
       });
       expect(oversized.status).toBe(400);
       expect(await oversized.json()).toMatchObject({ error: "Request too large" });
-    }
+    }, Promise.resolve());
     expect(await rpc("getProject", { projectId: "fixture_beta" })).toMatchObject({
       prompt: expectedPrompt,
     });
-    expect(await (await fetch(base + "/fixture-default")).json()).toMatchObject({ value: true });
+    const response7 = await fetch(base + "/fixture-default");
+    expect(await response7.json()).toMatchObject({ value: true });
   } finally {
     if (child.exitCode === null) {
       const exited = once(child, "exit");

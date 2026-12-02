@@ -64,27 +64,29 @@ export const useProjectOverview = function useProjectOverview(
     activeRead.current = true;
     setReading(true);
     const valid = () => current && alive.current && generation.current === request;
-    rpc
-      .call("listProjectSummaries", {})
-      .then((result) => {
-        if (!valid()) {
-          return;
-        }
-        setRows(result);
-        setReadError(null);
-      })
-      .catch((error) => {
+    const reading = rpc.call("listProjectSummaries", {}).then((result) => {
+      if (!valid()) {
+        return;
+      }
+      setRows(result);
+      return setReadError(null);
+    });
+    const handled = (async () => {
+      try {
+        await reading;
+      } catch (error) {
         if (valid()) {
           setReadError(message(error));
         }
-      })
-      .finally(() => {
-        settled = true;
-        if (valid()) {
-          activeRead.current = false;
-          setReading(false);
-        }
-      });
+      }
+    })();
+    void handled.finally(() => {
+      settled = true;
+      if (valid()) {
+        activeRead.current = false;
+        setReading(false);
+      }
+    });
     return () => {
       current = false;
       if (!settled && readAttempt.current === attempt) {
@@ -127,7 +129,7 @@ export const useProjectOverview = function useProjectOverview(
                 : item,
             ) ?? null,
         );
-        setSaved(`Saved settings for ${row.name}.`);
+        return setSaved(`Saved settings for ${row.name}.`);
       })
       .catch((error: unknown) => {
         if (alive.current) {

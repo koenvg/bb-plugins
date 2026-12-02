@@ -52,9 +52,10 @@ const fixture = async function fixture() {
   const sources = join(root, "sources");
   const workspace = join(root, "workspace");
   const other = join(root, "outside-bb");
-  for (const dir of [join(dataDir, "history"), sources, workspace, other]) {
+  await [join(dataDir, "history"), sources, workspace, other].reduce(async (previous, dir) => {
+    await previous;
     await mkdir(dir, { recursive: true });
-  }
+  }, Promise.resolve());
   const path = join(dataDir, "history/usage-v1.sqlite");
   const db = requireFixtureValue(await openHistoryDatabase(path));
   initializeHistory(db, at, false);
@@ -112,9 +113,14 @@ const fixture = async function fixture() {
       action: "start",
       ...(includeUncertain ? { includeUncertain: true } : {}),
     });
-    for (let n = 0; n < 50 && view.generation?.state === "stopped"; n += 1) {
+    const resumeImport = async function resumeImport(remaining: number): Promise<void> {
+      if (remaining === 0 || view.generation?.state !== "stopped") {
+        return;
+      }
       view = await call({ action: "resume" });
-    }
+      await resumeImport(remaining - 1);
+    };
+    await resumeImport(50);
     expect(view.reason).toBe("ok");
     expect(view.generation?.state).toBe("completed");
     return view;
@@ -143,7 +149,8 @@ it("keeps uncertain import and stats opt-in, with recorded tokens and prices unc
     await f.write("a", "pi-a", f.workspace);
     await f.write("b", "pi-b", f.other, [message("entry-b", 20)]);
     await f.complete();
-    expect((await f.report(true)).summary.uncertain).toEqual({ records: 0, totalTokens: 0 });
+    const result = await f.report(true);
+    expect(result.summary.uncertain).toEqual({ records: 0, totalTokens: 0 });
     const baseline = await f.report();
     const imported = await f.complete(true);
     expect(imported.generation?.includeUncertain).toBe(true);
@@ -226,8 +233,10 @@ it("retains readable unresolved ancestry as uncertain, never follows the parent 
   try {
     await f.write("a", "pi-a", f.workspace, [message()], "/outside/parent.jsonl");
     await f.complete(true);
-    expect((await f.report(true)).summary.uncertain).toEqual({ records: 1, totalTokens: 5 });
-    expect((await f.report()).summary.totalTokens).toBe(0);
+    const result = await f.report(true);
+    expect(result.summary.uncertain).toEqual({ records: 1, totalTokens: 5 });
+    const result2 = await f.report();
+    expect(result2.summary.totalTokens).toBe(0);
     expect(f.db.prepare("SELECT count(*) AS n FROM identity_imports").get()).toEqual({ n: 0 });
   } finally {
     f.db.close();
@@ -250,7 +259,8 @@ it("accepts older indexes without creating tables on report reads, and rejects u
   const f = await fixture();
   try {
     f.db.exec("DROP TABLE usage_uncertain; DROP TABLE import_uncertain_candidates;");
-    expect((await f.report(true)).summary.uncertain).toEqual({ records: 0, totalTokens: 0 });
+    const result = await f.report(true);
+    expect(result.summary.uncertain).toEqual({ records: 0, totalTokens: 0 });
     expect(
       f.db.prepare("SELECT name FROM sqlite_master WHERE name='usage_uncertain'").get(),
     ).toBeUndefined();

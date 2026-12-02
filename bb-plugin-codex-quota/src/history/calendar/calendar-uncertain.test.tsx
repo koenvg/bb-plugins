@@ -8,6 +8,16 @@ import { ImportPanel } from "../import/import-view.js";
 import type { CalendarQuery } from "./calendar-contract.js";
 import type { ImportCommand, ImportView } from "../import/import-contract.js";
 
+const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+};
+
 afterEach(cleanup);
 const now = Date.parse("2026-10-01T12:00:00Z");
 const snapshot = function snapshot(query: CalendarQuery) {
@@ -19,13 +29,13 @@ const snapshot = function snapshot(query: CalendarQuery) {
   return view;
 };
 it("includes uncertain tokens by default without toggles, status clutter or extra cost", async () => {
-  const read = vi.fn(async ({ query }: { query: CalendarQuery }) => snapshot(query));
+  const read = vi.fn(fixtureReply(({ query }: { query: CalendarQuery }) => snapshot(query)));
   render(
     <CalendarReportPanel
       selection={{ generation: 1, hostId: "host-a" }}
       now={now}
       read={read}
-      prepare={async () => ({ progress: "first", state: "pending" })}
+      prepare={() => Promise.resolve({ progress: "first", state: "pending" })}
     />,
   );
   await screen.findByRole("group", { name: "Daily recorded values" });
@@ -71,7 +81,7 @@ it("includes estimates for each selected host while discarding late responses fr
   const old = snapshot(oldQuery);
   old.days[14].uncertain = { records: 1, totalTokens: 999 };
   old.summary.uncertain = { records: 1, totalTokens: 999 };
-  await act(async () => release(old));
+  await act(fixtureReply(() => release(old)));
   expect(screen.queryByText("999")).toBeNull();
   expect(read.mock.calls.at(-1)?.[0]).toMatchObject({
     hostId: "host-b",
@@ -103,7 +113,7 @@ it("starts manual imports with uncertain recovery by default and keeps Resume fr
     generation: null,
     reason: "ok",
   };
-  const call = vi.fn(async (_input: { command: ImportCommand }) => configured);
+  const call = vi.fn((_input: { command: ImportCommand }) => Promise.resolve(configured));
   const ui = render(<ImportPanel selection={{ generation: 1, hostId: "host-a" }} call={call} />);
   (ui.container.querySelector("details") as HTMLDetailsElement).open = true;
   await waitFor(() =>

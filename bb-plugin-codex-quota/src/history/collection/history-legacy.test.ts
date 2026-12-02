@@ -14,9 +14,10 @@ import { requireFixtureValue } from "../../require-fixture-value.test-support.js
 
 const roots: string[] = [];
 afterEach(async () => {
-  for (const root of roots.splice(0)) {
+  await roots.splice(0).reduce(async (previous, root) => {
+    await previous;
     await rm(root, { force: true, recursive: true });
-  }
+  }, Promise.resolve());
 });
 const initial = Date.parse("2026-10-01T12:00:00.000Z");
 const record = (n: number, occurredAt = "2026-09-30T00:00:00.000Z") => ({
@@ -97,9 +98,14 @@ const fixture = async function fixture(hook?: (step: string) => void) {
     control("retire-legacy", { legacyWritersStopped: stopped, token });
   const finish = async () => {
     let view = await read();
-    for (let n = 0; n < 100 && status(view)?.phase !== "complete"; n += 1) {
+    const readUntilComplete = async function readUntilComplete(remaining: number): Promise<void> {
+      if (remaining === 0 || status(view)?.phase === "complete") {
+        return;
+      }
       view = await read();
-    }
+      await readUntilComplete(remaining - 1);
+    };
+    await readUntilComplete(100);
     expect(status(view)?.phase).toBe("complete");
     return view;
   };
@@ -126,19 +132,22 @@ it("requires paused capture and a fresh explicit stopped-writer confirmation, ne
   const f = await fixture();
   const path = join(f.directory, "collector-control-v1.json");
   const before = await readFile(path);
-  expect((await f.control("prepare-legacy")).reason).toBe("retirement-incomplete");
+  const result = await f.control("prepare-legacy");
+  expect(result.reason).toBe("retirement-incomplete");
   expect(await readFile(path)).toEqual(before);
   const token = await f.prepare();
   expect(JSON.parse(await readFile(path, "utf8"))).toMatchObject({ enabled: false, protocol: 2 });
-  for (let n = 0; n < 4; n += 1) {
+  await Array.from({ length: 4 }).reduce(async (previous) => {
+    await previous;
     expect(status(await f.read())?.phase).toBe("awaiting-confirmation");
-  }
-  expect((await f.confirm(token, false)).reason).toBe("retirement-incomplete");
-  expect((await f.confirm("00000000-0000-4000-8000-000000000099")).reason).toBe(
-    "retirement-incomplete",
-  );
+  }, Promise.resolve());
+  const result2 = await f.confirm(token, false);
+  expect(result2.reason).toBe("retirement-incomplete");
+  const result3 = await f.confirm("00000000-0000-4000-8000-000000000099");
+  expect(result3.reason).toBe("retirement-incomplete");
   expect(await readFile(join(f.directory, "events-v1.jsonl"), "utf8")).toContain(record(1).eventId);
-  expect((await f.read()).collection?.enabled).toBe(false);
+  const storedValue = await f.read();
+  expect(storedValue.collection?.enabled).toBe(false);
 });
 it("reconciles the final tail and retains original in-window bodies, prices, ownership and observation", async () => {
   const f = await fixture();
@@ -178,7 +187,8 @@ it("reconciles the final tail and retains original in-window bodies, prices, own
     db.close();
   }
   f.reopen();
-  expect((await f.read()).collection?.workspaces).toEqual(view.collection?.workspaces);
+  const storedValue = await f.read();
+  expect(storedValue.collection?.workspaces).toEqual(view.collection?.workspaces);
 });
 it.each(["append", "replace", "control", "expired"])(
   "rejects %s changes to the confirmation boundary",
@@ -200,7 +210,8 @@ it.each(["append", "replace", "control", "expired"])(
     if (kind === "expired") {
       f.setNow(initial + 16 * 60000);
     }
-    expect((await f.confirm(token)).reason).toBe("retirement-incomplete");
+    const result = await f.confirm(token);
+    expect(result.reason).toBe("retirement-incomplete");
     await access(join(f.directory, "events-v1.jsonl"));
   },
 );
@@ -218,9 +229,14 @@ it.each(["output-written", "published", "source-removed"])(
     const token = await f.prepare();
     armed = true;
     let failed = await f.confirm(token);
-    for (let n = 0; n < 100 && !fired; n += 1) {
+    const readUntilFailure = async function readUntilFailure(remaining: number): Promise<void> {
+      if (remaining === 0 || fired) {
+        return;
+      }
       failed = await f.read();
-    }
+      await readUntilFailure(remaining - 1);
+    };
+    await readUntilFailure(100);
     expect(fired).toBe(true);
     expect(failed.reason).toBe("retirement-incomplete");
     expect(JSON.stringify(failed)).not.toContain("private-secret");
@@ -282,16 +298,24 @@ it("fails closed on symlinks and partial final records, without retiring unrelat
   await writeFile(foreign, "unrelated");
   await rm(join(f.directory, "events-v1.jsonl"));
   await symlink(foreign, join(f.directory, "events-v1.jsonl"));
-  expect((await f.control("prepare-legacy")).reason).toBe("retirement-incomplete");
+  const result = await f.control("prepare-legacy");
+  expect(result.reason).toBe("retirement-incomplete");
   expect(await readFile(foreign, "utf8")).toBe("unrelated");
   await rm(join(f.directory, "events-v1.jsonl"));
   await writeFile(join(f.directory, "events-v1.jsonl"), "partial");
   const token = await f.prepare();
   await f.confirm(token);
   let view = await f.read();
-  for (let n = 0; n < 10 && view.reason !== "retirement-incomplete"; n += 1) {
+  const readUntilRetirementBlocked = async function readUntilRetirementBlocked(
+    remaining: number,
+  ): Promise<void> {
+    if (remaining === 0 || view.reason === "retirement-incomplete") {
+      return;
+    }
     view = await f.read();
-  }
+    await readUntilRetirementBlocked(remaining - 1);
+  };
+  await readUntilRetirementBlocked(10);
   expect(view.reason).toBe("retirement-incomplete");
   expect(await readFile(join(f.directory, "events-v1.jsonl"), "utf8")).toBe("partial");
 });
@@ -359,7 +383,8 @@ it("requires fresh consent for a changed source and merges already retained bodi
   await f.confirm(token);
   await f.finish();
   await writeFile(join(f.directory, "events-v1.jsonl"), JSON.stringify(record(3)) + "\n");
-  expect((await f.read()).reason).toBe("retirement-incomplete");
+  const storedValue = await f.read();
+  expect(storedValue.reason).toBe("retirement-incomplete");
   const next = await f.prepare();
   expect(next).not.toBe(token);
   await f.confirm(next);
@@ -414,9 +439,8 @@ it("does not mutate source or control for an already-cancelled retirement dispat
   const abort = new AbortController();
   abort.abort();
   const history = createHostHistory({ now: () => initial });
-  expect(
-    (await history.control("prepare-legacy", { ...f.context, signal: abort.signal })).reason,
-  ).toBe("selection-changed");
+  const result = await history.control("prepare-legacy", { ...f.context, signal: abort.signal });
+  expect(result.reason).toBe("selection-changed");
   expect(await readFile(join(f.directory, "collector-control-v1.json"))).toEqual(before);
   await expect(access(join(f.directory, "legacy-retirement-v1.json"))).rejects.toThrow();
 });
@@ -462,13 +486,15 @@ it("does not adopt an unowned spool or a symlink operation lock", async () => {
   const spool = join(f.directory, ".events-legacy-retained-v1.tmp");
   await writeFile(spool, "unrelated-owned-fixture");
   await f.control("pause");
-  expect((await f.control("prepare-legacy")).reason).toBe("retirement-incomplete");
+  const result = await f.control("prepare-legacy");
+  expect(result.reason).toBe("retirement-incomplete");
   expect(await readFile(spool, "utf8")).toBe("unrelated-owned-fixture");
   await rm(spool);
   const target = join(f.dataDir, "unrelated-lock-target");
   await writeFile(target, "unrelated-owned-fixture");
   await symlink(target, join(f.directory, "legacy-retirement-v1.lock"));
-  expect((await f.control("prepare-legacy")).reason).toBe("retirement-incomplete");
+  const result2 = await f.control("prepare-legacy");
+  expect(result2.reason).toBe("retirement-incomplete");
   expect(await readFile(target, "utf8")).toBe("unrelated-owned-fixture");
 });
 it("rejects sealed source metadata changes even when modification time and size stay unchanged", async () => {

@@ -136,9 +136,10 @@ for (const width of sizes) {
     expect(beforeSaved.some((row) => row.event === "preparation-response")).toBe(false);
     await release(page, "saved");
     await expect
-      .poll(
-        async () => (await receipts(page)).filter((row) => row.event === "saved-response").length,
-      )
+      .poll(async () => {
+        const result = await receipts(page);
+        return result.filter((row) => row.event === "saved-response").length;
+      })
       .toBe(1);
     await expect(page.getByLabel("Recorded token subtotal")).toHaveText("1.8 thousand");
     await expect(page.getByLabel("Captured cost subtotal")).toHaveText("$9.00");

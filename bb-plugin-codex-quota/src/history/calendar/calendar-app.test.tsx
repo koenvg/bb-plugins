@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, within, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { dashboardFixture, reportFixture } from "../../machines/app.test-support.js";
-import { reportsFixture } from "../../machines/machines.test-support.js";
+import { reportsFixture, resolveSyncFixture } from "../../machines/machines.test-support.js";
 import { calendarEmptySnapshot, calendarSnapshot } from "./calendar-test-support.js";
 import { latestStart, shiftDate } from "./calendar-time.js";
 import type { CalendarQuery } from "./calendar-contract.js";
@@ -98,9 +98,11 @@ it("hides the previous date range immediately and ignores its late response", as
   await f.q.findByRole("group", { name: "Daily recorded values" });
   const old = reportsFixture(oldQuery);
   old.machines[0].report = { reason: "host-offline", state: "unavailable" };
-  await act(async () => {
-    done(old);
-  });
+  await act(() =>
+    resolveSyncFixture(() => {
+      done(old);
+    }),
+  );
   expect(f.q.getByLabelText("Recorded token subtotal").textContent).toBe("1.2 thousand");
 });
 it("makes a missing viewer time zone explicit and sends no report or ingestion request", async () => {
@@ -117,8 +119,8 @@ it.each(["unknown", "observed-inactivity"] as const)(
   "keeps %s dates distinct from invented zero usage",
   async (state) => {
     const f = await dashboardFixture();
-    f.machineReports.mockImplementation(async (input) =>
-      reportFixture(calendarEmptySnapshot(requested(input), state)),
+    f.machineReports.mockImplementation((input) =>
+      resolveSyncFixture(() => reportFixture(calendarEmptySnapshot(requested(input), state))),
     );
     const page = f.page();
     const q = within(page.container);
@@ -133,8 +135,8 @@ it.each(["unknown", "observed-inactivity"] as const)(
 );
 it("does not draw monetary zero when accepted records have no captured prices", async () => {
   const f = await dashboardFixture();
-  f.machineReports.mockImplementation(async (input) =>
-    reportFixture(calendarSnapshot(requested(input))),
+  f.machineReports.mockImplementation((input) =>
+    resolveSyncFixture(() => reportFixture(calendarSnapshot(requested(input)))),
   );
   const page = f.page();
   const q = within(page.container);
@@ -150,12 +152,14 @@ it("does not draw monetary zero when accepted records have no captured prices", 
 });
 it("retains recorded offline values with an incomplete-coverage notice", async () => {
   const f = await dashboardFixture();
-  f.machineReports.mockImplementation(async (input) => {
-    const data = reportsFixture(requested(input));
-    data.machines[0].cached = true;
-    data.machines[0].machine.status = "disconnected";
-    return data;
-  });
+  f.machineReports.mockImplementation((input) =>
+    resolveSyncFixture(() => {
+      const data = reportsFixture(requested(input));
+      data.machines[0].cached = true;
+      data.machines[0].machine.status = "disconnected";
+      return data;
+    }),
+  );
   const page = f.page();
   const q = within(page.container);
   await waitFor(() =>
@@ -166,13 +170,15 @@ it("retains recorded offline values with an incomplete-coverage notice", async (
 });
 it("does not turn absent history into zero, or hide independently available account allowance", async () => {
   const f = await dashboardFixture();
-  f.machineReports.mockImplementation(async (input) => {
-    const data = reportsFixture(requested(input));
-    for (const row of data.machines) {
-      row.report = { reason: "host-offline", state: "unavailable" };
-    }
-    return data;
-  });
+  f.machineReports.mockImplementation((input) =>
+    resolveSyncFixture(() => {
+      const data = reportsFixture(requested(input));
+      for (const row of data.machines) {
+        row.report = { reason: "host-offline", state: "unavailable" };
+      }
+      return data;
+    }),
+  );
   const page = f.page();
   const q = within(page.container);
   await q.findByText(/No usable recorded history/);
@@ -186,7 +192,9 @@ it("retries a chart failure without refreshing allowance or installing collectio
   const q = within(page.container);
   await q.findByRole("button", { name: "Retry chart" });
   expect(page.container.textContent).not.toContain("private diagnostic");
-  f.machineReports.mockImplementation(async (input) => reportsFixture(requested(input)));
+  f.machineReports.mockImplementation((input) =>
+    resolveSyncFixture(() => reportsFixture(requested(input))),
+  );
   fireEvent.click(q.getByRole("button", { name: "Retry chart" }));
   await q.findByRole("group", { name: "Daily recorded values" });
   expect(f.machineAccounts).toHaveBeenCalledTimes(1);
@@ -222,9 +230,11 @@ it("ignores report completion after the public slot unmounts", async () => {
   await waitFor(() => expect(done).toBeTypeOf("function"));
   const query = requested(requireFixtureValue(f.machineReports.mock.lastCall)[0]);
   page.lifecycle.unmount();
-  await act(async () => {
-    done(reportsFixture(query));
-  });
+  await act(() =>
+    resolveSyncFixture(() => {
+      done(reportsFixture(query));
+    }),
+  );
   expect(page.container.textContent).toBe("");
 });
 it("keeps a previous valid subtotal after a malformed response for the same range", async () => {
@@ -233,19 +243,23 @@ it("keeps a previous valid subtotal after a malformed response for the same rang
   let reads = 0;
   f.machinePreparation.mockImplementationOnce(
     async () =>
-      new Promise((done) => {
-        finish = done;
+      new Promise((resolve) => {
+        finish = resolve;
       }),
   );
-  f.machineReports.mockImplementation(async (input) =>
-    (reads += 1) === 1 ? reportsFixture(requested(input)) : { machines: "invalid" },
+  f.machineReports.mockImplementation((input) =>
+    resolveSyncFixture(() =>
+      (reads += 1) === 1 ? reportsFixture(requested(input)) : { machines: "invalid" },
+    ),
   );
   const page = f.page();
   const q = within(page.container);
   await q.findByRole("group", { name: "Daily recorded values" });
-  await act(async () => {
-    finish({ progress: "ready", state: "settled" });
-  });
+  await act(() =>
+    resolveSyncFixture(() => {
+      finish({ progress: "ready", state: "settled" });
+    }),
+  );
   await q.findByRole("button", { name: "Retry chart" });
   expect(q.getByLabelText("Recorded token subtotal").textContent).toBe("1.2 thousand");
   expect(q.getByText(/Recorded values are out of date/)).toBeTruthy();

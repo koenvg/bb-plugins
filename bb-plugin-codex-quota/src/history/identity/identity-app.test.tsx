@@ -8,6 +8,11 @@ import { makeHostResponse } from "@get-bb/plugin-sdk/testing";
 import { setHistoryManagementOpen } from "../history-test-support.js";
 import { metadataFixture } from "../../machines/app.test-support.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
+import { resolveSyncFixture } from "../../machines/machines.test-support.js";
+
+function promiseFixture<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args) => resolveSyncFixture(() => build(...args));
+}
 
 const app = await loadPluginApp(() => import("../../plugin/app.js"));
 
@@ -22,7 +27,7 @@ it("uses public BB navigation and clears verified totals during a host switch", 
     >
   > = {
     rpc: {
-      historyReadiness: async ({ hostId }) => ({
+      historyReadiness: promiseFixture(({ hostId }) => ({
         collection: {
           attribution:
             hostId === "host_a"
@@ -57,21 +62,24 @@ it("uses public BB navigation and clears verified totals during a host switch", 
         state: "available",
         storage: "compatible",
         writer: "observed",
-      }),
-      machineAccountsV2: async () => metadataFixture(),
-      read: async () => {
+      })),
+      machineAccountsV2: promiseFixture(() => metadataFixture()),
+      read: promiseFixture(() => {
         quotaReads += 1;
         return { reason: "auth-required", snapshot: null, state: "unavailable" };
-      },
-      selectHost: async ({ hostId }) => {
+      }),
+      selectHost: promiseFixture(({ hostId }) => {
         selected = { generation: 2, hostId };
         return selected;
-      },
-      selection: async () => selected,
+      }),
+      selection: () => Promise.resolve(selected),
     },
     sdk: {
       hosts: {
-        list: async () => [makeHostResponse({ id: "host_a" }), makeHostResponse({ id: "host_b" })],
+        list: promiseFixture(() => [
+          makeHostResponse({ id: "host_a" }),
+          makeHostResponse({ id: "host_b" }),
+        ]),
       },
     },
   };

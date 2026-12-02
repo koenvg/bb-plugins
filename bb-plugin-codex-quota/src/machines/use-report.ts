@@ -70,7 +70,7 @@ export const useMachineReport = function useMachineReport(
           const value = validate(raw);
           livePublished = true;
           setSource({ key, value });
-          setFailed(false);
+          return setFailed(false);
         })
         .catch(() => {
           if (active) {
@@ -102,7 +102,7 @@ export const useMachineReport = function useMachineReport(
             return;
           }
           const value = lastKnown(validate(raw));
-          setSource((old) =>
+          return setSource((old) =>
             old?.key === key && combineReports(old.value, query) ? old : { key, value },
           );
         })

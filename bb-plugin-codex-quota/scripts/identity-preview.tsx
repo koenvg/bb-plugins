@@ -6,6 +6,16 @@ import { HistoryReadinessPanel } from "../src/history/history-view.js";
 import type { HistoryReadiness } from "../src/history/history-contract.js";
 import { requireFixtureValue } from "../src/require-fixture-value.test-support.js";
 
+const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+};
+
 export const syntheticHistory: HistoryReadiness = {
   collection: {
     attribution: {
@@ -85,7 +95,7 @@ const Preview = ({ now }: { now: number }) => {
         history={
           <HistoryReadinessPanel
             selection={{ generation: 1, hostId }}
-            read={async () =>
+            read={fixtureReply(() =>
               hostId === "partial-host"
                 ? {
                     ...syntheticHistory,
@@ -100,8 +110,8 @@ const Preview = ({ now }: { now: number }) => {
                       },
                     },
                   }
-                : syntheticHistory
-            }
+                : syntheticHistory,
+            )}
             onOpenThread={(id) => {
               document.body.dataset.openedThread = id;
             }}

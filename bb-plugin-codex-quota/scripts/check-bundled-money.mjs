@@ -50,9 +50,7 @@ try {
   process.env.CODEX_HOME = join(root, "absent-codex");
   process.env.ANTIGRAVITY_CLI_HOME = join(root, "absent-antigravity");
   globalThis.Date = FixtureDate;
-  globalThis.fetch = async () => {
-    throw new Error("Network forbidden");
-  };
+  globalThis.fetch = () => Promise.reject(new Error("Network forbidden"));
   const agent = join(root, "agent");
   mkdirSync(agent);
   process.env.PI_CODING_AGENT_DIR = agent;
@@ -79,13 +77,11 @@ try {
       .map((value) => JSON.stringify(value))
       .join("\n") + "\n",
   );
-  let ready;
-  for (let n = 0; n < 80; n += 1) {
-    ready = await bundled.default.handlers.historyReadiness(null, context);
-    if (!ready.collection.backlog) {
-      break;
-    }
+  async function readUntilReady(remaining) {
+    const result = await bundled.default.handlers.historyReadiness(null, context);
+    return result.collection.backlog && remaining > 1 ? readUntilReady(remaining - 1) : result;
   }
+  const ready = await readUntilReady(80);
   assert.equal(ready.collection.backlog, false);
   const bytes = readFileSync(path);
   const control = readFileSync(join(historyDir, "collector-control-v1.json"));
@@ -133,10 +129,8 @@ try {
   });
   assert.deepEqual(tiny.days[3].classes, { state: "unavailable" });
   bundled = await import(pathToFileURL(artifact).href + "?reopen=1");
-  assert.equal(
-    (await bundled.default.handlers.calendarReport(tinyQuery, context)).summary.money.capturedCost,
-    Number.MIN_VALUE,
-  );
+  const report2 = await bundled.default.handlers.calendarReport(tinyQuery, context);
+  assert.equal(report2.summary.money.capturedCost, Number.MIN_VALUE);
   clock = NativeDate.parse("2026-11-15T12:00:00Z");
   const dormant = await bundled.default.handlers.calendarReport(query, context);
   assert.deepEqual(dormant.summary.money, report.summary.money);
@@ -153,15 +147,11 @@ try {
   assert.equal(expiredPrior.comparison.reasons.tokens, "prior-unavailable");
   assert.deepEqual(readFileSync(path), bytes);
   assert.deepEqual(readFileSync(join(historyDir, "collector-control-v1.json")), control);
-  assert.equal(
-    (
-      await bundled.default.handlers.calendarReport(
-        { ...query, comparison: true },
-        { ...context, signal: AbortSignal.abort() },
-      )
-    ).reason,
-    "selection-changed",
+  const report3 = await bundled.default.handlers.calendarReport(
+    { ...query, comparison: true },
+    { ...context, signal: AbortSignal.abort() },
   );
+  assert.equal(report3.reason, "selection-changed");
   clock = NativeDate.parse("2026-10-01T12:00:00Z");
 
   // Original import prices, including invalid/zero prices, enter the canonical index through real packaged handlers.
@@ -175,21 +165,17 @@ try {
   const importedContext = {
     ...context,
     experimental_paths: { dataDir: importedDir, tempDir: join(root, "import-temp") },
-    experimental_retainWorker: () => ({ dispose: async () => undefined }),
+    experimental_retainWorker: () => ({ dispose: () => Promise.resolve() }),
   };
   const command = (command) => ({ command, hostId: "host_synthetic", knownWorkspaces: workspaces });
-  assert.equal(
-    (
-      await bundled.default.handlers.historicalImport(
-        command({
-          action: "configure",
-          configuration: { bbRoot, ordinaryRoots: [source], workspaces },
-        }),
-        importedContext,
-      )
-    ).reason,
-    "ok",
+  const importResult = await bundled.default.handlers.historicalImport(
+    command({
+      action: "configure",
+      configuration: { bbRoot, ordinaryRoots: [source], workspaces },
+    }),
+    importedContext,
   );
+  assert.equal(importResult.reason, "ok");
   await bundled.default.handlers.historyReadiness(
     { identities: { generation: 1, hostId: "host_synthetic", offset: 0, rows: [], total: 0 } },
     importedContext,
@@ -228,12 +214,17 @@ try {
     command({ action: "start" }),
     importedContext,
   );
-  for (let n = 0; n < 15 && imported.generation.state !== "completed"; n += 1) {
+  async function finishImport(remaining) {
+    if (remaining === 0 || imported.generation.state === "completed") {
+      return;
+    }
     imported = await bundled.default.handlers.historicalImport(
       command({ action: "resume" }),
       importedContext,
     );
+    await finishImport(remaining - 1);
   }
+  await finishImport(15);
   assert.equal(imported.generation.state, "completed");
   const known = await bundled.default.handlers.calendarReport(query, importedContext);
   assert.equal(known.summary.totalTokens, 60);

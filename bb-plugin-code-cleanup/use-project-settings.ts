@@ -127,38 +127,40 @@ export const useProjectSettings = function useProjectSettings(
     setReading(true);
     setReadError(null);
     const valid = () => current && alive.current && generation.current === request;
-    rpc
-      .call("getProject", { projectId })
-      .then((result) => {
-        if (!valid()) {
-          return;
-        }
-        if (result.projectId !== projectId) {
-          throw new Error("Project response did not match the selection.");
-        }
-        const discard = discardOnRead.current;
-        discardOnRead.current = false;
-        setReloading(false);
-        if (discard) {
-          setWriteError(null);
-          setSaved(null);
-        }
-        const hold = baselineHeld.current;
-        setView((old) => (discard ? loaded(result) : reconcile(old, result, hold)));
-      })
-      .catch((error) => {
+    const reading = rpc.call("getProject", { projectId }).then((result) => {
+      if (!valid()) {
+        return;
+      }
+      if (result.projectId !== projectId) {
+        throw new Error("Project response did not match the selection.");
+      }
+      const discard = discardOnRead.current;
+      discardOnRead.current = false;
+      setReloading(false);
+      if (discard) {
+        setWriteError(null);
+        setSaved(null);
+      }
+      const hold = baselineHeld.current;
+      return setView((old) => (discard ? loaded(result) : reconcile(old, result, hold)));
+    });
+    const handled = (async () => {
+      try {
+        await reading;
+      } catch (error) {
         if (valid()) {
           discardOnRead.current = false;
           setReloading(false);
           setReadError(message(error));
         }
-      })
-      .finally(() => {
-        if (valid()) {
-          setReading(false);
-          activeRead.current = false;
-        }
-      });
+      }
+    })();
+    void handled.finally(() => {
+      if (valid()) {
+        setReading(false);
+        activeRead.current = false;
+      }
+    });
     return () => {
       current = false;
     };
@@ -188,53 +190,56 @@ export const useProjectSettings = function useProjectSettings(
     // Invalidation can advance generation during a write. It schedules a later read,
     // but cannot discard the confirmed result of this serialized write.
     const valid = () => alive.current && writeLock.current;
-    return (async () =>
+    const writing = (async () =>
       rpc.call("setPrompt", {
         expectedPrompt: expected ? expected.prompt : state.prompt,
         projectId: target,
         prompt,
-      }))()
-      .then((response) => {
-        if (response.state.projectId !== target) {
-          throw new Error("Project response did not match the save target.");
-        }
-        if (!valid()) {
-          return;
-        }
-        if (response.status === "conflict") {
-          setView((old) =>
-            old
-              ? {
-                  ...reconcile({ ...old, changed: true }, response.state),
-                  changed: true,
-                  conflict: true,
-                }
-              : old,
-          );
-          return;
-        }
-        setView(loaded(response.state));
-        setSaved(
-          prompt === null
-            ? `Reset prompt for ${projectName} to plugin default.`
-            : `Saved prompt for ${projectName}.`,
+      }))().then((response) => {
+      if (response.state.projectId !== target) {
+        throw new Error("Project response did not match the save target.");
+      }
+      if (!valid()) {
+        return;
+      }
+      if (response.status === "conflict") {
+        setView((old) =>
+          old
+            ? {
+                ...reconcile({ ...old, changed: true }, response.state),
+                changed: true,
+                conflict: true,
+              }
+            : old,
         );
-        return response.state;
-      })
-      .catch((error: unknown) => {
+        return;
+      }
+      setView(loaded(response.state));
+      setSaved(
+        prompt === null
+          ? `Reset prompt for ${projectName} to plugin default.`
+          : `Saved prompt for ${projectName}.`,
+      );
+      return response.state;
+    });
+    const handled = (async () => {
+      try {
+        return await writing;
+      } catch (error) {
         if (valid()) {
           setWriteError(message(error));
         }
-      })
-      .finally(() => {
-        writeLock.current = false;
-        if (alive.current) {
-          setPending(false);
-          if (refreshAfter || generation.current !== request) {
-            refresh();
-          }
+      }
+    })();
+    return handled.finally(() => {
+      writeLock.current = false;
+      if (alive.current) {
+        setPending(false);
+        if (refreshAfter || generation.current !== request) {
+          refresh();
         }
-      });
+      }
+    });
   };
   const edit = function edit(text: string) {
     if (writeLock.current || discardOnRead.current) {

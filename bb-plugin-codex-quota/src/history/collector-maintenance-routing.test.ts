@@ -1,3 +1,4 @@
+import { setImmediate } from "node:timers/promises";
 import { expect, it } from "vitest";
 import {
   createFakePluginHost,
@@ -10,6 +11,10 @@ import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { createCollectorMaintenance } from "./collector-maintenance-routing.js";
 import { createMachineCoordinator } from "../machines/machines-server.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
+import { resolveSyncFixture } from "../machines/machines.test-support.js";
+
+const hostById = (input: { hostId: string }) =>
+  resolveSyncFixture(() => makeHostResponse({ id: input.hostId }));
 
 const readiness = {
   collector: "missing",
@@ -24,15 +29,15 @@ const fixture = async function fixture(
     method: string;
     input: unknown;
     signal?: AbortSignal;
-  }) => Promise<unknown> = async () => readiness,
+  }) => Promise<unknown> = () => Promise.resolve(readiness),
 ) {
   const { bb, harness } = createFakePluginHost({
     experimental_callHostRpc: call,
     pluginId: "codex-quota",
     sdk: {
-      environments: { list: async () => [] },
-      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
-      threads: { list: async () => [] },
+      environments: { list: () => Promise.resolve([]) },
+      hosts: { get: hostById },
+      threads: { list: () => Promise.resolve([]) },
     },
   });
   const database = requireFixtureValue(await openHistoryDatabase(":memory:"));
@@ -116,20 +121,22 @@ it.each(["mismatch", "ephemeral", "inactive", "offline", "throws"])(
   "refuses unauthorized/offline %s targets before host dispatch",
   async (state) => {
     const h = await fixture();
-    h.inspection.sdk.stub("hosts.get", async () => {
-      if (state === "throws") {
-        throw new Error("private-sentinel");
-      }
-      const host = makeHostResponse({
-        id: state === "mismatch" ? "host_wrong" : "host_target",
-        status: state === "offline" ? "disconnected" : "connected",
-      });
-      return {
-        ...host,
-        ...(state === "ephemeral" ? { type: "ephemeral" } : {}),
-        ...(state === "inactive" ? { lifecycle: { phase: "deleted" } } : {}),
-      };
-    });
+    h.inspection.sdk.stub("hosts.get", () =>
+      resolveSyncFixture(() => {
+        if (state === "throws") {
+          throw new Error("private-sentinel");
+        }
+        const host = makeHostResponse({
+          id: state === "mismatch" ? "host_wrong" : "host_target",
+          status: state === "offline" ? "disconnected" : "connected",
+        });
+        return {
+          ...host,
+          ...(state === "ephemeral" ? { type: "ephemeral" } : {}),
+          ...(state === "inactive" ? { lifecycle: { phase: "deleted" } } : {}),
+        };
+      }),
+    );
     expect(
       await h.behavior.callRpc("collectorMaintenance", {
         hostId: "host_target",
@@ -162,7 +169,7 @@ it.each([
   { kind: "repaired", preserved: { enabled: true }, readiness },
   { kind: "refused", raw: "private-sentinel", readiness, reason: "collector-missing" },
 ])("hides hostile repair results %j", async (output) => {
-  const h = await fixture(async () => output);
+  const h = await fixture(() => Promise.resolve(output));
   expect(
     await h.behavior.callRpc("collectorMaintenance", {
       hostId: "host_a",
@@ -172,15 +179,19 @@ it.each([
   await h.lifecycle.dispose();
 });
 it.each(["revoked", "offline"])("suppresses a late result after %s target loss", async (state) => {
-  const h = await fixture(async () => {
-    h.inspection.sdk.stub("hosts.get", async () => {
-      if (state === "revoked") {
-        throw new Error("private-sentinel");
-      }
-      return makeHostResponse({ id: "host_a", status: "disconnected" });
-    });
-    return { kind: "refused", readiness, reason: "collector-missing" };
-  });
+  const h = await fixture(() =>
+    resolveSyncFixture(() => {
+      h.inspection.sdk.stub("hosts.get", () =>
+        resolveSyncFixture(() => {
+          if (state === "revoked") {
+            throw new Error("private-sentinel");
+          }
+          return makeHostResponse({ id: "host_a", status: "disconnected" });
+        }),
+      );
+      return { kind: "refused", readiness, reason: "collector-missing" };
+    }),
+  );
   expect(
     await h.behavior.callRpc("collectorMaintenance", {
       hostId: "host_a",
@@ -251,11 +262,13 @@ it.each(["revoked", "offline", "canceled"])(
     if (state === "canceled") {
       await h.lifecycle.dispose();
     } else {
-      h.inspection.sdk.stub("hosts.get", async () =>
-        makeHostResponse({
-          id: state === "revoked" ? "wrong" : "host_target",
-          status: state === "offline" ? "disconnected" : "connected",
-        }),
+      h.inspection.sdk.stub("hosts.get", () =>
+        resolveSyncFixture(() =>
+          makeHostResponse({
+            id: state === "revoked" ? "wrong" : "host_target",
+            status: state === "offline" ? "disconnected" : "connected",
+          }),
+        ),
       );
     }
     release();
@@ -289,7 +302,7 @@ it.each(["readiness", "repair-existing"])(
       },
       pluginId: "codex-quota",
       sdk: {
-        hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
+        hosts: { get: hostById },
       },
     });
     await bb.storage.kv.set("machine-summary-v1/host_a/fixture", { stale: true });
@@ -355,9 +368,9 @@ it.each(
     },
     pluginId: "codex-quota",
     sdk: {
-      environments: { list: async () => [] },
-      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
-      threads: { list: async () => [] },
+      environments: { list: () => Promise.resolve([]) },
+      hosts: { get: hostById },
+      threads: { list: () => Promise.resolve([]) },
     },
   });
   let invalidations = 0;
@@ -381,11 +394,13 @@ it.each(
   });
   const pending = h.behavior.callRpc("collectorMaintenance", { hostId: "host_a", operation });
   await started;
-  h.inspection.sdk.stub("hosts.get", async () =>
-    makeHostResponse({
-      id: state === "revoked" ? "host_wrong" : "host_a",
-      status: state === "offline" ? "disconnected" : "connected",
-    }),
+  h.inspection.sdk.stub("hosts.get", () =>
+    resolveSyncFixture(() =>
+      makeHostResponse({
+        id: state === "revoked" ? "host_wrong" : "host_a",
+        status: state === "offline" ? "disconnected" : "connected",
+      }),
+    ),
   );
   release();
   try {
@@ -413,18 +428,20 @@ it("does not dispatch repair when canceled in the awaited guard continuation gap
   let checks = 0;
   let repairCalls = 0;
   const maintenance = createCollectorMaintenance({
-    get: async (hostId) => {
-      if ((checks += 1) === 2) {
-        queueMicrotask(() => queueMicrotask(() => queueMicrotask(() => controller.abort())));
-      }
-      return makeHostResponse({ id: hostId });
-    },
+    get: (hostId) =>
+      resolveSyncFixture(() => {
+        if ((checks += 1) === 2) {
+          queueMicrotask(() => queueMicrotask(() => queueMicrotask(() => controller.abort())));
+        }
+        return makeHostResponse({ id: hostId });
+      }),
     mutate: (_hostId, work) => work(),
-    readiness: async () => readiness,
-    repair: async () => {
-      repairCalls += 1;
-      return { kind: "refused", readiness, reason: "collector-missing" };
-    },
+    readiness: () => Promise.resolve(readiness),
+    repair: () =>
+      resolveSyncFixture(() => {
+        repairCalls += 1;
+        return { kind: "refused", readiness, reason: "collector-missing" };
+      }),
   });
   try {
     expect(
@@ -448,35 +465,42 @@ it("delivers and acknowledges public identity metadata through maintenance readi
       truncated: false,
     },
   };
-  const h = await fixture(async () => view);
-  h.inspection.sdk.stub("environments.list", async () => [
-    { hostId: "host_target", id: "env_owned" },
-  ]);
-  h.inspection.sdk.stub("threads.list", async (args: { archived?: boolean }) =>
-    args.archived
-      ? []
-      : [
-          makeThreadResponse({
-            environmentId: "env_owned",
-            id: "thr_owned",
-            providerId: "pi",
-            title: "Synthetic thread",
-          }),
-        ],
+  const h = await fixture(() => Promise.resolve(view));
+  h.inspection.sdk.stub("environments.list", () =>
+    Promise.resolve([{ hostId: "host_target", id: "env_owned" }]),
   );
-  h.inspection.sdk.stub("threads.events.list", async () => [
-    {
-      createdAt: 1,
-      data: { providerThreadId: "provider-owned" },
-      id: "identity-owned",
-      scope: { kind: "thread" },
-      seq: 1,
-      threadId: "thr_owned",
-      type: "thread/identity",
-    },
-  ]);
+  h.inspection.sdk.stub("threads.list", (args: { archived?: boolean }) =>
+    resolveSyncFixture(() =>
+      args.archived
+        ? []
+        : [
+            makeThreadResponse({
+              environmentId: "env_owned",
+              id: "thr_owned",
+              providerId: "pi",
+              title: "Synthetic thread",
+            }),
+          ],
+    ),
+  );
+  h.inspection.sdk.stub("threads.events.list", () =>
+    Promise.resolve([
+      {
+        createdAt: 1,
+        data: { providerThreadId: "provider-owned" },
+        id: "identity-owned",
+        scope: { kind: "thread" },
+        seq: 1,
+        threadId: "thr_owned",
+        type: "thread/identity",
+      },
+    ]),
+  );
   let delivered: unknown;
-  for (let step = 0; step < 40; step += 1) {
+  const readUntilDelivered = async function readUntilDelivered(remaining: number): Promise<void> {
+    if (remaining === 0) {
+      return;
+    }
     expect(
       await h.behavior.callRpc("collectorMaintenance", {
         hostId: "host_target",
@@ -488,9 +512,11 @@ it("delivers and acknowledges public identity metadata through maintenance readi
     };
     if (input.identities?.total === 2 && input.identities.rows.length === 2) {
       delivered = input;
-      break;
+      return;
     }
-  }
+    await readUntilDelivered(remaining - 1);
+  };
+  await readUntilDelivered(40);
   expect(delivered).toEqual({
     identities: {
       generation: 1,
@@ -522,8 +548,8 @@ it("delivers and acknowledges public identity metadata through maintenance readi
   await h.lifecycle.dispose();
 });
 
-const unexpected = async (): Promise<never> => {
-  throw new Error("Unrelated operation");
+const unexpected = (): Promise<never> => {
+  return Promise.reject(new Error("Unrelated operation"));
 };
 
 it.each(["throw", "cancel"])(
@@ -539,15 +565,15 @@ it.each(["throw", "cancel"])(
     });
     const { bb, harness: h } = createFakePluginHost({ pluginId: "codex-quota" });
     const machines = createMachineCoordinator({
-      get: async () => null,
-      list: async () => [],
+      get: () => Promise.resolve(null),
+      list: () => Promise.resolve([]),
       observe: unexpected,
       prepare: unexpected,
       report: unexpected,
       storage: bb.storage.kv,
     });
     const maintenance = createCollectorMaintenance({
-      get: async (hostId) => makeHostResponse({ id: hostId }),
+      get: (hostId) => resolveSyncFixture(() => makeHostResponse({ id: hostId })),
       mutate: (hostId, work) => machines.mutate(hostId, work),
       readiness: unexpected,
       repair: async () => {
@@ -580,7 +606,7 @@ it.each(["throw", "cancel"])(
     } finally {
       release();
     }
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await setImmediate();
     expect(await bb.storage.kv.list("machine-summary-v1/host_a/")).toEqual([]);
     expect(await bb.storage.kv.get("machine-summary-v1/host_b/retained")).toEqual({ kept: true });
     maintenance.dispose();

@@ -15,9 +15,10 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 const roots: string[] = [];
 const now = Date.parse("2026-10-01T12:00:00Z");
 afterEach(async () => {
-  for (const root of roots.splice(0)) {
+  await roots.splice(0).reduce(async (previous, root) => {
+    await previous;
     await rm(root, { force: true, recursive: true });
-  }
+  }, Promise.resolve());
 });
 it("prepares multiple host batches without reading bodies, maintaining history, or changing controls and assets", async () => {
   const dataDir = await mkdtemp(join(tmpdir(), "bbp143-host-"));
@@ -71,29 +72,22 @@ it("prepares multiple host batches without reading bodies, maintaining history, 
   const bodyRead = vi.fn();
   const history = createHostHistory({
     bodyRead,
-    collector: async () => {
-      throw new Error("no asset checks");
-    },
+    collector: () => Promise.reject(new Error("no asset checks")),
     now: () => now,
   });
   const harness = experimental_createHostEntryHarness(
     createQuotaHostEntry({
-      auth: async () => {
-        throw new Error("no account");
-      },
+      auth: () => Promise.reject(new Error("no account")),
       history,
-      read: async () => {
-        throw new Error("no quota");
-      },
+      read: () => Promise.reject(new Error("no quota")),
     }),
     { experimental_paths: { dataDir, tempDir: join(dataDir, "temp") } },
   );
   try {
-    let result: z.infer<typeof hostPreparationSchema>;
     const progress = new Set<string>();
     let calls = 0;
-    do {
-      result = await harness.experimental_call("reportPreparation", {
+    async function readPreparation(): Promise<z.infer<typeof hostPreparationSchema>> {
+      const result = await harness.experimental_call("reportPreparation", {
         identities: {
           generation: 1,
           hostId: "host_a",
@@ -114,7 +108,12 @@ it("prepares multiple host batches without reading bodies, maintaining history, 
         throw new Error(JSON.stringify(result));
       }
       progress.add(result.progress);
-    } while (result.state === "available" && result.attribution.backlog && (calls += 1) < 20);
+      if (result.attribution.backlog && (calls += 1) < 20) {
+        return readPreparation();
+      }
+      return result;
+    }
+    const result = await readPreparation();
     expect(calls).toBe(4);
     expect(progress.size).toBe(5);
     if (result.state !== "available") {

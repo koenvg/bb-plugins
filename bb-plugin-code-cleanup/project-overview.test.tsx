@@ -9,6 +9,16 @@ import type { PluginRpcTestHandlers } from "@get-bb/plugin-sdk/testing/app";
 import type { ProjectState, ProjectSummary, SettingsContract } from "./rpc";
 import { requireFixtureValue } from "./require-fixture-value.test-support.js";
 
+const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
+  return (...args: Args): Promise<Awaited<T>> => {
+    try {
+      return Promise.resolve(build(...args));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+};
+
 afterEach(cleanup);
 const initial: ProjectSummary[] = [
   { enabled: true, enabledOverride: true, id: "proj_a", name: "Alpha", promptSource: "custom" },
@@ -30,13 +40,13 @@ const snapshot = (id: string, enabledOverride: boolean | null = false): ProjectS
   prompt: "Exact saved text",
 });
 const deferred = function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: Error) => void;
-  const promise = new Promise<T>((ok, fail) => {
-    resolve = ok;
-    reject = fail;
+  let resolvePending!: (value: T) => void;
+  let rejectPending!: (error: Error) => void;
+  const promise = new Promise<T>((resolve, reject) => {
+    resolvePending = resolve;
+    rejectPending = reject;
   });
-  return { promise, reject, resolve };
+  return { promise, reject: rejectPending, resolve: resolvePending };
 };
 const mount = async function mount(
   overrides: Partial<PluginRpcTestHandlers<SettingsContract>> = {},
@@ -153,7 +163,7 @@ describe("saved project overview", () => {
     const rendered = await mount({ listProjectSummaries: () => read.promise });
     await screen.findByText("Loading project overview…");
     expect(screen.queryByRole("switch")).toBeNull();
-    await act(async () => read.resolve([]));
+    await act(fixtureReply(() => read.resolve([])));
     await screen.findByText("No standard projects are available in the overview.");
     expect(mutations(rendered)).toEqual([]);
   });
@@ -201,7 +211,7 @@ describe("saved project overview", () => {
     expect(mutations(rendered)).toEqual([
       { input: { enabledOverride: false, projectId: "proj_a" }, method: "setEnablement" },
     ]);
-    await act(async () => write.reject(new Error("save failed")));
+    await act(fixtureReply(() => write.reject(new Error("save failed"))));
     await screen.findByText(/Could not save settings for Alpha/);
     expect(toggle("Alpha").getAttribute("aria-checked")).toBe("true");
     expect(toggle("Alpha").querySelector('[data-icon="On"][data-active="true"]')).toBeTruthy();
@@ -272,7 +282,7 @@ describe("saved project overview", () => {
     await screen.findByText("Refreshing project overview…");
     await userEvent.click(toggle("Alpha"));
     await screen.findByText("Saved settings for Alpha.");
-    await act(async () => oldRead.resolve(initial));
+    await act(fixtureReply(() => oldRead.resolve(initial)));
     expect(toggle("Alpha").getAttribute("aria-checked")).toBe("false");
   });
   it("refreshes inherited values on default notifications and saved prompt sources on reconnect", async () => {

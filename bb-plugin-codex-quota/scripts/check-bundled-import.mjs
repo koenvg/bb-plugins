@@ -31,9 +31,7 @@ try {
     mkdirSync(p);
   }
   process.env.PI_CODING_AGENT_DIR = join(root, "agent");
-  globalThis.fetch = async () => {
-    throw new Error("Network forbidden");
-  };
+  globalThis.fetch = () => Promise.reject(new Error("Network forbidden"));
   const artifact = join(root, "host.mjs");
   copyFileSync(new URL("../dist/host.js", import.meta.url), artifact);
   const bundle = await import(pathToFileURL(artifact).href);
@@ -45,11 +43,12 @@ try {
       leases += 1;
       let released = false;
       return {
-        async dispose() {
+        dispose() {
           if (!released) {
             released = true;
             leases -= 1;
           }
+          return Promise.resolve();
         },
       };
     },
@@ -61,7 +60,8 @@ try {
       { command, hostId: "host-synthetic", knownWorkspaces: [workspace] },
       context,
     );
-  assert.equal((await call(bundle, { action: "status" })).reason, "not-configured");
+  const response = await call(bundle, { action: "status" });
+  assert.equal(response.reason, "not-configured");
   const now = Date.now() - 86400000;
   const instant = new Date(now).toISOString();
   const header = (id, parentSession) => ({
@@ -120,7 +120,8 @@ try {
     ordinaryRoots: [ordinary],
     workspaces: [workspace],
   };
-  assert.equal((await call(bundle, { action: "configure", configuration })).reason, "ok");
+  const response2 = await call(bundle, { action: "configure", configuration });
+  assert.equal(response2.reason, "ok");
   const identities = {
     generation: 1,
     hostId: "host-synthetic",
@@ -135,10 +136,8 @@ try {
     ],
     total: 1,
   };
-  assert.equal(
-    (await bundle.default.handlers.historyReadiness({ identities }, context)).attribution.discovery,
-    "complete",
-  );
+  const readiness = await bundle.default.handlers.historyReadiness({ identities }, context);
+  assert.equal(readiness.attribution.discovery, "complete");
   let live;
   if (liveOverlap) {
     // Owned persistent fixture of a previously confirmed capture. This does not install or run a live collector.
@@ -216,14 +215,19 @@ try {
   v = await call(reload, { action: "status" });
   assert.equal(v.generation.id, generation);
   assert.equal(v.generation.bytes, 0);
-  assert.equal(
-    (await call(reload, { action: "configure", configuration })).reason,
-    "unfinished-generation",
-  );
-  for (let i = 0; i < 20 && v.generation.state === "stopped"; i += 1) {
+  const response3 = await call(reload, { action: "configure", configuration });
+  assert.equal(response3.reason, "unfinished-generation");
+  async function resumeStopped(remaining, checkLease = false) {
+    if (remaining === 0 || v.generation.state !== "stopped") {
+      return;
+    }
     v = await call(reload, { action: "resume" });
-    assert.equal(leases, 0);
+    if (checkLease) {
+      assert.equal(leases, 0);
+    }
+    await resumeStopped(remaining - 1, checkLease);
   }
+  await resumeStopped(20, true);
   assert.equal(v.generation.state, "completed");
   assert.equal(v.generation.startAt, start);
   assert.equal(v.generation.omissions, 0);
@@ -277,13 +281,12 @@ try {
     ),
   );
   // New modules and database opens replay unchanged inputs in normal mode, without estimates.
-  for (let pass = 2; pass <= 3; pass += 1) {
+  await Array.from({ length: 2 }, (_, index) => index + 2).reduce(async (previous, pass) => {
+    await previous;
     reload = await import(pathToFileURL(artifact).href + "?reload=" + pass);
     v = await call(reload, { action: "start" });
     assert.notEqual(v.generation.id, generation);
-    for (let i = 0; i < 30 && v.generation.state === "stopped"; i += 1) {
-      v = await call(reload, { action: "resume" });
-    }
+    await resumeStopped(30);
     assert.equal(v.generation.state, "completed");
     assert.equal(v.generation.omissions, 0);
     assert.equal(v.generation.replayed, 3);
@@ -304,7 +307,7 @@ try {
       db.close();
     }
     assert.equal(leases, 0);
-  }
+  }, Promise.resolve());
   console.log(
     "Packaged repeated normal import: reopened parent, child and chained fork preserve accepted totals, immutable first owners, captured prices and inherited deduplication.",
   );
@@ -320,9 +323,7 @@ try {
     );
   }
   v = await call(reload, { action: "start", includeUncertain: true });
-  for (let i = 0; i < 30 && v.generation.state === "stopped"; i += 1) {
-    v = await call(reload, { action: "resume" });
-  }
+  await resumeStopped(30);
   assert.equal(v.generation.state, "completed");
   assert.equal(v.generation.includeUncertain, true);
   assert.ok(v.generation.uncertainRecords >= 2);
@@ -355,9 +356,7 @@ try {
     [header("pi-unrelated"), message("entry-a")].map(JSON.stringify).join("\n") + "\n",
   );
   v = await call(reload, { action: "start" });
-  for (let i = 0; i < 30 && v.generation.state === "stopped"; i += 1) {
-    v = await call(reload, { action: "resume" });
-  }
+  await resumeStopped(30);
   assert.equal(v.generation.state, "completed");
   assert.ok(v.generation.diagnostics.includes("unresolved-ancestry"));
   db = await reload.openHistoryDatabase(join(dataDir, "history/usage-v1.sqlite"), true);
@@ -378,28 +377,28 @@ try {
   );
   await call(reload, { action: "start" });
   await call(reload, { action: "cancel" });
-  assert.equal((await call(reload, { action: "status" })).generation.state, "canceled");
-  assert.equal((await call(reload, { action: "resume" })).reason, "no-generation");
+  const response4 = await call(reload, { action: "status" });
+  assert.equal(response4.generation.state, "canceled");
+  const response5 = await call(reload, { action: "resume" });
+  assert.equal(response5.reason, "no-generation");
   // A named pipe on a direct BB candidate must not retain the worker or block the shared control queue.
   const { execFileSync } = await import("node:child_process");
   const { unlinkSync } = await import("node:fs");
   unlinkSync(parent);
   execFileSync("mkfifo", [parent]);
   v = await call(reload, { action: "start" });
-  for (let i = 0; i < 20 && v.generation.state === "stopped"; i += 1) {
-    v = await call(reload, { action: "resume" });
-  }
+  await resumeStopped(20);
   assert.equal(v.generation.state, "completed");
   assert.ok(v.generation.diagnostics.includes("missing-source"));
   await call(reload, { action: "cancel" });
-  assert.equal(
-    (await reload.default.handlers.historyReadiness(null, context)).storage,
-    "compatible",
-  );
+  const readiness2 = await reload.default.handlers.historyReadiness(null, context);
+  assert.equal(readiness2.storage, "compatible");
   assert.equal(leases, 0);
-  assert.equal((await reload.default.handlers.quota({}, context)).reason, "auth-required");
+  const result = await reload.default.handlers.quota({}, context);
+  assert.equal(result.reason, "auth-required");
   lifecycle.abort();
-  assert.equal((await call(reload, { action: "start" })).reason, "selection-changed");
+  const response6 = await call(reload, { action: "start" });
+  assert.equal(response6.reason, "selection-changed");
   assert.equal(leases, 0);
   console.log(
     "Packaged import: explicit custom roots, import-only real SQLite, distinct provider/Pi IDs, verified fork ancestry and novel child, privacy, UTC/cost preservation, durable reload with no auto-resume, frozen generation, explicit cancel, quota isolation and lease/disposal passed. Node",

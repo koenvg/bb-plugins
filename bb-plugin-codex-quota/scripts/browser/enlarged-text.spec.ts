@@ -1,4 +1,12 @@
-import { test, expect, capture, jsonEvidence, noOverflow, reportTheme } from "./fixtures.js";
+import {
+  test,
+  expect,
+  capture,
+  jsonEvidence,
+  noOverflow,
+  reportTheme,
+  runInOrder,
+} from "./fixtures.js";
 import type { Locator, Page } from "@playwright/test";
 
 const controlsFit = async function controlsFit(page: Page, panel: Locator, coarse: boolean) {
@@ -118,10 +126,10 @@ for (const coarse of [true, false]) {
         const surface = panel.getByRole("img", { exact: true, name: "Daily usage chart: Tokens" });
         await surface.focus();
         await page.keyboard.press("Home");
-        for (let index = 0; index < 13; index += 1) {
+        await runInOrder(Array.from({ length: 13 }), async () => {
           await page.evaluate(() => new Promise(requestAnimationFrame));
           await page.keyboard.press("ArrowRight");
-        }
+        });
         const tooltip = page.getByRole("tooltip");
         await expect(tooltip.locator("time")).toHaveAttribute("datetime", "2026-09-15");
         await expect(tooltip.locator("dd").first()).toBeVisible();

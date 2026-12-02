@@ -19,7 +19,7 @@ export default async function plugin(bb: BbPluginApi): Promise<void> {
       type: "boolean",
     },
   });
-  let enableByDefault = (await defaults.get()).enableByDefault;
+  let { enableByDefault } = await defaults.get();
   defaults.onChange((next) => {
     enableByDefault = next.enableByDefault;
     notifySettings(bb, { kind: "default" });

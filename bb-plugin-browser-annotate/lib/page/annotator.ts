@@ -465,9 +465,9 @@ export const installAnnotator = function installAnnotator(
   const api: AnnotatorApi = {
     hide() {
       host.style.visibility = "hidden";
-      return new Promise((resolve) =>
-        win.requestAnimationFrame(() => win.requestAnimationFrame(() => resolve())),
-      );
+      return new Promise((resolve) => {
+        win.requestAnimationFrame(() => win.requestAnimationFrame(() => resolve()));
+      });
     },
     ping() {
       return undefined;

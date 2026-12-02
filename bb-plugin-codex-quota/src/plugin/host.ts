@@ -112,7 +112,7 @@ export const createQuotaHostEntry = function createQuotaHostEntry(deps: Dependen
           identities: input?.identities,
           signal: AbortSignal.any([context.signal, context.lifecycle.signal]),
         }),
-      ping: async () => ({ reachable: true }),
+      ping: () => Promise.resolve({ reachable: true }),
       quota: async ({ refresh }, context) =>
         legacyQuotaView(
           await account.quota(

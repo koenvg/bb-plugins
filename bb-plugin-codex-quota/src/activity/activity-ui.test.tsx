@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { resolveSyncFixture } from "../machines/machines.test-support.js";
 import { dashboardFixture } from "../machines/app.test-support.js";
 import { AccountActivity, ActivityPanel } from "./activity-view.js";
 import { normalizeActivity } from "./activity.js";
@@ -20,15 +21,17 @@ afterEach(() => {
   vi.useRealTimers();
 });
 const toggle = async function toggle(container: HTMLElement, open: boolean) {
-  await act(async () => {
-    const details = requireFixtureValue(
-      Array.from(container.querySelectorAll("details")).find(
-        (item) => item.querySelector("summary")?.textContent === "Account details and activity",
-      ),
-    );
-    details.open = open;
-    fireEvent(details, new Event("toggle"));
-  });
+  await act(() =>
+    resolveSyncFixture(() => {
+      const details = requireFixtureValue(
+        Array.from(container.querySelectorAll("details")).find(
+          (item) => item.querySelector("summary")?.textContent === "Account details and activity",
+        ),
+      );
+      details.open = open;
+      fireEvent(details, new Event("toggle"));
+    }),
+  );
 };
 describe("account activity disclosure and presentation", () => {
   it("renders each unknown separately, scopes every table, and expires numbers without a request", () => {
@@ -57,7 +60,7 @@ describe("account activity disclosure and presentation", () => {
     const set = vi.spyOn(globalThis, "setInterval");
     const clear = vi.spyOn(globalThis, "clearInterval");
     const remove = vi.spyOn(window, "removeEventListener");
-    const read = vi.fn(async () => fresh());
+    const read = vi.fn(() => resolveSyncFixture(fresh));
     const page = render(<AccountActivity selection={{ generation: 1, hostId: "a" }} read={read} />);
     expect(requireFixtureValue(page.container.querySelector("details")).open).toBe(false);
     expect(read).not.toHaveBeenCalled();
@@ -77,22 +80,26 @@ describe("account activity disclosure and presentation", () => {
   it("keeps the open activity view and uses a replacement reader on the next refresh", async () => {
     let now = Date.now();
     vi.spyOn(Date, "now").mockImplementation(() => now);
-    const read = vi.fn(async () => fresh());
-    const replacement = vi.fn(async () => {
-      const view = fresh();
-      return {
-        ...view,
-        snapshot: { ...view.snapshot, summary: { ...view.snapshot.summary, lifetimeTokens: 84 } },
-      };
-    });
+    const read = vi.fn(() => resolveSyncFixture(fresh));
+    const replacement = vi.fn(() =>
+      resolveSyncFixture(() => {
+        const view = fresh();
+        return {
+          ...view,
+          snapshot: { ...view.snapshot, summary: { ...view.snapshot.summary, lifetimeTokens: 84 } },
+        };
+      }),
+    );
     const selection = { generation: 1, hostId: "a" };
     const page = render(<AccountActivity selection={selection} read={read} />);
     await toggle(page.container, true);
     await page.findByText("42");
 
-    await act(async () => {
-      page.rerender(<AccountActivity selection={{ ...selection }} read={replacement} />);
-    });
+    await act(() =>
+      resolveSyncFixture(() => {
+        page.rerender(<AccountActivity selection={{ ...selection }} read={replacement} />);
+      }),
+    );
     expect(page.getByText("42")).toBeTruthy();
     expect(replacement).not.toHaveBeenCalled();
 
@@ -106,24 +113,24 @@ describe("account activity disclosure and presentation", () => {
     );
   });
   it("hides stale identity on host changes and ignores delayed output after disposal", async () => {
-    let resolve!: (result: ReturnType<typeof fresh>) => void;
+    let resolvePending!: (result: ReturnType<typeof fresh>) => void;
     const read = vi.fn(
       (_input: unknown, _signal: AbortSignal) =>
-        new Promise<ReturnType<typeof fresh>>((done) => {
-          resolve = done;
+        new Promise<ReturnType<typeof fresh>>((resolve) => {
+          resolvePending = resolve;
         }),
     );
     const page = render(<AccountActivity selection={{ generation: 1, hostId: "a" }} read={read} />);
     await toggle(page.container, true);
     expect(read).toHaveBeenCalledTimes(1);
-    const first = resolve;
+    const first = resolvePending;
     page.rerender(<AccountActivity selection={{ generation: 2, hostId: "b" }} read={read} />);
     await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
-    await act(async () => first(fresh()));
+    await act(() => resolveSyncFixture(() => first(fresh())));
     expect(page.queryByText("42")).toBeNull();
     expect(read.mock.calls[0][1].aborted).toBe(true);
     page.unmount();
-    await act(async () => resolve(fresh()));
+    await act(() => resolveSyncFixture(() => resolvePending(fresh())));
     expect(read.mock.calls[1][1].aborted).toBe(true);
   });
   it("stops scheduling while hidden and rechecks on visibility resume", async () => {
@@ -132,31 +139,37 @@ describe("account activity disclosure and presentation", () => {
     vi.spyOn(document, "visibilityState", "get").mockImplementation(() =>
       visible ? "visible" : "hidden",
     );
-    const read = vi.fn(async () => fresh());
+    const read = vi.fn(() => resolveSyncFixture(fresh));
     const page = render(<AccountActivity selection={{ generation: 1, hostId: "a" }} read={read} />);
     await toggle(page.container, true);
     await waitFor(() => expect(page.getByText("42")).toBeTruthy());
-    await act(async () => {
-      visible = false;
-      fireEvent(document, new Event("visibilitychange"));
-    });
+    await act(() =>
+      resolveSyncFixture(() => {
+        visible = false;
+        fireEvent(document, new Event("visibilitychange"));
+      }),
+    );
     expect(clear).toHaveBeenCalled();
     expect(page.queryByText("42")).toBeNull();
-    await act(async () => {
-      visible = true;
-      fireEvent(document, new Event("visibilitychange"));
-    });
+    await act(() =>
+      resolveSyncFixture(() => {
+        visible = true;
+        fireEvent(document, new Event("visibilitychange"));
+      }),
+    );
     await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
   });
   it("keeps allowance and the official link visible through account activity failure", async () => {
     const f = await dashboardFixture();
     let reads = 0;
-    f.machineAccounts.mockImplementation(async (input) => {
-      if ((input as { includeActivity: boolean }).includeActivity) {
-        reads += 1;
-      }
-      return f.data;
-    });
+    f.machineAccounts.mockImplementation((input) =>
+      resolveSyncFixture(() => {
+        if ((input as { includeActivity: boolean }).includeActivity) {
+          reads += 1;
+        }
+        return f.data;
+      }),
+    );
     const page = f.settings();
     const q = within(page.container);
     await q.findByText("63%");
@@ -180,8 +193,8 @@ describe("account activity disclosure and presentation", () => {
         }
         reads += 1;
         return mode === "pending"
-          ? new Promise((done) => {
-              finish = done;
+          ? new Promise((resolve) => {
+              finish = resolve;
             })
           : f.data;
       });
@@ -192,9 +205,11 @@ describe("account activity disclosure and presentation", () => {
       await waitFor(() => expect(reads).toBe(1));
       settings.lifecycle.unmount();
       if (mode === "pending") {
-        await act(async () => {
-          finish(f.data);
-        });
+        await act(() =>
+          resolveSyncFixture(() => {
+            finish(f.data);
+          }),
+        );
       }
       const reopened = f.settings();
       await within(reopened.container).findByRole("region", { name: "Account allowance" });

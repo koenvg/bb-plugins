@@ -32,9 +32,7 @@ try {
   mkdirSync(agentDir);
   mkdirSync(dataDir);
   process.env.PI_CODING_AGENT_DIR = agentDir;
-  globalThis.fetch = async () => {
-    throw new Error("Network is forbidden in this proof");
-  };
+  globalThis.fetch = () => Promise.reject(new Error("Network is forbidden in this proof"));
   const artifact = join(root, "host.mjs");
   copyFileSync(new URL("../dist/host.js", import.meta.url), artifact);
   const bundled = await import(pathToFileURL(artifact).href);
@@ -85,10 +83,8 @@ try {
   assert.equal(db.prepare("SELECT count(*) AS count FROM persistence_proof").get().count, 1);
   db.close();
   const beforeUnknown = readFileSync(path);
-  assert.equal(
-    (await bundled.default.handlers.historyReadiness(null, context)).storage,
-    "incompatible",
-  );
+  const readiness2 = await bundled.default.handlers.historyReadiness(null, context);
+  assert.equal(readiness2.storage, "incompatible");
   assert.deepEqual(
     readFileSync(path),
     beforeUnknown,
@@ -132,10 +128,8 @@ try {
   assert.equal(readFileSync(unrelated, "utf8"), unrelatedSource);
   assert.equal(readFileSync(join(agentDir, "settings.json"), "utf8"), settings);
   assert.deepEqual(readdirSync(dataDir), ["history"]);
-  assert.equal(
-    (await bundled.default.handlers.historyReadiness(null, context)).collector,
-    "compatible-v1",
-  );
+  const readiness3 = await bundled.default.handlers.historyReadiness(null, context);
+  assert.equal(readiness3.collector, "compatible-v1");
   const collected = await bundled.default.handlers.historyReadiness(null, context);
   assert.equal(collected.writer, "observed");
   assert.equal(collected.collection.workspaces[0].totalTokens, 9);
@@ -201,11 +195,8 @@ try {
   const replayId = "00000000-0000-4000-8000-000000000101";
   appendFileSync(eventLog, JSON.stringify({ ...original, eventId: replayId }) + "\n");
   appendFileSync(confirmationLog, JSON.stringify({ ...binding, eventId: replayId }) + "\n");
-  assert.equal(
-    (await bundled.default.handlers.historyReadiness(null, context)).collection.workspaces[0]
-      .totalTokens,
-    9,
-  );
+  const readiness4 = await bundled.default.handlers.historyReadiness(null, context);
+  assert.equal(readiness4.collection.workspaces[0].totalTokens, 9);
   const conflictId = "00000000-0000-4000-8000-000000000102";
   appendFileSync(
     eventLog,
@@ -242,12 +233,11 @@ try {
   const controlPath = join(dataDir, "history/collector-control-v1.json");
   const pausedControl = readFileSync(controlPath);
   unlinkSync(controlPath);
-  for (const action of ["repair", "install", "resume"]) {
-    assert.equal(
-      (await bundled.default.handlers.collectorControl({ action }, context)).state,
-      "unavailable",
-    );
-  }
+  await ["repair", "install", "resume"].reduce(async (previous, action) => {
+    await previous;
+    const controlResult = await bundled.default.handlers.collectorControl({ action }, context);
+    assert.equal(controlResult.state, "unavailable");
+  }, Promise.resolve());
   assert.ok(!readdirSync(join(dataDir, "history")).includes("collector-control-v1.json"));
   writeFileSync(controlPath, pausedControl);
   console.log(
@@ -255,11 +245,8 @@ try {
   );
   // Reload the copied self-contained module and verify durable source progress/totals.
   const reopened = await import(pathToFileURL(artifact).href + "?reload=1");
-  assert.equal(
-    (await reopened.default.handlers.historyReadiness(null, context)).collection.workspaces[0]
-      .totalTokens,
-    6,
-  );
+  const readiness5 = await reopened.default.handlers.historyReadiness(null, context);
+  assert.equal(readiness5.collection.workspaces[0].totalTokens, 6);
   // Approved retirement control, only against the owned legacy fixture below.
   const legacyEvent = {
     ...original,
@@ -304,21 +291,17 @@ try {
     context,
   );
   assert.equal(prepared.health.legacyRetirement.phase, "awaiting-confirmation");
-  assert.equal(
-    (
-      await reopened.default.handlers.collectorControl(
-        {
-          action: "retire-legacy",
-          confirmation: {
-            legacyWritersStopped: true,
-            token: "00000000-0000-4000-8000-000000000399",
-          },
-        },
-        context,
-      )
-    ).reason,
-    "retirement-incomplete",
+  const controlResult = await reopened.default.handlers.collectorControl(
+    {
+      action: "retire-legacy",
+      confirmation: {
+        legacyWritersStopped: true,
+        token: "00000000-0000-4000-8000-000000000399",
+      },
+    },
+    context,
   );
+  assert.equal(controlResult.reason, "retirement-incomplete");
   assert.equal(readFileSync(legacyEvents, "utf8"), legacyBody + expiredBody);
   let retired = await reopened.default.handlers.collectorControl(
     {
@@ -327,9 +310,14 @@ try {
     },
     context,
   );
-  for (let step = 0; step < 10 && retired.health.legacyRetirement.phase !== "complete"; step += 1) {
+  async function finishRetirement(remaining) {
+    if (remaining === 0 || retired.health.legacyRetirement.phase === "complete") {
+      return;
+    }
     retired = await reopened.default.handlers.historyReadiness(null, context);
+    await finishRetirement(remaining - 1);
   }
+  await finishRetirement(10);
   assert.equal(retired.health.legacyRetirement.phase, "complete");
   assert.equal(retired.collection.enabled, false);
   assert.equal(
@@ -343,11 +331,8 @@ try {
   assert.ok(!readdirSync(legacyDirectory).includes("events-v1.jsonl"));
   assert.ok(!readdirSync(legacyDirectory).includes("confirmations-v1.jsonl"));
   const legacyReload = await import(pathToFileURL(artifact).href + "?legacy-reload=1");
-  assert.equal(
-    (await legacyReload.default.handlers.historyReadiness(null, context)).health.legacyRetirement
-      .phase,
-    "complete",
-  );
+  const readiness6 = await legacyReload.default.handlers.historyReadiness(null, context);
+  assert.equal(readiness6.health.legacyRetirement.phase, "complete");
   const legacyDb = await bundled.openHistoryDatabase(path, true);
   assert.deepEqual(
     {

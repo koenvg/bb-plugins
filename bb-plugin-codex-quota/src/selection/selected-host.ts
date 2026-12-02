@@ -38,21 +38,22 @@ const cancellable = function cancellable<T>(
       return;
     }
     signal.addEventListener("abort", abort, { once: true });
-    Promise.resolve()
-      .then(() => {
-        signal.throwIfAborted();
-        return work();
-      })
-      .then(
-        (value) => {
-          signal.removeEventListener("abort", abort);
-          resolve(value);
-        },
-        (error) => {
-          signal.removeEventListener("abort", abort);
-          reject(error);
-        },
-      );
+    const pending = Promise.resolve().then(() => {
+      signal.throwIfAborted();
+      return work();
+    });
+    void (async () => {
+      let value: T;
+      try {
+        value = await pending;
+      } catch (error) {
+        signal.removeEventListener("abort", abort);
+        reject(error);
+        return;
+      }
+      signal.removeEventListener("abort", abort);
+      resolve(value);
+    })();
   });
 };
 
