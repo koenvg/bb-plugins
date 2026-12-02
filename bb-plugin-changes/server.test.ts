@@ -403,7 +403,7 @@ describe("getTextContext", () => {
       const result = textContextResultSchema.parse(
         await harness.callRpc("getTextContext", {
           ...request,
-          file: { ...file, fileStatus },
+          file: { ...file, status: fileStatus },
           patch: p,
         }),
       );
