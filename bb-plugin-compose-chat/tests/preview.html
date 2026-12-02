@@ -709,12 +709,26 @@
       const originalInput = form.querySelector("textarea");
       const submit = form.querySelector("[data-promptbox-submit-action]");
       if (params.get("layout") === "compact") form.setAttribute("data-promptbox-compact", "");
+      const wrapForm = (target) => {
+        const box = document.createElement("div");
+        box.setAttribute("data-composer-box", "");
+        const pluginRoot = document.createElement("div");
+        pluginRoot.setAttribute("data-bb-plugin-root", "");
+        pluginRoot.setAttribute("data-bb-plugin", "bb--composer");
+        pluginRoot.style.display = "contents";
+        target.replaceWith(box);
+        pluginRoot.append(target);
+        box.append(pluginRoot);
+        return box;
+      };
+      const formSlot = params.has("wrapped") ? wrapForm(form) : form;
       if (params.get("layout") === "new") {
         const wrapper = document.querySelector("[data-follow-up-composer]");
         const footer = document.querySelector("[data-follow-up-composer-footer]");
         footer.removeAttribute("data-follow-up-composer-footer");
+        footer.setAttribute("data-new-thread-footer", "");
         footer.className = "new-footer";
-        document.querySelector("[data-app-composer]").replaceChildren(form, footer);
+        document.querySelector("[data-app-composer]").replaceChildren(formSlot, footer);
         wrapper.remove();
       }
       if (params.has("disabled")) submit.disabled = true;
