@@ -822,6 +822,54 @@ describe("observed output collector", () => {
     expect(s.collector.snapshot()).toMatchObject({ coverage: "live", threadsDiscovered: 1 });
   });
 
+  it("stays live for routine hints between ticks and fast in-tick reads, and degrades when stalled or retrying", async () => {
+    const active = thread("thr_a", { status: "active" });
+    const other = thread("thr_b");
+    const s = setup([active, other]);
+    await step(2000);
+    expect(s.collector.snapshot()).toMatchObject({ backlog: 0, coverage: "live" });
+
+    s.source.events.push(delta(1, epoch + 2200, "abcd", "thr_a"));
+    s.collector.observe(active, 1);
+    expect(s.collector.snapshot()).toMatchObject({ backlog: 1, coverage: "live" });
+
+    let release!: (rows: ThreadEventRow[]) => void;
+    s.fake.harness.stub("threads.events.list", () => {
+      const { promise, resolve } = Promise.withResolvers<ThreadEventRow[]>();
+      release = resolve;
+      return promise;
+    });
+    await step();
+    expect(s.collector.snapshot()).toMatchObject({ backlog: 1, coverage: "live" });
+
+    await step();
+    expect(s.collector.snapshot()).toMatchObject({ backlog: 1, coverage: "degraded" });
+
+    release([delta(1, epoch + 2200, "abcd", "thr_a")]);
+    await step(0);
+    expect(s.collector.snapshot()).toMatchObject({
+      backlog: 0,
+      coverage: "live",
+      deltas: 1,
+      totalBytes: 4,
+    });
+
+    s.fake.harness.stub("threads.events.list", () =>
+      Promise.try(() => {
+        throw new Error("offline");
+      }),
+    );
+    s.collector.observe(active, 2);
+    await step();
+    expect(s.collector.snapshot()).toMatchObject({ backlog: 1, coverage: "degraded", failures: 1 });
+
+    s.collector.remove("thr_a");
+    s.collector.observe({ ...other, updatedAt: Date.now() });
+    expect(s.collector.snapshot()).toMatchObject({ backlog: 1, coverage: "live" });
+    s.collector.observe(other, 1);
+    expect(s.collector.snapshot()).toMatchObject({ backlog: 1, coverage: "live" });
+  });
+
   it("does not resurrect a deleted thread when a pending event page completes", async () => {
     const s = setup();
     await step(2000);
@@ -833,7 +881,7 @@ describe("observed output collector", () => {
     });
     s.collector.observe(thread(), 1);
     await step();
-    expect(s.collector.snapshot()).toMatchObject({ backlog: 1, coverage: "degraded" });
+    expect(s.collector.snapshot()).toMatchObject({ backlog: 1, coverage: "live" });
     s.collector.remove("thr_a");
     release([delta(1, epoch + 2100)]);
     await step();

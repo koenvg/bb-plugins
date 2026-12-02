@@ -40,6 +40,7 @@ interface ThreadObservation {
   hintRevision: number;
   metadataRevision: number;
   nextVerifyAt: number;
+  queuedEpoch: number | null;
   activated: number | null;
   liveContinuation: boolean;
   background: Set<"identity" | "continuation" | "verify">;
@@ -102,6 +103,8 @@ export class OutputCollector {
   private discoveryError = false;
   private capacityLimited = false;
   private reading = false;
+  private stalled = false;
+  private workEpoch = 0;
   private deletionVersion = 0;
   private readingId: ThreadId | null = null;
   private disposed = false;
@@ -165,6 +168,7 @@ export class OutputCollector {
         metadata: compactMetadata(metadata),
         metadataRevision: 0,
         nextVerifyAt: this.startedAt + verificationInterval,
+        queuedEpoch: null,
         retryAt: 0,
       };
       this.threads.set(metadata.id, observation);
@@ -204,6 +208,7 @@ export class OutputCollector {
     if (observation) {
       observation.deleted = true;
       observation.buckets.clear();
+      observation.queuedEpoch = null;
     }
     this.live.delete(id);
     this.background.delete(id);
@@ -252,6 +257,7 @@ export class OutputCollector {
     this.missing.clear();
     this.discovery = null;
     this.verification = null;
+    this.stalled = false;
     this.endService?.();
   }
 
@@ -339,7 +345,7 @@ export class OutputCollector {
           ? "degraded"
           : !this.discovered
             ? "starting"
-            : backlog > 0
+            : this.isBacklogDegraded()
               ? "degraded"
               : "live",
       deltas: this.deltas,
@@ -363,13 +369,50 @@ export class OutputCollector {
     if (observation.hint || observation.liveContinuation) {
       this.background.delete(id);
       this.live.add(id);
+      observation.queuedEpoch ??= this.workEpoch;
     } else if (observation.background.size > 0) {
       this.live.delete(id);
       this.background.add(id);
+      observation.queuedEpoch ??= this.workEpoch;
     } else {
       this.live.delete(id);
       this.background.delete(id);
+      if (this.readingId !== id) {
+        observation.queuedEpoch = null;
+        observation.retryAt = 0;
+      }
     }
+  }
+
+  private isObservationDegraded(id: ThreadId): boolean {
+    const observation = this.threads.get(id);
+    if (!observation || observation.deleted) {
+      return false;
+    }
+    return (
+      observation.retryAt > 0 ||
+      (observation.queuedEpoch !== null && observation.queuedEpoch < this.workEpoch)
+    );
+  }
+
+  private isBacklogDegraded(): boolean {
+    if (this.stalled) {
+      return true;
+    }
+    if (this.readingId !== null && this.isObservationDegraded(this.readingId)) {
+      return true;
+    }
+    for (const id of this.live) {
+      if (this.isObservationDegraded(id)) {
+        return true;
+      }
+    }
+    for (const id of this.background) {
+      if (this.isObservationDegraded(id)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private takeEligible(lane: Set<ThreadId>): ThreadObservation | undefined {
@@ -446,10 +489,15 @@ export class OutputCollector {
   }
 
   private async work(): Promise<void> {
-    if (this.disposed || this.reading) {
+    if (this.disposed) {
+      return;
+    }
+    if (this.reading) {
+      this.stalled = true;
       return;
     }
     this.reading = true;
+    this.stalled = false;
     try {
       this.seedVerification();
       const oldest = Math.floor(Date.now() / 1000) - retainedSeconds;
@@ -510,6 +558,10 @@ export class OutputCollector {
           }
         } finally {
           this.readingId = null;
+          if (!this.live.has(id) && !this.background.has(id)) {
+            observation.queuedEpoch = null;
+            observation.retryAt = 0;
+          }
         }
         if (!stale && starts >= 5 && !discoveryRead && this.discovery && !this.disposed) {
           discoveryRead = true;
@@ -529,7 +581,9 @@ export class OutputCollector {
         this.nextDiscoveryAt = Date.now() + 3000;
       }
     } finally {
+      this.workEpoch += 1;
       this.reading = false;
+      this.stalled = false;
     }
   }
 
