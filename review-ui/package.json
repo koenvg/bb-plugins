@@ -3,6 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "bb": {
+    "pluginTailwindContent": [
+      "**/*.{ts,tsx}",
+      "!**/*.test.{ts,tsx}",
+      "!node_modules/**"
+    ]
+  },
   "dependencies": {
     "@pierre/diffs": "^1.2.9"
   },

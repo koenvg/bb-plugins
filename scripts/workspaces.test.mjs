@@ -52,6 +52,16 @@ test("document and review consumers resolve the local source workspaces", () => 
         realpathSync(join(root, consumer, "node_modules", shared.name)),
         realpathSync(join(root, source)),
       );
+      if (source === "review-ui") {
+        assert.match(pkg.scripts?.build ?? "", /check-review-ui-css\.mjs/u, consumer);
+      }
+    }
+    if (source === "review-ui") {
+      assert.deepEqual(shared.bb?.pluginTailwindContent, [
+        "**/*.{ts,tsx}",
+        "!**/*.test.{ts,tsx}",
+        "!node_modules/**",
+      ]);
     }
   }
 });
