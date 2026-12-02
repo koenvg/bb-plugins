@@ -12,10 +12,6 @@ export interface AttachSpec {
   alt: string;
 }
 
-const ascii = function ascii(text: string): number[] {
-  return [...Buffer.from(text, "ascii")];
-};
-
 const IMAGE_TYPES = [
   {
     extension: ".png",
@@ -26,7 +22,10 @@ const IMAGE_TYPES = [
   { extension: ".jpg", magic: [[0xff, 0xd8, 0xff]], named: /\.jpe?g$/iu, type: "image/jpeg" },
   {
     extension: ".gif",
-    magic: [ascii("GIF87a"), ascii("GIF89a")],
+    magic: [
+      [0x47, 0x49, 0x46, 0x38, 0x37, 0x61],
+      [0x47, 0x49, 0x46, 0x38, 0x39, 0x61],
+    ],
     named: /\.gif$/iu,
     type: "image/gif",
   },
