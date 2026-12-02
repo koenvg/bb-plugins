@@ -37,7 +37,7 @@ const parseSettlementReport = function parseSettlementReport(
 };
 
 const CHANNEL_REQUEST_TIMEOUT_MS = 30_000;
-const AGENT_END_LEAF_TIMEOUT_MS = 5_000;
+const AGENT_REPORT_TIMEOUT_MS = 5_000;
 
 interface ChannelReply {
   resolve: (result: unknown) => void;
@@ -54,20 +54,52 @@ const createDeferred = function createDeferred(): {
   return { promise, reject, resolve };
 };
 
+class ReportWaiter<Report> {
+  private pending: ((report: Report | null) => void) | null = null;
+
+  wait(): Promise<Report | null> {
+    const { promise, resolve, reject } = Promise.withResolvers<Report | null>();
+    try {
+      let timer: ReturnType<typeof setTimeout>;
+      const settle = (report: Report | null) => {
+        if (this.pending === settle) {
+          this.pending = null;
+        }
+        clearTimeout(timer);
+        resolve(report);
+      };
+      timer = setTimeout(() => settle(null), AGENT_REPORT_TIMEOUT_MS);
+      timer.unref?.();
+      this.pending = settle;
+    } catch (setupError) {
+      reject(setupError);
+    }
+    return promise;
+  }
+
+  deliver(report: Report | null): boolean {
+    if (!this.pending) {
+      return false;
+    }
+    this.pending(report);
+    return true;
+  }
+}
+
 /** One extension channel per child generation. Disposal settles all owned waits. */
 export class PiSessionChannel {
   private readonly replies = new Map<string, ChannelReply>();
   private nextRequestId = 0;
   private readonly leafReports: (string | null)[] = [];
-  private leafWaiter: ((leafId: string | null) => void) | null = null;
+  private readonly leafWaiter = new ReportWaiter<string>();
   private readonly ready = createDeferred();
   private disposedError: Error | null = null;
   private speedControl = false;
   supportsSettlement = false;
   private readonly agentSettledLeafReports: (SettlementReport | null)[] = [];
-  private agentSettledLeafWaiter: ((report: SettlementReport | null) => void) | null = null;
+  private readonly agentSettledLeafWaiter = new ReportWaiter<SettlementReport>();
   private readonly agentStartReports: (StartReport | null)[] = [];
-  private agentStartWaiter: ((report: StartReport | null) => void) | null = null;
+  private readonly agentStartWaiter = new ReportWaiter<StartReport>();
 
   get supportsSpeed(): boolean {
     return this.speedControl;
@@ -95,22 +127,14 @@ export class PiSessionChannel {
           (previousSettlement && previousSettlement.runId < message.runId))
           ? { previousSettlement, runId: message.runId }
           : null;
-      const waiter = this.agentStartWaiter;
-      if (waiter) {
-        this.agentStartWaiter = null;
-        waiter(report);
-      } else {
+      if (!this.agentStartWaiter.deliver(report)) {
         this.agentStartReports.push(report);
       }
       return;
     }
     if (message.kind === "agent-settled-leaf") {
       const report = parseSettlementReport(message);
-      const waiter = this.agentSettledLeafWaiter;
-      if (waiter) {
-        this.agentSettledLeafWaiter = null;
-        waiter(report);
-      } else {
+      if (!this.agentSettledLeafWaiter.deliver(report)) {
         this.agentSettledLeafReports.push(report);
       }
       return;
@@ -121,11 +145,7 @@ export class PiSessionChannel {
       this.ready.resolve();
     } else if (message.kind === "agent-end-leaf") {
       const leafId = typeof message.leafId === "string" ? message.leafId : null;
-      const waiter = this.leafWaiter;
-      if (waiter) {
-        this.leafWaiter = null;
-        waiter(leafId);
-      } else {
+      if (!this.leafWaiter.deliver(leafId)) {
         this.leafReports.push(leafId);
       }
     } else if (message.kind === "reply") {
@@ -222,27 +242,7 @@ export class PiSessionChannel {
     if (this.disposedError) {
       return Promise.resolve(null);
     }
-    {
-      const { promise, resolve, reject } = Promise.withResolvers<string | null>();
-      try {
-        let timer: ReturnType<typeof setTimeout>;
-        const settle = (leafId: string | null) => {
-          clearTimeout(timer);
-          resolve(leafId);
-        };
-        timer = setTimeout(() => {
-          if (this.leafWaiter === settle) {
-            this.leafWaiter = null;
-          }
-          resolve(null);
-        }, AGENT_END_LEAF_TIMEOUT_MS);
-        timer.unref?.();
-        this.leafWaiter = settle;
-      } catch (setupError) {
-        reject(setupError);
-      }
-      return promise;
-    }
+    return this.leafWaiter.wait();
   }
 
   takeAgentStart(): Promise<StartReport | null> {
@@ -253,27 +253,7 @@ export class PiSessionChannel {
     if (queued !== undefined) {
       return Promise.resolve(queued);
     }
-    {
-      const { promise, resolve, reject } = Promise.withResolvers<StartReport | null>();
-      try {
-        let timer: ReturnType<typeof setTimeout>;
-        const settle = (report: StartReport | null) => {
-          clearTimeout(timer);
-          resolve(report);
-        };
-        timer = setTimeout(() => {
-          if (this.agentStartWaiter === settle) {
-            this.agentStartWaiter = null;
-          }
-          resolve(null);
-        }, AGENT_END_LEAF_TIMEOUT_MS);
-        timer.unref?.();
-        this.agentStartWaiter = settle;
-      } catch (setupError) {
-        reject(setupError);
-      }
-      return promise;
-    }
+    return this.agentStartWaiter.wait();
   }
 
   takeAgentSettledLeaf(): Promise<SettlementReport | null> {
@@ -284,27 +264,7 @@ export class PiSessionChannel {
     if (queued !== undefined) {
       return Promise.resolve(queued);
     }
-    {
-      const { promise, resolve, reject } = Promise.withResolvers<SettlementReport | null>();
-      try {
-        let timer: ReturnType<typeof setTimeout>;
-        const settle = (report: SettlementReport | null) => {
-          clearTimeout(timer);
-          resolve(report);
-        };
-        timer = setTimeout(() => {
-          if (this.agentSettledLeafWaiter === settle) {
-            this.agentSettledLeafWaiter = null;
-          }
-          resolve(null);
-        }, AGENT_END_LEAF_TIMEOUT_MS);
-        timer.unref?.();
-        this.agentSettledLeafWaiter = settle;
-      } catch (setupError) {
-        reject(setupError);
-      }
-      return promise;
-    }
+    return this.agentSettledLeafWaiter.wait();
   }
 
   dispose(error: Error): void {
@@ -317,12 +277,8 @@ export class PiSessionChannel {
       reply.reject(error);
     }
     this.replies.clear();
-    const waiter = this.leafWaiter;
-    this.leafWaiter = null;
-    waiter?.(null);
-    this.agentStartWaiter?.(null);
-    this.agentStartWaiter = null;
-    this.agentSettledLeafWaiter?.(null);
-    this.agentSettledLeafWaiter = null;
+    this.leafWaiter.deliver(null);
+    this.agentStartWaiter.deliver(null);
+    this.agentSettledLeafWaiter.deliver(null);
   }
 }
