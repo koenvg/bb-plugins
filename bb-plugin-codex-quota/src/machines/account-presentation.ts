@@ -1,5 +1,5 @@
 import type { QuotaStatus } from "../quota/contract.js";
-import type { QuotaWindow } from "../quota/quota.js";
+import type { QuotaSnapshot, QuotaWindow } from "../quota/quota.js";
 import { PROVIDER_META, type QuotaProvider } from "../quota/provider.js";
 import { formatCompactCountdown } from "../quota/reset-countdown.js";
 import type { Machine, MachineAccounts } from "./machines-contract.js";
@@ -69,6 +69,52 @@ export const formatUtcClock = function formatUtcClock(iso: string): string {
 
 export const isFullInactiveWindow = function isFullInactiveWindow(window: QuotaWindow): boolean {
   return window.remainingPercent === 100 && window.resetAt === null;
+};
+
+const isFiveHourName = (window: QuotaWindow) => window.name === "5 hours";
+const isWeeklyName = (window: QuotaWindow) => window.name === "7 days";
+
+export const splitGeneralWindows = function splitGeneralWindows(windows: readonly QuotaWindow[]) {
+  const fiveHour =
+    windows.find(isFiveHourName) ??
+    windows.find(
+      (window) =>
+        !isWeeklyName(window) && (window.id.includes("5h") || window.id.includes("primary")),
+    ) ??
+    windows.find(
+      (window) =>
+        !isWeeklyName(window) && !window.id.includes("secondary") && !window.id.includes("7d"),
+    );
+  const weekly =
+    windows.find((window) => window !== fiveHour && isWeeklyName(window)) ??
+    windows.find(
+      (window) =>
+        window !== fiveHour &&
+        !isFiveHourName(window) &&
+        (window.id.includes("7d") || window.id.includes("secondary")),
+    ) ??
+    windows.find((window) => window !== fiveHour && !isFiveHourName(window));
+  const extra = windows.filter((window) => window !== fiveHour && window !== weekly);
+  return { extra, fiveHour, weekly };
+};
+
+const isWeeklyWindow = (window: QuotaWindow) =>
+  isWeeklyName(window) || window.id.includes("7d") || window.id.includes("secondary");
+
+export const footerDisplayWindow = function footerDisplayWindow(
+  provider: QuotaProvider,
+  snapshot: QuotaSnapshot | null,
+): QuotaWindow | undefined {
+  if (!snapshot) {
+    return undefined;
+  }
+  if (PROVIDER_META[provider].footerWindow === "weekly") {
+    const { weekly } = splitGeneralWindows(snapshot.general);
+    if (weekly && isWeeklyWindow(weekly)) {
+      return weekly;
+    }
+  }
+  return snapshot.general.find((window) => window.id === snapshot.bindingWindowId);
 };
 
 export const shortWindowTag = function shortWindowTag(window: QuotaWindow): string {

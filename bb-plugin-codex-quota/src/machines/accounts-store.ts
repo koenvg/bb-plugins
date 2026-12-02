@@ -1,8 +1,9 @@
 import { accountsSchema } from "./machines-contract.js";
 import type { MachineAccounts } from "./machines-contract.js";
+import { footerDisplayWindow } from "./account-presentation.js";
 import { visibleView } from "../account/freshness.js";
 import type { QuotaStatus } from "../quota/contract.js";
-import { PROVIDER_ORDER } from "../quota/provider.js";
+import { PROVIDER_META, PROVIDER_ORDER } from "../quota/provider.js";
 import type { QuotaProvider } from "../quota/provider.js";
 
 export interface ProviderFooterSummary {
@@ -179,6 +180,28 @@ const pickLowest = (views: readonly QuotaStatus[]) => {
   return { candidates, lowest };
 };
 
+const footerView = (provider: QuotaProvider, view: QuotaStatus): QuotaStatus => {
+  if (PROVIDER_META[provider].footerWindow !== "weekly" || !view.snapshot) {
+    return view;
+  }
+  const displayWindow = footerDisplayWindow(provider, view.snapshot);
+  if (
+    !displayWindow ||
+    (displayWindow.id === view.snapshot.bindingWindowId &&
+      displayWindow.remainingPercent === view.snapshot.bindingRemainingPercent)
+  ) {
+    return view;
+  }
+  return {
+    ...view,
+    snapshot: {
+      ...view.snapshot,
+      bindingRemainingPercent: displayWindow.remainingPercent,
+      bindingWindowId: displayWindow.id,
+    },
+  };
+};
+
 export const footerAllowance = function footerAllowance(
   data: MachineAccounts | null,
   now: number,
@@ -190,7 +213,7 @@ export const footerAllowance = function footerAllowance(
   }
   const evaluated = data.accounts.map((account) => ({
     account,
-    view: visibleView(account.quota, now),
+    view: footerView(account.provider, visibleView(account.quota, now)),
   }));
   const providers: ProviderFooterSummary[] = [];
   for (const provider of PROVIDER_ORDER) {

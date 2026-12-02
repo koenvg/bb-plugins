@@ -11,39 +11,13 @@ import {
   isFullInactiveWindow,
   providerReasonText,
   resolveAccountIdentity,
+  splitGeneralWindows,
 } from "./account-presentation.js";
 import type { MachineAccounts } from "./machines-contract.js";
 
 const LEDGER_GRID =
   "@min-[44rem]:grid-cols-[minmax(13rem,1.4fr)_minmax(6.5rem,0.75fr)_minmax(6.5rem,0.75fr)_minmax(11rem,1.2fr)]";
 const integerFormat = new Intl.NumberFormat("en-US");
-
-const isFiveHourName = (window: QuotaWindow) => window.name === "5 hours";
-const isWeeklyName = (window: QuotaWindow) => window.name === "7 days";
-
-const splitGeneralWindows = function splitGeneralWindows(windows: readonly QuotaWindow[]) {
-  const fiveHour =
-    windows.find(isFiveHourName) ??
-    windows.find(
-      (window) =>
-        !isWeeklyName(window) && (window.id.includes("5h") || window.id.includes("primary")),
-    ) ??
-    windows.find(
-      (window) =>
-        !isWeeklyName(window) && !window.id.includes("secondary") && !window.id.includes("7d"),
-    );
-  const weekly =
-    windows.find((window) => window !== fiveHour && isWeeklyName(window)) ??
-    windows.find(
-      (window) =>
-        window !== fiveHour &&
-        !isFiveHourName(window) &&
-        (window.id.includes("7d") || window.id.includes("secondary")),
-    ) ??
-    windows.find((window) => window !== fiveHour && !isFiveHourName(window));
-  const extra = windows.filter((window) => window !== fiveHour && window !== weekly);
-  return { extra, fiveHour, weekly };
-};
 
 const wholeCreditGroups = function wholeCreditGroups(balance: string): string[] {
   const [whole, fraction = ""] = balance.split(".");

@@ -8,8 +8,8 @@ export const quotaProviderSchema = z.enum(["codex", "antigravity"]);
 export const PROVIDER_ORDER: readonly QuotaProvider[] = ["codex", "antigravity"];
 
 export interface ProviderMeta {
-  readonly badgeCode: string;
   readonly dotColor: string;
+  readonly footerWindow: "binding" | "weekly";
   readonly id: QuotaProvider;
   readonly name: string;
   readonly reasonText: Partial<Record<QuotaStatus["reason"], string | null>>;
@@ -22,8 +22,8 @@ export interface ProviderMeta {
 
 export const PROVIDER_META: Record<QuotaProvider, ProviderMeta> = {
   antigravity: {
-    badgeCode: "G",
     dotColor: "light-dark(#109876, #3dd6a8)",
+    footerWindow: "weekly",
     id: "antigravity",
     name: "Antigravity",
     reasonText: {
@@ -40,8 +40,8 @@ export const PROVIDER_META: Record<QuotaProvider, ProviderMeta> = {
     usageUrl: null,
   },
   codex: {
-    badgeCode: "C",
     dotColor: "light-dark(#3b6df0, #6ea0ff)",
+    footerWindow: "binding",
     id: "codex",
     name: "Codex",
     reasonText: {},

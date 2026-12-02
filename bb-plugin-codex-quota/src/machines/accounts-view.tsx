@@ -7,6 +7,7 @@ import { ProviderDot } from "./account-allowance.js";
 import {
   LOW_QUOTA_THRESHOLD,
   countdownReading,
+  footerDisplayWindow,
   formatPercent,
   isFullInactiveWindow,
   providerReasonText,
@@ -29,19 +30,17 @@ export const accountDetails = function accountDetails(data: MachineAccounts | nu
   return data.accounts.map((account) => {
     const meta = PROVIDER_META[account.provider];
     const view = visibleView(account.quota, now);
-    const binding = view.snapshot?.general.find(
-      (window) => window.id === view.snapshot?.bindingWindowId,
-    );
+    const displayWindow = footerDisplayWindow(account.provider, view.snapshot);
     const identity = resolveAccountIdentity(account, data.accounts, data.machines, data.truncated);
     const reason = providerReasonText(account.provider, view.reason);
     const countdown =
-      binding && isFullInactiveWindow(binding)
+      displayWindow && isFullInactiveWindow(displayWindow)
         ? "Full, no active window"
-        : resetCountdown(binding?.resetAt ?? null, now);
+        : resetCountdown(displayWindow?.resetAt ?? null, now);
     const heading = identity.title ? `${meta.name} ${identity.title}` : meta.name;
-    const remaining = view.snapshot?.bindingRemainingPercent;
+    const remaining = displayWindow?.remainingPercent ?? view.snapshot?.bindingRemainingPercent;
     const remainingText = typeof remaining === "number" ? formatPercent(remaining) : "unknown%";
-    return `${heading}; ${identity.machineLabels.join(", ")}; ${view.state}${reason ? `; ${reason}` : ""}; ${remainingText} remaining; ${binding?.name ?? "window unknown"}; ${countdown}; ${view.snapshot ? `observed ${new Date(view.snapshot.observedAt).toLocaleString()}` : "no observation"}${account.identity === "unknown" ? "; account identity unverified" : ""}`;
+    return `${heading}; ${identity.machineLabels.join(", ")}; ${view.state}${reason ? `; ${reason}` : ""}; ${remainingText} remaining; ${displayWindow?.name ?? "window unknown"}; ${countdown}; ${view.snapshot ? `observed ${new Date(view.snapshot.observedAt).toLocaleString()}` : "no observation"}${account.identity === "unknown" ? "; account identity unverified" : ""}`;
   });
 };
 
@@ -61,12 +60,11 @@ export const AccountsTooltip = ({ data, now }: { data: MachineAccounts | null; n
           {accounts.map((account) => {
             const meta = PROVIDER_META[account.provider];
             const view = visibleView(account.quota, now);
-            const binding = view.snapshot?.general.find(
-              (window) => window.id === view.snapshot?.bindingWindowId,
-            );
+            const displayWindow = footerDisplayWindow(account.provider, view.snapshot);
             const identity = resolveAccountIdentity(account, accounts, machines, truncated);
             const reason = providerReasonText(account.provider, view.reason);
-            const remaining = view.snapshot?.bindingRemainingPercent;
+            const remaining =
+              displayWindow?.remainingPercent ?? view.snapshot?.bindingRemainingPercent;
             const hasRemaining = typeof remaining === "number";
             return (
               <div
@@ -99,9 +97,9 @@ export const AccountsTooltip = ({ data, now }: { data: MachineAccounts | null; n
                   >
                     {hasRemaining ? formatPercent(remaining) : "—"}
                   </p>
-                  {binding && (
+                  {displayWindow && (
                     <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                      {shortWindowTag(binding)} · {countdownReading(binding, now).text}
+                      {shortWindowTag(displayWindow)} · {countdownReading(displayWindow, now).text}
                     </p>
                   )}
                   {view.state !== "fresh" && (

@@ -13,6 +13,7 @@ import { definePluginApp, useBbNavigate, useRpc } from "@get-bb/plugin-sdk/app";
 import type { rpcContract } from "./server.js";
 import { QuotaBattery } from "../quota/quota-view.js";
 import { PROVIDER_META } from "../quota/provider.js";
+import { ProviderIcon } from "../quota/provider-icon.js";
 import { QuotaFooterRuntime } from "../footer/footer-runtime.js";
 import type { FooterTarget } from "../footer/footer-adapter.js";
 import { HistoryReadinessSection } from "../history/history-view.js";
@@ -298,7 +299,7 @@ const SidebarQuotaBadge = ({ descriptionId }: { descriptionId?: string }) => {
     <>
       {summary.providers.length > 1 ? (
         <span
-          className="inline-flex items-baseline gap-1 whitespace-nowrap text-xs font-semibold tabular-nums text-foreground"
+          className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold tabular-nums text-foreground"
           aria-label={label}
           title={label}
         >
@@ -312,11 +313,9 @@ const SidebarQuotaBadge = ({ descriptionId }: { descriptionId?: string }) => {
                   </span>
                 )}
                 <span
-                  className={`inline-flex items-baseline gap-0.5 ${isLow ? "text-destructive" : ""}`}
+                  className={`inline-flex items-center gap-1 ${isLow ? "text-destructive" : ""}`}
                 >
-                  <span className="font-medium text-muted-foreground">
-                    {PROVIDER_META[item.provider].badgeCode}
-                  </span>
+                  <ProviderIcon provider={item.provider} />
                   <span>{item.remaining === null ? "—" : `${Math.round(item.remaining)}%`}</span>
                 </span>
               </Fragment>

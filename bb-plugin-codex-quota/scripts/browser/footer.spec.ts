@@ -95,10 +95,10 @@ for (const width of sizes) {
   }
 
   for (const [scenario, badgeText, tooltipChecks] of [
-    ["dual", "C63%·G99%", ["Codex", "Antigravity", "63%", "99%"]],
+    ["dual", "63%·72%", ["Codex", "Antigravity", "63%", "72%"]],
     [
       "dual-degraded",
-      "C12%·G—",
+      "12%·—",
       ["Codex", "Antigravity", "12%", "unavailable · Antigravity sign-in required"],
     ],
   ] as const) {
@@ -108,6 +108,19 @@ for (const width of sizes) {
       const button = page.getByRole("button", { exact: true, name: "Quota" });
       const badge = button.locator("[data-codex-quota-badge] > [title]");
       await expect(badge).toHaveText(badgeText);
+      await expect(button.locator("[data-codex-quota-badge]")).toHaveAttribute(
+        "data-bb-plugin",
+        "codex-quota",
+      );
+      for (const provider of ["codex", "antigravity"] as const) {
+        const icon = badge.locator(`[data-provider-icon="${provider}"]`);
+        await expect(icon).toBeVisible();
+        const box = await icon.boundingBox();
+        expect(box?.width ?? 0).toBeGreaterThanOrEqual(12);
+        expect(box?.width ?? 0).toBeLessThanOrEqual(16);
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(12);
+        expect(box?.height ?? 0).toBeLessThanOrEqual(16);
+      }
       const fit = await button.evaluate((el) => {
         const box = el.getBoundingClientRect();
         const badgeBox = el
@@ -128,6 +141,12 @@ for (const width of sizes) {
       const tooltip = page.getByRole("tooltip");
       for (const expectedText of tooltipChecks) {
         await expect(tooltip.getByText(expectedText, { exact: true })).toBeVisible();
+      }
+      if (scenario === "dual") {
+        const weeklyCell = tooltip.getByText("72%", { exact: true }).locator("..");
+        await expect(weeklyCell).toBeVisible();
+        await expect(weeklyCell).toContainText("7d ·");
+        await expect(tooltip).not.toContainText("99%");
       }
       await expect(tooltip.getByText("MacBook", { exact: true })).toHaveCount(2);
       await expect(tooltip.getByText("Shared account")).toHaveCount(0);
