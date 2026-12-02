@@ -5,7 +5,9 @@ import { requireFixtureValue } from "./require-fixture-value.test-support.js";
 
 const disposals: (() => void)[] = [];
 afterEach(() => {
-  disposals.splice(0).forEach((dispose) => dispose());
+  for (const dispose of disposals.splice(0)) {
+    dispose();
+  }
   cancelPrPanelRequest();
   vi.useRealTimers();
 });

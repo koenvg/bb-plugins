@@ -4,7 +4,7 @@ export interface PullRequestRef {
   number: number;
 }
 
-const PR_PATH = /^\/([^/]+)\/([^/]+)\/pull\/(\d+)\/?$/;
+const PR_PATH = /^\/(?<owner>[^/]+)\/(?<repository>[^/]+)\/pull\/(?<number>\d+)\/?$/u;
 
 export const parsePullRequestUrl = function parsePullRequestUrl(
   url: string,

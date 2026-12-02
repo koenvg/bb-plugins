@@ -10,13 +10,13 @@ import appDefinition from "./app.js";
 import { requireFixtureValue } from "./require-fixture-value.test-support.js";
 
 const components = vi.hoisted(() => ({ electric: vi.fn(), glow: vi.fn() }));
-vi.mock("./effects/react-bits/ElectricBorder.js", () => ({
+vi.mock("./effects/react-bits/electric-border.js", () => ({
   default: (props: Record<string, unknown>) => {
     components.electric(props);
     return null;
   },
 }));
-vi.mock("./effects/react-bits/BorderGlow.js", () => ({
+vi.mock("./effects/react-bits/border-glow.js", () => ({
   default: (props: Record<string, unknown>) => {
     components.glow(props);
     return null;
@@ -63,16 +63,20 @@ describe("SDK settings delivery to native speed decorations", () => {
           try {
             const spy = effect === "Electric" ? components.electric : components.glow;
             await waitFor(() => expect(spy).toHaveBeenCalled());
-            const props = requireFixtureValue(spy.mock.lastCall)[0];
+            const [props] = requireFixtureValue(spy.mock.lastCall);
             const factor = mode === "Fast" ? 0.75 : 1;
-            const color =
-              theme === "light"
-                ? mode === "Fast"
-                  ? "#7fc9df"
-                  : "#96d3e5"
-                : mode === "Fast"
-                  ? "#c8a260"
-                  : "#e4ba6d";
+            let color;
+            if (theme === "light") {
+              if (mode === "Fast") {
+                color = "#7fc9df" as const;
+              } else {
+                color = "#96d3e5" as const;
+              }
+            } else if (mode === "Fast") {
+              color = "#c8a260" as const;
+            } else {
+              color = "#e4ba6d" as const;
+            }
             if (effect === "Electric") {
               expect(props).toMatchObject({
                 chaos: theme === "light" ? 0.14 : 0.08,
@@ -103,14 +107,18 @@ describe("SDK settings delivery to native speed decorations", () => {
               expect((props.colors as string[])[0]).toBe(color);
             }
             document.documentElement.dataset.theme = theme === "light" ? "dark" : "light";
-            const switchedColor =
-              theme === "light"
-                ? mode === "Fast"
-                  ? "#c8a260"
-                  : "#e4ba6d"
-                : mode === "Fast"
-                  ? "#7fc9df"
-                  : "#96d3e5";
+            let switchedColor;
+            if (theme === "light") {
+              if (mode === "Fast") {
+                switchedColor = "#c8a260" as const;
+              } else {
+                switchedColor = "#e4ba6d" as const;
+              }
+            } else if (mode === "Fast") {
+              switchedColor = "#7fc9df" as const;
+            } else {
+              switchedColor = "#96d3e5" as const;
+            }
             await waitFor(() =>
               expect(
                 effect === "Electric"

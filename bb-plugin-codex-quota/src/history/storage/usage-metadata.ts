@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { HistoryDatabase } from "./history-storage.js";
 
 export const responseId = (raw: unknown): string | null =>
-  typeof raw === "string" && /^resp_[A-Za-z0-9_-]{1,250}$/.test(raw) ? raw : null;
+  typeof raw === "string" && /^resp_[A-Za-z0-9_-]{1,250}$/u.test(raw) ? raw : null;
 export const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 export const responseKey = function responseKey(db: HistoryDatabase, id: string) {
   const owner = db.prepare("SELECT host_key FROM history_owner WHERE id=1").get() as {

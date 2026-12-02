@@ -1,10 +1,11 @@
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import nodePath from "node:path";
 import { describe, expect, it } from "vitest";
 import { experimental_scanPublicSdkOnly } from "@get-bb/plugin-sdk/testing";
 import type { PublicSdkOnlyScanOptions } from "@get-bb/plugin-sdk/testing";
 
+const { dirname, join, relative, resolve, sep } = nodePath;
 const scanPluginSources = function scanPluginSources(
   packageRoot: string,
   options?: PublicSdkOnlyScanOptions,
@@ -28,7 +29,7 @@ describe("public SDK and quota-only boundary", () => {
   it("excludes generated browser evidence without weakening source or dependency checks", () => {
     const root = mkdtempSync(join(tmpdir(), "quota-sdk-fixture-"));
     // Assemble fixture imports so the regex-based SDK scanner does not read them as test imports.
-    const importKeyword = "im" + "port";
+    const importKeyword = "import";
     const sourceImports = [
       ["src/private.ts", "@bb/private", "private-package"],
       ["scripts/check.mjs", "unlisted-script-package", "outside-allowlist"],
@@ -60,7 +61,8 @@ describe("public SDK and quota-only boundary", () => {
       }
 
       const scan = scanPluginSources(root);
-      expect(scan.files.sort()).toEqual(sourceImports.map(([file]) => file).sort());
+      expect(scan.files).toHaveLength(sourceImports.length);
+      expect(new Set(scan.files)).toEqual(new Set(sourceImports.map(([file]) => file)));
       expect(scan.violations).toHaveLength(sourceImports.length);
       expect(scan.violations).toEqual(
         expect.arrayContaining(
@@ -69,7 +71,7 @@ describe("public SDK and quota-only boundary", () => {
       );
       expect(scan.privateDependencies).toEqual(["@bb/private", "@bb/private-dev"]);
       for (const file of generatedFiles) {
-        expect(readFileSync(join(root, file), "utf8")).toBe(generatedContent);
+        expect(readFileSync(join(root, file), "utf-8")).toBe(generatedContent);
       }
     } finally {
       rmSync(root, { force: true, recursive: true });
@@ -79,23 +81,23 @@ describe("public SDK and quota-only boundary", () => {
   it("imports only public SDK surfaces and declared host/frontend dependencies", () => {
     const scan = scanPluginSources(resolve(import.meta.dirname, "../.."), {
       allow: [
-        /^@earendil-works\/pi-(ai|coding-agent)(\/.*)?$/,
-        /^react(\/.*)?$/,
-        /^react-dom$/,
+        /^@earendil-works\/pi-(?:ai|coding-agent)(?:\/.*)?$/u,
+        /^react(?:\/.*)?$/u,
+        /^react-dom$/u,
         // Isolated synthetic preview entry.
-        /^react-dom\/client$/,
+        /^react-dom\/client$/u,
         // Declared MIT chart dependency, bundled locally for the primary view.
-        /^@tanstack\/charts(?:\/.*)?$/,
-        /^@testing-library\/react$/,
-        /^vitest$/,
+        /^@tanstack\/charts(?:\/.*)?$/u,
+        /^@testing-library\/react$/u,
+        /^vitest$/u,
         // Existing dev dependency used to exercise BB's real native tooltip.
-        /^@radix-ui\/react-tooltip$/,
+        /^@radix-ui\/react-tooltip$/u,
       ],
     });
     expect(scan.privateDependencies).toEqual([]);
     // The scanner cannot resolve owned runtime artifacts.
     const normalizeTestSpecifier = (specifier: string) =>
-      specifier.replace(/^(\/\* @vite-ignore \*\/)\s*/u, "$1 ");
+      specifier.replace(/^(?<viteDirective>\/\* @vite-ignore \*\/)\s*/u, "$1 ");
     const testSeams = new Map<string, readonly string[]>([
       [
         "src/history/collection/collector-compatibility.test.ts",
@@ -159,7 +161,7 @@ describe("public SDK and quota-only boundary", () => {
     try {
       writeFileSync(join(probeRoot, "package.json"), "{}");
       mkdirSync(join(probeRoot, "scripts"));
-      const importKeyword = "im" + "port";
+      const importKeyword = "import";
       writeFileSync(
         join(probeRoot, "scripts/check-bundled-history.mjs"),
         [knownExpression, foreignExpression, changedExpression]
@@ -213,66 +215,62 @@ describe("public SDK and quota-only boundary", () => {
     ]);
     expect(
       scan.violations.filter((entry) => {
-        // Preview tooling is never shipped as a plugin entry. Keep exceptions file-scoped.
-        if (
-          entry.reason === "outside-package" &&
-          ((entry.file === "playwright.config.ts" &&
-            entry.specifier === "../scripts/browser-fixture-runner.mjs") ||
-            (entry.file === "scripts/preview-server.mjs" &&
-              entry.specifier === "../../scripts/browser-fixture-runner.mjs"))
-        ) {
-          return false;
-        }
-        if (entry.reason === "outside-allowlist") {
-          if (
-            entry.specifier === "@playwright/test" &&
-            (entry.file === "playwright.config.ts" || entry.file.startsWith("scripts/browser/"))
-          ) {
-            return false;
+        const { file, reason, specifier } = entry;
+        switch (reason) {
+          case "outside-package": {
+            // Preview tooling is never shipped as a plugin entry. Keep exceptions file-scoped.
+            return !(
+              (file === "playwright.config.ts" &&
+                specifier === "../scripts/browser-fixture-runner.mjs") ||
+              (file === "scripts/preview-server.mjs" &&
+                specifier === "../../scripts/browser-fixture-runner.mjs")
+            );
           }
-          if (
-            entry.file === "scripts/preview-server.mjs" &&
-            ["esbuild", "@tailwindcss/node", "@tailwindcss/oxide"].includes(entry.specifier)
-          ) {
-            return false;
+          case "outside-allowlist": {
+            if (
+              specifier === "@playwright/test" &&
+              (file === "playwright.config.ts" || file.startsWith("scripts/browser/"))
+            ) {
+              return false;
+            }
+            if (
+              file === "scripts/preview-server.mjs" &&
+              ["esbuild", "@tailwindcss/node", "@tailwindcss/oxide"].includes(specifier)
+            ) {
+              return false;
+            }
+            if (file === "vitest.config.ts" && specifier === "vitest/config") {
+              return false;
+            }
+            // Only these synthetic probes may use the public test harness outside *.test.ts.
+            if (specifier === "@get-bb/plugin-sdk/testing/host" && hostHarnessProbes.has(file)) {
+              return false;
+            }
+            // Public SDK React fixture. Never shipped as the plugin app.
+            return !(
+              specifier === "@get-bb/plugin-sdk/testing/app" &&
+              [
+                "scripts/calendar-preview.tsx",
+                "scripts/saved-preview.tsx",
+                "scripts/footer-preview.tsx",
+                "src/machines/app.test-support.ts",
+              ].includes(file)
+            );
           }
-          if (entry.file === "vitest.config.ts" && entry.specifier === "vitest/config") {
-            return false;
+          case "dynamic-specifier": {
+            // CI-only guard imports exact file URLs resolved through the installed Pi graph.
+            if (
+              file === "scripts/check-installed-globs.mjs" &&
+              ["brace", "minimatch"].includes(specifier)
+            ) {
+              return false;
+            }
+            return !testSeams.get(file)?.includes(normalizeTestSpecifier(specifier));
+          }
+          default: {
+            return true;
           }
         }
-        // Only these synthetic probes may use the public test harness outside *.test.ts.
-        if (
-          entry.reason === "outside-allowlist" &&
-          entry.specifier === "@get-bb/plugin-sdk/testing/host" &&
-          hostHarnessProbes.has(entry.file)
-        ) {
-          return false;
-        }
-        // Public SDK React fixture. Never shipped as the plugin app.
-        if (
-          entry.reason === "outside-allowlist" &&
-          entry.specifier === "@get-bb/plugin-sdk/testing/app" &&
-          [
-            "scripts/calendar-preview.tsx",
-            "scripts/saved-preview.tsx",
-            "scripts/footer-preview.tsx",
-            "src/machines/app.test-support.ts",
-          ].includes(entry.file)
-        ) {
-          return false;
-        }
-        // CI-only guard imports exact file URLs resolved through the installed Pi graph.
-        if (
-          entry.reason === "dynamic-specifier" &&
-          entry.file === "scripts/check-installed-globs.mjs" &&
-          (entry.specifier === "brace" || entry.specifier === "minimatch")
-        ) {
-          return false;
-        }
-        return (
-          entry.reason !== "dynamic-specifier" ||
-          !testSeams.get(entry.file)?.includes(normalizeTestSpecifier(entry.specifier))
-        );
       }),
     ).toEqual([]);
     expect(scan.files.length).toBeGreaterThan(10);

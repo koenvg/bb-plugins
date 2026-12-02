@@ -68,7 +68,7 @@ export const createOutputFooter = function createOutputFooter(getOwner: OutputSn
       const release = ({ button, container }: Target) => {
         container.remove();
         const descriptions = (button.getAttribute("aria-describedby") ?? "")
-          .split(/\s+/)
+          .split(/\s+/u)
           .filter((token) => token && token !== container.id);
         if (descriptions.length) {
           button.setAttribute("aria-describedby", descriptions.join(" "));
@@ -77,9 +77,10 @@ export const createOutputFooter = function createOutputFooter(getOwner: OutputSn
         }
       };
       const reconcile = () => {
-        const buttons = new Set(
-          Array.from(document.querySelectorAll<HTMLButtonElement>(triggerSelector)),
-        );
+        const buttons = new Set<HTMLButtonElement>();
+        document.querySelectorAll<HTMLButtonElement>(triggerSelector).forEach((button) => {
+          buttons.add(button);
+        });
         let changed = false;
         for (const [button, target] of attached) {
           if (!buttons.has(button) || target.container.parentElement !== button) {
@@ -94,7 +95,7 @@ export const createOutputFooter = function createOutputFooter(getOwner: OutputSn
             const container = document.createElement("span");
             serial += 1;
             container.id = `${id}-rate-${serial}`;
-            container.setAttribute("data-live-output-rate", "");
+            container.dataset.liveOutputRate = "";
             // Keep pointer clicks on the host button, not the overlay's portal ancestry.
             container.style.pointerEvents = "none";
             button.append(container);
@@ -104,7 +105,7 @@ export const createOutputFooter = function createOutputFooter(getOwner: OutputSn
           }
           const { container } = target;
           const descriptions = (button.getAttribute("aria-describedby") ?? "")
-            .split(/\s+/)
+            .split(/\s+/u)
             .filter(Boolean);
           if (!descriptions.includes(container.id)) {
             button.setAttribute("aria-describedby", [...descriptions, container.id].join(" "));
@@ -130,10 +131,12 @@ export const createOutputFooter = function createOutputFooter(getOwner: OutputSn
             if (record.type === "attributes" && record.attributeName === "data-footer-item") {
               return true;
             }
-            return [...Array.from(record.addedNodes), ...Array.from(record.removedNodes)].some(
-              (node) =>
-                node instanceof Element &&
-                (node.matches(itemSelector) || node.querySelector(itemSelector)),
+            const matchesItem = (node: Node) =>
+              node instanceof Element &&
+              (node.matches(itemSelector) || node.querySelector(itemSelector));
+            return (
+              Array.prototype.some.call(record.addedNodes, matchesItem) ||
+              Array.prototype.some.call(record.removedNodes, matchesItem)
             );
           })
         ) {

@@ -135,7 +135,7 @@ describe("openThreadCounts", () => {
 });
 
 const ids = (threads: ReturnType<typeof visibleThreads>) => [
-  ...threads.placed.map(({ thread }) => thread.id),
+  ...threads.placed.map(({ thread: placedThread }) => placedThread.id),
   ...threads.outdated.map(({ id }) => id),
 ];
 

@@ -1,6 +1,6 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { openHistoryDatabase } from "./history-storage.js";
 import type { HistoryDatabase } from "./history-storage.js";
@@ -8,6 +8,8 @@ import { initializeHistory, projectCompactRecord, collectionView } from "./histo
 import { maintainHistory, retentionCutoffs, readCalendarTotals } from "./history-retention.js";
 import { parseCompact } from "../collection/usage-record.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
+
+const { join } = nodePath;
 
 const fixtures: { root: string; db: HistoryDatabase }[] = [];
 afterEach(async () => {
@@ -121,7 +123,7 @@ it("advances a durable cutoff, prunes bounded batches, resumes after reopen and 
   }
   expect(maintainHistory(db, now, 2).pending).toBe(true);
   expect(collectionView(db, true, false).workspaces[0].events).toBe(5);
-  const f = fixtures[0];
+  const [f] = fixtures;
   db.close();
   f.db = requireFixtureValue(await openHistoryDatabase(join(f.root, "usage.sqlite")));
   for (let i = 0; i < 8; i += 1) {

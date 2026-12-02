@@ -4,7 +4,7 @@ export interface QuotaWindow {
   remainingPercent: number;
   resetAt: string | null;
 }
-export const creditBalancePattern = /^[0-9]{1,32}(?:\.[0-9]{1,32})?(?![\s\S])/;
+export const creditBalancePattern = /^[0-9]{1,32}(?:\.[0-9]{1,32})?(?![\s\S])/u;
 export type AccountCredits = { kind: "balance"; balance: string } | { kind: "unlimited" };
 export interface QuotaSnapshot {
   observedAt: string;
@@ -71,7 +71,7 @@ const windowName = function windowName(key: string, window: RecordValue): string
   ) {
     for (const [unit, size] of [
       ["day", 86_400],
-      ["hour", 3_600],
+      ["hour", 3600],
       ["minute", 60],
     ] as const) {
       if (seconds % size === 0) {
@@ -87,8 +87,8 @@ const windowName = function windowName(key: string, window: RecordValue): string
   }
   return key
     .slice(0, -7)
-    .replace(/_/g, " ")
-    .replace(/^./, (first) => first.toUpperCase());
+    .replaceAll("_", " ")
+    .replace(/^[a-z]/u, (first) => first.toUpperCase());
 };
 
 const windows = function windows(value: unknown, observedAtMs: number): QuotaWindow[] | null {
@@ -97,7 +97,7 @@ const windows = function windows(value: unknown, observedAtMs: number): QuotaWin
     return [];
   }
   const entries = Object.entries(record).filter(([key]) =>
-    /^[a-z][a-z0-9_]{0,47}_window$/.test(key),
+    /^[a-z][a-z0-9_]{0,47}_window$/u.test(key),
   );
   if (entries.length > 32) {
     return null;
@@ -124,37 +124,26 @@ const limitName = function limitName(value: unknown, fallback: string): string {
     return fallback;
   }
   const name = value.trim();
-  return name.length > 0 && name.length <= 48 && /^[A-Za-z0-9][A-Za-z0-9 ._/-]*$/.test(name)
+  return name.length > 0 && name.length <= 48 && /^[A-Za-z0-9][A-Za-z0-9 ._/-]*$/u.test(name)
     ? name
     : fallback;
 };
 
-/** Strict, bounded host-only projection; never forwards identity, email, raw fields, or upstream errors. */
-export const normalizeQuota = function normalizeQuota(
-  payload: unknown,
+const additionalWindows = function additionalWindows(
+  root: Record<string, unknown>,
   observedAtMs: number,
-): QuotaSnapshot | null {
-  const root = asRecord(payload);
-  if (
-    !root ||
-    !Number.isFinite(observedAtMs) ||
-    observedAtMs < 0 ||
-    observedAtMs > Date.UTC(2100, 0, 1)
-  ) {
-    return null;
-  }
-  const general = windows(root.rate_limit, observedAtMs);
-  if (!general) {
-    return null;
-  }
+): QuotaSnapshot["additional"] | null {
   const additional: QuotaSnapshot["additional"] = [];
   const raw = root.additional_rate_limits;
   const rawMap = asRecord(raw);
-  const entries: [string, unknown][] = Array.isArray(raw)
-    ? raw.map((item, index) => [`Additional limit ${index + 1}`, item])
-    : rawMap
-      ? Object.entries(rawMap)
-      : [];
+  let entries: [string, unknown][];
+  if (Array.isArray(raw)) {
+    entries = raw.map((item, index) => [`Additional limit ${index + 1}`, item]);
+  } else if (rawMap) {
+    entries = Object.entries(rawMap);
+  } else {
+    entries = [];
+  }
   if (entries.length > 16) {
     return null;
   }
@@ -184,10 +173,48 @@ export const normalizeQuota = function normalizeQuota(
   if (codeReview.length) {
     additional.push({ name: "Code review", windows: codeReview });
   }
+  return additional;
+};
+
+const availableBankedResets = function availableBankedResets(value: unknown): number | null {
+  const count = asRecord(value)?.available_count;
+  return typeof count === "number" && Number.isSafeInteger(count) && count >= 0 ? count : null;
+};
+
+const bindingWindow = function bindingWindow(general: readonly QuotaWindow[]): QuotaWindow | null {
+  let binding: QuotaWindow | null = null;
+  for (const item of general) {
+    if (binding === null || item.remainingPercent < binding.remainingPercent) {
+      binding = item;
+    }
+  }
+  return binding;
+};
+
+/** Strict, bounded host-only projection; never forwards identity, email, raw fields, or upstream errors. */
+export const normalizeQuota = function normalizeQuota(
+  payload: unknown,
+  observedAtMs: number,
+): QuotaSnapshot | null {
+  const root = asRecord(payload);
+  if (
+    !root ||
+    !Number.isFinite(observedAtMs) ||
+    observedAtMs < 0 ||
+    observedAtMs > Date.UTC(2100, 0, 1)
+  ) {
+    return null;
+  }
+  const general = windows(root.rate_limit, observedAtMs);
+  if (!general) {
+    return null;
+  }
+  const additional = additionalWindows(root, observedAtMs);
+  if (additional === null) {
+    return null;
+  }
   const credits = accountCredits(root.credits);
-  const banked = asRecord(root.rate_limit_reset_credits)?.available_count;
-  const bankedResets =
-    typeof banked === "number" && Number.isSafeInteger(banked) && banked >= 0 ? banked : null;
+  const bankedResets = availableBankedResets(root.rate_limit_reset_credits);
   if (!general.length && !additional.length && !credits && bankedResets === null) {
     return null;
   }
@@ -197,10 +224,7 @@ export const normalizeQuota = function normalizeQuota(
 
   const plan = root.plan_type;
   const knownPlans = ["free", "plus", "pro", "team", "business", "enterprise", "edu"] as const;
-  const binding = general.reduce<QuotaWindow | null>(
-    (best, item) => (best === null || item.remainingPercent < best.remainingPercent ? item : best),
-    null,
-  );
+  const binding = bindingWindow(general);
   return {
     additional,
     bankedResets,

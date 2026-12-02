@@ -9,10 +9,10 @@ const TooltipProvider = TooltipPrimitive.Provider;
 
 const Tooltip = TooltipPrimitive.Root;
 
-const TooltipTrigger = React.forwardRef<
+const TooltipTriggerComponent: React.ForwardRefRenderFunction<
   React.ComponentRef<typeof TooltipPrimitive.Trigger>,
   React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Trigger>
->(function TooltipTriggerComponent({ onFocus, ...props }, ref) {
+> = ({ onFocus, ...props }, ref) => {
   return (
     <TooltipPrimitive.Trigger
       ref={ref}
@@ -25,16 +25,17 @@ const TooltipTrigger = React.forwardRef<
       {...props}
     />
   );
-});
+};
+const TooltipTrigger = React.forwardRef(TooltipTriggerComponent);
 TooltipTrigger.displayName = TooltipPrimitive.Trigger.displayName;
 
-const TooltipContent = React.forwardRef<
+const TooltipContentComponent: React.ForwardRefRenderFunction<
   React.ComponentRef<typeof TooltipPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Content>
->(function TooltipContentComponent(
+> = (
   { avoidCollisions = true, className, collisionPadding = 8, sideOffset = 4, ...props },
   ref,
-) {
+) => {
   return (
     <TooltipPrimitive.Portal>
       <TooltipPrimitive.Content
@@ -51,7 +52,8 @@ const TooltipContent = React.forwardRef<
       />
     </TooltipPrimitive.Portal>
   );
-});
+};
+const TooltipContent = React.forwardRef(TooltipContentComponent);
 TooltipContent.displayName = TooltipPrimitive.Content.displayName;
 
 export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider };

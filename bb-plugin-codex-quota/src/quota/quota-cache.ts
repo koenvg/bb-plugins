@@ -115,7 +115,7 @@ export class QuotaCache {
       return current;
     }
     this.lastAttempt = this.now();
-    const generation = this.generation;
+    const { generation } = this;
     const task = (async (): Promise<QuotaView> => {
       let result: QuotaRead;
       try {

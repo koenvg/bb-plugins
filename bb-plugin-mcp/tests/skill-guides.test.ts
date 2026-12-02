@@ -1,12 +1,14 @@
 import { fail as missingValue } from "node:assert/strict";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import nodePath from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, it } from "vitest";
 
+const { join, resolve } = nodePath;
+
 const packageRoot = fileURLToPath(new URL("..", import.meta.url));
-const skill = readFileSync(join(packageRoot, "skills/bb-mcp/SKILL.md"), "utf8");
+const skill = readFileSync(join(packageRoot, "skills/bb-mcp/SKILL.md"), "utf-8");
 const fixtures: string[] = [];
 const expectedReferences = [
   "README.md",
@@ -32,9 +34,9 @@ it("locates canonical guides through installed plugin metadata, not skill-relati
   expect(skill).toContain("`rootDir`");
   expect(skill).toContain("stop and report");
   expect(skill).not.toContain("../../");
-  expect([...skill.matchAll(/`\$MCP_ROOT\/([^`]+)`/g)].map((match) => match[1])).toEqual(
-    expectedReferences,
-  );
+  expect(
+    [...skill.matchAll(/`\$MCP_ROOT\/(?<reference>[^`]+)`/gu)].map((match) => match[1]),
+  ).toEqual(expectedReferences);
 });
 
 it("resolves every guide and section with a relocated installation and separate exported skill", () => {
@@ -57,21 +59,23 @@ it("resolves every guide and section with a relocated installation and separate 
     listing.plugins.find((plugin) => plugin.id === "mcp") ??
     missingValue("Expected a non-null value")
   ).rootDir;
-  const exportedSkill = readFileSync(join(exportedRoot, "SKILL.md"), "utf8");
-  const references = [...exportedSkill.matchAll(/`\$MCP_ROOT\/([^`]+)`/g)].map((match) => match[1]);
+  const exportedSkill = readFileSync(join(exportedRoot, "SKILL.md"), "utf-8");
+  const references = [...exportedSkill.matchAll(/`\$MCP_ROOT\/(?<reference>[^`]+)`/gu)].map(
+    (match) => match[1],
+  );
   expect(references).toEqual(expectedReferences);
   for (const reference of references) {
     const [file, fragment] = reference.split("#");
     const path = resolve(mcpRoot, file);
     expect(path).toBe(join(installedRoot, file));
-    const guide = readFileSync(path, "utf8");
+    const guide = readFileSync(path, "utf-8");
     expect(guide.length).toBeGreaterThan(0);
     if (fragment) {
-      const headings = [...guide.matchAll(/^#{1,6} (.+)$/gm)].map((match) =>
+      const headings = [...guide.matchAll(/^#{1,6} (?<heading>.+)$/gmu)].map((match) =>
         match[1]
           .toLowerCase()
-          .replace(/[^\w\s-]/g, "")
-          .replace(/\s+/g, "-"),
+          .replaceAll(/[^\w\s-]/gu, "")
+          .replaceAll(/\s+/gu, "-"),
       );
       expect(headings).toContain(fragment);
     }

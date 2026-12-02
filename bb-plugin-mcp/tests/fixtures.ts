@@ -143,7 +143,7 @@ export const fixture = async function fixture(
     accessPermission: "read",
     authMode,
     controlEnabled: false,
-    issuer: "https://issuer.example.org" + (authMode === "bearer-jwt" ? "/realm" : ""),
+    issuer: `https://issuer.example.org${authMode === "bearer-jwt" ? "/realm" : ""}`,
     owner: "owner-1",
     port: 0,
     publicOrigin: "https://mcp.example.org",
@@ -267,7 +267,7 @@ export const fixture = async function fixture(
           claims.aud ??
             (config.authMode === "cloudflare-access"
               ? config.accessAudience
-              : config.publicOrigin + "/mcp"),
+              : `${config.publicOrigin}/mcp`),
         )
         .setExpirationTime(claims.exp ?? Math.floor(Date.now() / 1000) + 300)
         .sign(key);
@@ -297,7 +297,7 @@ export const fixture = async function fixture(
               authorization: "Bearer opaque-client-token",
               "cf-access-jwt-assertion": credential ?? (await token()),
             }
-          : { authorization: "Bearer " + (credential ?? (await token())) }),
+          : { authorization: `Bearer ${credential ?? (await token())}` }),
         ...headers,
       },
       method: "POST",
@@ -306,7 +306,7 @@ export const fixture = async function fixture(
   const client = async function client() {
     const instance = new Client({ name: "boundary-test", version: "1" });
     const credential = await token();
-    const transport = new StreamableHTTPClientTransport(new URL(local + "/mcp"), {
+    const transport = new StreamableHTTPClientTransport(new URL(`${local}/mcp`), {
       fetch: (input, init) =>
         Promise.try(() => {
           const headers = new Headers(init?.headers);
@@ -317,7 +317,7 @@ export const fixture = async function fixture(
         headers:
           config.authMode === "cloudflare-access"
             ? { authorization: "Bearer opaque-client-token", "cf-access-jwt-assertion": credential }
-            : { authorization: "Bearer " + credential },
+            : { authorization: `Bearer ${credential}` },
       },
     });
     await instance.connect(transport);

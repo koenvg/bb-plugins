@@ -138,6 +138,20 @@ export const ReviewComposerPage = ({
   if (latchedPr === null && pr !== null) {
     setLatchedPr(pr);
   }
+  let content;
+  if (pr === null) {
+    content = (
+      <Notice>
+        {queue.view === null && queue.error === null
+          ? "Loading pull request…"
+          : "This pull request is not in your review requests"}
+      </Notice>
+    );
+  } else if (pr.projectIds.length === 0) {
+    content = <Notice>No bb project for this repository</Notice>;
+  } else {
+    content = <ReviewComposer pr={pr} projectId={pr.projectIds[0]} />;
+  }
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
       <header className="flex min-w-0 items-center gap-2">
@@ -154,17 +168,7 @@ export const ReviewComposerPage = ({
           <span className="font-mono tabular-nums"> #{route.number}</span>
         </h1>
       </header>
-      {pr === null ? (
-        <Notice>
-          {queue.view === null && queue.error === null
-            ? "Loading pull request…"
-            : "This pull request is not in your review requests"}
-        </Notice>
-      ) : pr.projectIds.length === 0 ? (
-        <Notice>No bb project for this repository</Notice>
-      ) : (
-        <ReviewComposer pr={pr} projectId={pr.projectIds[0]} />
-      )}
+      {content}
     </div>
   );
 };

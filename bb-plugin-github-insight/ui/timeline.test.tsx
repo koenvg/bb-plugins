@@ -35,11 +35,11 @@ const page = function page(
 };
 
 const withEvents = function withEvents(
-  events: TimelineEvent[],
+  timelineEvents: TimelineEvent[],
   olderCursor: string | null = null,
   newCommentIds: string[] = [],
 ): LoadedTimeline {
-  return { ...page("cli-14578"), events, newCommentIds, olderCursor };
+  return { ...page("cli-14578"), events: timelineEvents, newCommentIds, olderCursor };
 };
 
 const scrollRoot = { current: null };
@@ -86,9 +86,11 @@ type Slot = ReturnType<typeof renderTimeline>;
 
 const events = function events(slot: Slot) {
   const list = slot.getByRole("region", { name: "Conversation" }).querySelector("ol");
-  return Array.from(
-    list?.querySelectorAll(":scope > [data-rail-item=event]") ?? [],
-  ) as HTMLElement[];
+  const items: HTMLElement[] = [];
+  list?.querySelectorAll<HTMLElement>(":scope > [data-rail-item=event]").forEach((item) => {
+    items.push(item);
+  });
+  return items;
 };
 
 const loaded = async function loaded(slot: Slot) {
@@ -116,11 +118,11 @@ describe("conversation timeline", () => {
 
     const texts = events(slot).map((item) => item.textContent ?? "");
 
-    expect(texts[0]).toMatch(/williammartin added 1 commit/);
-    expect(texts[1]).toMatch(/copilot-pull-request-reviewer\s*Commented/);
-    expect(texts[2]).toMatch(/BagToad\s*commented/);
-    expect(texts[3]).toMatch(/added 2 commits/);
-    expect(texts.at(-1)).toMatch(/williammartin merged/);
+    expect(texts[0]).toMatch(/williammartin added 1 commit/u);
+    expect(texts[1]).toMatch(/copilot-pull-request-reviewer\s*Commented/u);
+    expect(texts[2]).toMatch(/BagToad\s*commented/u);
+    expect(texts[3]).toMatch(/added 2 commits/u);
+    expect(texts.at(-1)).toMatch(/williammartin merged/u);
   });
 
   it("shows a comment body as Markdown with a link to GitHub", async () => {
@@ -163,7 +165,7 @@ describe("conversation timeline", () => {
     await loaded(slot);
 
     const approval = requireFixtureValue(
-      events(slot).find((item) => /Approved/.test(item.textContent ?? "")),
+      events(slot).find((item) => /Approved/u.test(item.textContent ?? "")),
     );
 
     expect(within(approval).queryByRole("button")).toBeNull();
@@ -173,14 +175,14 @@ describe("conversation timeline", () => {
     const slot = renderTimeline(page("cli-14507"));
     await loaded(slot);
     const group = requireFixtureValue(
-      events(slot).find((item) => /added 6 commits/.test(item.textContent ?? "")),
+      events(slot).find((item) => /added 6 commits/u.test(item.textContent ?? "")),
     );
 
-    fireEvent.click(within(group).getByText(/added 6 commits/));
+    fireEvent.click(within(group).getByText(/added 6 commits/u));
 
     const commits = within(group).getAllByTestId("timeline-commit");
     expect(commits).toHaveLength(6);
-    expect(commits[0].textContent).toMatch(/^[0-9a-f]{7}/);
+    expect(commits[0].textContent).toMatch(/^[0-9a-f]{7}/u);
   });
 
   it("shows closed and reopened events", async () => {
@@ -191,8 +193,8 @@ describe("conversation timeline", () => {
 
     expect(texts).toEqual(
       expect.arrayContaining([
-        expect.stringMatching(/github-actions closed/),
-        expect.stringMatching(/babakks reopened/),
+        expect.stringMatching(/github-actions closed/u),
+        expect.stringMatching(/babakks reopened/u),
       ]),
     );
   });
@@ -202,7 +204,7 @@ describe("conversation timeline", () => {
     await loaded(slot);
 
     expect(
-      events(slot).some((item) => /marked this ready for review/.test(item.textContent ?? "")),
+      events(slot).some((item) => /marked this ready for review/u.test(item.textContent ?? "")),
     ).toBe(true);
   });
 
@@ -363,7 +365,7 @@ describe("conversation timeline", () => {
     await loaded(slot);
 
     const description = slot.getByRole("region", { name: "Description" });
-    expect(description.textContent).toMatch(/koenvg\s*opened this/);
+    expect(description.textContent).toMatch(/koenvg\s*opened this/u);
     expect(within(description).getByTestId("bb-markdown").textContent).toBe("Fixes the total.");
     const conversation = slot.getByRole("region", { name: "Conversation" });
     expect(conversation.textContent).not.toContain("Fixes the total.");
@@ -388,10 +390,10 @@ describe("conversation timeline", () => {
         description: { at, author: "koenvg", body: "A long description" },
       });
 
-      const toggle = await slot.findByRole("button", { name: /Show full description/ });
+      const toggle = await slot.findByRole("button", { name: /Show full description/u });
       expect(toggle.getAttribute("aria-expanded")).toBe("false");
       fireEvent.click(toggle);
-      expect(slot.getByRole("button", { name: /Show less/ }).getAttribute("aria-expanded")).toBe(
+      expect(slot.getByRole("button", { name: /Show less/u }).getAttribute("aria-expanded")).toBe(
         "true",
       );
     } finally {

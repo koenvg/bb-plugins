@@ -31,8 +31,10 @@ const observation = function observation(q: CalendarQuery, tokens = 1200, cached
     if (row.report.state === "unavailable") {
       throw new Error("Fixture unavailable");
     }
-    const report = row.report;
-    report.days[14].totalTokens = report.summary.totalTokens = tokens / 2;
+    const { report } = row;
+    const reportTokens = tokens / 2;
+    report.summary.totalTokens = reportTokens;
+    report.days[14].totalTokens = reportTokens;
     report.days[14].classes = { state: "unavailable" };
   }
   return value;
@@ -62,7 +64,7 @@ it("renders saved 1200 and cost 6 in the real dashboard before live and preparat
   );
   expect(q.getByLabelText("Recorded token subtotal").title).toBe("1,200 tokens");
   expect(q.getByLabelText("Captured cost subtotal").textContent).toBe("$6.00");
-  expect(q.getByText(/Last-known summaries/).textContent).toContain("MacBook, Build server");
+  expect(q.getByText(/Last-known summaries/u).textContent).toContain("MacBook, Build server");
   expect(q.getByText("Refreshing recorded usage…").textContent).toBe("Refreshing recorded usage…");
   expect((q.getByRole("button", { name: "Previous 30 days" }) as HTMLButtonElement).disabled).toBe(
     false,
@@ -78,7 +80,7 @@ it("renders saved 1200 and cost 6 in the real dashboard before live and preparat
   await waitFor(() =>
     expect(q.getByLabelText("Recorded token subtotal").textContent).toBe("1.8 thousand"),
   );
-  expect(q.queryByText(/Last-known summaries/)).toBeNull();
+  expect(q.queryByText(/Last-known summaries/u)).toBeNull();
   expect([
     f.historyReadiness.mock.calls.length,
     f.collectorControl.mock.calls.length,

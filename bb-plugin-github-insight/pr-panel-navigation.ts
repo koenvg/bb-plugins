@@ -15,7 +15,11 @@ export const requestPrPanel = function requestPrPanel(
   target: Window = window,
 ): void {
   const client = target as Client;
-  client[PENDING] = { expiresAt: Date.now() + 30_000, threadId, token: Symbol() };
+  client[PENDING] = {
+    expiresAt: Date.now() + 30_000,
+    threadId,
+    token: Symbol("pending PR panel navigation"),
+  };
   navigate();
   const event = target.document.createEvent("Event");
   event.initEvent(EVENT, false, false);

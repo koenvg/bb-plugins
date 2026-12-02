@@ -1,6 +1,6 @@
 import { constants } from "node:fs";
 import { open } from "node:fs/promises";
-import { isAbsolute, resolve } from "node:path";
+import nodePath from "node:path";
 import { z } from "zod";
 import type { UploadImageRequest, UploadImageResult } from "../contract";
 import {
@@ -11,6 +11,8 @@ import {
 } from "../core/attachments";
 import type { ImageContentType } from "../core/attachments";
 import { classifyGhFailure, ghFailureText, ghProcessError } from "./gh-failure";
+
+const { isAbsolute, resolve } = nodePath;
 
 export interface UploadImageDeps {
   fetch: typeof fetch;
@@ -108,7 +110,7 @@ const readImage = async function readImage(
     // O_NONBLOCK: opening a named pipe must not wait for a writer.
     const handle = await open(
       cwd === null ? path : resolve(cwd, path),
-      constants.O_RDONLY | constants.O_NONBLOCK,
+      constants.O_RDONLY + (constants.O_NONBLOCK ?? 0),
     );
     try {
       const stat = await handle.stat();

@@ -9,7 +9,7 @@ import { readout, queryReadout, move, leave } from "./chart-test-support";
 import { requireFixtureValue } from "./require-fixture-value.test-support.js";
 
 vi.mock("@tanstack/charts/renderer", { spy: true });
-const frame = (offset = 0, mode: RateMode = { unit: "tokens", window: 30 }) =>
+const frame = (offset = 0, mode?: RateMode) =>
   projectOutputRates(
     {
       samples: Array.from({ length: 600 }, (_, index) => ({
@@ -19,7 +19,7 @@ const frame = (offset = 0, mode: RateMode = { unit: "tokens", window: 30 }) =>
       })),
       startedAt: 1500,
     },
-    mode,
+    mode ?? { unit: "tokens", window: 30 },
   );
 afterEach(() => {
   cleanup();

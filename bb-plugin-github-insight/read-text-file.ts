@@ -1,7 +1,9 @@
 import { constants } from "node:fs";
 import { open } from "node:fs/promises";
-import { isAbsolute, resolve } from "node:path";
+import nodePath from "node:path";
 import type { ReadTextFileRequest, ReadTextFileResult } from "./contract";
+
+const { isAbsolute, resolve } = nodePath;
 
 export const MAX_TEXT_FILE_BYTES = 64 * 1024;
 
@@ -20,7 +22,7 @@ export const readTextFile = async function readTextFile({
     // O_NONBLOCK: opening a named pipe must not wait for a writer.
     const handle = await open(
       cwd === null ? path : resolve(cwd, path),
-      constants.O_RDONLY | constants.O_NONBLOCK,
+      constants.O_RDONLY + (constants.O_NONBLOCK ?? 0),
     );
     try {
       const result = await handle.stat();
@@ -35,7 +37,7 @@ export const readTextFile = async function readTextFile({
           ok: false,
         };
       }
-      return { ok: true, text: buffer.toString("utf8", 0, bytesRead) };
+      return { ok: true, text: buffer.toString("utf-8", 0, bytesRead) };
     } finally {
       await handle.close();
     }

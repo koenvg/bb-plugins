@@ -5,7 +5,7 @@ export const imageSideSchema = z.enum(["before", "after"]);
 export type ImageSide = z.infer<typeof imageSideSchema>;
 export const imageResultSchema = z.discriminatedUnion("kind", [
   z.object({
-    content: z.string().max(5592408),
+    content: z.string().max(5_592_408),
     kind: z.literal("ready"),
     mime: z.enum(["image/png", "image/jpeg", "image/gif", "image/webp"]),
     sizeBytes: z.number().int().min(1).max(MAX_IMAGE_BYTES),
@@ -26,12 +26,13 @@ export const imagePathSchema = z
     (path) =>
       !path.startsWith("/") &&
       !path.includes("\\") &&
-      Array.from(path).every(
-        (character) => character.charCodeAt(0) >= 32 && character.charCodeAt(0) !== 127,
-      ) &&
+      [...path].every((character) => {
+        const code = character.codePointAt(0);
+        return code !== undefined && code >= 32 && code !== 127;
+      }) &&
       path.split("/").every((part) => part !== ".." && part !== "." && part !== ""),
   );
-export const imageShaSchema = z.string().regex(/^[a-f0-9]{40}$/i);
+export const imageShaSchema = z.string().regex(/^[a-f0-9]{40}$/iu);
 export const imageError = function imageError(
   code: Extract<ImageWireResult, { kind: "error" }>["code"],
   message: string,
@@ -39,7 +40,7 @@ export const imageError = function imageError(
   return { code, kind: "error", message };
 };
 export const isRasterPath = function isRasterPath(path: string): boolean {
-  return /\.(png|jpe?g|gif|webp)$/i.test(path);
+  return /\.(?:png|jpe?g|gif|webp)$/iu.test(path);
 };
 export const imagePath = function imagePath(
   file: { path: string; previousPath: string | null; status: string },
@@ -62,15 +63,18 @@ export const imageBytes = function imageBytes(bytes: Buffer): ImageWireResult {
     return imageError("too_large", "Image exceeds the 4 MiB preview limit");
   }
   const hex = bytes.subarray(0, 12).toString("hex");
-  const mime = hex.startsWith("89504e470d0a1a0a")
-    ? "image/png"
-    : hex.startsWith("ffd8ff")
-      ? "image/jpeg"
-      : /^(474946383761|474946383961)/.test(hex)
-        ? "image/gif"
-        : hex.startsWith("52494646") && hex.slice(16) === "57454250"
-          ? "image/webp"
-          : null;
+  let mime;
+  if (hex.startsWith("89504e470d0a1a0a")) {
+    mime = "image/png" as const;
+  } else if (hex.startsWith("ffd8ff")) {
+    mime = "image/jpeg" as const;
+  } else if (/^(?:474946383761|474946383961)/u.test(hex)) {
+    mime = "image/gif" as const;
+  } else if (hex.startsWith("52494646") && hex.slice(16) === "57454250") {
+    mime = "image/webp" as const;
+  } else {
+    mime = null;
+  }
   return mime
     ? { content: bytes.toString("base64"), kind: "ready", mime, sizeBytes: bytes.length }
     : imageError("unsupported", "Not a supported raster image (PNG, JPEG, GIF or WebP)");
@@ -80,7 +84,7 @@ export const imageWire = function imageWire(value: {
   contentEncoding: string;
   sizeBytes: number;
 }): ImageWireResult {
-  if (value.sizeBytes > MAX_IMAGE_BYTES || value.content.length > 5592408) {
+  if (value.sizeBytes > MAX_IMAGE_BYTES || value.content.length > 5_592_408) {
     return imageError("too_large", "Image exceeds the 4 MiB preview limit");
   }
   if (
@@ -88,7 +92,7 @@ export const imageWire = function imageWire(value: {
     !Number.isInteger(value.sizeBytes) ||
     value.sizeBytes < 1 ||
     value.content.length % 4 !== 0 ||
-    !/^[A-Za-z0-9+/]*={0,2}$/.test(value.content)
+    !/^[A-Za-z0-9+/]*={0,2}$/u.test(value.content)
   ) {
     return imageError("unsupported", "Invalid image encoding");
   }

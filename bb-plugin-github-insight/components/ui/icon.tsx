@@ -282,7 +282,7 @@ const ExtendedIcon = ({
     useSyncExternalStore(subscribeExtendedIcons, getExtendedIcons, getExtendedIcons);
   const icon = extendedIcons?.[name];
   if (icon === undefined) {
-    void preloadExtendedIcons().catch(() => undefined);
+    void preloadExtendedIcons().catch(() => {});
   }
   return (
     <HugeiconsIcon
@@ -341,7 +341,7 @@ const PluginAssetIcon = ({
   url: string;
   resolved: string;
 }) => {
-  const image = `url("${url.replace(/["\\]/gu, "\\$&")}")`;
+  const image = `url("${url.replaceAll(/["\\]/gu, "\\$&")}")`;
   return (
     <span
       className={cn("inline-block size-6 shrink-0", className)}

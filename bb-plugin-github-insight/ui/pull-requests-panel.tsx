@@ -61,7 +61,14 @@ const ResizeHandle = ({ overview }: { overview: OverviewLayoutControls }) => {
   };
 
   const onKeyDown = function onKeyDown(event: KeyboardEvent<HTMLHRElement>) {
-    const step = event.key === "ArrowLeft" ? 10 : event.key === "ArrowRight" ? -10 : 0;
+    let step;
+    if (event.key === "ArrowLeft") {
+      step = 10 as const;
+    } else if (event.key === "ArrowRight") {
+      step = -10;
+    } else {
+      step = 0 as const;
+    }
     if (step === 0) {
       return;
     }

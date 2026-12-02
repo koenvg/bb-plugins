@@ -173,12 +173,14 @@ const ThreadBanner = ({ threadId, insight, palette }: ComposerPrState & { thread
   const running = operation.kind === "running";
   const progress = running ? PR_ACTION_BUSY_LABEL[operation.action] : null;
   const preparing = state.kind === "preparing";
-  const message =
-    state.kind === "message"
-      ? state.message
-      : operation.kind === "error"
-        ? operation.message
-        : null;
+  let message;
+  if (state.kind === "message") {
+    message = state.message;
+  } else if (operation.kind === "error") {
+    message = operation.message;
+  } else {
+    message = null;
+  }
   const openPrTab = () => openPrOverview(panel, threadId);
 
   const normalBanner = function normalBanner() {

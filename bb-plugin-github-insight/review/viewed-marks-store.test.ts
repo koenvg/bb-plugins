@@ -80,7 +80,7 @@ describe("createViewedMarksStore", () => {
 
   it("runs the next update after a failed one", async () => {
     const { kv, data } = fakeKv();
-    const set = kv.set;
+    const { set } = kv;
     let fail = true;
     kv.set = async (key, value) => {
       if (fail) {

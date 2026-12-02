@@ -25,7 +25,7 @@ const noQuota = (reason: "host-offline" | "unsupported" | "identity-changed") =>
   snapshot: null,
   state: "unavailable" as const,
 });
-const proofSchema = z.string().regex(/^[a-f0-9]{64}$/);
+const proofSchema = z.string().regex(/^[a-f0-9]{64}$/u);
 const aliasPrefix = "machine-account-v1/";
 interface Dependencies {
   list: () => Promise<Machine[]>;
@@ -45,8 +45,12 @@ const better = function better(
   next: { state: string; snapshot: { observedAt: string } | null },
   old: { state: string; snapshot: { observedAt: string } | null },
 ) {
-  const rank = (value: typeof next) =>
-    value.state === "fresh" ? 2 : value.state === "stale" ? 1 : 0;
+  const rank = (value: typeof next) => {
+    if (value.state === "fresh") {
+      return 2;
+    }
+    return value.state === "stale" ? 1 : 0;
+  };
   return (
     rank(next) > rank(old) ||
     (rank(next) === rank(old) &&
@@ -54,6 +58,19 @@ const better = function better(
   );
 };
 
+const visibleActivity = function visibleActivity(
+  activity: MachineAccounts["accounts"][number]["activity"],
+  now: number,
+) {
+  const age = activity.snapshot ? now - Date.parse(activity.snapshot.observedAt) : 0;
+  if (!Number.isFinite(age) || age < 0 || age >= MAX_AGE_MS) {
+    return emptyActivity("expired");
+  }
+  if (age >= FRESH_MS && activity.state === "fresh") {
+    return { ...activity, reason: "aged" as const, state: "stale" as const };
+  }
+  return activity;
+};
 /** Owns enrollment, account correlation and persistent last-known summaries, never source history. */
 export const createMachineCoordinator = function createMachineCoordinator(deps: Dependencies) {
   const lifetime = new AbortController();
@@ -91,12 +108,12 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
       const fresh = randomBytes(32).toString("hex");
       try {
         const stored = proofSchema.safeParse(
-          await deps.storage.get<unknown>(aliasPrefix + "challenge"),
+          await deps.storage.get<unknown>(`${aliasPrefix}challenge`),
         );
         if (stored.success) {
           return stored.data;
         }
-        await deps.storage.set(aliasPrefix + "challenge", fresh);
+        await deps.storage.set(`${aliasPrefix}challenge`, fresh);
       } catch {
         persistentIdentity = false;
       }
@@ -138,7 +155,7 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
         }
         try {
           for (const key of await deps.storage.list(aliasPrefix)) {
-            if (key !== aliasPrefix + "challenge" && !ids.has(key.slice(aliasPrefix.length))) {
+            if (key !== `${aliasPrefix}challenge` && !ids.has(key.slice(aliasPrefix.length))) {
               await deps.storage.delete(key);
             }
           }
@@ -238,11 +255,11 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
         } else if (proof) {
           aliases.set(machine.id, proof);
           if (persistentIdentity) {
-            await deps.storage.set(aliasPrefix + machine.id, proof).catch(() => undefined);
+            await deps.storage.set(aliasPrefix + machine.id, proof).catch(() => {});
           }
         } else {
           aliases.delete(machine.id);
-          await deps.storage.delete(aliasPrefix + machine.id).catch(() => undefined);
+          await deps.storage.delete(aliasPrefix + machine.id).catch(() => {});
         }
         const current = await verified(machine.id, deadline);
         return current ? { machine: current, observation, proof } : null;
@@ -256,25 +273,13 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
             noQuota(machine.status === "connected" ? "unsupported" : "host-offline"),
           now,
         );
-        let activity =
+        const activity = visibleActivity(
           observation?.activity ??
-          emptyActivity(machine.status === "connected" ? "unsupported" : "host-offline");
-        const age = activity.snapshot ? now - Date.parse(activity.snapshot.observedAt) : 0;
-        if (!Number.isFinite(age) || age < 0 || age >= MAX_AGE_MS) {
-          activity = emptyActivity("expired");
-        } else if (age >= FRESH_MS && activity.state === "fresh") {
-          activity = { ...activity, reason: "aged", state: "stale" };
-        }
+            emptyActivity(machine.status === "connected" ? "unsupported" : "host-offline"),
+          now,
+        );
         const old = groups.get(key);
-        if (!old) {
-          groups.set(key, {
-            activity,
-            identity: proof ? "verified" : "unknown",
-            key,
-            machines: [machine.id],
-            quota,
-          });
-        } else {
+        if (old) {
           old.machines.push(machine.id);
           // Account-wide feeds are observations, not quantities to sum across machines.
           if (better(quota, old.quota)) {
@@ -283,6 +288,14 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
           if (better(activity, old.activity)) {
             old.activity = activity;
           }
+        } else {
+          groups.set(key, {
+            activity,
+            identity: proof ? "verified" : "unknown",
+            key,
+            machines: [machine.id],
+            quota,
+          });
         }
       }
       lifetime.signal.throwIfAborted();
@@ -424,12 +437,12 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
         if (!admit()) {
           report = calendarUnavailable("selection-changed");
         } else if (report.state !== "unavailable") {
-          if (!sameCalendarQuery(report.query, calendarQuerySchema.parse(input.query))) {
-            report = calendarUnavailable("unsupported");
-          } else {
+          if (sameCalendarQuery(report.query, calendarQuerySchema.parse(input.query))) {
             await cache.save(machine.id, report, admit).catch(() => {
               persistence = false;
             });
+          } else {
+            report = calendarUnavailable("unsupported");
           }
         } else if (
           ["not-configured", "storage-incompatible", "range-unavailable"].includes(report.reason)
@@ -437,11 +450,9 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
           revision += 1;
           revisions.set(machine.id, revision);
           try {
-            if (report.reason === "range-unavailable") {
-              await cache.removeQuery(machine.id, input.query, admit);
-            } else {
-              await cache.remove(machine.id, admit);
-            }
+            await (report.reason === "range-unavailable"
+              ? cache.removeQuery(machine.id, input.query, admit)
+              : cache.remove(machine.id, admit));
           } catch {
             persistence = false;
             blocked.add(machine.id);

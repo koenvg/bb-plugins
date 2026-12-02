@@ -41,7 +41,7 @@ const allThreads = function allThreads(...threads: ReviewThread[]) {
   return { bodyHtml: new Map(), complete: true, othersComments: [], threads };
 };
 
-const pr = { number: 25259, owner: "collibra", repo: "frontend" };
+const pr = { number: 25_259, owner: "collibra", repo: "frontend" };
 const otherPr = { number: 1, owner: "collibra", repo: "frontend" };
 const draft: Draft = { body: "Renamed in abc123", source: "agent", updatedAt: 1 };
 
@@ -113,7 +113,7 @@ describe("draft store", () => {
   it("does not match a PR whose number starts with the same digits", async () => {
     const { kv } = fakeKv();
     const store = createDraftStore(kv);
-    await store.save({ ...pr, number: 252590 }, "PRRT_a", draft);
+    await store.save({ ...pr, number: 252_590 }, "PRRT_a", draft);
 
     expect(await store.liveDrafts(pr, allThreads(thread("PRRT_a")))).toEqual({});
   });
@@ -225,7 +225,7 @@ describe("comment drafts", () => {
   it("does not match a PR whose number starts with the same digits", async () => {
     const { kv } = fakeKv();
     const store = createDraftStore(kv);
-    await store.saveComment({ ...pr, number: 252590 }, "d1", comment);
+    await store.saveComment({ ...pr, number: 252_590 }, "d1", comment);
 
     expect(await store.comments(pr)).toEqual([]);
   });
@@ -273,10 +273,12 @@ describe("deleting the review drafts of a PR", () => {
 
     await store.deleteReviewDrafts(pr);
 
-    expect([...data.keys()].sort()).toEqual([
-      "comment:collibra/frontend#1:d2",
-      "draft:collibra/frontend#25259:PRRT_a",
-      "summary:collibra/frontend#1",
-    ]);
+    expect(new Set(data.keys())).toEqual(
+      new Set([
+        "comment:collibra/frontend#1:d2",
+        "draft:collibra/frontend#25259:PRRT_a",
+        "summary:collibra/frontend#1",
+      ]),
+    );
   });
 });

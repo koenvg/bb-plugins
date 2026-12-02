@@ -352,8 +352,7 @@ export const createInsightService = function createInsightService(deps: InsightS
     target: PrTarget,
   ): Promise<CacheEntry> {
     return Promise.try(() => {
-      const threadIds = new Set(entries.get(prKey(target.ref))?.threadIds);
-      threadIds.add(threadId);
+      const threadIds = new Set([...(entries.get(prKey(target.ref))?.threadIds ?? []), threadId]);
       return refreshPr({ target, threadIds });
     });
   };

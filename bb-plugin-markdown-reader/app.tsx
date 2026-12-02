@@ -48,11 +48,12 @@ const FileReader = ({ path, source, Original, experimental_lineRange }: PluginFi
   );
   const rpc = useRpc<typeof rpcContract>();
   const readDocument = useCallback<ReadDocument>(
-    (target) => rpc.call("read_document", target),
+    (readTarget) => rpc.call("read_document", readTarget),
     [rpc],
   );
   const resolveDestinations = useCallback<ResolveDocumentDestinations>(
-    (target, requests) => rpc.call("resolve_destinations", { requests, target }),
+    (destinationTarget, requests) =>
+      rpc.call("resolve_destinations", { requests, target: destinationTarget }),
     [rpc],
   );
   return (

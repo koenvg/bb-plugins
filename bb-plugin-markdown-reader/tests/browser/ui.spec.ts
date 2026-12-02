@@ -28,7 +28,7 @@ for (const { width, theme, viewport, zoom, name } of cases) {
     test.use({ hasTouch: name.endsWith("coarse") });
     test(`host reset lists and header ${name}`, async ({ page, pageErrors }, info) => {
       await page.setViewportSize({ height: 1000, width: viewport });
-      const path = "reports/" + "directory-segment/".repeat(8) + "actual-document-name.md";
+      const path = `reports/${"directory-segment/".repeat(8)}actual-document-name.md`;
       const query = new URLSearchParams({ document: "lists", path, theme, width: String(width) });
       await page.goto(`/tests/presentation-preview.html?${query}`);
       const reader = page.getByRole("region", { exact: true, name: "Markdown Reader" });
@@ -50,7 +50,14 @@ for (const { width, theme, viewport, zoom, name } of cases) {
       // Save the measurements even if an assertion fails.
       await results(info, { case: name, computed: measured, hostReset: RESET, zoom });
       for (const item of measured.lists) {
-        const expected = item.tag === "OL" ? "decimal" : item.nested ? "circle" : "disc";
+        let expected;
+        if (item.tag === "OL") {
+          expected = "decimal" as const;
+        } else if (item.nested) {
+          expected = "circle" as const;
+        } else {
+          expected = "disc" as const;
+        }
         expect(item.type).toBe(expected);
         expect(item.indent).toBeGreaterThanOrEqual(24);
         for (const li of item.items) {
@@ -70,15 +77,25 @@ for (const { width, theme, viewport, zoom, name } of cases) {
       expect(measured.fullPath).toBe(path);
       expect(measured.title).toBe(path);
       expect(measured.filename).toBe("actual-document-name.md");
-      expect(parseFloat(requireFixtureValue(measured.filenameSize))).toBeGreaterThan(
-        parseFloat(requireFixtureValue(measured.directorySize)),
+      expect(
+        Number(
+          requireFixtureValue(measured.filenameSize).match(
+            /^\s*[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/u,
+          )?.[0],
+        ),
+      ).toBeGreaterThan(
+        Number(
+          requireFixtureValue(measured.directorySize).match(
+            /^\s*[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/u,
+          )?.[0],
+        ),
       );
       expect(measured.buttons.map((b) => b.name)).toEqual(["Preview", "Raw", "Outline", "Refresh"]);
       expect(measured.outlineBackground).not.toBeNull();
       expect(measured.outlineBackground).not.toBe("rgba(0, 0, 0, 0)");
-      expect(measured.toolbar.height).toBeLessThanOrEqual(
-        (measured.width <= 600 ? (name.endsWith("coarse") ? 108 : 100) : 64) * zoom,
-      );
+      const compactHeight = name.endsWith("coarse") ? 108 : 100;
+      const maxToolbarHeight = measured.width <= 600 ? compactHeight : 64;
+      expect(measured.toolbar.height).toBeLessThanOrEqual(maxToolbarHeight * zoom);
       expect(measured.identity).not.toBeNull();
       expect(measured.actions).not.toBeNull();
       if (measured.width <= 600) {

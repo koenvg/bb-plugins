@@ -23,6 +23,16 @@ interface Capture {
   scope: SelectionScope;
   lines?: { start: number; end: number };
 }
+const sameRange = function sameRange(previous: Range | null, current: Range): boolean {
+  return (
+    previous !== null &&
+    previous.startContainer === current.startContainer &&
+    previous.startOffset === current.startOffset &&
+    previous.endContainer === current.endContainer &&
+    previous.endOffset === current.endOffset
+  );
+};
+
 const selectedLines = function selectedLines(root: Element, range: Range, text: string) {
   const prefix = range.cloneRange();
   prefix.selectNodeContents(root);
@@ -31,7 +41,7 @@ const selectedLines = function selectedLines(root: Element, range: Range, text: 
   const endOffset = startOffset + range.toString().length;
   let start = 1;
   let end = 1;
-  for (const match of text.matchAll(/\r\n|\r|\n/g)) {
+  for (const match of text.matchAll(/\r\n|\r|\n/gu)) {
     const nextLineOffset = match.index + match[0].length;
     if (nextLineOffset <= startOffset) {
       start += 1;
@@ -60,11 +70,9 @@ const quote = function quote(capture: Capture) {
       ? [`environment ${source.environmentId}`]
       : []),
   ].join(" · ");
-  return (
-    [reference, provenance, ...text.replace(/\r\n?/g, "\n").split("\n")]
-      .map((line) => `> ${line}`)
-      .join("\n") + "\n"
-  );
+  return `${[reference, provenance, ...text.replaceAll(/\r\n?/gu, "\n").split("\n")]
+    .map((line) => `> ${line}`)
+    .join("\n")}\n`;
 };
 
 /** Owns only this reader's selection. Draft writes stay with the slot owner. */
@@ -110,21 +118,36 @@ export const SelectionAction = ({
     setFeedback(null);
   }
   useLayoutEffect(() => {
-    const { panel, snapshot, view, key, available } = selectionScope;
-    const selectionNow = panel.current?.ownerDocument.defaultView?.getSelection();
+    const {
+      panel: scopePanel,
+      snapshot: scopeSnapshot,
+      view: scopeView,
+      key: scopeKey,
+      available: scopeAvailable,
+    } = selectionScope;
+    const selectionNow = scopePanel.current?.ownerDocument.defaultView?.getSelection();
     dismissed.current = selectionNow?.rangeCount ? selectionNow.getRangeAt(0).cloneRange() : null;
     pending.current = null;
-    const element = panel.current;
+    const element = scopePanel.current;
     const doc = element?.ownerDocument;
     const win = doc?.defaultView;
-    if (!snapshot || key === undefined || available === undefined || !element || !doc || !win) {
+    if (
+      !scopeSnapshot ||
+      scopeKey === undefined ||
+      scopeAvailable === undefined ||
+      !element ||
+      !doc ||
+      !win
+    ) {
       return;
     }
     const coarse = win.matchMedia?.("(pointer: coarse)");
     let dragging = false;
     const dismiss = () => {
-      const selectionNow = win.getSelection();
-      dismissed.current = selectionNow?.rangeCount ? selectionNow.getRangeAt(0).cloneRange() : null;
+      const currentSelection = win.getSelection();
+      dismissed.current = currentSelection?.rangeCount
+        ? currentSelection.getRangeAt(0).cloneRange()
+        : null;
       pending.current = null;
       setCapture(null);
     };
@@ -137,20 +160,13 @@ export const SelectionAction = ({
         return;
       }
       const selection = win.getSelection();
-      const root = panel.current?.querySelector(view === "raw" ? ".mr-raw" : ".mr-prose");
+      const root = scopePanel.current?.querySelector(scopeView === "raw" ? ".mr-raw" : ".mr-prose");
       if (!root || !selection || selection.isCollapsed || selection.rangeCount !== 1) {
         dismiss();
         return;
       }
       const range = selection.getRangeAt(0);
-      const previous = dismissed.current;
-      if (
-        previous &&
-        previous.startContainer === range.startContainer &&
-        previous.startOffset === range.startOffset &&
-        previous.endContainer === range.endContainer &&
-        previous.endOffset === range.endOffset
-      ) {
+      if (sameRange(dismissed.current, range)) {
         return;
       }
       const text = selection.toString();
@@ -165,10 +181,10 @@ export const SelectionAction = ({
       }
       const rect = range.getBoundingClientRect?.() ?? element.getBoundingClientRect();
       const next = {
-        lines: view === "raw" ? selectedLines(root, range, snapshot.text) : undefined,
+        lines: scopeView === "raw" ? selectedLines(root, range, scopeSnapshot.text) : undefined,
         rect,
         scope: selectionScope,
-        snapshot,
+        snapshot: scopeSnapshot,
         text,
       };
       pending.current = next;
@@ -181,7 +197,7 @@ export const SelectionAction = ({
       }
       dismiss();
       dragging = true;
-      const root = panel.current?.querySelector(view === "raw" ? ".mr-raw" : ".mr-prose");
+      const root = scopePanel.current?.querySelector(scopeView === "raw" ? ".mr-raw" : ".mr-prose");
       if (root?.contains(event.target as Node)) {
         dismissed.current = null;
       }
@@ -260,7 +276,7 @@ export const SelectionAction = ({
           <button
             type="button"
             aria-disabled={!destination?.available}
-            title={!destination?.available ? "No associated chat draft is available." : undefined}
+            title={destination?.available ? undefined : "No associated chat draft is available."}
             onPointerDown={(event) => event.preventDefault()}
             onClick={activate}
           >

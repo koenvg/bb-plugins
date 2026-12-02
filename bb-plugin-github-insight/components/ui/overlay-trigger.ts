@@ -43,7 +43,7 @@ export const blurActiveKeyboardInputWithin = function blurActiveKeyboardInputWit
     return;
   }
 
-  const activeElement = document.activeElement;
+  const { activeElement } = document;
   if (!activeElement || !isKeyboardInputElement(activeElement)) {
     return;
   }

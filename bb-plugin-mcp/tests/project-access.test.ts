@@ -46,7 +46,7 @@ describe.each(modes)("%s project access", (mode) => {
     "ignores legacy grants without mutating settings: %j",
     async (projects) => {
       await setup(mode);
-      const valid = { ...f.policy(), port: 38991 };
+      const valid = { ...f.policy(), port: 38_991 };
       const expected = readConfig(valid);
       expect(expected).not.toBeNull();
       const raw = Object.freeze({ ...valid, projects });
@@ -245,19 +245,21 @@ describe.each(modes)("%s project access", (mode) => {
       );
       denied(await call(tool, inputs[tool]));
       const local = await f.host.harness.behavior.runCli(["operations", "--json"]);
-      const row = JSON.parse(local.stdout).operations[0];
+      const [row] = JSON.parse(local.stdout).operations;
       expect(row).toMatchObject({ state: "accepted", threadId: "thr_fixture", tool });
       denied(await call("bb_get_operation", { operationId: row.operationId }));
       if (tool !== "bb_start_thread") {
         get.mockResolvedValueOnce(standard);
       }
       denied(await call(tool, inputs[tool]));
-      const path =
-        tool === "bb_start_thread"
-          ? "threads.spawn"
-          : tool === "bb_send_message"
-            ? "threads.send"
-            : "threads.stop";
+      let path;
+      if (tool === "bb_start_thread") {
+        path = "threads.spawn" as const;
+      } else if (tool === "bb_send_message") {
+        path = "threads.send" as const;
+      } else {
+        path = "threads.stop" as const;
+      }
       expect(f.host.harness.inspection.sdk.callsTo(path)).toHaveLength(1);
     },
   );
@@ -301,7 +303,7 @@ describe.each(modes)("%s project access", (mode) => {
             "INSERT INTO operations (id, issuer, owner, tool, key, hash, project, thread, state, created, updated, generation) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
           ).run(
             "old-personal",
-            "https://issuer.example.org" + (mode === "bearer-jwt" ? "/realm" : ""),
+            `https://issuer.example.org${mode === "bearer-jwt" ? "/realm" : ""}`,
             "owner-1",
             tool,
             args.operationKey,
@@ -366,7 +368,7 @@ describe.each(modes)("%s project access", (mode) => {
             "INSERT INTO operations (id, issuer, owner, tool, key, hash, project, thread, state, created, updated, generation) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
           ).run(
             "old-personal",
-            "https://issuer.example.org" + (mode === "bearer-jwt" ? "/realm" : ""),
+            `https://issuer.example.org${mode === "bearer-jwt" ? "/realm" : ""}`,
             "owner-1",
             "bb_start_thread",
             args.operationKey,

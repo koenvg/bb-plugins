@@ -261,6 +261,6 @@ describe("Update branch", () => {
     );
 
     await within(slot.container).findByText("Branch out of date");
-    expect(within(slot.container).queryByRole("button", { name: /update/i })).toBeNull();
+    expect(within(slot.container).queryByRole("button", { name: /update/iu })).toBeNull();
   });
 });

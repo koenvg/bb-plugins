@@ -143,10 +143,8 @@ it("starts polling only when its footer exists and follows host button replaceme
       old.replaceWith(
         Object.assign(document.createElement("button"), { textContent: "Replacement" }),
       );
-      requireFixtureValue(requireFixtureValue(fixture).querySelector("button")).setAttribute(
-        "data-sidebar",
-        "menu-button",
-      );
+      requireFixtureValue(requireFixtureValue(fixture).querySelector("button")).dataset.sidebar =
+        "menu-button";
     }),
   );
   expect(old.textContent).toBe("Gauge");

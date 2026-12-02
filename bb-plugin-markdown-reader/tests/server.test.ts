@@ -2,9 +2,11 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import nodePath from "node:path";
 import { createFakePluginHost, experimental_scanPublicSdkOnly } from "@get-bb/plugin-sdk/testing";
 import plugin from "../server";
+
+const { dirname, join } = nodePath;
 
 const disposers: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -14,7 +16,7 @@ afterEach(async () => {
 });
 
 const isPluginSourceFile = function isPluginSourceFile(file: string) {
-  return !/^(?:playwright-report|test-results)[\\/]/.test(file);
+  return !/^(?:playwright-report|test-results)[\\/]/u.test(file);
 };
 
 describe("public SDK import audit scope", () => {
@@ -83,6 +85,7 @@ describe("public server RPC", () => {
           read: () =>
             Promise.try(() => ({
               content: "# Remote",
+              // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The BB SDK wire contract uses the literal "utf8".
               contentEncoding: "utf8",
               sha256: "hash",
               sizeBytes: 8,
@@ -140,6 +143,7 @@ describe("public server RPC", () => {
             read: () =>
               Promise.try(() => ({
                 content: "# Remote",
+                // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The BB SDK wire contract uses the literal "utf8".
                 contentEncoding: "utf8",
                 sha256: "hash",
                 sizeBytes: 8,
@@ -205,25 +209,25 @@ describe("public server RPC", () => {
   it("imports only public SDK contracts and package-local modules", () => {
     const result = experimental_scanPublicSdkOnly(new URL("..", import.meta.url).pathname, {
       allow: [
-        /^react$/,
-        /^react-dom\/client$/,
-        /^react-markdown$/,
-        /^remark-gfm$/,
-        /^remark-frontmatter$/,
-        /^github-slugger$/,
-        /^unist-util-visit$/,
-        /^hast$/,
-        /^@radix-ui\/react-slot$/,
-        /^class-variance-authority$/,
-        /^clsx$/,
-        /^tailwind-merge$/,
-        /^@bb-plugins\/markdown-document(?:\/style\.css)?$/,
+        /^react$/u,
+        /^react-dom\/client$/u,
+        /^react-markdown$/u,
+        /^remark-gfm$/u,
+        /^remark-frontmatter$/u,
+        /^github-slugger$/u,
+        /^unist-util-visit$/u,
+        /^hast$/u,
+        /^@radix-ui\/react-slot$/u,
+        /^class-variance-authority$/u,
+        /^clsx$/u,
+        /^tailwind-merge$/u,
+        /^@bb-plugins\/markdown-document(?:\/style\.css)?$/u,
         // Public frontend test runtime, used only by the browser fixture entry.
-        /^@get-bb\/plugin-sdk\/testing\/app$/,
-        /^@get-bb\/plugin-sdk\/testing\/host$/,
-        /^@testing-library\/(react|user-event)$/,
-        /^vitest\/config$/,
-        /^@playwright\/test$/,
+        /^@get-bb\/plugin-sdk\/testing\/app$/u,
+        /^@get-bb\/plugin-sdk\/testing\/host$/u,
+        /^@testing-library\/(?:react|user-event)$/u,
+        /^vitest\/config$/u,
+        /^@playwright\/test$/u,
       ],
     });
     expect(
@@ -241,7 +245,7 @@ describe("public server RPC", () => {
         if (
           entry.reason === "outside-package" &&
           entry.file === "tests/presentation-preview.tsx" &&
-          /^\.\.\/\.\.\/packages\/markdown-document\/test\/fixtures\/parity(?:-report\.md\?raw|\.css)$/.test(
+          /^\.\.\/\.\.\/packages\/markdown-document\/test\/fixtures\/parity(?:-report\.md\?raw|\.css)$/u.test(
             entry.specifier,
           )
         ) {

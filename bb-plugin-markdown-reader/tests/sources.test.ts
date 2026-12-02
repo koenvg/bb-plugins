@@ -38,6 +38,7 @@ const setup = function setup() {
     read: vi.fn(() =>
       Promise.try(() => ({
         content: "# Exact\r\n",
+        // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The BB SDK wire contract uses the literal "utf8".
         contentEncoding: "utf8" as const,
         sha256: "hash",
         sizeBytes: 9,
@@ -63,12 +64,14 @@ describe("all live source identities", () => {
     async (target) => {
       const { reader, adapter } = setup();
       const result = await reader.read(target);
-      const rootPath =
-        target.source.kind === "workspace"
-          ? "/work"
-          : target.source.kind === "host"
-            ? "/notes"
-            : "/host-data/thread-storage/thread";
+      let rootPath;
+      if (target.source.kind === "workspace") {
+        rootPath = "/work" as const;
+      } else if (target.source.kind === "host") {
+        rootPath = "/notes" as const;
+      } else {
+        rootPath = "/host-data/thread-storage/thread" as const;
+      }
       const path = target.source.kind === "host" ? target.path : `${rootPath}/${target.path}`;
       expect(result).toMatchObject({
         kind: "ready",
@@ -321,10 +324,13 @@ describe("all live source identities", () => {
       const { reader, adapter } = setup();
       await Array.fromAsync(
         [
-          { content: "rejected", contentEncoding: "utf8" as const, sizeBytes: 1048577 },
+          // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The BB SDK wire contract uses the literal "utf8".
+          { content: "rejected", contentEncoding: "utf8" as const, sizeBytes: 1_048_577 },
+          // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The BB SDK wire contract uses the literal "utf8".
           { content: "a\0b", contentEncoding: "utf8" as const, sizeBytes: 3 },
           { content: "/w==", contentEncoding: "base64" as const, sizeBytes: 1 },
-          { content: "\ud800", contentEncoding: "utf8" as const, sizeBytes: 3 },
+          // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The BB SDK wire contract uses the literal "utf8".
+          { content: "\uD800", contentEncoding: "utf8" as const, sizeBytes: 3 },
         ],
         async (file) => {
           vi.mocked(adapter.read).mockResolvedValue({ ...file, sha256: "hash" });
@@ -333,7 +339,7 @@ describe("all live source identities", () => {
           expect(result).not.toHaveProperty("snapshot");
           expect(result).not.toHaveProperty("content");
           if (result.kind !== "ready") {
-            expect(result.message).toMatch(/1 MiB|non-text|UTF-8/);
+            expect(result.message).toMatch(/1 MiB|non-text|UTF-8/u);
           }
         },
       );
@@ -389,9 +395,10 @@ describe("all live source identities", () => {
   });
   it("preserves valid replacement characters, BOM, Unicode, CRLF and the caller's target unchanged", async () => {
     const { reader, adapter } = setup();
-    const text = "\ufeff# 日本語\r\n\r\nActual \ufffd and é  \r\n";
+    const text = "\uFEFF# 日本語\r\n\r\nActual \uFFFD and é  \r\n";
     vi.mocked(adapter.read).mockResolvedValue({
       content: text,
+      // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The BB SDK wire contract uses the literal "utf8".
       contentEncoding: "utf8",
       sha256: "hash",
       sizeBytes: new TextEncoder().encode(text).length,

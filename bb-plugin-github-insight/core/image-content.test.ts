@@ -20,7 +20,7 @@ describe("raster transport policy", () => {
       imageWire({
         content: bytes.toString("base64"),
         contentEncoding: "base64",
-        sizeBytes: 4194304,
+        sizeBytes: 4_194_304,
       }).kind,
     ).toBe("ready");
   });
@@ -35,6 +35,7 @@ describe("raster transport policy", () => {
   it.each([
     { content: "!bad", contentEncoding: "base64", sizeBytes: 3 },
     { content: "iVBORw0KGgoAAAAA", contentEncoding: "base64", sizeBytes: 11 },
+    // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The BB SDK wire contract uses the literal "utf8".
     { content: "iVBORw0KGgoAAAAA", contentEncoding: "utf8", sizeBytes: 12 },
     {
       content: Buffer.from("version https://git-lfs.github.com/spec/v1").toString("base64"),

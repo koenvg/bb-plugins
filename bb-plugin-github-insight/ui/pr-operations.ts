@@ -36,7 +36,9 @@ export const createPrOperations = function createPrOperations() {
     } else {
       states.set(threadId, state);
     }
-    listeners.get(threadId)?.forEach((notify) => notify());
+    for (const notify of listeners.get(threadId) ?? []) {
+      notify();
+    }
     prune(threadId);
   };
   const subscribe = function subscribe(threadId: string, notify: () => void) {

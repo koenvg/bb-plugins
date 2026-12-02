@@ -17,7 +17,7 @@ const test = base.extend<{ clean: undefined }>({
     { auto: true },
   ],
 });
-const chart = (page: Page) => page.getByRole("img", { name: /^Observed output/ });
+const chart = (page: Page) => page.getByRole("img", { name: /^Observed output/u });
 const native = (page: Page) => page.locator(".live-output-rate-tooltip:not([hidden])");
 const time = (page: Page) => native(page).locator("time");
 const stamp = (second: number) => new Date(second * 1000).toISOString();
@@ -43,7 +43,7 @@ const lineFacts = function lineFacts(surface: Locator) {
       if (d == null) {
         throw new Error('Missing browser fixture value: path.getAttribute("d")');
       }
-      const points = Array.from(d.matchAll(/[ML](-?[\d.]+),(-?[\d.]+)/g), (match) => [
+      const points = Array.from(d.matchAll(/[ML](?<x>-?[\d.]+),(?<y>-?[\d.]+)/gu), (match) => [
         Number(match[1]),
         Number(match[2]),
       ]);
@@ -60,7 +60,7 @@ const withinViewport = async function withinViewport(page: Page) {
   expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height - 8);
 };
 const luminance = (color: string) => {
-  const channels = requireFixtureValue(color.match(/[\d.]+/g))
+  const channels = requireFixtureValue(color.match(/[\d.]+/gu))
     .slice(0, 3)
     .map((value) => Number(value) / 255)
     .map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4));
@@ -78,7 +78,7 @@ test("native 600-sample series, literal rates/domains, shared footer and contrib
 }, info) => {
   const browserVersion = browser.version();
   await info.attach("browser-version", { body: browserVersion, contentType: "text/plain" });
-  expect(browserVersion).toMatch(/^\d+\.\d+\.\d+\.\d+$/);
+  expect(browserVersion).toMatch(/^\d+\.\d+\.\d+\.\d+$/u);
   await page.clock.install({ time: new Date("2026-10-10T00:00:00Z") });
   await page.clock.pauseAt(new Date("2026-10-10T00:00:01Z"));
   await start(page);
@@ -140,7 +140,7 @@ test("absolute time survives stationary pointer slides, rate changes, stale reco
   await page.evaluate(() => window.outputFixture.connection("reconnecting"));
   await expect(native(page)).toHaveCount(0);
   await expect(page.getByLabel("Current rate")).toHaveText("—bytes/s");
-  await expect(page.getByText(/last graph is stale/)).toBeVisible();
+  await expect(page.getByText(/last graph is stale/u)).toBeVisible();
   const result2 = await lineFacts(chart(page));
   expect(result2.d).toBe(retained.d);
   await pointer(page, 0);
@@ -233,7 +233,7 @@ test("real native keyboard, approved Enter/Space, global Escape and focused leav
         return;
       }
       event.stopPropagation();
-      element.setAttribute("data-host-key", `${event.key}:${event.defaultPrevented}`);
+      element.dataset.hostKey = `${event.key}:${event.defaultPrevented}`;
     }),
   );
   await page.keyboard.press("Escape");
@@ -462,7 +462,7 @@ for (const width of [360, 375, 480, 1280]) {
         });
         await page.screenshot({ path: info.outputPath("axes-tooltip.png") });
         await page.evaluate(() => {
-          const element3 = document.getElementById("scrolling-shell");
+          const element3 = document.querySelector("#scrolling-shell");
           if (element3 == null) {
             throw new Error(
               'Missing browser fixture value: document.getElementById("scrolling-shell")',
@@ -596,24 +596,29 @@ for (const mode of ["popover", "fallback"]) {
       );
     }
     await page.addInitScript(() => {
-      const format = Date.prototype.toLocaleString;
-      Date.prototype.toLocaleString = function formatLongDate(
-        locales?: Intl.LocalesArgument,
-        options?: Intl.DateTimeFormatOptions,
-      ) {
-        return format.call(this, locales, {
-          ...options,
-          month: "long",
-          timeZoneName: "long",
-          weekday: "long",
-          year: "numeric",
-        });
-      };
+      const NativeDate = globalThis.Date;
+      globalThis.Date = new Proxy(NativeDate, {
+        construct(target, args, newTarget) {
+          const date: Date = Reflect.construct(target, args, newTarget);
+          date.toLocaleString = (
+            locales?: Intl.LocalesArgument,
+            options?: Intl.DateTimeFormatOptions,
+          ) =>
+            target.prototype.toLocaleString.call(date, locales, {
+              ...options,
+              month: "long",
+              timeZoneName: "long",
+              weekday: "long",
+              year: "numeric",
+            });
+          return date;
+        },
+      });
     });
     await start(page, "?waiting");
     await chart(page).focus();
-    await page.evaluate(() => window.outputFixture.update({ offset: 253402299201 }));
-    await expect(time(page)).toHaveAttribute("datetime", stamp(253402299800));
+    await page.evaluate(() => window.outputFixture.update({ offset: 253_402_299_201 }));
+    await expect(time(page)).toHaveAttribute("datetime", stamp(253_402_299_800));
     expect(requireFixtureValue(await time(page).textContent()).length).toBeGreaterThan(40);
     await expect(time(page)).toContainText("9999");
     await page.locator(".live-output-rate-surface").evaluate((element) => {
@@ -625,8 +630,8 @@ for (const mode of ["popover", "fallback"]) {
     await expect(chart(page)).toHaveAttribute("viewBox", "0 0 200 240");
     await withinViewport(page);
     await page.screenshot({ path: info.outputPath("long-date.png") });
-    await page.evaluate(() => window.outputFixture.update({ offset: 253402299202 }));
-    await expect(time(page)).toHaveAttribute("datetime", stamp(253402299800));
+    await page.evaluate(() => window.outputFixture.update({ offset: 253_402_299_202 }));
+    await expect(time(page)).toHaveAttribute("datetime", stamp(253_402_299_800));
   });
 }
 

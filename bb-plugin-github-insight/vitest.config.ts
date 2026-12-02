@@ -1,9 +1,8 @@
-import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   resolve: {
-    alias: { "@": fileURLToPath(new URL(".", import.meta.url)) },
+    alias: { "@": import.meta.dirname },
     // BB shares these runtimes across plugin bundles; cross-plugin tests must too.
     dedupe: ["react", "react-dom", "@get-bb/plugin-sdk", "@pierre/diffs", "@testing-library/react"],
   },

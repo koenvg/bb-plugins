@@ -41,7 +41,7 @@ const pr = {
   headOwner: null,
   headRefName: "feature",
   isCrossRepository: false,
-  number: 25337,
+  number: 25_337,
   state: "open",
   title: "feat(*): add ootbDomainTypesIds constants",
   url: "https://github.com/collibra/frontend/pull/25337",
@@ -171,6 +171,7 @@ const renderTab = function renderTab(
   );
 };
 
+// In the Unicode regexes, (?-i:…) keeps the original ASCII case folding and word boundaries.
 describe("palette commands", () => {
   it("registers the GitHub commands in the command palette", () => {
     const { commandPaletteActions } = app as unknown as { commandPaletteActions: { id: string }[] };
@@ -218,7 +219,7 @@ describe("PR tab", () => {
     await slot.findByText("feat(*): add ootbDomainTypesIds constants");
     expect(slot.getByText("#25337")).toBeTruthy();
     expect(slot.getByText("Open")).toBeTruthy();
-    expect(slot.getByRole("link", { name: /open on github/i }).getAttribute("href")).toBe(
+    expect(slot.getByRole("link", { name: /open on github/iu }).getAttribute("href")).toBe(
       "https://github.com/collibra/frontend/pull/25337",
     );
   });
@@ -240,7 +241,7 @@ describe("PR tab", () => {
     expect(slot.getByRole("button", { name: "Refresh" })).toBeTruthy();
     expect(slot.getByTestId("check-group-heading").textContent).toBe("1 passed");
     expect(slot.queryByText("Merged", { exact: true })).toBeNull();
-    expect(slot.queryByRole("button", { name: /merge/i })).toBeNull();
+    expect(slot.queryByRole("button", { name: /merge/iu })).toBeNull();
   });
 
   it.each([
@@ -330,7 +331,7 @@ describe("PR tab", () => {
 
   it("links each check to GitHub", async () => {
     const slot = renderTab(insight);
-    fireEvent.click(await slot.findByRole("button", { name: /1 check failed/ }));
+    fireEvent.click(await slot.findByRole("button", { name: /1 check failed/u }));
 
     const link = await slot.findByRole("link", { name: "a11y-test" });
     expect(link.getAttribute("href")).toBe("https://github.com/o/r/runs/a11y-test");
@@ -350,13 +351,13 @@ describe("PR tab", () => {
 
   it("shows the annotations of a failed check without repeating the reason", async () => {
     const slot = renderTab(insight);
-    fireEvent.click(await slot.findByRole("button", { name: /1 check failed/ }));
+    fireEvent.click(await slot.findByRole("button", { name: /1 check failed/u }));
 
     const byRole2 = await slot.findByRole("link", { name: "a11y-test" });
     const row = requireFixtureValue(byRole2.closest("li"));
     expect(within(row).getByText(".github:4092")).toBeTruthy();
     expect(within(row).queryByTestId("check-reason")).toBeNull();
-    expect(within(row).getAllByText(/Process completed with exit code 1\./)).toHaveLength(1);
+    expect(within(row).getAllByText(/Process completed with exit code 1\./u)).toHaveLength(1);
   });
 
   it("keeps the link of a cancelled check without reason text", async () => {
@@ -414,7 +415,7 @@ describe("PR tab", () => {
     expect(within(alert).getByRole("button", { name: "Retry" })).toBeTruthy();
     expect(
       within(alert)
-        .getByText(/last updated/i)
+        .getByText(/la(?-i:[sS])t updated/iu)
         .querySelector("time")?.dateTime,
     ).toBe("2026-09-24T10:00:00.000Z");
     expect(slot.getByText("#25337")).toBeTruthy();
@@ -424,7 +425,7 @@ describe("PR tab", () => {
     const slot = renderTab(insight);
 
     await slot.findByText("#25337");
-    expect(slot.queryByText(/last updated/i)).toBeNull();
+    expect(slot.queryByText(/la(?-i:[sS])t updated/iu)).toBeNull();
   });
 
   it("shows progress during a manual refresh and then the new data", async () => {
@@ -566,7 +567,7 @@ describe("PR tab merge", () => {
     const slot = renderMergeTab({ result: () => ok(emptyInsight) });
 
     await slot.findByText("#25337");
-    expect(slot.queryByRole("button", { name: /merge/i })).toBeNull();
+    expect(slot.queryByRole("button", { name: /merge/iu })).toBeNull();
   });
 
   it("asks to confirm with the PR number, title, and method", async () => {
@@ -664,7 +665,7 @@ describe("PR tab enqueue", () => {
     const slot = renderMergeTab({ result: () => enqueueInsight });
 
     expect(await slot.findByRole("button", { name: "Enqueue" })).toBeTruthy();
-    expect(slot.queryByRole("button", { name: /merge/i })).toBeNull();
+    expect(slot.queryByRole("button", { name: /merge/iu })).toBeNull();
   });
 
   it("sends one enqueue with the head commit the tab showed, without a dialog", async () => {
@@ -746,7 +747,7 @@ describe("PR tab enqueue", () => {
     await slot.findByText("Merge queue checks running (#2)");
     expect(
       slot.queryByRole("button", {
-        name: /^(Enqueue|Squash and merge|Rebase and merge|Create merge commit)$/i,
+        name: /^(?:Enqueue|(?-i:[sS])qua(?-i:[sS])h and merge|Reba(?-i:[sS])e and merge|Create merge commit)$/iu,
       }),
     ).toBeNull();
   });
@@ -794,13 +795,16 @@ const queueWithThread = function queueWithThread(
   status: "idle" | "needs_you",
   returned: ReturnedReason | null,
 ) {
-  const pr = { ...queuePrRow, thread: { id: "thr_1", isReviewThread: true, returned, status } };
+  const reviewPr = {
+    ...queuePrRow,
+    thread: { id: "thr_1", isReviewThread: true, returned, status },
+  };
   return {
     hasReturned: returned !== null,
     hasUnseen: false,
     kind: "ok",
     loadedAt: 1,
-    needsReview: [{ prs: [pr], repo: "acme/api" }],
+    needsReview: [{ prs: [reviewPr], repo: "acme/api" }],
     reviewed: [],
     truncated: false,
   };
@@ -935,16 +939,16 @@ describe("Composer banner", () => {
     await settled(slot);
     expect(slot.getByRole("button", { name: "Retry" })).toBeTruthy();
     expect(slot.getByRole("alert").textContent).toContain("gh not logged in");
-    expect(slot.queryByRole("button", { name: /merge|enqueue/i })).toBeNull();
+    expect(slot.queryByRole("button", { name: /merge|enqueue/iu })).toBeNull();
   });
 
   it("keeps showing the last good data when the last refresh failed", async () => {
     const slot = renderBanner(ok(blocked, "rate limited"));
 
-    const byRole6 = await slot.findByRole("button", { name: /Open/ });
+    const byRole6 = await slot.findByRole("button", { name: /Open/u });
     expect(byRole6.textContent).toContain("2 checks failed");
     const alert = slot.getByRole("alert");
-    expect(alert.textContent).toMatch(/^rate limited· Updated \d.*Retry$/);
+    expect(alert.textContent).toMatch(/^rate limited· Updated \d.*Retry$/u);
   });
 
   it("updates when the server says this thread's insight changed", async () => {
@@ -974,10 +978,10 @@ describe("Composer banner merge action", () => {
     async (mergeStateStatus, isRequired, isMergeQueueEnabled, readyText, actionText) => {
       const page = structuredClone(requiredChecksPage);
       page.data.repository.viewerDefaultMergeMethod = "SQUASH";
-      const pullRequest = page.data.repository.pullRequest;
+      const { pullRequest } = page.data.repository;
       pullRequest.mergeStateStatus = mergeStateStatus;
       pullRequest.isMergeQueueEnabled = isMergeQueueEnabled;
-      const contexts = pullRequest.commits.nodes[0].commit.statusCheckRollup.contexts;
+      const { contexts } = pullRequest.commits.nodes[0].commit.statusCheckRollup;
       const cancelled = {
         ...contexts.nodes[0],
         conclusion: "CANCELLED",
@@ -993,11 +997,11 @@ describe("Composer banner merge action", () => {
       let current = ok(result2.insight);
       const slot = renderBanner(() => current);
 
-      const blocked = await slot.findByRole("button", { name: /1 check cancelled/ });
-      expect(blocked.getAttribute("aria-label")).toBe("Open: 1 check cancelled");
-      expect(slot.queryByText(/Ready to merge|Ready to enqueue/)).toBeNull();
+      const cancelledCheck = await slot.findByRole("button", { name: /1 check cancelled/u });
+      expect(cancelledCheck.getAttribute("aria-label")).toBe("Open: 1 check cancelled");
+      expect(slot.queryByText(/Ready to merge|Ready to enqueue/u)).toBeNull();
       expect(slot.container.querySelector(".text-success")).toBeNull();
-      expect(slot.queryByRole("button", { name: /merge|enqueue/i })).toBeNull();
+      expect(slot.queryByRole("button", { name: /merge|enqueue/iu })).toBeNull();
 
       contexts.nodes = [
         cancelled,
@@ -1012,11 +1016,11 @@ describe("Composer banner merge action", () => {
       current = ok(result3.insight);
       await slot.behavior.emitRealtime("insight.updated", { threadIds: ["thr_1"] });
 
-      const byRole7 = await slot.findByRole("button", { name: new RegExp(readyText) });
+      const byRole7 = await slot.findByRole("button", { name: new RegExp(readyText, "u") });
       expect(byRole7.getAttribute("aria-label")).toBe(`Open: ${readyText}`);
       expect(slot.getByRole("button", { name: actionText })).toHaveProperty("disabled", false);
       expect(slot.container.querySelector(".text-success")).not.toBeNull();
-      expect(slot.queryByText(/cancelled/)).toBeNull();
+      expect(slot.queryByText(/cancelled/u)).toBeNull();
       expect(bannerMergeCalls(slot)).toEqual([]);
     },
   );
@@ -1024,14 +1028,14 @@ describe("Composer banner merge action", () => {
   it("shows Ready to merge and the merge button for a ready PR", async () => {
     const slot = renderBanner(readyBanner);
 
-    expect(await slot.findByRole("button", { name: /Ready to merge/ })).toBeTruthy();
+    expect(await slot.findByRole("button", { name: /Ready to merge/u })).toBeTruthy();
     expect(slot.getByRole("button", { name: "Squash and merge" })).toBeTruthy();
   });
 
   it("opens the PR tab and sends no write when the user clicks the text", async () => {
     const slot = renderBanner(readyBanner);
 
-    fireEvent.click(await slot.findByRole("button", { name: /Ready to merge/ }));
+    fireEvent.click(await slot.findByRole("button", { name: /Ready to merge/u }));
     expect(slot.inspection.experimental_panelCalls).toEqual([
       {
         method: "openTab",
@@ -1065,7 +1069,7 @@ describe("Composer banner merge action", () => {
   it("sends one enqueue without a dialog for a ready PR on a merge queue branch", async () => {
     const slot = renderBanner(ok({ ...emptyInsight, mergeAction: { kind: "enqueue" } }));
 
-    expect(await slot.findByRole("button", { name: /Ready to enqueue/ })).toBeTruthy();
+    expect(await slot.findByRole("button", { name: /Ready to enqueue/u })).toBeTruthy();
     fireEvent.click(slot.getByRole("button", { name: "Enqueue" }));
     await act(async () => {});
 
@@ -1092,7 +1096,7 @@ describe("Composer banner merge action", () => {
     ).toBeTruthy();
     expect(
       slot.queryByRole("button", {
-        name: /^(Enqueue|Squash and merge|Rebase and merge|Create merge commit)$/i,
+        name: /^(?:Enqueue|(?-i:[sS])qua(?-i:[sS])h and merge|Reba(?-i:[sS])e and merge|Create merge commit)$/iu,
       }),
     ).toBeNull();
   });
@@ -1102,19 +1106,19 @@ describe("Composer banner merge action", () => {
 
     const byRole8 = await slot.findByRole("button");
     expect(byRole8.textContent).toContain("2 checks failed");
-    expect(slot.queryByRole("button", { name: /merge|enqueue/i })).toBeNull();
+    expect(slot.queryByRole("button", { name: /merge|enqueue/iu })).toBeNull();
   });
 
   it("replaces the merge controls with the merged banner once the PR is merged", async () => {
     let current: InsightResult = readyBanner;
     const slot = renderBanner(() => current);
-    await slot.findByRole("button", { name: /Ready to merge/ });
+    await slot.findByRole("button", { name: /Ready to merge/u });
 
     current = ok({ ...emptyInsight, pr: { ...pr, state: "merged" } });
     await slot.behavior.emitRealtime("insight.updated", { threadIds: ["thr_1"] });
 
     expect(await slot.findByRole("button", { name: "Pull request merged" })).toBeTruthy();
-    expect(slot.queryByRole("button", { name: /Ready to merge/ })).toBeNull();
+    expect(slot.queryByRole("button", { name: /Ready to merge/u })).toBeNull();
     expect(slot.queryByRole("button", { name: "Squash and merge" })).toBeNull();
     expect(slot.getAllByRole("button")).toHaveLength(1);
   });
@@ -1166,7 +1170,7 @@ describe("palette command availability", () => {
     );
     expect(listed("thr_banner")).toEqual([]);
 
-    await slot.findByRole("button", { name: /Ready to merge/ });
+    await slot.findByRole("button", { name: /Ready to merge/u });
 
     expect(listed("thr_banner")).toContain("merge-pr");
     expect(listed("thr_banner")).toHaveLength(8);
@@ -1180,7 +1184,7 @@ describe("palette command availability", () => {
 
     current = readyBanner;
     await slot.behavior.emitRealtime("insight.updated", { threadIds: ["thr_later_pr"] });
-    await slot.findByRole("button", { name: /Ready to merge/ });
+    await slot.findByRole("button", { name: /Ready to merge/u });
 
     expect(listed("thr_later_pr")).toHaveLength(8);
   });

@@ -9,8 +9,14 @@ import type { PullRequestRef } from "./pr-ref";
 export const REVIEW_QUEUE_PAGE_SIZE = 50;
 export const TEAM_PR_WINDOW_MS = 7 * 24 * 3_600_000;
 
-const GITHUB_REMOTE =
-  /^(?:https:\/\/(?:[^@/]+@)?github\.com\/|ssh:\/\/git@github\.com\/|git@github\.com:)([^/]+)\/([^/]+?)(?:\.git)?\/?$/i;
+// Preserve ASCII host and scheme matching; Unicode ignoreCase also folds ſ and K.
+const githubHost = String.raw`[gG][iI][tT][hH][uU][bB]\.[cC][oO][mM]`;
+const httpsPrefix = `[hH][tT][tT][pP][sS]://(?:[^@/]+@)?${githubHost}/`;
+const sshHost = `[gG][iI][tT]@${githubHost}`;
+const GITHUB_REMOTE = new RegExp(
+  String.raw`^(?:${httpsPrefix}|[sS][sS][hH]://${sshHost}/|${sshHost}:)(?<owner>[^/]+)/(?<repository>[^/]+?)(?:\.[gG][iI][tT])?/?$`,
+  "u",
+);
 
 export const parseGithubRepo = function parseGithubRepo(remoteUrl: string | null): string | null {
   if (remoteUrl === null) {
@@ -216,19 +222,22 @@ const toQueueList = function toQueueList(search: Search, viewer: string): QueueL
     byRepo.set(pr.repo, [...(byRepo.get(pr.repo) ?? []), pr]);
   }
   const groups = [...byRepo]
-    .sort(([a], [b]) => a.localeCompare(b))
+    .toSorted(([a], [b]) => a.localeCompare(b))
     .map(([repo, prs]) => ({
-      prs: prs.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)),
+      prs: prs.toSorted((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)),
       repo,
     }));
   return { groups, truncated: search.issueCount > REVIEW_QUEUE_PAGE_SIZE };
 };
 
 const latest = function latest(times: string[]): string | null {
-  return times.reduce<string | null>(
-    (newest, at) => (newest === null || Date.parse(at) > Date.parse(newest) ? at : newest),
-    null,
-  );
+  let newest: string | null = null;
+  for (const at of times) {
+    if (newest === null || Date.parse(at) > Date.parse(newest)) {
+      newest = at;
+    }
+  }
+  return newest;
 };
 
 const activityOf = function activityOf(node: ActivityNode, viewer: string): PrActivity {
@@ -276,13 +285,13 @@ export const parseReviewQueue = function parseReviewQueue(
   const viewer = data.viewer.login;
   const tracked: QueuePr[] = [];
   const gone: PullRequestRef[] = [];
-  trackedRefs.forEach((ref, index) => {
+  for (const [index, ref] of trackedRefs.entries()) {
     const node = trackedNodeSchema.parse(data[trackedAlias(index)])?.pullRequest ?? null;
     if (node === null || closedBefore(node, now - TEAM_PR_WINDOW_MS) || isAuthor(node, viewer)) {
       gone.push(ref);
     } else {
       tracked.push({ ...toQueuePr(node, viewer), activity: activityOf(node, viewer) });
     }
-  });
+  }
   return { gone, requests: toQueueList(data.reviewRequests, viewer), tracked };
 };

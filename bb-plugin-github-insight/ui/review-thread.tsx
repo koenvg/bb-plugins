@@ -26,7 +26,7 @@ const ResolvedSummary = ({
   expanded: boolean;
   toggle: () => void;
 }) => {
-  const first = thread.comments[0];
+  const [first] = thread.comments;
   return (
     <button
       type="button"
@@ -195,7 +195,9 @@ const ThreadActionsView = ({ thread }: { thread: ReviewThread }) => {
             type="button"
             className={QUIET_BUTTON}
             disabled={busy}
-            onClick={() => void actions.setResolved(thread.id, false)}
+            onClick={() => {
+              actions.setResolved(thread.id, false);
+            }}
           >
             Unresolve
           </button>
@@ -205,7 +207,9 @@ const ThreadActionsView = ({ thread }: { thread: ReviewThread }) => {
               type="button"
               className={PRIMARY_BUTTON}
               disabled={!canPost}
-              onClick={() => void actions.post(thread.id, { resolve: false })}
+              onClick={() => {
+                actions.post(thread.id, { resolve: false });
+              }}
             >
               Post
             </button>
@@ -213,7 +217,9 @@ const ThreadActionsView = ({ thread }: { thread: ReviewThread }) => {
               type="button"
               className={SECONDARY_BUTTON}
               disabled={!canPost}
-              onClick={() => void actions.post(thread.id, { resolve: true })}
+              onClick={() => {
+                actions.post(thread.id, { resolve: true });
+              }}
             >
               Post + resolve
             </button>
@@ -222,7 +228,9 @@ const ThreadActionsView = ({ thread }: { thread: ReviewThread }) => {
                 type="button"
                 className={QUIET_BUTTON}
                 disabled={busy}
-                onClick={() => void actions.discardDraft(thread.id)}
+                onClick={() => {
+                  actions.discardDraft(thread.id);
+                }}
               >
                 Discard
               </button>
@@ -231,7 +239,9 @@ const ThreadActionsView = ({ thread }: { thread: ReviewThread }) => {
               type="button"
               className={cn(QUIET_BUTTON, "ml-auto")}
               disabled={busy}
-              onClick={() => void actions.setResolved(thread.id, true)}
+              onClick={() => {
+                actions.setResolved(thread.id, true);
+              }}
             >
               <Icon name="Check" className="size-3.5" />
               Resolve

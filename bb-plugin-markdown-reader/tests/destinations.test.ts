@@ -48,6 +48,7 @@ const setup = function setup() {
     read: vi.fn(() =>
       Promise.try(() => ({
         content: "# Note",
+        // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The BB SDK wire contract uses the literal "utf8".
         contentEncoding: "utf8" as const,
         sha256: "hash",
         sizeBytes: 6,
@@ -79,12 +80,18 @@ describe("source destination interface", () => {
         ],
         target,
       });
-      const expected =
-        target.source.kind === "workspace"
-          ? { environmentId: "env", kind: "workspace", path: "reports/sibling file.md" }
-          : target.source.kind === "host"
-            ? { hostId: "remote", kind: "host", path: "/notes/sibling file.md" }
-            : { kind: "thread-storage", path: "reports/sibling file.md", threadId: "thread" };
+      let expected;
+      if (target.source.kind === "workspace") {
+        expected = { environmentId: "env", kind: "workspace", path: "reports/sibling file.md" };
+      } else if (target.source.kind === "host") {
+        expected = { hostId: "remote", kind: "host", path: "/notes/sibling file.md" };
+      } else {
+        expected = {
+          kind: "thread-storage",
+          path: "reports/sibling file.md",
+          threadId: "thread",
+        };
+      }
       expect(result.destinations).toEqual([
         { hostId: "remote", kind: "local-file", target: expected },
         { fragment: "#note", kind: "fragment" },
@@ -133,7 +140,7 @@ describe("source destination interface", () => {
     "a\\b.png",
     "x%00.png",
     "x%0a.png",
-    "x\ud800.png",
+    "x\uD800.png",
   ])("rejects %s before any content or transport effect", async (url) => {
     const { reader, adapter } = setup();
     const result = await reader.destinations({
@@ -166,12 +173,14 @@ describe("source destination interface", () => {
         ],
         target,
       });
-      const rootPath =
-        target.source.kind === "workspace"
-          ? "/work"
-          : target.source.kind === "host"
-            ? "/notes"
-            : "/actual/storage";
+      let rootPath;
+      if (target.source.kind === "workspace") {
+        rootPath = "/work" as const;
+      } else if (target.source.kind === "host") {
+        rootPath = "/notes" as const;
+      } else {
+        rootPath = "/actual/storage" as const;
+      }
       expect(adapter.imageUrl).toHaveBeenNthCalledWith(1, {
         hostId: "remote",
         path: `${rootPath}/${target.source.kind === "host" ? "" : "reports/"}picture one.png`,
@@ -331,7 +340,7 @@ describe("source destination interface", () => {
     const result8 = await reader.destinations({ requests: [request(url)], target: targets[0] });
     expect(result8.destinations[0]).toMatchObject({ kind: "external-url", url });
     await expect(
-      reader.destinations({ requests: [request(url + "a")], target: targets[0] }),
+      reader.destinations({ requests: [request(`${url}a`)], target: targets[0] }),
     ).rejects.toThrow();
     expect(adapter.read).not.toHaveBeenCalled();
     expect(adapter.imageUrl).not.toHaveBeenCalled();

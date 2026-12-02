@@ -237,7 +237,10 @@ const returnedReason = function returnedReason(
 };
 
 const needsYou = function needsYou(pr: LinkedQueuePr): boolean {
-  return pr.thread?.status === "needs_you" || pr.thread?.returned != null;
+  return (
+    pr.thread?.status === "needs_you" ||
+    (pr.thread?.returned !== null && pr.thread?.returned !== undefined)
+  );
 };
 
 const byAttentionThenUpdate = function byAttentionThenUpdate(
@@ -257,10 +260,10 @@ const sectionOf = function sectionOf(prs: LinkedQueuePr[]): QueueSection {
   return [...byRepo]
     .map(([repo, group]) => ({
       attention: group.some(needsYou),
-      prs: group.sort(byAttentionThenUpdate),
+      prs: group.toSorted(byAttentionThenUpdate),
       repo,
     }))
-    .sort((a, b) => Number(b.attention) - Number(a.attention) || a.repo.localeCompare(b.repo))
+    .toSorted((a, b) => Number(b.attention) - Number(a.attention) || a.repo.localeCompare(b.repo))
     .map(({ repo, prs: group }) => ({ prs: group, repo }));
 };
 
@@ -307,7 +310,7 @@ export const createReviewQueueService = function createReviewQueueService(
     const projects2 = await deps.listProjects();
     const projects = projects2
       .filter((project) => project.kind === "standard")
-      .sort((a, b) => b.updatedAt - a.updatedAt);
+      .toSorted((a, b) => b.updatedAt - a.updatedAt);
     const byRepo = new Map<string, string[]>();
     for (const project of projects) {
       const repo = parseGithubRepo(project.gitRemoteUrl);
@@ -351,7 +354,7 @@ export const createReviewQueueService = function createReviewQueueService(
           ? [{ environmentId: thread.environmentId, thread }]
           : [],
       )
-      .sort((a, b) => b.thread.updatedAt - a.thread.updatedAt);
+      .toSorted((a, b) => b.thread.updatedAt - a.thread.updatedAt);
     const resolutions = new Map<string, Promise<PrResolution>>();
     const resolve = (environmentId: string) => {
       const cached = resolutions.get(environmentId);
@@ -375,7 +378,7 @@ export const createReviewQueueService = function createReviewQueueService(
         resolution.kind === "pr" ? [{ key: refKey(resolution.target.ref), thread }] : [],
       ),
       ...reviews.map(({ thread, pr }) => ({ key: prKey(pr.repo, pr.number), thread })),
-    ].sort((a, b) => b.thread.updatedAt - a.thread.updatedAt);
+    ].toSorted((a, b) => b.thread.updatedAt - a.thread.updatedAt);
     const byPr = new Map<string, QueueThread>();
     for (const { key, thread } of links) {
       if (!byPr.has(key)) {
@@ -459,7 +462,9 @@ export const createReviewQueueService = function createReviewQueueService(
         seenKeys: [...seen].filter((key) => !needsReviewKeys.has(key)),
       },
       view: {
-        hasReturned: linked.some((pr) => pr.thread?.returned != null),
+        hasReturned: linked.some(
+          (pr) => pr.thread?.returned !== null && pr.thread?.returned !== undefined,
+        ),
         hasUnseen: [...needsReviewKeys].some((key) => !seen.has(key)),
         loadedAt,
         needsReview: sectionOf(needsReview),

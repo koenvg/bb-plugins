@@ -35,12 +35,12 @@ export const AutoMergeButton = ({ threadId, pr, action }: AutoMergeButtonProps) 
         type="button"
         className={enable ? SECONDARY_BUTTON : cn(QUIET_BUTTON, "h-6 px-2 font-normal")}
         disabled={busy}
-        onClick={() =>
-          void run({
+        onClick={() => {
+          run({
             action: enable ? "enable-auto-merge" : "disable-auto-merge",
             expectedHeadOid: pr.headOid,
-          })
-        }
+          });
+        }}
       >
         {enable && (
           <Icon

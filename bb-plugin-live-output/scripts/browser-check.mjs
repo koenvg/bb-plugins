@@ -1,7 +1,9 @@
 import { chromium } from "@playwright/test";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import nodePath from "node:path";
+
+const { join, resolve } = nodePath;
 
 const evidence =
   process.env.LIVE_OUTPUT_EVIDENCE || (await mkdtemp(join(tmpdir(), "live-output-browser-")));
@@ -16,7 +18,7 @@ const build = await Bun.build({
 if (!build.success) {
   throw new AggregateError(build.logs, "Synthetic fixture bundle failed");
 }
-const html = await readFile("scripts/browser-fixture.html", "utf8");
+const html = await readFile("scripts/browser-fixture.html", "utf-8");
 const server = Bun.serve({
   fetch(request) {
     const path = new URL(request.url).pathname;

@@ -182,7 +182,7 @@ describe("shared tab and banner merge progress", () => {
         "disabled",
         true,
       );
-      expect(within(chat.container).queryByText(/Ready to/)).toBeNull();
+      expect(within(chat.container).queryByText(/Ready to/u)).toBeNull();
       await merge();
       expect(f.write).toHaveBeenCalledTimes(1);
       await act(() => Promise.try(() => pending.resolve({ kind: "error", message: "denied" })));

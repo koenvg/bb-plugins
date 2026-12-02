@@ -37,7 +37,7 @@ describe("reviewQueueBatchArgs first request", () => {
     const query = queryOf(firstRequest([{ number: 15, owner: "acme", repo: "api" }]));
 
     expect(query).toContain("comments(last: 10) { nodes { id createdAt");
-    expect(query).toMatch(/reviews\(last: 10\) \{\s+nodes \{ id submittedAt/);
+    expect(query).toMatch(/reviews\(last: 10\) \{\s+nodes \{ id submittedAt/u);
   });
 
   it("passes the tracked repository names as variables, not inside the query", () => {
@@ -67,7 +67,7 @@ describe("reviewQueueBatchArgs", () => {
   it("asks for at most 8 tracked PRs per request", () => {
     const batches = reviewQueueBatchArgs(trackedRefs(17));
 
-    expect(batches.map((args) => queryOf(args).match(/ t\d+: repository/g)?.length)).toEqual([
+    expect(batches.map((args) => queryOf(args).match(/ t\d+: repository/gu)?.length)).toEqual([
       8, 8, 1,
     ]);
   });

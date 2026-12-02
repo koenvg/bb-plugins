@@ -52,16 +52,18 @@ const SubTabBar = ({
   const filesDescriptionId = useId();
   const onKeyDown = function onKeyDown(event: KeyboardEvent) {
     const index = SUB_TABS.findIndex(({ id }) => id === selected);
-    const target =
-      event.key === "ArrowRight"
-        ? SUB_TABS[(index + 1) % SUB_TABS.length]
-        : event.key === "ArrowLeft"
-          ? SUB_TABS[(index - 1 + SUB_TABS.length) % SUB_TABS.length]
-          : event.key === "Home"
-            ? SUB_TABS[0]
-            : event.key === "End"
-              ? SUB_TABS.at(-1)
-              : undefined;
+    let target;
+    if (event.key === "ArrowRight") {
+      target = SUB_TABS[(index + 1) % SUB_TABS.length];
+    } else if (event.key === "ArrowLeft") {
+      target = SUB_TABS[(index - 1 + SUB_TABS.length) % SUB_TABS.length];
+    } else if (event.key === "Home") {
+      target = SUB_TABS[0];
+    } else if (event.key === "End") {
+      target = SUB_TABS.at(-1);
+    } else {
+      target = undefined;
+    }
     if (target === undefined) {
       return;
     }

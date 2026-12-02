@@ -1,12 +1,14 @@
 import { constants } from "node:fs";
 import { lstat, open, rename } from "node:fs/promises";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { HistoryDatabaseFactory, HistoryDatabase } from "./history-storage.js";
 import { safeDirectory, atomicWrite, readControl } from "../collection/collector-control.js";
 import { initializeHistory, recordPause } from "./history-projection.js";
 import { retentionCutoffs } from "./history-retention.js";
+
+const { join } = nodePath;
 
 const boundarySchema = z
   .object({
@@ -19,7 +21,7 @@ const boundarySchema = z
 const receiptSchema = z
   .object({
     boundary: boundarySchema,
-    directory: z.string().regex(/^quarantine-[a-f0-9-]{36}$/),
+    directory: z.string().regex(/^quarantine-[a-f0-9-]{36}$/u),
     end: z.iso.datetime(),
     phase: z.enum(["quarantine", "rebuild", "complete"]),
     start: z.iso.datetime(),
@@ -29,7 +31,7 @@ const absent = (e: unknown) => !!e && typeof e === "object" && "code" in e && e.
 const readJson = async function readJson(path: string) {
   let file;
   try {
-    file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+    file = await open(path, constants.O_RDONLY + (constants.O_NOFOLLOW ?? 0));
   } catch (error) {
     if (absent(error)) {
       return null;
@@ -46,7 +48,7 @@ const readJson = async function readJson(path: string) {
     if (bytesRead > 4096) {
       throw new Error("History recovery unavailable");
     }
-    return JSON.parse(bytes.subarray(0, bytesRead).toString("utf8"));
+    return JSON.parse(bytes.subarray(0, bytesRead).toString("utf-8"));
   } finally {
     await file.close();
   }
@@ -95,6 +97,38 @@ const names = [
   "usage-v1.sqlite-shm",
   "usage-v1.sqlite-journal",
 ];
+
+const quarantineFiles = async function quarantineFiles(
+  directory: string,
+  quarantine: string,
+  signal: AbortSignal,
+) {
+  await safeDirectory(join(directory, quarantine));
+  for (const name of names) {
+    signal.throwIfAborted();
+    const source = join(directory, name);
+    const target = join(directory, quarantine, name);
+    try {
+      const stat = await lstat(source);
+      if (!stat.isFile() || stat.isSymbolicLink()) {
+        throw new Error("History recovery unavailable");
+      }
+      try {
+        await lstat(target);
+        throw new Error("History recovery unavailable");
+      } catch (error) {
+        if (!absent(error)) {
+          throw error;
+        }
+      }
+      await rename(source, target);
+    } catch (error) {
+      if (!absent(error)) {
+        throw error;
+      }
+    }
+  }
+};
 /** Closed database only. A receipt makes interrupted fixed-name moves resumable. */
 export const recoverHistory = async function recoverHistory(
   factory: HistoryDatabaseFactory,
@@ -146,31 +180,7 @@ export const recoverHistory = async function recoverHistory(
     throw new Error("History recovery unavailable");
   }
   if (receipt.phase === "quarantine") {
-    await safeDirectory(join(directory, receipt.directory));
-    for (const name of names) {
-      signal.throwIfAborted();
-      const source = join(directory, name);
-      const target = join(directory, receipt.directory, name);
-      try {
-        const stat = await lstat(source);
-        if (!stat.isFile() || stat.isSymbolicLink()) {
-          throw new Error("History recovery unavailable");
-        }
-        try {
-          await lstat(target);
-          throw new Error("History recovery unavailable");
-        } catch (error) {
-          if (!absent(error)) {
-            throw error;
-          }
-        }
-        await rename(source, target);
-      } catch (error) {
-        if (!absent(error)) {
-          throw error;
-        }
-      }
-    }
+    await quarantineFiles(directory, receipt.directory, signal);
     receipt.phase = "rebuild";
     await atomicWrite(path, JSON.stringify(receipt), signal);
   }

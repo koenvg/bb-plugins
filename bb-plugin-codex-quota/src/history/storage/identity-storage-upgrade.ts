@@ -1,11 +1,13 @@
 import { lstat } from "node:fs/promises";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { readHistoryControl } from "../collection/collector-control.js";
 import { validHostDataDir } from "../collection/collector-compatibility.js";
 import { legacyIdentityUpgradeLayout, supportedHistoryLayout } from "./history-layout.js";
 import { inspectHistoryStorage, loadHistoryStorage } from "./history-storage.js";
 import type { HistoryDatabaseFactory } from "./history-storage.js";
 import { retainedHistoryReason } from "./retained-history.js";
+
+const { join } = nodePath;
 
 type Result =
   | { state: "ready" | "current" | "upgraded" }

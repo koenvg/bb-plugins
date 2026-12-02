@@ -1,7 +1,9 @@
 import { experimental_defineHostEntry } from "@get-bb/plugin-sdk";
 import { readdir, realpath } from "node:fs/promises";
-import { isAbsolute, join } from "node:path";
+import nodePath from "node:path";
 import { hostContract } from "./host-contract";
+
+const { isAbsolute, join } = nodePath;
 
 const MAX_MATCHES = 10;
 const MAX_DIRECTORIES = 5000;
@@ -30,7 +32,7 @@ const findByName = async function findByName(rootPath: string, name: string): Pr
   };
 
   for await (const { relative, entries } of directories()) {
-    for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+    for (const entry of entries.toSorted((a, b) => a.name.localeCompare(b.name))) {
       const path = relative ? `${relative}/${entry.name}` : entry.name;
       if (entry.isFile() && entry.name === name) {
         matches.push(path);

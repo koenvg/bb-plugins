@@ -14,6 +14,31 @@ export const localOperationCommands = [
   },
 ];
 
+const readFlags = function readFlags(
+  argv: string[],
+  start: number,
+  allowed: string[],
+): Record<string, string | boolean> {
+  const values: Record<string, string | boolean> = {};
+  for (let i = start; i < argv.length; i += 1) {
+    const name = argv[i].startsWith("--") ? argv[i].slice(2) : "";
+    if (!allowed.includes(name) || name in values) {
+      throw new Error("INVALID_ARGUMENTS");
+    }
+    if (name === "json" || name === "verified") {
+      values[name] = true;
+    } else {
+      i += 1;
+      const value = argv[i];
+      if (!value || value.startsWith("--")) {
+        throw new Error("INVALID_ARGUMENTS");
+      }
+      values[name] = value;
+    }
+  }
+  return values;
+};
+
 export const localOperationCommand = function localOperationCommand(
   operations: Operations,
   argv: string[],
@@ -21,7 +46,6 @@ export const localOperationCommand = function localOperationCommand(
   const json = argv.includes("--json");
   try {
     const listing = argv[0] === "operations";
-    const values: Record<string, string | boolean> = {};
     const allowed = listing
       ? ["operation", "cursor", "limit", "json"]
       : ["outcome", "project", "thread", "delivery", "verified", "json"];
@@ -29,29 +53,14 @@ export const localOperationCommand = function localOperationCommand(
     if (!listing && (!operationId || operationId.startsWith("--"))) {
       throw new Error("INVALID_ARGUMENTS");
     }
-    for (let i = listing ? 1 : 2; i < argv.length; i += 1) {
-      const name = argv[i].startsWith("--") ? argv[i].slice(2) : "";
-      if (!allowed.includes(name) || name in values) {
-        throw new Error("INVALID_ARGUMENTS");
-      }
-      if (name === "json" || name === "verified") {
-        values[name] = true;
-      } else {
-        i += 1;
-        const value = argv[i];
-        if (!value || value.startsWith("--")) {
-          throw new Error("INVALID_ARGUMENTS");
-        }
-        values[name] = value;
-      }
-    }
+    const values = readFlags(argv, listing ? 1 : 2, allowed);
     const data = listing
       ? operations.list({
           ...(values.operation === undefined ? {} : { operationId: values.operation }),
           ...(values.cursor === undefined ? {} : { cursor: values.cursor }),
           ...(values.limit === undefined
             ? {}
-            : { limit: /^\d+$/.test(String(values.limit)) ? Number(values.limit) : NaN }),
+            : { limit: /^\d+$/u.test(String(values.limit)) ? Number(values.limit) : Number.NaN }),
         })
       : operations.resolve({
           operationId,

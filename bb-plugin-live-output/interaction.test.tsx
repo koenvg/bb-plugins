@@ -62,12 +62,14 @@ it.each(["body", "control", "chart"] as const)(
   "dismisses hover with %s focused without consuming the host Escape",
   async (focusTarget) => {
     const { view, chart } = await mount();
-    const target =
-      focusTarget === "body"
-        ? document.body
-        : focusTarget === "control"
-          ? view.getByRole("button", { name: "Bytes/s" })
-          : chart;
+    let target;
+    if (focusTarget === "body") {
+      target = document.body;
+    } else if (focusTarget === "control") {
+      target = view.getByRole("button", { name: "Bytes/s" });
+    } else {
+      target = chart;
+    }
     if (focusTarget !== "body") {
       act(() => target.focus());
     }
@@ -180,20 +182,20 @@ it("limits the outside Escape listener to a visible tooltip and removes it on di
   expect(keyListeners()).toHaveLength(0);
   move(chart, { clientX: 480 });
   expect(keyListeners()).toHaveLength(1);
-  const first = keyListeners()[0][1];
+  const [[, first]] = keyListeners();
   fireEvent.keyDown(document.body, { key: "Escape" });
   expect(queryReadout()).toBeNull();
   expect(
     remove.mock.calls.some(([type, listener]) => type === "keydown" && listener === first),
   ).toBe(true);
   move(chart, { clientX: 480 });
-  const second = requireFixtureValue(keyListeners().at(-1))[1];
+  const [, second] = requireFixtureValue(keyListeners().at(-1));
   leave(chart);
   expect(
     remove.mock.calls.some(([type, listener]) => type === "keydown" && listener === second),
   ).toBe(true);
   move(chart, { clientX: 480 });
-  const last = requireFixtureValue(keyListeners().at(-1))[1];
+  const [, last] = requireFixtureValue(keyListeners().at(-1));
   view.lifecycle.unmount();
   page = undefined;
   expect(
@@ -218,7 +220,10 @@ it.each([283, 403, 960, 1920])(
     expect(axes.textContent).toContain("10 minutes ago");
     for (const value of ["0", "10", "20"]) {
       expect(
-        Array.from(axes.querySelectorAll("span")).some((label) => label.textContent === value),
+        Array.prototype.some.call(
+          axes.querySelectorAll("span"),
+          (label: HTMLElement) => label.textContent === value,
+        ),
       ).toBe(true);
     }
     expect(chart.querySelector("text")).toBeNull();

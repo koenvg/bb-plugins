@@ -62,7 +62,7 @@ it("keeps issuer key changes local to each fixture", async () => {
 it("retains the fixture connection port across restart", async () => {
   const f = await fixture();
   try {
-    const port = f.policy().port;
+    const { port } = f.policy();
     await f.restart();
     expect(f.policy().port).toBe(port);
     expect(f.access.status()).toMatchObject({ listener: "listening", port });

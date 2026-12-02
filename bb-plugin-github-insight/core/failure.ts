@@ -61,7 +61,7 @@ export const parseFailureAnnotations = function parseFailureAnnotations(
 };
 
 const firstNonEmpty = function firstNonEmpty(...texts: (string | null | undefined)[]): string {
-  return texts.find((text) => text != null && text.trim() !== "") ?? "";
+  return texts.find((text) => text !== null && text !== undefined && text.trim() !== "") ?? "";
 };
 
 export const checkFailure = function checkFailure(

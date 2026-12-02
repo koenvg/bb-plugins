@@ -158,7 +158,7 @@ describe("pi extension ui interaction", () => {
   it("offers cancel for an unrenderable payload", async () => {
     const cancel = vi.fn(() => Promise.resolve(undefined));
     const view = render({ broken: true }, { cancel });
-    expect(view.getByText(/could not be displayed/)).toBeDefined();
+    expect(view.getByText(/could not be displayed/u)).toBeDefined();
     fireEvent.click(view.getByText("Cancel"));
     await vi.waitFor(() => expect(cancel).toHaveBeenCalled());
   });
@@ -177,8 +177,8 @@ it("reports read-only subagent support and installed acceptance limits without c
       missingValue("Expected a non-null value"),
     {},
   );
-  expect(view.getByText(/Open the Subagents tab/)).toBeDefined();
-  expect(view.getByText(/Ordinary Pi work remains available/)).toBeDefined();
+  expect(view.getByText(/Open the Subagents tab/u)).toBeDefined();
+  expect(view.getByText(/Ordinary Pi work remains available/u)).toBeDefined();
   expect(view.queryByRole("button")).toBeNull();
 });
 
@@ -235,7 +235,7 @@ it("registers a thread action tab that restores the requested captured child", a
       },
     ]),
   );
-  const scrollIntoView = HTMLElement.prototype.scrollIntoView;
+  const { scrollIntoView } = HTMLElement.prototype;
   HTMLElement.prototype.scrollIntoView = vi.fn();
   try {
     const panelProps = {

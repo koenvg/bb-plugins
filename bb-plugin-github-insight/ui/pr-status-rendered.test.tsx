@@ -144,14 +144,14 @@ describe("PR state parity", () => {
     const chat = renderBanner(data);
     const panel = renderTab(data);
     const button = await within(chat.container).findByRole("button", {
-      name: /Draft.*1 check failed.*Merge conflicts/,
+      name: /Draft.*1 check failed.*Merge conflicts/u,
     });
-    expect(button.textContent?.match(/Draft/g)).toHaveLength(1);
+    expect(button.textContent?.match(/Draft/gu)).toHaveLength(1);
     await within(panel.container).findByRole("list", { name: "Merge blockers" });
     expect(panel.container.querySelector("[data-testid=pr-header]")?.textContent).toContain(
       "Draft",
     );
-    expect(within(chat.container).queryByText(/Ready to/)).toBeNull();
+    expect(within(chat.container).queryByText(/Ready to/u)).toBeNull();
   });
 
   it.each(["closed", "merged"] as const)(

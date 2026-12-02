@@ -164,7 +164,11 @@ describe("latestCheckCandidates", () => {
           startedAt: "2026-10-15T12:00:00Z",
         }),
       ];
-      const candidates = latestCheckCandidates(reverse ? nodes.slice().reverse() : nodes);
+      const candidates = latestCheckCandidates(
+        reverse
+          ? Array.from({ length: nodes.length }, (_, index) => nodes[nodes.length - index - 1])
+          : nodes,
+      );
 
       expect(candidates.map((candidate) => candidate.runId)).toEqual([expected.runId]);
       expect(candidates.map((candidate) => toCheck(candidate, new Map()))).toEqual([

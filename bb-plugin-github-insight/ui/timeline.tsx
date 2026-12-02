@@ -402,16 +402,19 @@ const LIFECYCLE = {
 
 const markerOf = function markerOf(entry: TimelineEntry): { icon: IconName; tone: string } {
   switch (entry.kind) {
-    case "comment":
+    case "comment": {
       return { icon: "MessageSquare", tone: "text-muted-foreground" };
+    }
     case "review": {
       const verdict = REVIEW_VERDICT[entry.state];
       return { icon: verdict.icon, tone: verdict.tone };
     }
-    case "commits":
+    case "commits": {
       return { icon: "GitBranch", tone: "text-muted-foreground" };
-    default:
+    }
+    default: {
       return { icon: LIFECYCLE[entry.kind].icon, tone: "text-muted-foreground" };
+    }
   }
 };
 
@@ -507,7 +510,7 @@ const CommitGroup = ({ group }: { group: Extract<TimelineEntry, { kind: "commits
 
 const TimelineItem = ({ entry }: { entry: TimelineEntry }) => {
   switch (entry.kind) {
-    case "comment":
+    case "comment": {
       return (
         <CommentCard commentId={entry.id}>
           <EventHeader actor={entry.actor} at={entry.at} url={entry.url}>
@@ -516,10 +519,13 @@ const TimelineItem = ({ entry }: { entry: TimelineEntry }) => {
           <Body markdown={entry.body} />
         </CommentCard>
       );
-    case "review":
+    }
+    case "review": {
       return <ReviewItem review={entry} />;
-    case "commits":
+    }
+    case "commits": {
       return <CommitGroup group={entry} />;
+    }
     default: {
       const { text } = LIFECYCLE[entry.kind];
       return (
@@ -606,7 +612,12 @@ const ConversationTimeline = ({
   return (
     <OverviewSection label="Conversation" summary={conversationSummary(conversation?.events ?? [])}>
       {readError !== null && (
-        <TimelineError message={readError} retry={() => void timeline.reloadFresh()} />
+        <TimelineError
+          message={readError}
+          retry={() => {
+            timeline.reloadFresh();
+          }}
+        />
       )}
       {conversation === null ? (
         readError === null && <TimelineSkeleton />
@@ -620,7 +631,9 @@ const ConversationTimeline = ({
                     type="button"
                     className={cn(QUIET_BUTTON, "-ml-2.5 self-start")}
                     disabled={timeline.loadingOlder}
-                    onClick={() => void timeline.loadOlder()}
+                    onClick={() => {
+                      timeline.loadOlder();
+                    }}
                   >
                     {timeline.loadingOlder ? "Loading older events…" : "Load older events"}
                   </button>
@@ -630,7 +643,12 @@ const ConversationTimeline = ({
             />
           </NewCommentGlowContext.Provider>
           {timeline.olderError !== null && (
-            <TimelineError message={timeline.olderError} retry={() => void timeline.loadOlder()} />
+            <TimelineError
+              message={timeline.olderError}
+              retry={() => {
+                timeline.loadOlder();
+              }}
+            />
           )}
           {entries.length === 0 && (
             <div className="flex flex-col gap-0.5 rounded-lg border border-dashed border-border px-3 py-4 text-center">

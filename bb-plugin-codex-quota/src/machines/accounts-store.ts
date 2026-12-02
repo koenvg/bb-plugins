@@ -82,8 +82,8 @@ export class MachineAccountsStore {
     if (!force && !includeActivity && Date.now() < this.nextReadAt) {
       return Promise.resolve();
     }
-    const api = this.api;
-    const generation = this.generation;
+    const { api } = this;
+    const { generation } = this;
     clearTimeout(this.timer);
     this.set({ loading: true, now: Date.now() });
     const valid = () => generation === this.generation && this.state.owners > 0;
@@ -110,7 +110,7 @@ export class MachineAccountsStore {
         if (!valid()) {
           return;
         }
-        const data = this.state.data;
+        const { data } = this.state;
         this.set({
           data: data
             ? {
@@ -171,7 +171,12 @@ export const footerAllowance = function footerAllowance(
       : [];
   });
   const fresh = candidates.filter(({ view }) => view.state === "fresh");
-  const lowest = candidates.sort((a, b) => a.remaining - b.remaining)[0];
+  let lowest: (typeof candidates)[number] | undefined;
+  for (const candidate of candidates) {
+    if (!lowest || candidate.remaining < lowest.remaining) {
+      lowest = candidate;
+    }
+  }
   if (!lowest) {
     return { known: false, label: "—", view: empty };
   }

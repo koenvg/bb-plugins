@@ -94,7 +94,7 @@ it("requests an ordinary active-thread stop once without claiming completed work
     stopRequested: true,
     threadId: input.threadId,
   });
-  expect(reply.structuredContent.meaning).toMatch(/not.*complete/);
+  expect(reply.structuredContent.meaning).toMatch(/not.*complete/u);
   const result4 = await call(credential);
   expect(result4.structuredContent).toEqual(reply.structuredContent);
   const result5 = await poll(reply.structuredContent.operationId);
@@ -190,7 +190,7 @@ it("preserves history, remaining queued input and pending permissions through MC
   expect(before.pendingInteraction).toBe(true);
   expect(queued.content[0]).toMatchObject({ text: "Private queued instruction" });
   expect(approval.status).toBe("pending");
-  expect(JSON.stringify(reply)).not.toMatch(/Private|secret|\/private/);
+  expect(JSON.stringify(reply)).not.toMatch(/Private|secret|\/private/u);
   expect(
     f.host.harness.inspection.sdk.calls.every((c) =>
       [
@@ -209,16 +209,19 @@ it("exposes only the planned tools and marks stop as a write", async () => {
   const client = await f.client();
   try {
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual([
-      "bb_get_operation",
-      "bb_get_thread",
-      "bb_list_projects",
-      "bb_list_providers",
-      "bb_list_threads",
-      "bb_send_message",
-      "bb_start_thread",
-      "bb_stop_thread",
-    ]);
+    expect(tools).toHaveLength(8);
+    expect(new Set(tools.map((tool) => tool.name))).toEqual(
+      new Set([
+        "bb_get_operation",
+        "bb_get_thread",
+        "bb_list_projects",
+        "bb_list_providers",
+        "bb_list_threads",
+        "bb_send_message",
+        "bb_start_thread",
+        "bb_stop_thread",
+      ]),
+    );
     const stop =
       tools.find((t) => t.name === "bb_stop_thread") ?? missingValue("Expected a non-null value");
     expect(stop.annotations).toMatchObject({
@@ -226,7 +229,7 @@ it("exposes only the planned tools and marks stop as a write", async () => {
       idempotentHint: true,
       readOnlyHint: false,
     });
-    expect(stop.description).toMatch(/does not delete queued input or approve/);
+    expect(stop.description).toMatch(/does not delete queued input or approve/u);
   } finally {
     await client.close();
   }
@@ -278,17 +281,18 @@ it.each(["missing", "outside", "projectless", "deleted", "wrong-id"])(
     if (kind === "missing") {
       get.mockRejectedValue(new Error("Private missing detail"));
     } else {
+      const projectId = kind === "projectless" ? "" : "proj_a";
       get.mockResolvedValue(
         makeThreadResponse({
           deletedAt: kind === "deleted" ? 1 : null,
           id: kind === "wrong-id" ? "thr_other" : input.threadId,
-          projectId: kind === "outside" ? "proj_personal" : kind === "projectless" ? "" : "proj_a",
+          projectId: kind === "outside" ? "proj_personal" : projectId,
         }),
       );
     }
     const reply = await call(credential);
     unavailable(reply);
-    expect(JSON.stringify(reply)).not.toMatch(/Private|proj_personal|thr_other/);
+    expect(JSON.stringify(reply)).not.toMatch(/Private|proj_personal|thr_other/u);
     expect(stop).not.toHaveBeenCalled();
   },
 );
@@ -314,7 +318,7 @@ it.each(["mode", "control", "owner", "remote", "move", "expiry"])(
             f.change({ remoteEnabled: false });
           }
           if (kind === "expiry") {
-            vi.spyOn(Date, "now").mockReturnValue(Date.now() + 600000);
+            vi.spyOn(Date, "now").mockReturnValue(Date.now() + 600_000);
           }
         }
         return makeThreadResponse({
@@ -337,7 +341,7 @@ it.each(["personal", "control", "owner", "remote", "move", "deleted"])(
   async (kind) => {
     const { get, stop, credential } = await setup();
     const reply = await call(credential);
-    const operationId = reply.structuredContent.operationId;
+    const { operationId } = reply.structuredContent;
     if (kind === "personal") {
       get.mockResolvedValue(makeThreadResponse({ id: input.threadId, projectId: "proj_personal" }));
     }
@@ -390,7 +394,7 @@ it("concurrent retries share one stop identity; changed target conflicts", async
   const work = deferred<{ ok: true }>();
   stop.mockImplementation(() => work.promise);
   const replies = await Promise.all(Array.from({ length: 6 }, () => call(credential)));
-  const operationId = replies[0].structuredContent.operationId;
+  const { operationId } = replies[0].structuredContent;
   expect(
     replies.every(
       (r) =>
@@ -472,7 +476,7 @@ it("BB errors remain unknown, bounded and protected from another stop", async ()
     state: "unknown",
     stopRequested: null,
   });
-  expect(JSON.stringify(reply)).not.toMatch(/Private/);
+  expect(JSON.stringify(reply)).not.toMatch(/Private/u);
   const result16 = await call(credential);
   expect(result16.structuredContent).toEqual(reply.structuredContent);
   const result17 = await poll(reply.structuredContent.operationId);
@@ -502,7 +506,7 @@ it.each(["queue", "interaction", "membership"])(
       state: "accepted",
       stopRequested: true,
     });
-    expect(JSON.stringify(reply)).not.toMatch(/Private/);
+    expect(JSON.stringify(reply)).not.toMatch(/Private/u);
   },
 );
 
@@ -543,7 +547,7 @@ it("deadline remains inspectable and a late stop reply can establish acceptance"
     state: "pending",
     stopRequested: null,
   });
-  const operationId = reply.structuredContent.operationId;
+  const { operationId } = reply.structuredContent;
   await expect
     .poll(async () => {
       const result20 = await poll(operationId);
@@ -606,7 +610,7 @@ it.each([false, true])(
         .mockImplementationOnce(() => ready.promise);
     }
     const controller = new AbortController();
-    const request = loopbackFetch(f.local + "/mcp", {
+    const request = loopbackFetch(`${f.local}/mcp`, {
       body: JSON.stringify({
         id: 1,
         jsonrpc: "2.0",
@@ -615,7 +619,7 @@ it.each([false, true])(
       }),
       headers: {
         accept: "application/json, text/event-stream",
-        authorization: "Bearer " + credential,
+        authorization: `Bearer ${credential}`,
         "content-type": "application/json",
         host: "mcp.example.org",
       },
@@ -705,13 +709,20 @@ it("completed stop keys remain protected for at least 24 hours", async () => {
 
 it("preserves the shared absolute response deadline with slow membership reads", async () => {
   const { get, stop, credential } = await setup({
-    limits: { responseWaitMs: 4000, sdkDeadlineMs: 30000 },
+    limits: { responseWaitMs: 4000, sdkDeadlineMs: 30_000 },
   });
   const work = deferred<{ ok: true }>();
   stop.mockImplementation(() => work.promise);
   let reads = 0;
   get.mockImplementation(async () => {
-    const delay = (reads += 1) === 1 ? 2400 : reads === 3 ? 500 : 0;
+    let delay;
+    if ((reads += 1) === 1) {
+      delay = 2400 as const;
+    } else if (reads === 3) {
+      delay = 500 as const;
+    } else {
+      delay = 0 as const;
+    }
     await (() => {
       const { promise: pendingPromise6, resolve, reject: fail6 } = Promise.withResolvers();
       try {
@@ -734,7 +745,7 @@ it("preserves the shared absolute response deadline with slow membership reads",
       return result32.structuredContent.state;
     })
     .toBe("accepted");
-}, 10000);
+}, 10_000);
 
 it("observation deadlines keep unresponsive SDK read slots occupied until settlement", async () => {
   const { queue, interactions, stop, credential } = await setup({ limits: { sdkDeadlineMs: 50 } });
@@ -744,12 +755,16 @@ it("observation deadlines keep unresponsive SDK read slots occupied until settle
   const approvals = Array.from({ length: 4 }, () =>
     deferred<Awaited<ReturnType<Threads["interactions"]["list"]>>>(),
   );
-  queues.forEach((q) => queue.mockImplementationOnce(() => q.promise));
-  approvals.forEach((a) => interactions.mockImplementationOnce(() => a.promise));
+  for (const q of queues) {
+    queue.mockImplementationOnce(() => q.promise);
+  }
+  for (const a of approvals) {
+    interactions.mockImplementationOnce(() => a.promise);
+  }
   await Array.fromAsync(
     Array.from({ length: 4 }, (_, index) => index),
     async (i) => {
-      await call(credential, { operationKey: "busy-" + i });
+      await call(credential, { operationKey: `busy-${i}` });
       await (() => {
         const { promise: pendingPromise7, resolve, reject: fail7 } = Promise.withResolvers();
         try {
@@ -763,8 +778,12 @@ it("observation deadlines keep unresponsive SDK read slots occupied until settle
   );
   unavailable(await call(credential, { operationKey: "blocked" }));
   expect(stop).toHaveBeenCalledTimes(4);
-  queues.forEach((q) => q.resolve([]));
-  approvals.forEach((a) => a.resolve([]));
+  for (const q of queues) {
+    q.resolve([]);
+  }
+  for (const a of approvals) {
+    a.resolve([]);
+  }
   await (() => {
     const { promise: pendingPromise8, resolve, reject: fail8 } = Promise.withResolvers();
     try {

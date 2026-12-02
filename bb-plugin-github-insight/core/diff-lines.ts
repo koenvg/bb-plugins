@@ -5,7 +5,7 @@ export interface DiffLines {
   deletions: Set<number>;
 }
 
-const HUNK_HEADER = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
+const HUNK_HEADER = /^@@ -(?<oldStart>\d+)(?:,\d+)? \+(?<newStart>\d+)(?:,\d+)? @@/u;
 
 export const diffLines = function diffLines(patch: string): DiffLines {
   const lines: DiffLines = { additions: new Set(), deletions: new Set() };
@@ -40,9 +40,9 @@ export interface Anchor {
 export type AnchorCheck = { ok: true } | { ok: false; reason: string };
 
 const rangesText = function rangesText(lines: Set<number>): string {
-  const sorted = [...lines].sort((a, b) => a - b);
+  const sorted = Float64Array.from(lines).toSorted();
   const ranges: string[] = [];
-  let start = sorted[0];
+  let [start] = sorted;
   for (let index = 0; index < sorted.length; index += 1) {
     const current = sorted[index];
     if (sorted[index + 1] === current + 1) {

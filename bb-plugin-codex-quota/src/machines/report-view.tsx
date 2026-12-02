@@ -16,6 +16,113 @@ interface Props {
   snapshot?: SnapshotReader;
   prepare: (input: PreparationRequest) => Promise<unknown>;
 }
+type MachineReport = ReturnType<typeof useMachineReport>;
+
+const ReportTotals = ({ view }: Pick<MachineReport, "view">) => {
+  const tokenSubtotal =
+    view && (view.summary.totalTokens > 0 || view.days.every((day) => day.coverage.zero))
+      ? tokenCountText(view.summary.totalTokens)
+      : null;
+  return (
+    <div className="mt-5 flex flex-wrap gap-x-10 gap-y-3">
+      <div>
+        <p className="text-xs text-muted-foreground">Recorded tokens</p>
+        <p
+          className="mt-1 text-2xl font-semibold tabular-nums"
+          aria-label="Recorded token subtotal"
+          title={tokenSubtotal ? `${tokenSubtotal.exact} tokens` : undefined}
+        >
+          {view ? (tokenSubtotal?.readable ?? "Unknown") : "—"}
+        </p>
+      </div>
+      <div className="min-w-0 max-w-full">
+        <p className="text-xs text-muted-foreground">Estimated cost</p>
+        <p
+          className="mt-1 text-2xl font-semibold tabular-nums [overflow-wrap:anywhere]"
+          aria-label="Captured cost subtotal"
+        >
+          {view?.summary.capturedCost === null || view?.summary.capturedCost === undefined
+            ? "Unknown"
+            : compactEstimate(view.summary.capturedCost)}
+        </p>
+      </div>
+    </div>
+  );
+};
+
+const ReportStatus = ({ report, stale }: { report: MachineReport; stale: boolean }) => {
+  const { current, view, loading, refreshing } = report;
+  const cached = current?.machines.filter((row) => row.cached).map((row) => row.machine.name) ?? [];
+  const missing =
+    current?.machines
+      .filter((row) => row.report.state === "unavailable")
+      .map((row) => row.machine.name) ?? [];
+  return (
+    <div className="mt-2 min-h-5 text-xs text-muted-foreground" aria-live="polite">
+      {loading && <p>Loading recorded usage…</p>}
+      {refreshing && <p>Refreshing recorded usage…</p>}
+      {!loading && !view && (
+        <p>No usable recorded history for this range. Account allowance is independent.</p>
+      )}
+      {view && (cached.length > 0 || missing.length > 0) && (
+        <p>
+          {cached.length
+            ? ` Last-known summaries retained for ${cached.join(", ")}; newer usage is unknown.`
+            : ""}
+          {missing.length ? ` No usable summary for ${missing.join(", ")}.` : ""}
+        </p>
+      )}
+      {current?.cache === "unavailable" && (
+        <p className="mt-1">
+          Summary cache could not be saved. Offline totals may be unavailable after restart. Retry
+          the chart.
+        </p>
+      )}
+      {stale && (
+        <p className="mt-1">
+          Recorded values are out of date. Original observation{" "}
+          {view ? new Date(view.observedAt).toLocaleString() : "unavailable"}.
+        </p>
+      )}
+    </div>
+  );
+};
+
+const ReportActions = ({
+  report,
+  stale,
+  preparation,
+}: {
+  report: MachineReport;
+  stale: boolean;
+  preparation: ReturnType<typeof useReportPreparation>;
+}) => {
+  const { view, loading, failed, retry: handleRetry } = report;
+  const handleRetryPreparation = preparation.retry;
+  return (
+    <>
+      {(failed || !view) && !loading && (
+        <button type="button" className={`${reportButton} mt-2`} onClick={handleRetry}>
+          Retry chart
+        </button>
+      )}
+      {stale && view && !failed && !loading && (
+        <button type="button" className={`${reportButton} mt-2`} onClick={handleRetry}>
+          Refresh chart
+        </button>
+      )}
+      {preparation.state === "stopped" && (
+        <div className="mt-2 text-xs text-muted-foreground">
+          <p>History preparation stopped. Known recorded values remain available.</p>
+          <button type="button" className={`${reportButton} mt-2`} onClick={handleRetryPreparation}>
+            Retry preparation
+          </button>
+        </div>
+      )}
+    </>
+  );
+};
+
 /** Existing visible-page preparation owns ingestion. Date and metric changes remain read-only. */
 export const MachineReportPanel = ({ now, read, snapshot, prepare }: Props) => {
   const [range, setRange] = useState(() => {
@@ -51,22 +158,9 @@ export const MachineReportPanel = ({ now, read, snapshot, prepare }: Props) => {
     }),
     [start, timezone],
   );
-  const { current, view, loading, refreshing, failed, retry } = useMachineReport(
-    timezone ? query : null,
-    preparation.revision,
-    read,
-    snapshot,
-  );
-  const cached = current?.machines.filter((row) => row.cached).map((row) => row.machine.name) ?? [];
-  const missing =
-    current?.machines
-      .filter((row) => row.report.state === "unavailable")
-      .map((row) => row.machine.name) ?? [];
+  const report = useMachineReport(timezone ? query : null, preparation.revision, read, snapshot);
+  const { view, loading, refreshing, failed } = report;
   const stale = failed || (!!view && now - Date.parse(view.observedAt) > 5 * 60_000);
-  const tokenSubtotal =
-    view && (view.summary.totalTokens > 0 || view.days.every((day) => day.coverage.zero))
-      ? tokenCountText(view.summary.totalTokens)
-      : null;
   if (!timezone) {
     return (
       <section
@@ -77,7 +171,6 @@ export const MachineReportPanel = ({ now, read, snapshot, prepare }: Props) => {
       </section>
     );
   }
-  const handleRetry = preparation.retry;
   return (
     <section
       className="@container min-w-0 text-sm"
@@ -132,75 +225,10 @@ export const MachineReportPanel = ({ now, read, snapshot, prepare }: Props) => {
           ))}
         </fieldset>
       </div>
-      <div className="mt-5 flex flex-wrap gap-x-10 gap-y-3">
-        <div>
-          <p className="text-xs text-muted-foreground">Recorded tokens</p>
-          <p
-            className="mt-1 text-2xl font-semibold tabular-nums"
-            aria-label="Recorded token subtotal"
-            title={tokenSubtotal ? `${tokenSubtotal.exact} tokens` : undefined}
-          >
-            {view ? (tokenSubtotal?.readable ?? "Unknown") : "—"}
-          </p>
-        </div>
-        <div className="min-w-0 max-w-full">
-          <p className="text-xs text-muted-foreground">Estimated cost</p>
-          <p
-            className="mt-1 text-2xl font-semibold tabular-nums [overflow-wrap:anywhere]"
-            aria-label="Captured cost subtotal"
-          >
-            {view?.summary.capturedCost == null
-              ? "Unknown"
-              : compactEstimate(view.summary.capturedCost)}
-          </p>
-        </div>
-      </div>
+      <ReportTotals view={view} />
       <div className="min-h-[280px]">{view && <CalendarValues view={view} metric={metric} />}</div>
-      <div className="mt-2 min-h-5 text-xs text-muted-foreground" aria-live="polite">
-        {loading && <p>Loading recorded usage…</p>}
-        {refreshing && <p>Refreshing recorded usage…</p>}
-        {!loading && !view && (
-          <p>No usable recorded history for this range. Account allowance is independent.</p>
-        )}
-        {view && (cached.length > 0 || missing.length > 0) && (
-          <p>
-            {cached.length
-              ? ` Last-known summaries retained for ${cached.join(", ")}; newer usage is unknown.`
-              : ""}
-            {missing.length ? ` No usable summary for ${missing.join(", ")}.` : ""}
-          </p>
-        )}
-        {current?.cache === "unavailable" && (
-          <p className="mt-1">
-            Summary cache could not be saved. Offline totals may be unavailable after restart. Retry
-            the chart.
-          </p>
-        )}
-        {stale && (
-          <p className="mt-1">
-            Recorded values are out of date. Original observation{" "}
-            {view ? new Date(view.observedAt).toLocaleString() : "unavailable"}.
-          </p>
-        )}
-      </div>
-      {(failed || !view) && !loading && (
-        <button type="button" className={`${reportButton} mt-2`} onClick={retry}>
-          Retry chart
-        </button>
-      )}
-      {stale && view && !failed && !loading && (
-        <button type="button" className={`${reportButton} mt-2`} onClick={retry}>
-          Refresh chart
-        </button>
-      )}
-      {preparation.state === "stopped" && (
-        <div className="mt-2 text-xs text-muted-foreground">
-          <p>History preparation stopped. Known recorded values remain available.</p>
-          <button type="button" className={`${reportButton} mt-2`} onClick={handleRetry}>
-            Retry preparation
-          </button>
-        </div>
-      )}
+      <ReportStatus report={report} stale={stale} />
+      <ReportActions report={report} stale={stale} preparation={preparation} />
     </section>
   );
 };

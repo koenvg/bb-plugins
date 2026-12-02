@@ -47,42 +47,41 @@ const writeFor = function writeFor(
   const { target, pullRequestId, insight } = cached;
   const { expectedHeadOid } = request;
   const { mergeAction, autoMergeAction } = insight;
-  switch (request.action) {
-    case "merge":
-      return mergeAction.kind === "merge"
-        ? (deps) =>
-            deps.mergePullRequest(target, {
-              expectedHeadOid,
-              mergeMethod: mergeAction.method,
-              pullRequestId,
-            })
-        : null;
-    case "enqueue":
-      return mergeAction.kind === "enqueue"
-        ? (deps) => deps.enqueuePullRequest(target, { expectedHeadOid, pullRequestId })
-        : null;
-    case "update-merge":
-    case "update-rebase": {
-      const updateMethod = request.action === "update-merge" ? "MERGE" : "REBASE";
-      return insight.canUpdateBranch
-        ? (deps) =>
-            deps.updatePullRequestBranch(target, { expectedHeadOid, pullRequestId, updateMethod })
-        : null;
-    }
-    case "enable-auto-merge":
-      return autoMergeAction.kind === "enable"
-        ? (deps) =>
-            deps.enablePullRequestAutoMerge(target, {
-              expectedHeadOid,
-              mergeMethod: autoMergeAction.method,
-              pullRequestId,
-            })
-        : null;
-    case "disable-auto-merge":
-      return autoMergeAction.kind === "disable"
-        ? (deps) => deps.disablePullRequestAutoMerge(target, { pullRequestId })
-        : null;
+  if (request.action === "merge") {
+    return mergeAction.kind === "merge"
+      ? (deps) =>
+          deps.mergePullRequest(target, {
+            expectedHeadOid,
+            mergeMethod: mergeAction.method,
+            pullRequestId,
+          })
+      : null;
   }
+  if (request.action === "enqueue") {
+    return mergeAction.kind === "enqueue"
+      ? (deps) => deps.enqueuePullRequest(target, { expectedHeadOid, pullRequestId })
+      : null;
+  }
+  if (request.action === "update-merge" || request.action === "update-rebase") {
+    const updateMethod = request.action === "update-merge" ? "MERGE" : "REBASE";
+    return insight.canUpdateBranch
+      ? (deps) =>
+          deps.updatePullRequestBranch(target, { expectedHeadOid, pullRequestId, updateMethod })
+      : null;
+  }
+  if (request.action === "enable-auto-merge") {
+    return autoMergeAction.kind === "enable"
+      ? (deps) =>
+          deps.enablePullRequestAutoMerge(target, {
+            expectedHeadOid,
+            mergeMethod: autoMergeAction.method,
+            pullRequestId,
+          })
+      : null;
+  }
+  return request.action === "disable-auto-merge" && autoMergeAction.kind === "disable"
+    ? (deps) => deps.disablePullRequestAutoMerge(target, { pullRequestId })
+    : null;
 };
 
 const gitHubWriteOf = function gitHubWriteOf(

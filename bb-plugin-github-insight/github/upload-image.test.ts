@@ -1,9 +1,11 @@
 import { mkdtemp, rm, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { uploadImage } from "./upload-image";
 import type { UploadImageDeps } from "./upload-image";
+
+const { join } = nodePath;
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
@@ -46,7 +48,7 @@ const github = function github(answers: (Response | Error)[]) {
 
 describe("uploadImage", () => {
   let dir: string;
-  const signal = new AbortController().signal;
+  const { signal } = new AbortController();
 
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), "upload-image-"));

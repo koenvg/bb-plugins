@@ -43,6 +43,7 @@ const mount = async function mount(
 };
 afterEach(cleanup);
 
+// In the Unicode regexes, (?-i:…) keeps the original ASCII case folding and word boundaries.
 describe("rendered reader", () => {
   it("registers only a live md/markdown file opener", async () => {
     const { app, slot } = await mount();
@@ -90,8 +91,8 @@ describe("rendered reader", () => {
     await slot.findByRole("heading", { name: "Document" });
     const controls = slot.getByRole("group", { name: "Document controls" });
     expect(
-      Array.from(controls.querySelectorAll("[data-icon]")).map((icon) => [
-        icon.getAttribute("data-icon"),
+      Array.from(controls.querySelectorAll<HTMLElement>("[data-icon]"), (icon) => [
+        icon.dataset.icon,
         icon.getAttribute("aria-hidden"),
       ]),
     ).toEqual([
@@ -202,7 +203,7 @@ describe("rendered reader", () => {
   it("shows loading, then exact immutable read-only Raw without a view-switch read", async () => {
     const { promise: pending, resolve } = Promise.withResolvers<ReadResult>();
     const { slot } = await mount(() => pending);
-    expect(slot.getByRole("status").textContent).toMatch(/Loading/);
+    expect(slot.getByRole("status").textContent).toMatch(/Loading/u);
     const text =
       '---\r\ntitle: actual\r\n---\r\n# Exact\r\n\r\n```json\r\n{"compact":true}  \r\n```\r\n';
     resolve(ready(text));
@@ -267,15 +268,18 @@ describe("rendered reader", () => {
   );
   it("refreshes both views and marks retained content stale after a failed refresh", async () => {
     let reads = 0;
-    const { slot } = await mount(() =>
-      (reads += 1) === 1
-        ? ready("# First")
-        : reads === 2
-          ? ready("# Updated")
-          : reads === 3
-            ? Promise.reject(new Error("Disconnected"))
-            : ready("# Recovered"),
-    );
+    const { slot } = await mount(() => {
+      if ((reads += 1) === 1) {
+        return ready("# First");
+      }
+      if (reads === 2) {
+        return ready("# Updated");
+      }
+      if (reads === 3) {
+        return Promise.reject(new Error("Disconnected"));
+      }
+      return ready("# Recovered");
+    });
     await slot.findByRole("heading", { name: "First" });
     fireEvent.click(slot.getByRole("button", { name: "Raw" }));
     fireEvent.click(slot.getByRole("button", { name: "Refresh" }));
@@ -284,11 +288,13 @@ describe("rendered reader", () => {
     await slot.findByRole("heading", { name: "Updated" });
     fireEvent.click(slot.getByRole("button", { name: "Refresh" }));
     await slot.findByText("Disconnected");
-    expect(slot.getByRole("alert").textContent).toMatch(/Refresh failed.*stale/i);
+    expect(slot.getByRole("alert").textContent).toMatch(
+      /Refre(?-i:[sS])h failed.*(?-i:[sS])tale/iu,
+    );
     expect(slot.getByRole("heading", { name: "Updated" })).toBeTruthy();
     fireEvent.click(slot.getByRole("button", { name: "Raw" }));
     expect(slot.getByLabelText("Raw Markdown").textContent).toBe("# Updated");
-    expect(slot.getByRole("alert").textContent).toMatch(/stale/i);
+    expect(slot.getByRole("alert").textContent).toMatch(/(?-i:[sS])tale/iu);
     fireEvent.click(slot.getByRole("button", { name: "Retry" }));
     await waitFor(() =>
       expect(slot.getByLabelText("Raw Markdown").textContent).toBe("# Recovered"),
@@ -330,7 +336,7 @@ describe("rendered reader", () => {
     await user.tab();
     await user.keyboard("{Enter}");
     expect(slot.getByLabelText("Raw Markdown")).toBeTruthy();
-    expect(slot.queryByRole("button", { name: /theme|appearance|outline/i })).toBeNull();
+    expect(slot.queryByRole("button", { name: /theme|appearance|outline/iu })).toBeNull();
   });
   it("ignores a read that finishes after the reader unmounts", async () => {
     let finish!: (result: ReadResult) => void;
@@ -346,8 +352,8 @@ describe("rendered reader", () => {
     expect(document.body.textContent).not.toContain("After unmount");
   });
   it("keeps a fence above the later highlighting budget as exact plain code", async () => {
-    const code = "  x".repeat(8000) + "\n";
-    const { slot } = await mount(() => ready("```json\n" + code + "```\n"));
+    const code = `${"  x".repeat(8000)}\n`;
+    const { slot } = await mount(() => ready(`\`\`\`json\n${code}\`\`\`\n`));
     const block = await slot.findByLabelText("Code block");
     expect(block.textContent).toBe(code);
     expect(block.querySelector("span")).toBeNull();
@@ -367,7 +373,9 @@ describe("rendered reader", () => {
     );
     await slot.findByRole("heading", { name: "Previous" });
     fireEvent.click(slot.getByRole("button", { name: "Refresh" }));
-    expect(slot.getByRole("status").textContent).toMatch(/Refreshing.*not verified current/i);
+    expect(slot.getByRole("status").textContent).toMatch(
+      /Refre(?-i:[sS])hing.*not verified current/iu,
+    );
     expect(slot.getByRole("heading", { name: "Previous" })).toBeTruthy();
     finish(ready("# Latest"));
     await slot.findByRole("heading", { name: "Latest" });

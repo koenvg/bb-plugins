@@ -84,8 +84,7 @@ describe("authenticated start safety", () => {
     await setup();
     const client = await f.client();
     try {
-      const tools2 = await client.listTools();
-      const tools = tools2.tools;
+      const { tools } = await client.listTools();
       expect(tools.map((t) => t.name)).toEqual([
         "bb_list_projects",
         "bb_list_providers",
@@ -102,7 +101,7 @@ describe("authenticated start safety", () => {
         openWorldHint: true,
         readOnlyHint: false,
       });
-      expect(tools[4].description).toMatch(/external actions.*provider costs/);
+      expect(tools[4].description).toMatch(/external actions.*provider costs/u);
       expect(
         (
           tools.find((tool) => tool.name === "bb_get_operation") ??
@@ -116,7 +115,7 @@ describe("authenticated start safety", () => {
 
   it.each([
     { prompt: " " },
-    { prompt: "é".repeat(17000) },
+    { prompt: "é".repeat(17_000) },
     { operationKey: "" },
     { operationKey: "bad key" },
     { projectId: "" },
@@ -266,8 +265,8 @@ describe("authenticated start safety", () => {
       title: "Fixture title",
       visibility: "visible",
     });
-    expect(Object.keys(spawn.mock.calls[0][0]).sort()).toEqual(
-      [
+    expect(new Set(Object.keys(spawn.mock.calls[0][0]))).toEqual(
+      new Set([
         "environment",
         "model",
         "origin",
@@ -281,7 +280,7 @@ describe("authenticated start safety", () => {
         "serviceTier",
         "title",
         "visibility",
-      ].sort(),
+      ]),
     );
     expect(f.host.harness.inspection.sdk.calls.map((c) => c.path)).toEqual([
       "projects.defaultExecutionOptions",
@@ -294,7 +293,7 @@ describe("authenticated start safety", () => {
   it("denies cached results and polls after movement to Personal, thread move, deletion or owner change", async () => {
     const { get, spawn, credential } = await setup();
     const result = await start(credential);
-    const operationId = result.structuredContent.operationId;
+    const { operationId } = result.structuredContent;
     get.mockResolvedValue(makeThreadResponse({ id: "thr_started", projectId: "proj_personal" }));
     unavailable(await poll(operationId));
     unavailable(await start(credential));
@@ -343,7 +342,7 @@ describe("durable outcomes and loss", () => {
     const work = deferred<ReturnType<typeof makeThreadResponse>>();
     spawn.mockImplementation(() => work.promise);
     const result = await start(credential);
-    const operationId = result.structuredContent.operationId;
+    const { operationId } = result.structuredContent;
     expect(result.structuredContent.state).toBe("pending");
     await expect
       .poll(async () => {
@@ -394,7 +393,7 @@ describe("durable outcomes and loss", () => {
     "does not turn a dispatch error into safe retry: %s",
     async (reason) => {
       const { spawn, credential } = await setup();
-      spawn.mockRejectedValue(new Error(reason + " secret"));
+      spawn.mockRejectedValue(new Error(`${reason} secret`));
       const result = await start(credential);
       expect(result.structuredContent).toMatchObject({ state: "unknown", threadId: null });
       expect(result.structuredContent.meaning).toContain("Inspect BB");
@@ -412,7 +411,7 @@ describe("durable outcomes and loss", () => {
       const work = deferred<ReturnType<typeof makeThreadResponse>>();
       spawn.mockImplementation(() => work.promise);
       const result = await start(credential);
-      const operationId = result.structuredContent.operationId;
+      const { operationId } = result.structuredContent;
       expect(result.structuredContent.state).toBe("pending");
       await f.restart(crash);
       const result14 = await poll(operationId);
@@ -466,7 +465,7 @@ describe("durable outcomes and loss", () => {
         readDefaults.mockImplementation(() => ready.promise);
       }
       const controller = new AbortController();
-      const request = loopbackFetch(f.local + "/mcp", {
+      const request = loopbackFetch(`${f.local}/mcp`, {
         body: JSON.stringify({
           id: 1,
           jsonrpc: "2.0",
@@ -475,7 +474,7 @@ describe("durable outcomes and loss", () => {
         }),
         headers: {
           accept: "application/json, text/event-stream",
-          authorization: "Bearer " + credential,
+          authorization: `Bearer ${credential}`,
           "content-type": "application/json",
           host: "mcp.example.org",
         },
@@ -498,7 +497,7 @@ describe("durable outcomes and loss", () => {
       })();
       const replay = await start(credential);
       expect(replay.structuredContent.state).toBe(dispatched ? "unknown" : "failed");
-      const operationId = replay.structuredContent.operationId;
+      const { operationId } = replay.structuredContent;
       if (dispatched) {
         work.resolve(makeThreadResponse({ id: "thr_started", projectId: "proj_a" }));
         await expect
@@ -549,7 +548,7 @@ describe("durable outcomes and loss", () => {
   });
 
   it("retains completed keys for 24 hours and refuses capacity until expiry", async () => {
-    let now = 1000000;
+    let now = 1_000_000;
     const { spawn, credential } = await setup({ limits: { capacity: 1 }, now: () => now });
     const result = await start(credential);
     now += 24 * 60 * 60 * 1000;
@@ -564,7 +563,7 @@ describe("durable outcomes and loss", () => {
   });
 
   it("never evicts unresolved keys, including when capacity is exhausted", async () => {
-    let now = 1000000;
+    let now = 1_000_000;
     const { spawn, credential } = await setup({ limits: { capacity: 1 }, now: () => now });
     spawn.mockRejectedValue(new Error("Reply lost"));
     const result = await start(credential);
@@ -587,7 +586,7 @@ describe("durable outcomes and loss", () => {
     await Array.fromAsync(
       Array.from({ length: 8 }, (_, index) => index),
       async (i) => {
-        const result31 = await start(credential, { operationKey: "slot-" + i });
+        const result31 = await start(credential, { operationKey: `slot-${i}` });
         expect(result31.structuredContent.state).toBe("pending");
       },
     );
@@ -617,7 +616,7 @@ describe("durable outcomes and loss", () => {
     expect(replay.structuredContent).toEqual(first.structuredContent);
     const result28 = await start(credential, { title: "Other" });
     expect(result28.content[0].text).toBe("OPERATION_CONFLICT");
-    const result29 = await start(credential, { prompt: " " + input.prompt, title: "Fixture" });
+    const result29 = await start(credential, { prompt: ` ${input.prompt}`, title: "Fixture" });
     expect(result29.content[0].text).toBe("OPERATION_CONFLICT");
     expect(spawn).toHaveBeenCalledTimes(1);
     expect(spawn.mock.calls[0][0].prompt).toBe(input.prompt);

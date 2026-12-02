@@ -48,7 +48,7 @@ export const settingsDefinition = {
     type: "string",
   },
   port: {
-    default: 38991,
+    default: 38_991,
     description: "Reload after a change. Never use BB's main port.",
     label: "Loopback port",
     type: "number",
@@ -67,6 +67,17 @@ export const settingsDefinition = {
   },
 } as const;
 
+const hasHttpsIssuerShape = function hasHttpsIssuerShape(url: URL): boolean {
+  return (
+    url.protocol === "https:" &&
+    !url.username &&
+    !url.password &&
+    !url.search &&
+    !url.hash &&
+    url.hostname.includes(".")
+  );
+};
+
 export const configSchema = z
   .strictObject({
     accessAudience: z.string().max(256).default(""),
@@ -84,8 +95,8 @@ export const configSchema = z
       .number()
       .int()
       .min(1024)
-      .max(65535)
-      .refine((p) => p !== 38886),
+      .max(65_535)
+      .refine((p) => p !== 38_886),
     publicOrigin: z.string().max(2048),
     remoteEnabled: z.boolean(),
   })
@@ -94,12 +105,7 @@ export const configSchema = z
       try {
         const url = new URL(value[field]);
         if (
-          url.protocol !== "https:" ||
-          url.username ||
-          url.password ||
-          url.search ||
-          url.hash ||
-          !url.hostname.includes(".") ||
+          !hasHttpsIssuerShape(url) ||
           url.hostname === "localhost" ||
           (field === "publicOrigin" && value[field] !== url.origin) ||
           (field === "issuer" && value[field] !== url.href && value[field] !== url.origin)
@@ -115,7 +121,7 @@ export const configSchema = z
       }
     }
     if (value.authMode === "cloudflare-access") {
-      if (!/^[A-Za-z0-9_-]{1,256}$/.test(value.accessAudience)) {
+      if (!/^[A-Za-z0-9_-]{1,256}$/u.test(value.accessAudience)) {
         ctx.addIssue({
           code: "custom",
           message: "Use the exact application AUD.",
@@ -127,12 +133,7 @@ export const configSchema = z
         const oauth = new URL(value.accessOAuthIssuer);
         if (
           value.issuer !== issuer.origin ||
-          oauth.protocol !== "https:" ||
-          oauth.username ||
-          oauth.password ||
-          oauth.search ||
-          oauth.hash ||
-          !oauth.hostname.includes(".") ||
+          !hasHttpsIssuerShape(oauth) ||
           (value.accessOAuthIssuer !== oauth.href && value.accessOAuthIssuer !== oauth.origin)
         ) {
           throw new Error("Access OAuth issuer must be a canonical HTTPS URL");
@@ -150,6 +151,7 @@ export const configSchema = z
 export type Config = z.infer<typeof configSchema>;
 export type Connection = Pick<Config, "publicOrigin" | "port">;
 export const readConfig = function readConfig(raw: unknown): Config | null {
+  let input = raw;
   if (
     raw !== null &&
     typeof raw === "object" &&
@@ -157,8 +159,8 @@ export const readConfig = function readConfig(raw: unknown): Config | null {
   ) {
     const settings = { ...raw };
     Reflect.deleteProperty(settings, "projects");
-    raw = settings;
+    input = settings;
   }
-  const parsed = configSchema.safeParse(raw);
+  const parsed = configSchema.safeParse(input);
   return parsed.success ? parsed.data : null;
 };

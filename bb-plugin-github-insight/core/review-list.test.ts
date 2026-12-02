@@ -35,9 +35,9 @@ describe("reviewListEntries", () => {
 
     expect(first.comments[0]).toEqual({
       author: "a-bandziuk",
-      body: expect.stringMatching(/^\S/),
+      body: expect.stringMatching(/^\S/u),
       createdAt: "2026-09-18T14:31:50Z",
-      url: expect.stringMatching(/^https:\/\/github\.com\//),
+      url: expect.stringMatching(/^https:\/\/github\.com\//u),
     });
   });
 

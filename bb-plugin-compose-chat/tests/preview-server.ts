@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { reportPreviewReady } from "../../scripts/browser-fixture-runner.mjs";
 
 const requested = process.env.COMPOSE_CHAT_PREVIEW_PORT ?? process.env.BB_FIXTURE_PORT ?? "0";
-if (!/^\d+$/.test(requested) || Number(requested) > 65535) {
+if (!/^\d+$/u.test(requested) || Number(requested) > 65_535) {
   throw new Error("Invalid COMPOSE_CHAT_PREVIEW_PORT (expected 0 through 65535)");
 }
 const port = Number(requested);
@@ -75,7 +75,7 @@ try {
   if (!address || typeof address === "string") {
     throw new Error("Expected owned loopback listener");
   }
-  const origin = new URL(`http://127.0.0.1:${address.port}`).origin;
+  const { origin } = new URL(`http://127.0.0.1:${address.port}`);
   console.log(`Synthetic preview ready at ${origin}`);
   reportPreviewReady(origin);
   await (() => {

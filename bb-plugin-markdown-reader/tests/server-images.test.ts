@@ -121,7 +121,7 @@ describe("single-image HTTP transport", () => {
         throw new Error("Image missing");
       }
       expect(image).not.toHaveProperty("expiresAtMs");
-      expect(image.url).not.toMatch(/remote|\/work|\/notes|\/actual|picture\.png/);
+      expect(image.url).not.toMatch(/remote|\/work|\/notes|\/actual|picture\.png/u);
       expect(harness.inspection.sdk.callsTo("files.read")).toHaveLength(0);
       const first = await get(image.url);
       expect(first.status).toBe(200);
@@ -131,7 +131,7 @@ describe("single-image HTTP transport", () => {
       expect(first.headers.get("x-content-type-options")).toBe("nosniff");
       expect(first.headers.get("content-security-policy")).toContain("sandbox");
       vi.useFakeTimers();
-      vi.setSystemTime(Date.now() + 86400000);
+      vi.setSystemTime(Date.now() + 86_400_000);
       const later = await get(`${image.url}&path=../secret.md&rootPath=/`);
       expect(later.status).toBe(200);
       expect(Buffer.from(await later.arrayBuffer())).toEqual(png);
@@ -157,8 +157,8 @@ describe("single-image HTTP transport", () => {
       new URL(image.url, "http://plugin.test").searchParams.get("asset") ??
       missingValue("Expected a non-null value");
     const modified = Buffer.from(asset, "base64url");
-    modified[modified.length - 1] =
-      (modified[modified.length - 1] ?? missingValue("Expected modified[modified.length - 1]")) ^ 1;
+    const lastByte = modified.at(-1) ?? missingValue("Expected modified[modified.length - 1]");
+    modified[modified.length - 1] = lastByte % 2 === 0 ? lastByte + 1 : lastByte - 1;
     await Array.fromAsync(
       ["", "?asset=picture.png", "?asset=", `?asset=${modified.toString("base64url")}`],
       async (query) => {

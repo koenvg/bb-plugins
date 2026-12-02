@@ -2,23 +2,24 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parse } from "postcss";
 
-const css = readFileSync(new URL("./motion.css", import.meta.url), "utf8");
+const css = readFileSync(new URL("motion.css", import.meta.url), "utf-8");
 const root = parse(css);
 
+// In the Unicode regexes, (?-i:…) keeps the original ASCII case folding and word boundaries.
 describe("Native working-state lattice", () => {
   it("scopes effects to inline activity titles, not the composer status or other shimmers", () => {
     root.walkRules((rule) => {
       if (rule.parent?.type === "atrule" && rule.parent.name === "keyframes") {
         return;
       }
-      expect(rule.selector).toMatch(/^:root\[data-compose-chat/);
+      expect(rule.selector).toMatch(/^:root\[data-compose-chat/u);
       if (rule.selector.includes("animate-shine")) {
-        expect(rule.selector).toMatch(/\[data-timeline-row-list\]\s+\[data-timeline-row-id\]/);
-        expect(rule.selector).toMatch(/\.leading-5\s*>\s*\.animate-shine/);
+        expect(rule.selector).toMatch(/\[data-timeline-row-list\]\s+\[data-timeline-row-id\]/u);
+        expect(rule.selector).toMatch(/\.leading-5\s*>\s*\.animate-shine/u);
         expect(rule.selector).not.toContain("~ div");
       }
     });
-    expect(css).not.toMatch(/#[\da-f]{3,8}\b|\brgba?\(|\bhsla?\(/i);
+    expect(css).not.toMatch(/#[\da-f]{3,8}(?-i:\b)|(?-i:\b)rgba?\(|(?-i:\b)h(?-i:[sS])la?\(/iu);
   });
 
   it("removes BB's animated image mask and releases its compositor hint", () => {
@@ -64,7 +65,7 @@ describe("Native working-state lattice", () => {
         expect(shadow?.type).toBe("decl");
         expect(fill?.type).toBe("decl");
         if (shadow?.type === "decl" && fill?.type === "decl") {
-          expect(fill.value).toBe(shadow.value.split(",")[0].trim().replace(/^0 0 /, ""));
+          expect(fill.value).toBe(shadow.value.split(",")[0].trim().replace(/^0 0 /u, ""));
         }
       });
     });
@@ -75,7 +76,7 @@ describe("Native working-state lattice", () => {
       (node) =>
         node.type === "rule" &&
         node.selector
-          .replace(/\s+/g, " ")
+          .replaceAll(/\s+/gu, " ")
           .endsWith("span:has(> .leading-5 > .animate-shine) > [data-icon-root]"),
     );
     expect(iconRule?.type).toBe("rule");
@@ -112,7 +113,7 @@ describe("Native working-state lattice", () => {
     expect(css).toContain("animation: compose-lattice-arrow 1.6s step-end infinite");
     expect(css).toContain('content: ""');
     expect(css).toContain("border-radius: 50%");
-    expect(css).not.toMatch(/content:\s*["'](?:Working|Thinking)/);
+    expect(css).not.toMatch(/content:\s*["'](?:Working|Thinking)/u);
   });
 
   it("has static reduced-motion and paused hidden-document alternatives", () => {

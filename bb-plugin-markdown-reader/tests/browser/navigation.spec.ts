@@ -97,13 +97,22 @@ for (const [width, theme] of [
     const line = raw.locator('[data-source-line="18"]');
     await expect(raw.locator('[data-highlighted="true"]')).toHaveCount(1);
     expect(await line.textContent()).toBe(
-      requireFixtureValue(source.match(/[^\n]*\n|[^\n]+$/g))[17],
+      requireFixtureValue(source.match(/[^\n]*\n|[^\n]+$/gu))[17],
     );
     expect(await line.evaluate((e) => e === document.activeElement)).toBe(true);
     expect(await revealed(line)).toBe(true);
     if (width === 390) {
       expect(
-        await line.evaluate((e) => e.clientHeight > 3 * parseFloat(getComputedStyle(e).lineHeight)),
+        await line.evaluate(
+          (e) =>
+            e.clientHeight >
+            3 *
+              Number(
+                getComputedStyle(e).lineHeight.match(
+                  /^\s*[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/u,
+                )?.[0],
+              ),
+        ),
       ).toBe(true);
     }
     expect(await raw.evaluate((e) => e.scrollWidth === e.clientWidth)).toBe(true);
@@ -209,9 +218,9 @@ for (const headings of ["none", "actual"]) {
     await page.goto(`/?document=footnotes&headings=${headings}&width=760&start=1&end=1`);
     const raw = page.getByLabel("Raw Markdown", { exact: true });
     await raw.waitFor();
-    const expected =
-      (headings === "none" ? "" : "# Actual\r\n\r\n") +
-      "Text[^1] and repeated[^1]\r\n\r\n[^1]: Note é.\r\n";
+    const expected = `${
+      headings === "none" ? "" : "# Actual\r\n\r\n"
+    }Text[^1] and repeated[^1]\r\n\r\n[^1]: Note é.\r\n`;
     expect(await raw.textContent()).toBe(expected);
     await page.getByRole("button", { exact: true, name: "Preview" }).click();
     await expect(page.getByRole("article")).toContainText("Note é.");
@@ -226,8 +235,9 @@ for (const headings of ["none", "actual"]) {
           if (ancestor == null) {
             throw new Error('Missing browser fixture value: e.closest(".mr-prose")');
           }
-          return Array.from(ancestor.querySelectorAll("[id]")).some(
-            (t) => "#" + t.id === e.getAttribute("href"),
+          return Array.prototype.some.call(
+            ancestor.querySelectorAll("[id]"),
+            (target: Element) => `#${target.id}` === e.getAttribute("href"),
           );
         }),
       ),
@@ -245,8 +255,9 @@ for (const headings of ["none", "actual"]) {
           if (ancestor2 == null) {
             throw new Error('Missing browser fixture value: e.closest(".mr-prose")');
           }
-          return Array.from(ancestor2.querySelectorAll("[id]")).some(
-            (label) =>
+          return Array.prototype.some.call(
+            ancestor2.querySelectorAll("[id]"),
+            (label: Element) =>
               label.id === e.getAttribute("aria-describedby") && label.textContent === "Footnotes",
           );
         }),

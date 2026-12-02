@@ -2,10 +2,10 @@ import { z } from "zod";
 import { imageShaSchema } from "./image-content";
 
 export const imageRepoSchema = z.object({
-  owner: z.string().regex(/^[a-z0-9-]+$/i),
+  owner: z.string().regex(/^[a-zA-Z0-9-]+$/u),
   repo: z
     .string()
-    .regex(/^[a-z0-9_.-]+$/i)
+    .regex(/^[a-zA-Z0-9_.-]+$/u)
     .refine((repo) => repo !== "." && repo !== ".."),
 });
 export const prImageRefsSchema = z.object({

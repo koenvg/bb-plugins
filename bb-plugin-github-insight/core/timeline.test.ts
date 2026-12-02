@@ -24,7 +24,7 @@ describe("parseTimelinePage", () => {
     expect(merged).toMatchObject({
       locked: false,
       olderCursor: null,
-      prNodeId: expect.stringMatching(/^PR_/),
+      prNodeId: expect.stringMatching(/^PR_/u),
       viewerCanUpdate: false,
     });
   });
@@ -216,7 +216,7 @@ describe("groupTimeline", () => {
   });
 
   it("dates a commit group by its last commit", () => {
-    const group = groupTimeline(merged.events)[3];
+    const group = groupTimeline(merged.events).at(3);
 
     expect(group).toMatchObject({ at: "2026-10-06T15:11:01Z", kind: "commits" });
   });

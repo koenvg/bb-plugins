@@ -8,7 +8,7 @@ import { emptyActivity } from "../activity/activity-contract.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
 const installed = await loadPluginApp(() => import("./app.js"));
-const panel = installed.navPanels[0];
+const [panel] = installed.navPanels;
 const NavigationBadge = () => {
   const badge = panel.experimental_useBadge?.();
   return badge ? <span title={badge.label}>{badge.text}</span> : null;
@@ -74,7 +74,7 @@ describe("all-machine Codex slots", () => {
     expect(split.getByLabelText("Account allowance")).toBeTruthy();
     expect(f.machineAccounts).toHaveBeenCalledTimes(1);
     expect(f.selectHost).not.toHaveBeenCalled();
-    expect(page.getByRole("link", { name: /Open Codex Usage/ }).getAttribute("href")).toBe(
+    expect(page.getByRole("link", { name: /Open Codex Usage/u }).getAttribute("href")).toBe(
       "https://chatgpt.com/settings/usage?tab=overview",
     );
     const ids = timers.mock.calls.flatMap((args, index) =>
@@ -93,7 +93,7 @@ describe("all-machine Codex slots", () => {
     await waitFor(() =>
       expect(page.getByLabelText("Recorded token subtotal").textContent).toBe("1.2 thousand"),
     );
-    expect(page.getByLabelText("Captured cost subtotal").textContent).toMatch(/^\$6/);
+    expect(page.getByLabelText("Captured cost subtotal").textContent).toMatch(/^\$6/u);
     const metric = page.getByRole("button", { name: "Estimated cost" });
     const tokens = page.getByRole("button", { name: "Tokens" });
     expect(tokens.getAttribute("aria-pressed")).toBe("true");
@@ -127,7 +127,7 @@ describe("all-machine Codex slots", () => {
     expect(f.machineReports).toHaveBeenCalledTimes(before);
     expect(f.machinePreparation).toHaveBeenCalledTimes(preparations);
     expect(page.queryByText("Daily values")).toBeNull();
-    expect(page.getAllByRole("heading", { name: /Account [12]/ })).toHaveLength(2);
+    expect(page.getAllByRole("heading", { name: /Account [12]/u })).toHaveLength(2);
     expect(f.selectHost).not.toHaveBeenCalled();
   });
   it("shows a known qualifier when some account quota is unavailable, without a min label", async () => {

@@ -20,7 +20,7 @@ afterEach(async () => {
 });
 
 const bunBinary = function bunBinary(): string | null {
-  const probe = spawnSync("bun", ["--version"], { encoding: "utf8" });
+  const probe = spawnSync("bun", ["--version"], { encoding: "utf-8" });
   if (probe.status !== 0 || !probe.stdout?.trim()) {
     if (process.env.CI) {
       throw new Error("Bun is required for the Pi runtime regression in CI");

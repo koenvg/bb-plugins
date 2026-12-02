@@ -172,10 +172,10 @@ describe("shared badge/dashboard selection", () => {
   });
 
   it("labels a mounted view stale at five minutes and removes it at 24 hours without a refresh error", async () => {
-    const store = new QuotaSelectionStore(() => 1000000);
+    const store = new QuotaSelectionStore(() => 1_000_000);
     const snapshot = {
       ...requireFixtureValue(view.snapshot),
-      observedAt: new Date(1000000).toISOString(),
+      observedAt: new Date(1_000_000).toISOString(),
     };
     const api: QuotaApi = {
       read: () => Promise.try(() => ({ reason: "ok", snapshot, state: "fresh" })),
@@ -184,11 +184,11 @@ describe("shared badge/dashboard selection", () => {
     };
     await store.connect(api);
     await store.refresh(api);
-    store.tick(1000000 + 299999);
+    store.tick(1_000_000 + 299_999);
     expect(store.getSnapshot().view.state).toBe("fresh");
-    store.tick(1000000 + 300000);
+    store.tick(1_000_000 + 300_000);
     expect(store.getSnapshot().view.state).toBe("stale");
-    store.tick(1000000 + 86400000);
+    store.tick(1_000_000 + 86_400_000);
     expect(store.getSnapshot().view).toEqual({
       reason: "expired",
       snapshot: null,

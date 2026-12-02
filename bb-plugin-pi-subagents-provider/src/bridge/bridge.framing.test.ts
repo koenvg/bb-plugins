@@ -1,11 +1,13 @@
-import { join } from "node:path";
+import nodePath from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { handleLine } from "./bridge.js";
 import { FULL_PERMISSION_OPTIONS, startFakePiBridge } from "./test-support.js";
 import type { FakePiBridgeHarness } from "./test-support.js";
 
-const LINE_SEPARATOR = " ";
-const PARAGRAPH_SEPARATOR = " ";
+const { join } = nodePath;
+
+const LINE_SEPARATOR = "\u2028";
+const PARAGRAPH_SEPARATOR = "\u2029";
 
 let harness: FakePiBridgeHarness;
 

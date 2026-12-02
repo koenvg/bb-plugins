@@ -31,7 +31,7 @@ export const parsePullRequestsRoute = function parsePullRequestsRoute(
     owner !== undefined &&
     repo !== undefined &&
     number !== undefined &&
-    /^[1-9]\d*$/.test(number)
+    /^[1-9]\d*$/u.test(number)
   ) {
     if (head === "review") {
       return { kind: "review", number: Number(number), repo: `${owner}/${repo}` };

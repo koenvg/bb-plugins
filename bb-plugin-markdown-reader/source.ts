@@ -1,10 +1,12 @@
-import { posix, win32 } from "node:path";
+import nodePath from "node:path";
 import { Buffer } from "node:buffer";
 import { z } from "zod";
 import { resolveDestinations } from "./destinations";
 import type { DocumentLocation } from "./destinations";
 import { MAX_DESTINATIONS, MAX_DESTINATION_URL_LENGTH } from "./destination-types";
 import type { DestinationResult } from "./destination-types";
+
+const { posix, win32 } = nodePath;
 
 export const MAX_DOCUMENT_BYTES = 1024 * 1024;
 const id = z.string().min(1).max(256);
@@ -60,6 +62,7 @@ export interface SourceAdapter {
   resolveHostRoot: (target: { hostId: string; rootPath: string }) => Promise<string>;
   read: (target: { hostId: string; path: string; rootPath: string }) => Promise<{
     content: string;
+    // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The BB SDK wire contract uses the literal "utf8".
     contentEncoding: "base64" | "utf8";
     sha256: string;
     sizeBytes: number;
@@ -106,28 +109,78 @@ export const destinationsResultSchema = z.object({
 });
 
 const hostPaths = function hostPaths(path: string) {
-  return /^[A-Za-z]:[\\/]|^\\\\/.test(path) ? win32 : posix;
+  return /^[A-Za-z]:[\\/]|^\\\\/u.test(path) ? win32 : posix;
 };
 
 /** Literal file paths only. URLs, encoded paths, traversal and device paths are not targets. */
 const validDocumentPath = function validDocumentPath(target: ReaderTarget): boolean {
   const { path, source } = target;
-  if (!/\.(md|markdown)$/i.test(path) || /[%\x00-\x1f\x7f]/.test(path)) {
+  if (
+    !/\.[mM](?:[dD]|[aA][rR][kK][dD][oO][wW][nN])$/u.test(path) ||
+    /[%\u0000-\u001F\u007F]/u.test(path)
+  ) {
     return false;
   }
   if (source.kind !== "host") {
-    return !/[\\:]/.test(path) && path.split("/").every((p) => p !== ".." && p !== "." && p !== "");
+    return (
+      !/[\\:]/u.test(path) && path.split("/").every((p) => p !== ".." && p !== "." && p !== "")
+    );
   }
   const paths = hostPaths(path);
-  if (!paths.isAbsolute(path) || /^\\\\[?.]\\/.test(path)) {
+  if (!paths.isAbsolute(path) || /^\\\\[?.]\\/u.test(path)) {
     return false;
   }
-  const tail = paths === win32 ? path.replace(/^[A-Za-z]:/, "") : path;
+  const tail = paths === win32 ? path.replace(/^[A-Za-z]:/u, "") : path;
   return (
     !tail.includes(":") &&
     (paths === win32 || !path.includes("\\")) &&
-    !tail.split(/[\\/]/).some((p) => p === ".." || p === ".")
+    !tail.split(/[\\/]/u).some((p) => p === ".." || p === ".")
   );
+};
+
+const resolveEnvironmentRoot = async function resolveEnvironmentRoot(
+  adapter: SourceAdapter,
+  target: ReaderTarget,
+  environmentId: string,
+  projectId: string | null,
+  selectedHost: string | null | undefined,
+) {
+  const environment = await adapter.environment(environmentId);
+  if (
+    environment.id !== environmentId ||
+    (projectId && projectId !== environment.projectId) ||
+    (selectedHost && selectedHost !== environment.hostId)
+  ) {
+    throw new Error("The requested source identity does not match its environment.");
+  }
+  if (target.source.kind === "host") {
+    return { hostId: environment.hostId, root: hostPaths(target.path).dirname(target.path) };
+  }
+  if (environment.status !== "ready" || !environment.path) {
+    throw new Error("The workspace is not ready or has no readable root.");
+  }
+  return { environmentId, hostId: environment.hostId, root: environment.path };
+};
+
+const resolveProjectRoot = async function resolveProjectRoot(
+  adapter: SourceAdapter,
+  projectId: string | null,
+  selectedHost: string | null | undefined,
+) {
+  if (!projectId) {
+    throw new Error("No workspace identity was supplied. Use BB preview.");
+  }
+  const project = await adapter.project(projectId);
+  if (project.id !== projectId) {
+    throw new Error("The requested project does not match.");
+  }
+  const candidates = project.sources.filter((source) =>
+    selectedHost ? source.hostId === selectedHost : source.isDefault,
+  );
+  if (candidates.length !== 1) {
+    throw new Error("The workspace root is missing or ambiguous. Use BB preview.");
+  }
+  return { hostId: candidates[0].hostId, root: candidates[0].path };
 };
 
 const resolveSource = async function resolveSource(adapter: SourceAdapter, target: ReaderTarget) {
@@ -156,21 +209,7 @@ const resolveSource = async function resolveSource(adapter: SourceAdapter, targe
     return { hostId: storage.hostId, root: storage.storageRootPath };
   }
   if (environmentId) {
-    const environment = await adapter.environment(environmentId);
-    if (
-      environment.id !== environmentId ||
-      (projectId && projectId !== environment.projectId) ||
-      (selectedHost && selectedHost !== environment.hostId)
-    ) {
-      throw new Error("The requested source identity does not match its environment.");
-    }
-    if (kind === "host") {
-      return { hostId: environment.hostId, root: hostPaths(target.path).dirname(target.path) };
-    }
-    if (environment.status !== "ready" || !environment.path) {
-      throw new Error("The workspace is not ready or has no readable root.");
-    }
-    return { environmentId, hostId: environment.hostId, root: environment.path };
+    return resolveEnvironmentRoot(adapter, target, environmentId, projectId, selectedHost);
   }
   if (kind === "host") {
     if (threadId || projectId) {
@@ -184,20 +223,7 @@ const resolveSource = async function resolveSource(adapter: SourceAdapter, targe
     // No permitted host root exists in the opener contract. Use only this file's directory.
     return { hostId: selectedHost, root: hostPaths(target.path).dirname(target.path) };
   }
-  if (!projectId) {
-    throw new Error("No workspace identity was supplied. Use BB preview.");
-  }
-  const project = await adapter.project(projectId);
-  if (project.id !== projectId) {
-    throw new Error("The requested project does not match.");
-  }
-  const candidates = project.sources.filter((s) =>
-    selectedHost ? s.hostId === selectedHost : s.isDefault,
-  );
-  if (candidates.length !== 1) {
-    throw new Error("The workspace root is missing or ambiguous. Use BB preview.");
-  }
-  return { hostId: candidates[0].hostId, root: candidates[0].path };
+  return resolveProjectRoot(adapter, projectId, selectedHost);
 };
 
 const documentLocation = async function documentLocation(
@@ -329,22 +355,23 @@ export const createSourceReader = function createSourceReader(
             message: "This file exceeds the 1 MiB reader limit. Use BB preview.",
           };
         }
-        if (Buffer.byteLength(file.content, "utf8") > MAX_DOCUMENT_BYTES) {
+        if (Buffer.byteLength(file.content, "utf-8") > MAX_DOCUMENT_BYTES) {
           return {
             kind: "unsupported",
             message: "This file exceeds the 1 MiB reader limit. Use BB preview.",
           };
         }
         if (
+          // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The BB SDK wire contract uses the literal "utf8".
           file.contentEncoding !== "utf8" ||
-          Buffer.from(file.content, "utf8").toString("utf8") !== file.content
+          Buffer.from(file.content, "utf-8").toString("utf-8") !== file.content
         ) {
           return {
             kind: "unsupported",
             message: "This file is not valid UTF-8 text. Use BB preview.",
           };
         }
-        if (/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(file.content)) {
+        if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/u.test(file.content)) {
           return {
             kind: "unsupported",
             message: "This file contains non-text control characters. Use BB preview.",

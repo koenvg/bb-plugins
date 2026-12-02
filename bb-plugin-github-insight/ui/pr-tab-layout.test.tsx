@@ -30,7 +30,7 @@ const insight: PrInsight = {
     headOwner: null,
     headRefName: "kvg/fix-total",
     isCrossRepository: false,
-    number: 25707,
+    number: 25_707,
     state: "open",
     title: "fix(libs-bound-shared): reset lifecycle chart total",
     url: "https://github.com/o/r/pull/25707",
@@ -241,7 +241,7 @@ describe("Merge status card", () => {
       checks: [check("build", "failed"), check("lint", "failed"), check("unit", "passed")],
     });
     await view.findByText("#25707");
-    const toggle = card(view).getByRole("button", { name: /2 checks failed/ });
+    const toggle = card(view).getByRole("button", { name: /2 checks failed/u });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(toggle.hasAttribute("aria-controls")).toBe(false);
 
@@ -249,7 +249,9 @@ describe("Merge status card", () => {
 
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     const shown = requireFixtureValue(
-      document.getElementById(requireFixtureValue(toggle.getAttribute("aria-controls"))),
+      document.querySelector(
+        `#${CSS.escape(requireFixtureValue(toggle.getAttribute("aria-controls")))}`,
+      ),
     );
     expect(Array.from(shown.querySelectorAll("li"), (row: Element) => row.textContent)).toEqual([
       expect.stringContaining("build"),
@@ -301,6 +303,6 @@ describe("PR checks", () => {
     const failed = await view.findByText("build");
     const passed = view.getByText("1 passed");
     expect(failed.closest("details")).toBeNull();
-    expect(failed.compareDocumentPosition(passed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(failed.compareDocumentPosition(passed)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 });

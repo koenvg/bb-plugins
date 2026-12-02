@@ -24,7 +24,7 @@ const parseRequest = function parseRequest(payload: unknown): PiExtensionUiPaylo
   if (direct.success) {
     return direct.data;
   }
-  const data = (payload as { data?: unknown }).data;
+  const { data } = payload as { data?: unknown };
   const wrapped = piExtensionUiPayloadDataSchema.safeParse(data);
   return wrapped.success ? wrapped.data : null;
 };
@@ -55,7 +55,14 @@ const ExtensionUiInteraction = ({ interaction, submit, cancel }: PluginPendingIn
     return (
       <div className="space-y-3 text-xs text-muted-foreground">
         <p>This request could not be displayed.</p>
-        <Button type="button" size="sm" variant="outline" onClick={() => void cancel()}>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            cancel();
+          }}
+        >
           Cancel
         </Button>
       </div>
@@ -172,14 +179,16 @@ const ExtensionUiInteraction = ({ interaction, submit, cancel }: PluginPendingIn
           </Button>
         </div>
       ) : null}
-      {request.method !== "confirm" ? (
+      {request.method === "confirm" ? null : (
         <div className="flex items-center justify-between gap-2">
           <Button
             type="button"
             size="sm"
             variant="ghost"
             disabled={busy}
-            onClick={() => void dismiss()}
+            onClick={() => {
+              dismiss();
+            }}
           >
             Cancel
           </Button>
@@ -191,7 +200,7 @@ const ExtensionUiInteraction = ({ interaction, submit, cancel }: PluginPendingIn
             Submit
           </Button>
         </div>
-      ) : null}
+      )}
     </form>
   );
 };

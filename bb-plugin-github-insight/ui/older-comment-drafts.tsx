@@ -12,7 +12,7 @@ export const OlderCommentDrafts = ({
   headOid: string;
 }) => {
   const headingId = useId();
-  const first = drafts[0];
+  const [first] = drafts;
   if (first === undefined) {
     return null;
   }

@@ -1,9 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readTextFile } from "./read-text-file";
+
+const { join } = nodePath;
 
 describe("readTextFile", () => {
   let dir: string;

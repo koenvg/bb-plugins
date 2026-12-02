@@ -18,11 +18,11 @@ const recordedPages: Record<string, unknown> = { MTAw: pageTwo, start: pageOne }
 const refreshedAt = Date.parse("2026-09-24T10:00:00Z");
 
 const recordedInsight = async function recordedInsight(): Promise<PrInsight> {
-  const { insight } = await collectInsight({
+  const { insight: collectedInsight } = await collectInsight({
     fetchCheckRunDetails: () => Promise.try(() => checkRunDetails),
     fetchOverviewPage: (after) => Promise.try(() => recordedPages[after ?? "start"]),
   });
-  return insight;
+  return collectedInsight;
 };
 
 const check = function check(name: string, status: Check["status"]): Check {
@@ -183,7 +183,7 @@ describe("buildSummary", () => {
   });
 
   it.each([
-    ["ASCII", "x"],
+    ["ascii", "x"],
     ["multi-byte", "日"],
     ["escaped", '"\\\u0001'],
   ])("shortens long %s names so the summary stays under 4 KiB", (_, unit) => {

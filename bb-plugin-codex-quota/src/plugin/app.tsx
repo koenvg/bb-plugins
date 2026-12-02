@@ -105,10 +105,10 @@ const MachineManagement = ({ machines }: { machines: Machine[] }) => {
     try {
       const next = await rpc.call("selectHost", { hostId: id });
       if (mounted.current && details.current?.open && request === revision.current) {
-        if (next.hostId !== id) {
-          setFailed(true);
-        } else {
+        if (next.hostId === id) {
           setSelection({ revision: request, value: next });
+        } else {
+          setFailed(true);
         }
       }
     } catch {
@@ -153,11 +153,12 @@ const MachineManagement = ({ machines }: { machines: Machine[] }) => {
           </div>
           {open === machine.id && (
             <div className="mt-3">
-              {failed ? (
+              {failed && (
                 <p className="text-xs text-muted-foreground">
                   Machine history could not be opened. Close and try again.
                 </p>
-              ) : selection ? (
+              )}
+              {!failed && selection && (
                 <HistoryReadinessSection
                   selection={selection.value}
                   selectionRevision={selection.revision}
@@ -168,7 +169,8 @@ const MachineManagement = ({ machines }: { machines: Machine[] }) => {
                     machine.status === "connected"
                   }
                 />
-              ) : (
+              )}
+              {!failed && !selection && (
                 <p className="text-xs text-muted-foreground">Opening machine history…</p>
               )}
             </div>

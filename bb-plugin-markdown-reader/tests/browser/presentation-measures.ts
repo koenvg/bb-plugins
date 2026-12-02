@@ -20,7 +20,7 @@ export const geometry = function geometry(e: HTMLElement) {
   const ir = image.getBoundingClientRect();
   const filename = query(".mr-filename", toolbar);
   return {
-    buttons: Array.from(toolbar.querySelectorAll("button")).map((b) => {
+    buttons: Array.from(toolbar.querySelectorAll("button"), (b) => {
       const r = b.getBoundingClientRect();
       return {
         height: r.height,
@@ -30,7 +30,7 @@ export const geometry = function geometry(e: HTMLElement) {
         width: r.width,
       };
     }),
-    code: Array.from(prose.querySelectorAll("pre")).map((c) => ({
+    code: Array.from(prose.querySelectorAll("pre"), (c) => ({
       scrollWidth: c.scrollWidth,
       width: c.clientWidth,
     })),
@@ -53,7 +53,7 @@ export const geometry = function geometry(e: HTMLElement) {
     scrollWidth: e.scrollWidth,
     sectionAbove: h2.marginTop,
     sectionBelow: h2.marginBottom,
-    tables: Array.from(prose.querySelectorAll(".mr-table-scroll")).map((c) => ({
+    tables: Array.from(prose.querySelectorAll(".mr-table-scroll"), (c) => ({
       scrollWidth: c.scrollWidth,
       width: c.clientWidth,
     })),
@@ -70,7 +70,8 @@ export const contrast = function contrast() {
     throw new Error("Markdown reader contrast fixture is incomplete");
   }
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 1;
+  canvas.height = 1;
+  canvas.width = 1;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) throw new Error("No canvas context for contrast measurement");
   const pixel = (color: string, base: string | number[] | null = null) => {
@@ -81,7 +82,7 @@ export const contrast = function contrast() {
     }
     ctx.fillStyle = color;
     ctx.fillRect(0, 0, 1, 1);
-    return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+    return [...ctx.getImageData(0, 0, 1, 1).data];
   };
   const srgbWeights = [0.2126, 0.7152, 0.0722];
   const ratio = (a: number[], b: number[]) => {
@@ -100,7 +101,7 @@ export const contrast = function contrast() {
   const fg = getComputedStyle(prose).color;
   const bodyBg = pixel(bg);
   const bodyFg = pixel(fg, bg);
-  const tokens = Array.from(root.querySelectorAll("pre .token")).map((t) => {
+  const tokens = Array.from(root.querySelectorAll("pre .token"), (t) => {
     const codeBlock = t.closest("pre");
     if (!codeBlock) throw new Error("Code token has no block");
     const surface = getComputedStyle(codeBlock).backgroundColor;

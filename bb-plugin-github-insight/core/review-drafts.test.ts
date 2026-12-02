@@ -15,10 +15,10 @@ const comment: CommentDraft = {
   side: "RIGHT",
   source: "agent",
   startLine: 40,
-  updatedAt: 1_000,
+  updatedAt: 1000,
 };
 
-const summary: SummaryDraft = { body: "Looks good", source: "agent", updatedAt: 2_000 };
+const summary: SummaryDraft = { body: "Looks good", source: "agent", updatedAt: 2000 };
 
 describe("comment draft entries", () => {
   it("writes a version 1 entry", () => {

@@ -83,6 +83,7 @@ const rpcMethods = function rpcMethods(slot: ReturnType<typeof renderPanel>) {
   return slot.inspection.rpcCalls.map((call) => call.method);
 };
 
+// In the Unicode regexes, (?-i:…) keeps the original ASCII case folding and word boundaries.
 describe("Pull Requests panel routes", () => {
   it("registers the Pull Requests nav panel", () => {
     expect(panel).toMatchObject({ path: "pull-requests", title: "Pull Requests" });
@@ -188,7 +189,8 @@ describe("Pull Requests lists", () => {
     );
 
     const card = await findCard(slot, "Needs review", "acme/api#15");
-    expect(card.firstElementChild?.getAttribute("data-testid")).toBe("queue-ci");
+    expect(card.querySelector(":scope > [data-testid=queue-ci]")).toBe(card.firstElementChild);
+    expect(card.firstElementChild).not.toBeNull();
     const meta = within(card).getByTestId("queue-meta");
     expect(within(meta).getByText("alice")).toBeTruthy();
     expect(within(meta).getByText("now")).toBeTruthy();
@@ -223,7 +225,7 @@ describe("Pull Requests lists", () => {
 
     const card = await findCard(slot, "Needs review", "acme/api#15");
     const label = within(card).getByTestId("queue-label");
-    expect(label.hasAttribute("data-blocking")).toBe(blocking);
+    expect(Object.hasOwn(label.dataset, "blocking")).toBe(blocking);
   });
 
   it("shows a label with an invalid color with a neutral dot", async () => {
@@ -361,7 +363,7 @@ describe("Pull Requests card actions", () => {
     const card = await findCard(slot, "Needs review", "acme/api#15");
     fireEvent.click(within(card).getByRole("button", { name: "Start review" }));
 
-    expect(within(card).queryByRole("button", { name: /^Open thread/ })).toBeNull();
+    expect(within(card).queryByRole("button", { name: /^Open thread/u })).toBeNull();
     expect(slot.inspection.navigateCalls).toEqual([
       {
         method: "toPluginPanel",
@@ -413,7 +415,7 @@ describe("Pull Requests card actions", () => {
 
     const card = await findCard(slot, "Needs review", "acme/api#15");
     expect(within(card).queryByRole("button", { name: "Start review" })).toBeNull();
-    fireEvent.click(within(card).getByRole("button", { name: /^Open thread/ }));
+    fireEvent.click(within(card).getByRole("button", { name: /^Open thread/u }));
 
     expect(slot.inspection.navigateCalls).toEqual([{ method: "toThread", threadId: "thr_linked" }]);
   });
@@ -505,11 +507,13 @@ describe("PR overview side panel", () => {
       getPrInsight: () => prInsight(),
     });
 
-    const panel = await overview(slot);
-    expect(await within(panel).findByRole("heading", { name: "Add rate limits" })).toBeTruthy();
-    expect(within(panel).getByRole("link", { name: "Open on GitHub" }).getAttribute("href")).toBe(
-      "https://github.com/acme/api/pull/15",
-    );
+    const overviewPanel = await overview(slot);
+    expect(
+      await within(overviewPanel).findByRole("heading", { name: "Add rate limits" }),
+    ).toBeTruthy();
+    expect(
+      within(overviewPanel).getByRole("link", { name: "Open on GitHub" }).getAttribute("href"),
+    ).toBe("https://github.com/acme/api/pull/15");
     expect(slot.getByRole("region", { name: "Needs review" })).toBeTruthy();
     expect(prInsightCalls(slot).map(({ method, input }) => ({ input, method }))).toEqual([
       { input: { number: 15, owner: "acme", repo: "api" }, method: "getPrInsight" },
@@ -532,15 +536,19 @@ describe("PR overview side panel", () => {
         }),
     });
 
-    const panel = await overview(slot);
-    const blockers = await within(panel).findByRole("list", { name: "Merge blockers" });
+    const overviewPanel = await overview(slot);
+    const blockers = await within(overviewPanel).findByRole("list", { name: "Merge blockers" });
     expect(within(blockers).getByText("Branch out of date")).toBeTruthy();
-    expect(within(blockers).getByRole("link", { name: /Resolve on GitHub/ })).toBeTruthy();
-    expect(within(panel).getByRole("list", { name: "Reviewers" }).textContent).toContain("bob");
-    expect(within(panel).getByRole("region", { name: "Checks" }).textContent).toContain("1 passed");
-    expect(within(panel).getByText(/^Updated/)).toBeTruthy();
+    expect(within(blockers).getByRole("link", { name: /Resolve on GitHub/u })).toBeTruthy();
+    expect(within(overviewPanel).getByRole("list", { name: "Reviewers" }).textContent).toContain(
+      "bob",
+    );
+    expect(within(overviewPanel).getByRole("region", { name: "Checks" }).textContent).toContain(
+      "1 passed",
+    );
+    expect(within(overviewPanel).getByText(/^Updated/u)).toBeTruthy();
     expect(
-      within(panel)
+      within(overviewPanel)
         .getAllByRole("button")
         .map((button) => button.getAttribute("aria-label") ?? button.textContent),
     ).toEqual(["Maximize overview", "Close overview", "Refresh"]);
@@ -584,10 +592,12 @@ describe("PR overview side panel", () => {
       refreshPrInsight: () => prInsight({ pr: { ...prTitle("Add rate limits v2") } }),
     });
 
-    const panel = await overview(slot);
-    fireEvent.click(await within(panel).findByRole("button", { name: "Refresh" }));
+    const overviewPanel = await overview(slot);
+    fireEvent.click(await within(overviewPanel).findByRole("button", { name: "Refresh" }));
 
-    expect(await within(panel).findByRole("heading", { name: "Add rate limits v2" })).toBeTruthy();
+    expect(
+      await within(overviewPanel).findByRole("heading", { name: "Add rate limits v2" }),
+    ).toBeTruthy();
     expect(prInsightCalls(slot).map(({ method }) => method)).toEqual([
       "getPrInsight",
       "refreshPrInsight",
@@ -600,12 +610,12 @@ describe("PR overview side panel", () => {
       refreshPrInsight: () => ({ kind: "error", message: "gh not logged in" }),
     });
 
-    const panel = await overview(slot);
-    fireEvent.click(await within(panel).findByRole("button", { name: "Refresh" }));
+    const overviewPanel = await overview(slot);
+    fireEvent.click(await within(overviewPanel).findByRole("button", { name: "Refresh" }));
 
-    const byRole = await within(panel).findByRole("alert");
+    const byRole = await within(overviewPanel).findByRole("alert");
     expect(byRole.textContent).toContain("gh not logged in");
-    expect(within(panel).getByRole("heading", { name: "Add rate limits" })).toBeTruthy();
+    expect(within(overviewPanel).getByRole("heading", { name: "Add rate limits" })).toBeTruthy();
   });
 
   it("reloads when the server publishes an update for the PR", async () => {
@@ -613,15 +623,17 @@ describe("PR overview side panel", () => {
     const slot = renderPanel("pr/acme/api/15", () => ok(view([queuePr()])), {
       getPrInsight: () => prInsight({ pr: prTitle(title) }),
     });
-    const panel = await overview(slot);
-    await within(panel).findByRole("heading", { name: "Add rate limits" });
+    const overviewPanel = await overview(slot);
+    await within(overviewPanel).findByRole("heading", { name: "Add rate limits" });
 
     title = "Add rate limits v2";
     await slot.behavior.emitRealtime("insight.updated", { prKeys: ["acme/api#14"], threadIds: [] });
     expect(prInsightCalls(slot)).toHaveLength(1);
     await slot.behavior.emitRealtime("insight.updated", { prKeys: ["acme/api#15"], threadIds: [] });
 
-    expect(await within(panel).findByRole("heading", { name: "Add rate limits v2" })).toBeTruthy();
+    expect(
+      await within(overviewPanel).findByRole("heading", { name: "Add rate limits v2" }),
+    ).toBeTruthy();
   });
 
   describe("layout", () => {
@@ -630,7 +642,12 @@ describe("PR overview side panel", () => {
       Element.prototype.setPointerCapture = vi.fn();
       vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
         function overviewBounds(this: HTMLElement) {
-          const width = parseFloat(this.style.getPropertyValue("--overview-width")) || 0;
+          const width =
+            Number(
+              this.style
+                .getPropertyValue("--overview-width")
+                .match(/^\s*[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/u)?.[0],
+            ) || 0;
           return {
             bottom: 0,
             height: 0,
@@ -721,19 +738,21 @@ describe("PR overview side panel", () => {
 
     it("hides the list while maximized and shows it again on restore", async () => {
       const slot = renderOverview();
-      const panel = await overview(slot);
+      const overviewPanel = await overview(slot);
       await findCard(slot, "Needs review", "acme/api#15");
 
-      fireEvent.click(within(panel).getByRole("button", { name: "Maximize overview" }));
+      fireEvent.click(within(overviewPanel).getByRole("button", { name: "Maximize overview" }));
 
       expect(slot.queryByRole("region", { name: "Needs review" })).toBeNull();
-      expect(within(panel).queryByRole("separator")).toBeNull();
+      expect(within(overviewPanel).queryByRole("separator")).toBeNull();
       expect(saved()).toEqual({ maximized: true, width: 440 });
 
-      fireEvent.click(within(panel).getByRole("button", { name: "Restore overview" }));
+      fireEvent.click(within(overviewPanel).getByRole("button", { name: "Restore overview" }));
 
       expect(slot.getByRole("region", { name: "Needs review" })).toBeTruthy();
-      expect(within(panel).getByRole("separator", { name: "Resize overview" })).toBeTruthy();
+      expect(
+        within(overviewPanel).getByRole("separator", { name: "Resize overview" }),
+      ).toBeTruthy();
     });
 
     it("reopens maximized after a remount", async () => {
@@ -820,7 +839,7 @@ describe("Pull Requests updates", () => {
 
     const section = await slot.findByRole("region", { name: "Needs review" });
     const headerRow = requireFixtureValue(
-      within(section).getByRole("heading", { name: /Needs review/ }).parentElement,
+      within(section).getByRole("heading", { name: /Needs review/u }).parentElement,
     );
     expect(within(headerRow).getByRole("button", { name: "Refresh" })).toBeTruthy();
     expect(headerRow.textContent).toContain("Updated 3 minutes ago");
@@ -841,7 +860,7 @@ describe("Pull Requests errors", () => {
 
     const alert = await slot.findByRole("alert");
     expect(within(alert).getByText("gh not logged in")).toBeTruthy();
-    expect(within(alert).queryByText(/last updated/i)).toBeNull();
+    expect(within(alert).queryByText(/la(?-i:[sS])t updated/iu)).toBeNull();
     expect(slot.queryByRole("region", { name: "Needs review" })).toBeNull();
 
     result = ok(view([queuePr()]));
@@ -859,7 +878,7 @@ describe("Pull Requests errors", () => {
     expect(within(alert).getByRole("button", { name: "Retry" })).toBeTruthy();
     expect(
       within(alert)
-        .getByText(/last updated/i)
+        .getByText(/la(?-i:[sS])t updated/iu)
         .querySelector("time")?.dateTime,
     ).toBe("2026-10-02T09:30:00.000Z");
     expect(await findCard(slot, "Needs review", "acme/api#15")).toBeTruthy();
@@ -875,7 +894,7 @@ describe("Pull Requests errors", () => {
 
     const alert = await slot.findByRole("alert");
     expect(within(alert).getByText("gh not logged in")).toBeTruthy();
-    expect(within(alert).getByText(/last updated/i)).toBeTruthy();
+    expect(within(alert).getByText(/la(?-i:[sS])t updated/iu)).toBeTruthy();
     expect(slot.getByText("Add rate limits")).toBeTruthy();
   });
 
@@ -1046,7 +1065,7 @@ describe("Reviewed section", () => {
     );
 
     const reviewed = await slot.findByRole("region", { name: "Reviewed" });
-    const toggle = within(reviewed).getByRole("button", { name: /Reviewed/ });
+    const toggle = within(reviewed).getByRole("button", { name: /Reviewed/u });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(within(reviewed).getByTestId("queue-count").textContent).toBe("2");
     expect(within(reviewed).queryByRole("listitem")).toBeNull();
@@ -1121,7 +1140,7 @@ describe("Reviewed section", () => {
 
 const expandReviewed = async function expandReviewed(slot: ReturnType<typeof renderPanel>) {
   const reviewed = await slot.findByRole("region", { name: "Reviewed" });
-  fireEvent.click(within(reviewed).getByRole("button", { name: /Reviewed/ }));
+  fireEvent.click(within(reviewed).getByRole("button", { name: /Reviewed/u }));
   return reviewed;
 };
 
@@ -1227,7 +1246,7 @@ describe("Thread on the PR row", () => {
     const slot = renderPanel("", () => ok(view([queuePr({ thread: reviewThread })])));
 
     const card = await findCard(slot, "Needs review", "acme/api#15");
-    fireEvent.click(within(card).getByRole("button", { name: /^Open thread/ }));
+    fireEvent.click(within(card).getByRole("button", { name: /^Open thread/u }));
 
     expect(slot.inspection.navigateCalls).toEqual([{ method: "toThread", threadId: "thr_review" }]);
   });
@@ -1293,7 +1312,7 @@ describe("Thread on the PR row", () => {
     expect(
       within(await slot.findByRole("alert")).getByText("This thread is not a review thread"),
     ).toBeTruthy();
-    expect(within(card).getByRole("button", { name: /^Open thread/ })).toBeTruthy();
+    expect(within(card).getByRole("button", { name: /^Open thread/u })).toBeTruthy();
   });
 });
 
@@ -1515,7 +1534,7 @@ describe("Row control tooltips", () => {
     const slot = renderPanel("", () => ok(view([queuePr({ review: "reviewed" })])));
 
     const reviewed = await slot.findByRole("region", { name: "Reviewed" });
-    fireEvent.click(within(reviewed).getByRole("button", { name: /Reviewed/ }));
+    fireEvent.click(within(reviewed).getByRole("button", { name: /Reviewed/u }));
     const card = within(reviewed).getByRole("listitem", { name: "acme/api#15" });
     hover(within(card).getByRole("button", { name: "Mark as needs review" }));
 
@@ -1544,7 +1563,7 @@ describe("Row control tooltips", () => {
   });
 
   it.each([
-    [/^Open thread/, queuePr({ thread: reviewThread })],
+    [/^Open thread/u, queuePr({ thread: reviewThread })],
     ["Start review", queuePr()],
   ])("shows no tooltip on %s", async (name, pr) => {
     const slot = renderPanel("", () => ok(view([pr])));

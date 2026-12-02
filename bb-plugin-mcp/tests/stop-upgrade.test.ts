@@ -18,7 +18,7 @@ it("upgrades the BBP-82 ledger without changing accepted or unresolved send resu
       .digest("hex");
     for (const state of ["accepted", "pending", "unknown"]) {
       db.prepare("INSERT INTO operations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(
-        "legacy-" + state,
+        `legacy-${state}`,
         "https://issuer.example.org/realm",
         "owner-1",
         "bb_send_message",
@@ -58,7 +58,7 @@ it("upgrades the BBP-82 ledger without changing accepted or unresolved send resu
     const reply = result2.result.structuredContent;
     expect(reply).toMatchObject({
       delivery: state === "accepted" ? "queued" : null,
-      operationId: "legacy-" + state,
+      operationId: `legacy-${state}`,
       state: state === "pending" ? "unknown" : state,
       waitingOn: state === "accepted" ? "interaction" : null,
     });

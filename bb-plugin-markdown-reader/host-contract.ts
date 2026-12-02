@@ -11,7 +11,7 @@ export const hostContract = defineRpcContract({
           .string()
           .min(1)
           .max(255)
-          .regex(/^[^/\\]+$/),
+          .regex(/^[^/\\]+$/u),
         rootPath,
       })
       .strict(),

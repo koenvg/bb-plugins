@@ -368,14 +368,16 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 
 const parseColor = (value: string): number[] => {
   const text = String(value || "").trim();
-  const hex = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(text);
+  const hex = /^#?(?<hex>[0-9a-f]{3}|[0-9a-f]{6})$/iu.exec(text);
   if (hex) {
-    const full = hex[1].length === 3 ? hex[1].replace(/./g, (digit) => digit + digit) : hex[1];
-    return [0, 2, 4].map((index) => parseInt(full.slice(index, index + 2), 16) / 255);
+    const full = hex[1].length === 3 ? hex[1].replaceAll(/./gu, (digit) => digit + digit) : hex[1];
+    return [0, 2, 4].map((index) => Number.parseInt(full.slice(index, index + 2), 16) / 255);
   }
-  const rgb = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(text);
+  const rgb = /^rgba?\(\s*(?<red>[\d.]+)[\s,]+(?<green>[\d.]+)[\s,]+(?<blue>[\d.]+)/iu.exec(text);
   if (rgb) {
-    return [rgb[1], rgb[2], rgb[3]].map((channel) => clamp(parseFloat(channel) / 255, 0, 1));
+    return [rgb[1], rgb[2], rgb[3]].map((channel) =>
+      clamp(Number(channel.match(/^(?:\d+\.?\d*|\.\d+)/u)?.[0]) / 255, 0, 1),
+    );
   }
   if (typeof document !== "undefined") {
     const context = document.createElement("canvas").getContext("2d");
@@ -383,7 +385,7 @@ const parseColor = (value: string): number[] => {
       context.fillStyle = "#000000";
       context.fillStyle = text;
       const normal = String(context.fillStyle);
-      if (normal !== "#000000" || /^(#0{3}|#0{6}|black)$/i.test(text)) {
+      if (normal !== "#000000" || /^(?:#0{3}|#0{6}|[bB][lL][aA][cC][kK])$/u.test(text)) {
         return parseColor(normal);
       }
     }
@@ -434,7 +436,7 @@ const link = (gl: WebGL2RenderingContext): Program | null => {
   for (let index = 0; index < count; index += 1) {
     const info = gl.getActiveUniform(program, index);
     if (info) {
-      uniforms[info.name.replace(/\[0\]$/, "")] = gl.getUniformLocation(program, info.name);
+      uniforms[info.name.replace(/\[0\]$/u, "")] = gl.getUniformLocation(program, info.name);
     }
   }
   gl.useProgram(program);
@@ -517,38 +519,32 @@ const nearestOn = (path: BorderPath, x: number, y: number) => {
   return y < 0 ? 4 * quarter - t : 2 * quarter + t;
 };
 
-const ElectricBorder = ({
-  children,
-  color = "#7df9ff",
-  glowColor,
-  paused = true,
-  maxFps = 24,
-  speed = 1,
-  chaos = 0.5,
-  spread = 0.6,
-  thickness = 1.5,
-  strands = 3,
-  glow = 0.6,
-  intensity = 0.8,
-  arcs = 1,
-  flicker = 0.5,
-  borderRadius = 24,
-  offset = 0,
-  active = true,
-  intro = true,
-  interactive = true,
-  cursorRadius = 90,
-  theme = "dark",
-  className = "",
-  style,
-}: ElectricBorderProps) => {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const wakeRef = useRef<(() => void) | null>(null);
-  const [generation, setGeneration] = useState(0);
-
+const readSettings = (
+  {
+    color = "#7df9ff",
+    glowColor,
+    paused = true,
+    maxFps = 24,
+    speed = 1,
+    chaos = 0.5,
+    spread = 0.6,
+    thickness = 1.5,
+    strands = 3,
+    glow = 0.6,
+    intensity = 0.8,
+    arcs = 1,
+    flicker = 0.5,
+    offset = 0,
+    active = true,
+    intro = true,
+    interactive = true,
+    cursorRadius = 90,
+    theme = "dark",
+  }: ElectricBorderProps,
+  borderRadius: number,
+): Settings => {
   const base = parseColor(color);
-  const settings: Settings = {
+  return {
     active,
     arcs: Math.max(0, arcs),
     borderRadius: Math.max(0, borderRadius),
@@ -570,6 +566,16 @@ const ElectricBorder = ({
     strands: clamp(Math.round(strands), 1, 6),
     thickness: Math.max(0.25, thickness),
   };
+};
+
+const ElectricBorder = (props: ElectricBorderProps) => {
+  const { children, borderRadius = 24, className = "", style } = props;
+  const containerRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const wakeRef = useRef<(() => void) | null>(null);
+  const [generation, setGeneration] = useState(0);
+
+  const settings = readSettings(props, borderRadius);
   const settingsRef = useRef(settings);
   useLayoutEffect(() => {
     settingsRef.current = settings;
@@ -726,23 +732,7 @@ const ElectricBorder = ({
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
 
-    const frame = (now: number) => {
-      raf = 0;
-      if (lost) {
-        return;
-      }
-      const s = settingsRef.current;
-      if (!s.paused && !reduced && now - last < 1000 / s.maxFps) {
-        raf = requestAnimationFrame(frame);
-        return;
-      }
-      // Keep shader motion on elapsed time; cap only spring/physics steps.
-      const elapsed = Math.max(0, (now - last) / 1000 || 0);
-      const dt = Math.min(elapsed, 0.05);
-      last = Math.max(last, now);
-      const motion = reduced || s.paused ? 0 : 1;
-      time += elapsed * s.speed * motion;
-
+    const updatePower = (s: Settings, dt: number) => {
       if (s.active && !wasActive) {
         reveal = 0;
       }
@@ -758,6 +748,9 @@ const ElectricBorder = ({
         reveal = power;
         ink = s.light ? 1 : 0;
       }
+    };
+
+    const updateHover = (s: Settings, dt: number) => {
       const engaged = s.interactive && pointer.near && s.active;
       if (engaged && hover.power < 0.01) {
         hover.x = pointer.x;
@@ -771,7 +764,9 @@ const ElectricBorder = ({
       hover.y += hover.vy * dt;
       hover.power +=
         ((engaged ? 1 : 0) - hover.power) * (1 - Math.exp(-dt / (engaged ? 0.3 : 0.55)));
+    };
 
+    const updateArcs = (s: Settings, elapsed: number) => {
       if (s.arcs <= 0 || reduced) {
         sparks.length = 0;
       }
@@ -807,7 +802,9 @@ const ElectricBorder = ({
         arcShape[o + 1] = Math.sin(Math.PI * k) * fit;
         arcShape[o + 2] = spark.seed;
       }
+    };
 
+    const updatePulses = (now: number) => {
       for (let index = pulses.length - 1; index >= 0; (index -= 1) + 1) {
         if (now - pulses[index].born > 2200) {
           pulses.splice(index, 1);
@@ -824,6 +821,31 @@ const ElectricBorder = ({
         pulseData[o + 1] = (now - pulse.born) / 1000;
         pulseData[o + 2] = 1;
       }
+    };
+
+    const frame = (now: number) => {
+      raf = 0;
+      if (lost) {
+        return;
+      }
+      const s = settingsRef.current;
+      if (!s.paused && !reduced && now - last < 1000 / s.maxFps) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
+      // Keep shader motion on elapsed time; cap only spring/physics steps.
+      const elapsed = Math.max(0, (now - last) / 1000 || 0);
+      const dt = Math.min(elapsed, 0.05);
+      last = Math.max(last, now);
+      const motion = reduced || s.paused ? 0 : 1;
+      time += elapsed * s.speed * motion;
+
+      updatePower(s, dt);
+      updateHover(s, dt);
+
+      updateArcs(s, elapsed);
+
+      updatePulses(now);
 
       render(s, hover.power * (s.interactive ? 1 : 0));
 

@@ -20,8 +20,8 @@ const html = [
 ].join("\n");
 
 const nowSeconds = 1_800_000_000;
-const signOnce = (markdown: string, html: string) =>
-  createMediaSigner(() => nowSeconds * 1000)(markdown, html);
+const signOnce = (markdown: string, contentHtml: string) =>
+  createMediaSigner(() => nowSeconds * 1000)(markdown, contentHtml);
 
 describe("createMediaSigner", () => {
   it("swaps an image attachment for its signed URL", () => {

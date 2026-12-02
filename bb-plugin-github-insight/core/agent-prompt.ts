@@ -10,7 +10,7 @@ const RULES = [
 ];
 
 const fenced = function fenced(text: string): string {
-  const longestRun = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+  const longestRun = Math.max(0, ...(text.match(/`+/gu) ?? []).map((run) => run.length));
   const fence = "`".repeat(Math.max(3, longestRun + 1));
   return `${fence}diff\n${text}\n${fence}`;
 };

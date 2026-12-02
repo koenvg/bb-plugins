@@ -126,6 +126,19 @@ const samePr = function samePr(a: LoadedPr, b: LoadedPr): boolean {
   return prDataKey(a) === prDataKey(b);
 };
 
+const matchesPreviewBasis = function matchesPreviewBasis(
+  basis: PrImageBasis,
+  target: PrTarget,
+  expectedKey: string,
+): boolean {
+  return (
+    basis.hostId === target.hostId &&
+    imageBasisKey(basis) === expectedKey &&
+    basis.baseRepo.owner.toLowerCase() === target.ref.owner.toLowerCase() &&
+    basis.baseRepo.repo.toLowerCase() === target.ref.repo.toLowerCase()
+  );
+};
+
 export const createReviewService = function createReviewService(deps: ReviewServiceDeps) {
   const loadedPrs = createReadCache<LoadedPr>({ now: deps.now, sameData: samePr });
   const viewers = new Map<string, Set<string>>();
@@ -345,7 +358,7 @@ export const createReviewService = function createReviewService(deps: ReviewServ
     threadId: string,
     { fresh = false }: { fresh?: boolean } = {},
   ): Promise<DisplayedReviewLoad> {
-    const load = await withPr(threadId, async (target) => {
+    const loadedReview = await withPr(threadId, async (target) => {
       const cached = fresh ? null : loadedPrs.peek(prKey(target.ref));
       if (cached === null) {
         const loaded = fresh ? await fetchPr(target) : await loadedPr(target);
@@ -354,11 +367,11 @@ export const createReviewService = function createReviewService(deps: ReviewServ
       revalidate(target, threadId);
       return reviewOf(target, cached, signedThreads, deps.drafts.knownDrafts);
     });
-    if (load.kind !== "ok") {
-      return load;
+    if (loadedReview.kind !== "ok") {
+      return loadedReview;
     }
-    const media = await draftMedia(load.target, load.review.commentDrafts);
-    return { ...load, review: { ...load.review, draftMedia: media } };
+    const media = await draftMedia(loadedReview.target, loadedReview.review.commentDrafts);
+    return { ...loadedReview, review: { ...loadedReview.review, draftMedia: media } };
   };
 
   const loadDrafts = function loadDrafts(threadId: string): Promise<DraftsLoad> {
@@ -545,19 +558,13 @@ export const createReviewService = function createReviewService(deps: ReviewServ
     if (resolution.kind !== "pr") {
       return imageError("stale", "Pull request changed. Refresh the review.");
     }
-    const target = resolution.target;
+    const { target } = resolution;
     const loaded = loadedPrs.peek(prKey(target.ref));
     const basis = loaded?.imageBasis;
-    if (
-      !basis ||
-      basis.hostId !== target.hostId ||
-      imageBasisKey(basis) !== expectedBasisKey ||
-      basis.baseRepo.owner.toLowerCase() !== target.ref.owner.toLowerCase() ||
-      basis.baseRepo.repo.toLowerCase() !== target.ref.repo.toLowerCase()
-    ) {
+    if (!basis || !matchesPreviewBasis(basis, target, expectedBasisKey)) {
       return imageError("stale", "Preview revisions changed. Refresh the review.");
     }
-    const file = loaded.files.find((file) => file.path === path);
+    const file = loaded.files.find((candidate) => candidate.path === path);
     if (!file) {
       return imageError("stale", "File changed. Refresh the review.");
     }

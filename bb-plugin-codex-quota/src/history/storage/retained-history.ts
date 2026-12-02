@@ -1,10 +1,12 @@
 import { initializeHistory } from "./history-projection.js";
 import { safeDirectory, readHistoryControl } from "../collection/collector-control.js";
 import { lstat, readdir } from "node:fs/promises";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { inspectHistoryStorage, loadHistoryStorage } from "./history-storage.js";
 import type { HistoryDatabase, HistoryDatabaseFactory } from "./history-storage.js";
 import { validHostDataDir } from "../collection/collector-compatibility.js";
+
+const { join } = nodePath;
 
 type Reason = "storage-unavailable" | "storage-incompatible" | "not-configured";
 class RetainedHistoryError extends Error {
@@ -16,17 +18,24 @@ class RetainedHistoryError extends Error {
     this.reason = reason;
   }
 }
+const isMissingFile = function isMissingFile(error: unknown): boolean {
+  return Boolean(error && typeof error === "object" && "code" in error && error.code === "ENOENT");
+};
+
 export const retainedHistoryReason = function retainedHistoryReason(
   error: unknown,
   signal: AbortSignal,
 ): Reason | "selection-changed" {
-  return signal.aborted
-    ? "selection-changed"
-    : error instanceof RetainedHistoryError
-      ? error.reason
-      : error && typeof error === "object" && "code" in error && error.code === "ENOENT"
-        ? "not-configured"
-        : "storage-unavailable";
+  if (signal.aborted) {
+    return "selection-changed";
+  }
+  if (error instanceof RetainedHistoryError) {
+    return error.reason;
+  }
+  if (isMissingFile(error)) {
+    return "not-configured";
+  }
+  return "storage-unavailable";
 };
 export const withRetainedHistory = async function withRetainedHistory<T>(
   context: { signal: AbortSignal; dataDir: string },
@@ -51,7 +60,7 @@ export const withRetainedHistory = async function withRetainedHistory<T>(
     try {
       await lstat(path);
     } catch (error) {
-      if (!error || typeof error !== "object" || !("code" in error) || error.code !== "ENOENT") {
+      if (!isMissingFile(error)) {
         throw error;
       }
       await safeDirectory(dataDir);

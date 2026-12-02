@@ -31,18 +31,18 @@ export const addPullRequestReviewInput = function addPullRequestReviewInput({
     event,
     pullRequestId,
     ...(body === "" ? {} : { body }),
-    threads: threads.map(({ path, side, line, startLine, body }) => ({
+    threads: threads.map(({ path, side, line, startLine, body: commentBody }) => ({
       line,
       path,
       side,
       ...(startLine === null ? {} : { startLine, startSide: side }),
-      body,
+      body: commentBody,
     })),
   };
   return JSON.stringify({ query: ADD_REVIEW_MUTATION, variables });
 };
 
-const ONE_PENDING_REVIEW = /one pending review per pull request/i;
+const ONE_PENDING_REVIEW = /one pending review per pull request/u;
 
 export interface SubmitReviewError {
   message: string;
@@ -53,7 +53,7 @@ export const submitReviewError = function submitReviewError(
   message: string,
   prUrl: string,
 ): SubmitReviewError {
-  if (!ONE_PENDING_REVIEW.test(message)) {
+  if (!ONE_PENDING_REVIEW.test(message.replace(/[A-Z]/gu, (letter) => letter.toLowerCase()))) {
     return { message, url: null };
   }
   return {

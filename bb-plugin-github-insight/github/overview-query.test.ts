@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { overviewPageArgs } from "./overview-query";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
-const pr = { number: 25337, owner: "collibra", repo: "frontend" };
+const pr = { number: 25_337, owner: "collibra", repo: "frontend" };
 
 const queryOf = function queryOf(args: string[]): string {
   return requireFixtureValue(args.find((arg) => arg.startsWith("query=")));
@@ -20,7 +20,7 @@ describe("overviewPageArgs", () => {
     const query = overviewPageArgs({ ...pr, after: null }).find((arg) => arg.startsWith("query="));
 
     expect(query).toMatch(
-      /@include\(if: \$firstPage\) \{[^}]*mergeQueueEntry \{ position state \}/,
+      /@include\(if: \$firstPage\) \{[^}]*mergeQueueEntry \{ position state \}/u,
     );
   });
 
@@ -38,7 +38,7 @@ describe("overviewPageArgs", () => {
       .slice(1)
       .map((block) => block.slice(0, block.indexOf("}")));
 
-    expect(firstPageBlocks.some((block) => new RegExp(`^\\s*${field}$`, "m").test(block))).toBe(
+    expect(firstPageBlocks.some((block) => new RegExp(`^\\s*${field}$`, "mu").test(block))).toBe(
       true,
     );
   });
@@ -61,12 +61,12 @@ describe("overviewPageArgs", () => {
       query.indexOf("commits(last: 1)"),
     );
 
-    expect(firstPage).toMatch(new RegExp(`^\\s*${field.replace(/[{}]/g, "\\$&")}$`, "m"));
+    expect(firstPage).toMatch(new RegExp(`^\\s*${field.replaceAll(/[{}]/gu, "\\$&")}$`, "mu"));
   });
 
   it("asks if each check context is required for this PR", () => {
     const query = queryOf(overviewPageArgs({ ...pr, after: "MTAw" }));
 
-    expect(query.match(/isRequired\(pullRequestNumber: \$number\)/g)).toHaveLength(2);
+    expect(query.match(/isRequired\(pullRequestNumber: \$number\)/gu)).toHaveLength(2);
   });
 });

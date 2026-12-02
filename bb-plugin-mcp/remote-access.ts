@@ -10,11 +10,11 @@ import type { ThreadSource, ThreadTool } from "./thread-tools.js";
 import type { Operations, OperationTool } from "./operations.js";
 
 export const limits = {
-  bodyBytes: 65536,
+  bodyBytes: 65_536,
   concurrent: 8,
   deadlineMs: 5000,
   perMinute: 120,
-  responseBytes: 65536,
+  responseBytes: 65_536,
 };
 const metadataPaths = new Set([
   "/.well-known/oauth-protected-resource",
@@ -31,6 +31,30 @@ const send = function send(response: ServerResponse, status: number, code: strin
     "x-content-type-options": "nosniff",
   });
   response.end(JSON.stringify({ error: code }));
+};
+
+const unavailableCode = function unavailableCode(tool: string) {
+  switch (tool) {
+    case "bb_list_projects":
+      return "PROJECTS_UNAVAILABLE";
+    case "bb_list_providers":
+      return "PROVIDERS_UNAVAILABLE";
+    case "bb_start_thread":
+    case "bb_get_operation":
+      return "OPERATION_UNAVAILABLE";
+    default:
+      return "THREAD_UNAVAILABLE";
+  }
+};
+
+const requestHeaders = function requestHeaders(request: IncomingMessage) {
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(request.headers)) {
+    if (typeof value === "string") {
+      headers.set(name, value);
+    }
+  }
+  return headers;
 };
 
 export const remoteAccess = function remoteAccess(options: {
@@ -78,8 +102,8 @@ export const remoteAccess = function remoteAccess(options: {
   let count = 0;
   let windowStart = Date.now();
   const requests = new Set<{ response: ServerResponse; controller: AbortController }>();
-  const resource = options.connection.publicOrigin + "/mcp";
-  const metadata = options.connection.publicOrigin + "/.well-known/oauth-protected-resource/mcp";
+  const resource = `${options.connection.publicOrigin}/mcp`;
+  const metadata = `${options.connection.publicOrigin}/.well-known/oauth-protected-resource/mcp`;
   const challenge = function challenge(response: ServerResponse, config: Config, scope = false) {
     response.setHeader(
       "WWW-Authenticate",
@@ -102,13 +126,12 @@ export const remoteAccess = function remoteAccess(options: {
       chunks.push(Buffer.from(chunk));
     }
     try {
-      return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      return JSON.parse(Buffer.concat(chunks).toString("utf-8"));
     } catch {
       throw new Error("INVALID_JSON");
     }
   };
-  const handle = async function handle(request: IncomingMessage, response: ServerResponse) {
-    const id = randomUUID();
+  const admitRequest = function admitRequest(request: IncomingMessage, response: ServerResponse) {
     let path: string;
     try {
       const url = new URL(request.url ?? "", resource);
@@ -140,7 +163,7 @@ export const remoteAccess = function remoteAccess(options: {
     if (!config?.remoteEnabled) {
       return send(response, 503, "ACCESS_DISABLED");
     }
-    if (Date.now() - windowStart >= 60000) {
+    if (Date.now() - windowStart >= 60_000) {
       count = 0;
       windowStart = Date.now();
     }
@@ -152,6 +175,80 @@ export const remoteAccess = function remoteAccess(options: {
     if (active >= bound.concurrent) {
       return send(response, 503, "BUSY");
     }
+    return { config, path };
+  };
+
+  const sendMetadata = function sendMetadata(
+    request: IncomingMessage,
+    response: ServerResponse,
+    config: Config,
+  ) {
+    if (request.method !== "GET") {
+      return send(response, 405, "METHOD_NOT_ALLOWED");
+    }
+    response.writeHead(200, {
+      "cache-control": "no-store",
+      "content-type": "application/json",
+    });
+    response.end(
+      JSON.stringify(
+        {
+          authorization_servers: [
+            config.authMode === "cloudflare-access" ? config.accessOAuthIssuer : config.issuer,
+          ],
+          bearer_methods_supported: ["header"],
+          resource,
+          ...(config.authMode === "bearer-jwt"
+            ? { scopes_supported: ["bb.read", "bb.control"] }
+            : {}),
+        },
+        ["resource", "authorization_servers", "scopes_supported", "bearer_methods_supported"],
+      ),
+    );
+  };
+
+  const sendResult = function sendResult(
+    result: Response,
+    text: string,
+    response: ServerResponse,
+    signal: AbortSignal,
+  ) {
+    if (Buffer.byteLength(text) > bound.responseBytes) {
+      return send(response, 500, "RESPONSE_TOO_LARGE");
+    }
+    if (signal.aborted || response.writableEnded || response.destroyed) {
+      return;
+    }
+    for (const [name, value] of result.headers) {
+      response.setHeader(name, value);
+    }
+    response.setHeader("cache-control", "no-store");
+    response.setHeader("x-content-type-options", "nosniff");
+    response.writeHead(result.status);
+    response.end(text);
+  };
+
+  const sendRequestFailure = function sendRequestFailure(
+    response: ServerResponse,
+    id: string,
+    error: unknown,
+  ) {
+    const code =
+      error instanceof Error && ["BODY_TOO_LARGE", "INVALID_JSON"].includes(error.message)
+        ? error.message
+        : "REQUEST_FAILED";
+    options.log({ code, request: id });
+    const failureStatus = code === "INVALID_JSON" ? 400 : 500;
+    send(response, code === "BODY_TOO_LARGE" ? 413 : failureStatus, code);
+  };
+
+  const handle = async function handle(request: IncomingMessage, response: ServerResponse) {
+    const id = randomUUID();
+    const admission = admitRequest(request, response);
+    if (!admission) {
+      return;
+    }
+    const { config, path } = admission;
     active += 1;
     const controller = new AbortController();
     const context = { controller, response };
@@ -177,29 +274,7 @@ export const remoteAccess = function remoteAccess(options: {
     controller.signal.addEventListener("abort", releaseTransport, { once: true });
     try {
       if (metadataPaths.has(path)) {
-        if (request.method !== "GET") {
-          return send(response, 405, "METHOD_NOT_ALLOWED");
-        }
-        response.writeHead(200, {
-          "cache-control": "no-store",
-          "content-type": "application/json",
-        });
-        response.end(
-          JSON.stringify(
-            {
-              authorization_servers: [
-                config.authMode === "cloudflare-access" ? config.accessOAuthIssuer : config.issuer,
-              ],
-              bearer_methods_supported: ["header"],
-              resource,
-              ...(config.authMode === "bearer-jwt"
-                ? { scopes_supported: ["bb.read", "bb.control"] }
-                : {}),
-            },
-            ["resource", "authorization_servers", "scopes_supported", "bearer_methods_supported"],
-          ),
-        );
-        return;
+        return sendMetadata(request, response, config);
       }
       let identity;
       try {
@@ -219,13 +294,11 @@ export const remoteAccess = function remoteAccess(options: {
         response.setHeader("Allow", "POST");
         return send(response, 405, "METHOD_NOT_ALLOWED");
       }
-      let parsed: unknown;
-      if (request.method === "POST") {
-        if (!/^application\/json(?:;|$)/i.test(request.headers["content-type"] ?? "")) {
-          return send(response, 415, "CONTENT_TYPE");
-        }
-        parsed = await body(request);
+      const [mediaType] = (request.headers["content-type"] ?? "").split(";", 1);
+      if (!/^[A-Za-z/]+$/u.test(mediaType) || mediaType.toLowerCase() !== "application/json") {
+        return send(response, 415, "CONTENT_TYPE");
       }
+      const parsed = await body(request);
       if (controller.signal.aborted) {
         return;
       }
@@ -241,14 +314,7 @@ export const remoteAccess = function remoteAccess(options: {
         controller.signal,
         (tool) =>
           options.log({
-            code:
-              tool === "bb_list_projects"
-                ? "PROJECTS_UNAVAILABLE"
-                : tool === "bb_list_providers"
-                  ? "PROVIDERS_UNAVAILABLE"
-                  : tool === "bb_start_thread" || tool === "bb_get_operation"
-                    ? "OPERATION_UNAVAILABLE"
-                    : "THREAD_UNAVAILABLE",
+            code: unavailableCode(tool),
             request: id,
             tool,
           }),
@@ -259,12 +325,7 @@ export const remoteAccess = function remoteAccess(options: {
         sessionIdGenerator: undefined,
       });
       await server.connect(transport);
-      const headers = new Headers();
-      for (const [name, value] of Object.entries(request.headers)) {
-        if (typeof value === "string") {
-          headers.set(name, value);
-        }
-      }
+      const headers = requestHeaders(request);
       const result = await Promise.race([
         transport.handleRequest(
           new Request(resource, { headers, method: request.method, signal: controller.signal }),
@@ -291,26 +352,9 @@ export const remoteAccess = function remoteAccess(options: {
         })(),
       ]);
       const text = await result.text();
-      if (Buffer.byteLength(text) > bound.responseBytes) {
-        return send(response, 500, "RESPONSE_TOO_LARGE");
-      }
-      if (controller.signal.aborted || response.writableEnded || response.destroyed) {
-        return;
-      }
-      for (const [name, value] of result.headers) {
-        response.setHeader(name, value);
-      }
-      response.setHeader("cache-control", "no-store");
-      response.setHeader("x-content-type-options", "nosniff");
-      response.writeHead(result.status);
-      response.end(text);
+      return sendResult(result, text, response, controller.signal);
     } catch (error) {
-      const code =
-        error instanceof Error && ["BODY_TOO_LARGE", "INVALID_JSON"].includes(error.message)
-          ? error.message
-          : "REQUEST_FAILED";
-      options.log({ code, request: id });
-      send(response, code === "BODY_TOO_LARGE" ? 413 : code === "INVALID_JSON" ? 400 : 500, code);
+      sendRequestFailure(response, id, error);
     } finally {
       clearTimeout(timeout);
       response.off("close", disconnect);
@@ -359,7 +403,7 @@ export const remoteAccess = function remoteAccess(options: {
       }
       options.operations?.activate();
       state = "starting";
-      listener = createServer({ maxHeaderSize: 16384 }, (req, res) => {
+      listener = createServer({ maxHeaderSize: 16_384 }, (req, res) => {
         void handle(req, res).catch(() => send(res, 500, "REQUEST_FAILED"));
       });
       listener.requestTimeout = bound.deadlineMs;

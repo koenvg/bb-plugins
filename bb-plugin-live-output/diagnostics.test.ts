@@ -136,7 +136,9 @@ describe("safe read failure diagnostics", () => {
 
   it("classifies oversized discovery and mismatched identity responses", async () => {
     const discovery = setup();
-    discovery.fake.harness.stub("threads.list", () => Promise.try(() => Array(501).fill(row)));
+    discovery.fake.harness.stub("threads.list", () =>
+      Promise.try(() => Array.from({ length: 501 }, () => ({ ...row }))),
+    );
     discovery.start();
     await step(0);
     expect(discovery.collector.snapshot().recentFailures).toEqual([
@@ -165,7 +167,7 @@ describe("safe read failure diagnostics", () => {
     const failure = { at: epoch, category: "read-error", operation: "threads.list" };
     expect(snapshot.recentFailures).toEqual([]);
     for (const recentFailures of [
-      Array(21).fill(failure),
+      Array.from({ length: 21 }, () => ({ ...failure })),
       [{ ...failure, message: "secret" }],
       [{ ...failure, category: "secret" }],
       [{ ...failure, operation: "secret" }],

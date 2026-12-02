@@ -17,7 +17,10 @@ const settle = async () => {
   await Promise.resolve();
 };
 
-const fixture = function fixture(version: "0.44" | "0.45" = "0.44") {
+const fixture = function fixture(
+  version: "0.44" | "0.45" = "0.44",
+  { deferConfirmation = false } = {},
+) {
   const form = document.createElement("form");
   form.dataset.promptbox = "";
   form.innerHTML = `<div data-promptbox-input-region><div contenteditable="true" role="textbox" tabindex="0">Keep my draft</div></div>
@@ -33,11 +36,11 @@ const fixture = function fixture(version: "0.44" | "0.45" = "0.44") {
   const voiceSends = vi.fn();
   const cancels = vi.fn();
   const submits = vi.fn();
-  mic.onclick = starts;
-  form.onsubmit = (event) => {
+  mic.addEventListener("click", starts);
+  form.addEventListener("submit", (event) => {
     event.preventDefault();
     submits();
-  };
+  });
   // Model the host editor's normal Enter submit path.
   editor.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.defaultPrevented) {
@@ -46,7 +49,7 @@ const fixture = function fixture(version: "0.44" | "0.45" = "0.44") {
   });
   let controls: HTMLDivElement | undefined;
   const finish = function finish(text?: string) {
-    form.removeAttribute("data-promptbox-voice-active");
+    delete form.dataset.promptboxVoiceActive;
     controls?.remove();
     controls = undefined;
     editor.contentEditable = "true";
@@ -72,26 +75,36 @@ const fixture = function fixture(version: "0.44" | "0.45" = "0.44") {
       <button type="button" aria-label="${state === "transcribing" && !sending ? "Transcribing voice input" : draftLabel}" ${state === "transcribing" ? "disabled" : ""}>Confirm</button>
       ${version === "0.45" ? `<button type="button" aria-label="${sending ? "Transcribing and sending" : "Send voice input"}" ${state === "transcribing" ? "disabled" : ""}>Send voice</button>` : ""}`;
     form.append(controls);
-    requireFixtureValue(controls.querySelector<HTMLButtonElement>("button")).onclick = () => {
-      cancels();
-      finish();
-    };
-    controls.querySelectorAll<HTMLButtonElement>("button")[1].onclick = () => {
+    requireFixtureValue(controls.querySelector<HTMLButtonElement>("button")).addEventListener(
+      "click",
+      () => {
+        cancels();
+        finish();
+      },
+    );
+    controls.querySelectorAll<HTMLButtonElement>("button")[1].addEventListener("click", () => {
       confirms();
-      active("transcribing");
-    };
+      if (!deferConfirmation) {
+        active("transcribing");
+      }
+    });
     const send = controls.querySelector<HTMLButtonElement>('[aria-label="Send voice input"]');
     if (send) {
-      send.onclick = () => {
+      send.addEventListener("click", () => {
         voiceSends();
         active("transcribing", true);
-      };
+      });
     }
   };
   return { active, cancels, confirms, editor, finish, form, mic, starts, submits, voiceSends };
 };
-const key = function key(target: EventTarget, key: string, options: KeyboardEventInit = {}) {
-  const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key, ...options });
+const key = function key(target: EventTarget, pressedKey: string, options: KeyboardEventInit = {}) {
+  const event = new KeyboardEvent("keydown", {
+    bubbles: true,
+    cancelable: true,
+    key: pressedKey,
+    ...options,
+  });
   target.dispatchEvent(event);
   return event;
 };
@@ -102,9 +115,7 @@ const mount = async function mount() {
   // The public harness returns validated commands, but omits them from its declaration.
   const commands = (app as typeof app & { commandPaletteActions: PluginCommandRegistration[] })
     .commandPaletteActions;
-  const command = requireFixtureValue(
-    commands.find((command) => command.id === "start-voice-input"),
-  );
+  const command = requireFixtureValue(commands.find((entry) => entry.id === "start-voice-input"));
   return { app, command, mounted };
 };
 beforeEach(() => {
@@ -284,7 +295,7 @@ describe("Compose Chat voice keyboard controls through the public app boundary",
       extra.type = "button";
       extra.setAttribute("aria-label", label);
       const extraConfirm = vi.fn();
-      extra.onclick = extraConfirm;
+      extra.addEventListener("click", extraConfirm);
       requireFixtureValue(f.form.querySelector("[data-promptbox-voice-controls]")).append(extra);
       await settle();
       key(f.editor, "Enter");
@@ -295,17 +306,12 @@ describe("Compose Chat voice keyboard controls through the public app boundary",
     },
   );
   it("latches confirmation before the native state update and survives synchronous completion", async () => {
-    const f = fixture();
+    const f = fixture("0.44", { deferConfirmation: true });
     f.editor.focus();
     await mount();
     f.active();
     await settle();
-    const confirm = requireFixtureValue(
-      f.form.querySelector<HTMLButtonElement>('[aria-label="Stop and transcribe recording"]'),
-    );
-    confirm.onclick = () => {
-      f.confirms();
-    };
+    expect(f.form.querySelector('[aria-label="Stop and transcribe recording"]')).not.toBeNull();
     key(f.editor, "Enter");
     key(f.editor, "Enter");
     expect(f.confirms).toHaveBeenCalledOnce();

@@ -1,8 +1,10 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { FULL_PERMISSION_OPTIONS, startFakePiBridge } from "./test-support.js";
 import type { FakePiBridgeHarness } from "./test-support.js";
+
+const { join } = nodePath;
 
 const THREAD_ID = "thr_manualcompactq";
 
@@ -37,7 +39,7 @@ const start = async function start(delayedSettlement = false) {
       ...(delayedSettlement ? { model: "openai-codex/gpt-5.5" } : {}),
     },
   });
-  const result = started.result;
+  const { result } = started;
   if (
     !result ||
     typeof result !== "object" ||
@@ -46,7 +48,7 @@ const start = async function start(delayedSettlement = false) {
   ) {
     throw new Error("missing provider identity");
   }
-  const providerThreadId = result.providerThreadId;
+  const { providerThreadId } = result;
   const turn = (clientRequestId: string, text: string) =>
     bridge.request((nextId += 1), "turn/start", {
       clientRequestId,
@@ -56,7 +58,7 @@ const start = async function start(delayedSettlement = false) {
       threadId: THREAD_ID,
     });
   const promptCount = () =>
-    readFileSync(commandLogPath, "utf8")
+    readFileSync(commandLogPath, "utf-8")
       .split("\n")
       .filter((line) => line === "prompt").length;
   const releaseCompaction = () => writeFileSync(releasePath, "");

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
-import { delimiter, join } from "node:path";
+import nodePath from "node:path";
 import { pathToFileURL } from "node:url";
 import { BRIDGE_JSON_RPC_ERRORS } from "@get-bb/plugin-sdk-runtime/provider-bridge";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -8,6 +8,8 @@ import { PI_BRIDGE_ARGS_ENV, PI_BRIDGE_COMMAND_ENV } from "./rpc-child.js";
 import { npmNodeShim } from "./npm-shim.test-support.js";
 import { fakePiPath, startFakePiBridge } from "./test-support.js";
 import type { FakePiBridgeHarness } from "./test-support.js";
+
+const { delimiter, join } = nodePath;
 
 let harness: FakePiBridgeHarness;
 let requestId = 0;
@@ -158,7 +160,7 @@ it("memoizes the install gate per launch path across health polls", async () => 
     cwd: harness.workspaceDir,
     providerId: "pi-subagents",
   });
-  const versionSpawns = readFileSync(processLog, "utf8")
+  const versionSpawns = readFileSync(processLog, "utf-8")
     .split("\n")
     .filter((line) => line.startsWith("version:"));
   expect(versionSpawns).toHaveLength(1);
@@ -168,7 +170,7 @@ it("memoizes the install gate per launch path across health polls", async () => 
     providerId: "pi-subagents",
   });
   expect(
-    readFileSync(processLog, "utf8")
+    readFileSync(processLog, "utf-8")
       .split("\n")
       .filter((line) => line.startsWith("version:")),
   ).toHaveLength(2);

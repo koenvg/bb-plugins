@@ -6,7 +6,7 @@ import { createReviewWrites } from "./review-writes";
 const target = {
   hostId: "host-1",
   openOnBb: true,
-  ref: { number: 25259, owner: "collibra", repo: "frontend" },
+  ref: { number: 25_259, owner: "collibra", repo: "frontend" },
 };
 const loaded: ReviewLoad = {
   allThreadsRead: true,

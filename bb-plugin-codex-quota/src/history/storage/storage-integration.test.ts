@@ -1,6 +1,6 @@
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { afterEach, expect, it, test } from "vitest";
 import { openHistoryDatabase } from "./history-storage.js";
 import type { HistoryDatabase } from "./history-storage.js";
@@ -28,6 +28,8 @@ import { legacyUsage } from "./fixtures/legacy-usage.js";
 import type { z } from "zod";
 import type { usageRecordSchema } from "../collection/usage-record.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
+
+const { join } = nodePath;
 
 type UsageRecord = z.infer<typeof usageRecordSchema>;
 
@@ -133,15 +135,15 @@ it("upgrades collector-only version 1 to schema 5 and resumes bounded ownership 
   const f = await fixture();
   seedCollectorV1(f.db);
   f.db.close();
-  await writeFile(join(f.directory, "events-v1.jsonl"), JSON.stringify(record(2)) + "\n");
+  await writeFile(join(f.directory, "events-v1.jsonl"), `${JSON.stringify(record(2))}\n`);
   await writeFile(
     join(f.directory, "confirmations-v1.jsonl"),
-    JSON.stringify({
+    `${JSON.stringify({
       entryId: "entry-one",
       eventId: record(2).eventId,
       sessionId: record().sessionId,
       version: 1,
-    }) + "\n",
+    })}\n`,
   );
   const first = await f.make().read(f.context);
   expect(first.storage).toBe("compatible");
@@ -303,7 +305,7 @@ test.each(["newer", "wal"] as const)(
     f.db.exec(`PRAGMA user_version=${kind === "newer" ? 6 : 4}`);
     f.db.close();
     if (kind === "wal") {
-      await writeFile(f.path + "-wal", "owned-unsettled-wal");
+      await writeFile(`${f.path}-wal`, "owned-unsettled-wal");
     }
     const { readFile, readdir } = await import("node:fs/promises");
     const before = await readFile(f.path);
@@ -330,7 +332,7 @@ test.each(["newer", "wal"] as const)(
     expect(await readFile(f.path)).toEqual(before);
     expect(await readFile(join(f.directory, "collector-control-v1.json"))).toEqual(control);
     if (kind === "wal") {
-      expect(await readFile(f.path + "-wal", "utf8")).toBe("owned-unsettled-wal");
+      expect(await readFile(`${f.path}-wal`, "utf-8")).toBe("owned-unsettled-wal");
     }
     expect((await readdir(f.directory)).some((name) => name.includes("quarantine"))).toBe(false);
   },
@@ -575,7 +577,7 @@ it("does not start transcript work while a version-1 ownership backfill is incom
   await mkdir(workspace);
   await writeFile(
     join(source, "provider-one.jsonl"),
-    JSON.stringify({ cwd: workspace, id: "import-session", type: "session", version: 3 }) + "\n",
+    `${JSON.stringify({ cwd: workspace, id: "import-session", type: "session", version: 3 })}\n`,
   );
   const host = f.make();
   const context = { ...f.context, hostId: "host-one", knownWorkspaces: [workspace] };
@@ -687,7 +689,7 @@ it("rebuilds only retained observed collector records, not imported records or u
   const imported = record(3, "imported");
   await writeFile(
     join(f.directory, "events-v1-2026-09-30.jsonl"),
-    JSON.stringify(observed) + "\n" + JSON.stringify(imported) + "\n",
+    `${JSON.stringify(observed)}\n${JSON.stringify(imported)}\n`,
   );
   await f.make().read(f.context);
   await writeFile(f.path, "owned-confirmed-corruption");
@@ -839,7 +841,7 @@ test.each(["absent", "empty"])(
       f.db.exec("PRAGMA journal_mode=WAL");
       f.db.close();
       if (wal === "empty") {
-        await writeFile(f.path + "-wal", "");
+        await writeFile(`${f.path}-wal`, "");
       }
       const { readFile, readdir } = await import("node:fs/promises");
       const before = await readFile(f.path);

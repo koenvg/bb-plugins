@@ -15,16 +15,19 @@ export interface GhProcessError {
 }
 
 const EXIT_AUTH_REQUIRED = 4;
-const LOGGED_OUT = /gh auth login|Bad credentials|HTTP 401/;
-const RATE_LIMITED = /rate limit/i;
-const GITHUB_TIMEOUT = /HTTP 504|unexpected end of JSON input/i;
+const LOGGED_OUT = /gh auth login|Bad credentials|HTTP 401/u;
+const RATE_LIMITED = /rate limit/iu;
+const GITHUB_TIMEOUT = /http 504|unexpected end of json input/u;
 
 export const isRateLimitMessage = function isRateLimitMessage(message: string): boolean {
   return RATE_LIMITED.test(message);
 };
 
 export const isGithubTimeout = function isGithubTimeout(failure: GhFailure): boolean {
-  return failure.kind === "failed" && GITHUB_TIMEOUT.test(failure.message);
+  return (
+    failure.kind === "failed" &&
+    GITHUB_TIMEOUT.test(failure.message.replace(/[A-Z]/gu, (letter) => letter.toLowerCase()))
+  );
 };
 
 export const ghProcessError = function ghProcessError(error: unknown): GhProcessError {
@@ -52,16 +55,16 @@ export const classifyGhFailure = function classifyGhFailure(error: GhProcessErro
 };
 
 export const ghFailureText = function ghFailureText(failure: GhFailure): string {
-  switch (failure.kind) {
-    case "gh_missing":
-      return "gh not installed";
-    case "gh_logged_out":
-      return "gh not logged in";
-    case "rate_limited":
-      return "rate limited";
-    case "failed":
-      return failure.message;
+  if (failure.kind === "gh_missing") {
+    return "gh not installed";
   }
+  if (failure.kind === "gh_logged_out") {
+    return "gh not logged in";
+  }
+  if (failure.kind === "rate_limited") {
+    return "rate limited";
+  }
+  return failure.message;
 };
 
 export const RATE_LIMITED_TEXT = ghFailureText({ kind: "rate_limited", resetAt: null });

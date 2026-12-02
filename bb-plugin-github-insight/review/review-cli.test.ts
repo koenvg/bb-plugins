@@ -75,7 +75,7 @@ const reviewHost = function reviewHost(
 };
 
 const threadsWithResolved = function threadsWithResolved(threadId: string) {
-  const pullRequest = reviewThreads.data.repository.pullRequest;
+  const { pullRequest } = reviewThreads.data.repository;
   return {
     data: {
       repository: {
@@ -112,7 +112,7 @@ const summaryOf = async function summaryOf(harness: Awaited<ReturnType<typeof se
 const setupWithPr = function setupWithPr(host = reviewHost()) {
   return setup({
     host,
-    pullRequests: { env_1: linkedPr(25259) },
+    pullRequests: { env_1: linkedPr(25_259) },
     threads: [{ environmentId: "env_1", id: "thr_1" }],
   });
 };
@@ -141,7 +141,7 @@ describe("review CLI", () => {
 
     expect(help.exitCode).toBe(0);
     expect(
-      Array.from(help.stdout.matchAll(/^ {2}bb github-insight (.+?) {2,}/gm), ([, name]) => name),
+      Array.from(help.stdout.matchAll(/^ {2}bb github-insight (.+?) {2,}/gmu), ([, name]) => name),
     ).toEqual([
       "queue list",
       "review list",
@@ -190,7 +190,7 @@ describe("review CLI", () => {
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     await harness.behavior.runCli(["review", "list"], { threadId: "thr_1" });
-    pullRequests.env_1 = linkedPr(25259);
+    pullRequests.env_1 = linkedPr(25_259);
 
     const result = await harness.behavior.runCli(["review", "list"], { threadId: "thr_1" });
 
@@ -205,7 +205,7 @@ describe("review CLI", () => {
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     await harness.behavior.runCli(["review", "list"], { threadId: "thr_1" });
-    pullRequests.env_1 = linkedPr(25259);
+    pullRequests.env_1 = linkedPr(25_259);
 
     const result = await harness.behavior.runCli(["review", "draft", OPEN, "--body", "Done"], {
       threadId: "thr_1",
@@ -420,7 +420,7 @@ describe("review CLI", () => {
     });
 
     const methods = new Set(harness.experimental_hostRpcCalls.map((call) => call.method));
-    expect([...methods].sort()).toEqual(READ_METHODS);
+    expect(methods).toEqual(new Set(READ_METHODS));
   });
 
   it("hides the draft of a thread that got resolved", async () => {
@@ -515,7 +515,7 @@ describe("review CLI", () => {
       expect(draft).toEqual({
         body: "Null check missing",
         commitOid: "def456",
-        id: expect.stringMatching(/^[a-z0-9]{8}$/),
+        id: expect.stringMatching(/^[a-z0-9]{8}$/u),
         line: 3,
         path: FILE,
         side: "RIGHT",
@@ -1198,19 +1198,19 @@ describe("review CLI", () => {
         },
       ]);
       expect(listed.summary).toBe("Two notes.");
-      expect(Array.from(result.stdout.matchAll(/^ {2}"([^"]+)":/gm), ([, key]) => key)).toEqual([
+      expect(Array.from(result.stdout.matchAll(/^ {2}"([^"]+)":/gmu), ([, key]) => key)).toEqual([
         "threads",
         "comments",
         "summary",
       ]);
       expect(result.stdout).toMatch(
-        /\n {6}"id": "[^"]+",\n {6}"path": "[^"]+",\n {6}"line": \d+,\n {6}"outdated": false,\n {6}"hasDraft": false,\n {6}"hasMoreComments": (?:true|false),\n {6}"comments": \[/,
+        /\n {6}"id": "[^"]+",\n {6}"path": "[^"]+",\n {6}"line": \d+,\n {6}"outdated": false,\n {6}"hasDraft": false,\n {6}"hasMoreComments": (?:true|false),\n {6}"comments": \[/u,
       );
       expect(result.stdout).toMatch(
-        /\n {10}"author": "[^"\n]+",\n {10}"createdAt": "[^"\n]+",\n {10}"body": [^\n]+,\n {10}"url": /,
+        /\n {10}"author": "[^"\n]+",\n {10}"createdAt": "[^"\n]+",\n {10}"body": [^\n]+,\n {10}"url": /u,
       );
       expect(result.stdout).toMatch(
-        /\n {6}"id": "[^"]+",\n {6}"body": "First",\n {6}"path": "[^"]+",\n {6}"side": "RIGHT",\n {6}"line": 3,\n {6}"startLine": null,\n {6}"commitOid": "def456",\n {6}"attachments": \[\]/,
+        /\n {6}"id": "[^"]+",\n {6}"body": "First",\n {6}"path": "[^"]+",\n {6}"side": "RIGHT",\n {6}"line": 3,\n {6}"startLine": null,\n {6}"commitOid": "def456",\n {6}"attachments": \[\]/u,
       );
     });
 
@@ -1249,7 +1249,7 @@ describe("review CLI", () => {
 
       expect(result.stdout).toContain(`\nComment drafts:\n`);
       expect(result.stdout).toMatch(
-        new RegExp(`[a-z0-9]{8}  ${FILE}:146-147  RIGHT\\n    Second\\n`),
+        new RegExp(`[a-z0-9]{8}  ${FILE}:146-147  RIGHT\\n    Second\\n`, "u"),
       );
       expect(result.stdout.endsWith("Summary draft:\n    Two notes.\n")).toBe(true);
     });

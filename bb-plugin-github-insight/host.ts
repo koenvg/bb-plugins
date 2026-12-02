@@ -112,7 +112,7 @@ const runGhJsonAllowingNotFound = async function runGhJsonAllowingNotFound(
     return { data: await gh(args, signal), ok: true };
   } catch (error) {
     const partial = readNotFoundPartial(stdoutOf(error));
-    return partial !== null ? { data: partial, ok: true } : ghFailureResult(error, signal);
+    return partial === null ? ghFailureResult(error, signal) : { data: partial, ok: true };
   }
 };
 
@@ -132,7 +132,8 @@ const fetchReviewQueue = async function fetchReviewQueue(
 ): Promise<GhResult> {
   const results = await Promise.all(batches.map((args) => runGhJsonRetryingTimeout(args, signal)));
   const failures = results.filter((result) => !result.ok);
-  const failure = failures.find(({ failure }) => failure.kind !== "failed") ?? failures[0];
+  const failure =
+    failures.find(({ failure: kindFailure }) => kindFailure.kind !== "failed") ?? failures[0];
   if (failure !== undefined) {
     return failure;
   }

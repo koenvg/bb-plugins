@@ -1,14 +1,16 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { isAbsolute, join, relative, sep } from "node:path";
+import nodePath from "node:path";
 import { fileURLToPath } from "node:url";
+
+const { isAbsolute, join, relative, sep } = nodePath;
 
 /** @typedef {"check" | "build"} Action */
 /** @typedef {{ bbVersion: string, sdkVersion: string, bbBin: string }} LocalToolchain */
 
 const readManifest = function readManifest(root) {
-  const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf-8"));
   if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) {
     throw new Error(`Invalid package manifest at ${root}`);
   }
@@ -21,7 +23,7 @@ const localToolchain = function localToolchain(root) {
   const installed = new Map();
   for (const name of ["bb-app", "@get-bb/plugin-sdk"]) {
     const pin = manifest.devDependencies?.[name];
-    if (typeof pin !== "string" || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(pin)) {
+    if (typeof pin !== "string" || !/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u.test(pin)) {
       throw new Error(`${name} requires an exact stable development pin`);
     }
     const packageRoot = realpathSync(join(root, "node_modules", name));

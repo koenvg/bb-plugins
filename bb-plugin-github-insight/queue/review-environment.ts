@@ -8,13 +8,11 @@ const SHARED_ENVIRONMENT_PROVIDERS: ReadonlySet<string> = new Set([
 export const isSharedEnvironment = function isSharedEnvironment(
   environment: NewThreadRequest["environment"],
 ): boolean {
-  switch (environment.type) {
-    case "reuse":
-    case "project-default":
-      return true;
-    case "host":
-      return environment.workspace.type !== "managed-worktree";
-    case "provider":
-      return SHARED_ENVIRONMENT_PROVIDERS.has(environment.environmentProviderId);
+  if (environment.type === "reuse" || environment.type === "project-default") {
+    return true;
   }
+  if (environment.type === "host") {
+    return environment.workspace.type !== "managed-worktree";
+  }
+  return SHARED_ENVIRONMENT_PROVIDERS.has(environment.environmentProviderId);
 };

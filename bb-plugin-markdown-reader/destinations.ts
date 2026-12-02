@@ -1,7 +1,9 @@
-import { posix, win32 } from "node:path";
+import nodePath from "node:path";
 import type { ReaderTarget } from "./source";
 import { MAX_IMAGES } from "./destination-types";
 import type { Destination, DestinationRequest } from "./destination-types";
+
+const { posix, win32 } = nodePath;
 
 export interface DocumentLocation {
   target: ReaderTarget;
@@ -19,30 +21,102 @@ const rejected = (reason = "Unsupported or unsafe destination."): Destination =>
   kind: "rejected",
   reason,
 });
-const raster = /\.(png|jpe?g|gif|webp|avif|bmp|ico)$/i;
+const raster = /\.(?:png|jpe?g|gif|webp|avif|bmp|ico)$/iu;
 
 // Called after URL decoding succeeds. Share the encoded-path policy for all destinations.
 const unsafeEncodedPath = function unsafeEncodedPath(encodedPath: string): boolean {
   return (
     decodeURIComponent(encodedPath).includes("%") ||
-    /%2f|%5c/i.test(encodedPath) ||
+    /%2f|%5c/iu.test(encodedPath) ||
     encodedPath
       .split("/")
       .some((part) => part.includes("%") && [".", ".."].includes(decodeURIComponent(part)))
   );
 };
+const resolveExternal = function resolveExternal(
+  url: string,
+  decoded: string,
+  image: boolean,
+): Destination {
+  if (!/^[hH][tT][tT][pP][sS]?:\/\/[^/?#]+(?:[/?#]|$)/u.test(url) || decoded.includes("%")) {
+    return rejected();
+  }
+  const [encodedPath] = url.replace(/^[hH][tT][tT][pP][sS]?:\/\/[^/?#]+/u, "").split(/[?#]/u, 1);
+  if (unsafeEncodedPath(encodedPath)) {
+    return rejected();
+  }
+  try {
+    const external = new URL(url);
+    if (!external.hostname || external.username || external.password) {
+      return rejected();
+    }
+    if (
+      image &&
+      /\.(?:[sS][vV][gG]|[hH][tT][mM][lL]?|[pP][dD][fF]|[tT][iI][fF][fF]?)$/u.test(
+        external.pathname,
+      )
+    ) {
+      return rejected();
+    }
+    return image
+      ? { kind: "image", remote: true, url: external.href }
+      : { kind: "external-url", url: external.href };
+  } catch {
+    return rejected();
+  }
+};
+
+const localFile = function localFile(
+  location: DocumentLocation,
+  absolute: string,
+  relative: string,
+): Destination {
+  const { source } = location.target;
+  if (source.kind === "workspace") {
+    return location.environmentId
+      ? {
+          hostId: location.hostId,
+          kind: "local-file",
+          target: {
+            environmentId: location.environmentId,
+            kind: "workspace",
+            path: relative,
+          },
+        }
+      : rejected("BB file navigation needs a workspace environment. Use BB preview.");
+  }
+  if (source.kind === "thread-storage" && source.threadId) {
+    return {
+      hostId: location.hostId,
+      kind: "local-file",
+      target: {
+        kind: "thread-storage",
+        path: relative,
+        threadId: source.threadId,
+      },
+    };
+  }
+  return {
+    hostId: location.hostId,
+    kind: "local-file",
+    target: { hostId: location.hostId, kind: "host", path: absolute },
+  };
+};
+
 const hasUnsafeUrlCharacter = function hasUnsafeUrlCharacter(
   value: string,
   allowSpace: boolean,
 ): boolean {
+  const minimum = allowSpace ? 0x20 : 0x21;
   for (const character of value) {
-    const code = character.charCodeAt(0);
-    if (character === "\\" || code === 0x7f || code < (allowSpace ? 0x20 : 0x21)) {
+    const code = character.codePointAt(0);
+    if (character === "\\" || code === 0x7f || (code !== undefined && code < minimum)) {
       return true;
     }
   }
   return false;
 };
+
 /** One policy, used only after the source module has selected the actual host/root. */
 const resolve = function resolve(
   location: DocumentLocation,
@@ -57,38 +131,42 @@ const resolve = function resolve(
   } catch {
     return rejected();
   }
-  if (hasUnsafeUrlCharacter(decoded, true) || /[\ud800-\udfff]/u.test(decoded)) {
+  if (hasUnsafeUrlCharacter(decoded, true) || /[\uD800-\uDFFF]/u.test(decoded)) {
     return rejected();
   }
-  if (/^https?:\/\//i.test(url)) {
-    if (!/^https?:\/\/[^/?#]+(?:[/?#]|$)/i.test(url) || decoded.includes("%")) {
-      return rejected();
-    }
-    const encodedPath = url.replace(/^https?:\/\/[^/?#]+/i, "").split(/[?#]/, 1)[0];
-    if (unsafeEncodedPath(encodedPath)) {
-      return rejected();
-    }
-    try {
-      const external = new URL(url);
-      if (!external.hostname || external.username || external.password) {
-        return rejected();
-      }
-      if (image && /\.(svg|html?|pdf|tiff?)$/i.test(external.pathname)) {
-        return rejected();
-      }
-      return image
-        ? { kind: "image", remote: true, url: external.href }
-        : { kind: "external-url", url: external.href };
-    } catch {
-      return rejected();
-    }
+  if (/^[hH][tT][tT][pP][sS]?:\/\//u.test(url)) {
+    return resolveExternal(url, decoded, image);
   }
-  if (/^[a-z][a-z\d+.-]*:/i.test(decoded) || decoded.startsWith("/") || decoded.includes("?")) {
+  return resolveLocal(location, url, decoded, image);
+};
+
+const isDescendant = function isDescendant(relative: string, paths: typeof posix): boolean {
+  return (
+    !!relative &&
+    relative !== ".." &&
+    !relative.startsWith(`..${paths.sep}`) &&
+    !paths.isAbsolute(relative)
+  );
+};
+
+const isRelativeReference = function isRelativeReference(decoded: string): boolean {
+  return (
+    !/^[a-zA-Z][a-zA-Z\d+.-]*:/u.test(decoded) && !decoded.startsWith("/") && !decoded.includes("?")
+  );
+};
+
+const resolveLocal = function resolveLocal(
+  location: DocumentLocation,
+  url: string,
+  decoded: string,
+  image: boolean,
+): Resolved {
+  if (!isRelativeReference(decoded)) {
     return rejected();
   }
   const hash = url.indexOf("#");
-  const encodedPath = hash < 0 ? url : url.slice(0, hash);
-  const fragment = hash < 0 ? "" : url.slice(hash);
+  const encodedPath = hash === -1 ? url : url.slice(0, hash);
+  const fragment = hash === -1 ? "" : url.slice(hash);
   if (!encodedPath) {
     return !image && fragment ? { fragment, kind: "fragment" } : rejected();
   }
@@ -102,15 +180,10 @@ const resolve = function resolve(
   if (path.includes(":") || unsafeEncodedPath(encodedPath)) {
     return rejected();
   }
-  const paths = /^[a-z]:[\\/]|^\\\\/i.test(location.rootPath) ? win32 : posix;
+  const paths = /^[a-zA-Z]:[\\/]|^\\\\/u.test(location.rootPath) ? win32 : posix;
   const absolute = paths.resolve(paths.dirname(location.documentPath), ...path.split("/"));
   const relative = paths.relative(location.rootPath, absolute);
-  if (
-    !relative ||
-    relative === ".." ||
-    relative.startsWith(`..${paths.sep}`) ||
-    paths.isAbsolute(relative)
-  ) {
+  if (!isDescendant(relative, paths)) {
     return rejected();
   }
   if (!image && absolute === location.documentPath && fragment) {
@@ -125,36 +198,7 @@ const resolve = function resolve(
   if (fragment) {
     return rejected("Cross-file heading fragments are not supported by BB file navigation.");
   }
-  const source = location.target.source;
-  if (source.kind === "workspace") {
-    return location.environmentId
-      ? {
-          hostId: location.hostId,
-          kind: "local-file",
-          target: {
-            environmentId: location.environmentId,
-            kind: "workspace",
-            path: relative.split(paths.sep).join("/"),
-          },
-        }
-      : rejected("BB file navigation needs a workspace environment. Use BB preview.");
-  }
-  if (source.kind === "thread-storage" && source.threadId) {
-    return {
-      hostId: location.hostId,
-      kind: "local-file",
-      target: {
-        kind: "thread-storage",
-        path: relative.split(paths.sep).join("/"),
-        threadId: source.threadId,
-      },
-    };
-  }
-  return {
-    hostId: location.hostId,
-    kind: "local-file",
-    target: { hostId: location.hostId, kind: "host", path: absolute },
-  };
+  return localFile(location, absolute, relative.split(paths.sep).join("/"));
 };
 
 export const resolveDestinations = function resolveDestinations(
@@ -188,14 +232,17 @@ export const resolveDestinations = function resolveDestinations(
               if (!imageUrl) {
                 throw new Error("Image transport unavailable");
               }
-              const paths = /^[a-z]:[\\/]|^\\\\/i.test(location.rootPath) ? win32 : posix;
+              const paths = /^[a-zA-Z]:[\\/]|^\\\\/u.test(location.rootPath) ? win32 : posix;
               const url = await imageUrl({
                 hostId: location.hostId,
                 path: paths.resolve(location.rootPath, ...result.relative.split("/")),
                 rootPath: location.rootPath,
               });
+              const asciiUrl = url.replace(/[A-Z]/gu, (letter) => letter.toLowerCase());
               if (
-                !/^\/api\/v1\/plugins\/markdown-reader\/http\/image\?asset=[a-z\d_-]+$/i.test(url)
+                !/^\/api\/v1\/plugins\/markdown-reader\/http\/image\?asset=[a-z\d_-]+$/u.test(
+                  asciiUrl,
+                )
               ) {
                 throw new Error("Invalid image transport");
               }

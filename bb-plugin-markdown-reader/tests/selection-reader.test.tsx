@@ -51,6 +51,7 @@ const mount = async function mount(
         read: () =>
           Promise.try(() => ({
             content,
+            // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The BB SDK wire contract uses the literal "utf8".
             contentEncoding: "utf8",
             sha256: "hash",
             sizeBytes: new TextEncoder().encode(content).length,
@@ -238,21 +239,21 @@ it.each([
     (window.getSelection() ?? missingValue("Expected window.getSelection()")).addRange(range);
     fireEvent(document, new Event("selectionchange"));
     fireEvent.click(await slot.findByRole("button", { name: "Add to chat" }));
-    expect(slot.inspection.composer.text).toBe(reference + "> alpha **one**\n> \n> \n");
+    expect(slot.inspection.composer.text).toBe(`${reference}> alpha **one**\n> \n> \n`);
     expect(slot.inspection.composer.submits).toEqual([]);
     expect(harness.inspection.sdk.callsTo("files.read")).toHaveLength(1);
   },
 );
 it.each([
   {
-    content: "\uFEFF# Heading\r\n" + "\n".repeat(300) + "  é😀 one\r\n\r  beta\nlast",
+    content: `\uFEFF# Heading\r\n${"\n".repeat(300)}  é😀 one\r\n\r  beta\nlast`,
     expected: "> note.md:302-303\n> workspace · host remote\n> é😀 one\n> \n> \n",
     from: "é😀 one",
     label: "inside a multi-line group with BOM, Unicode, CRLF and lone CR",
     to: "  beta",
   },
   {
-    content: "# Heading\r\n" + Array.from({ length: 1000 }, (_, i) => `line ${i + 1}\r\n`).join(""),
+    content: `# Heading\r\n${Array.from({ length: 1_000 }, (_, i) => `line ${i + 1}\r\n`).join("")}`,
     expected: "> note.md:8-10\n> workspace · host remote\n> line 7\n> line 8\n> line 9\n> \n",
     from: "line 7\r\n",
     label: "across group boundaries with a next-line start endpoint",
@@ -263,13 +264,15 @@ it.each([
   fireEvent.click(slot.getByRole("button", { name: "Raw" }));
   const raw = slot.getByLabelText("Raw Markdown");
   const boundary = (offset: number): [Node, number] => {
+    let remaining = offset;
     const walker = document.createTreeWalker(raw, NodeFilter.SHOW_TEXT);
     let node = walker.nextNode();
     while (node) {
-      if (offset <= (node.textContent ?? missingValue("Expected node.textContent")).length) {
-        return [node, offset];
+      const length = (node.textContent ?? missingValue("Expected node.textContent")).length;
+      if (remaining <= length) {
+        return [node, remaining];
       }
-      offset -= (node.textContent ?? missingValue("Expected node.textContent")).length;
+      remaining -= length;
       node = walker.nextNode();
     }
     throw new Error("Selection offset outside source");
@@ -287,7 +290,7 @@ it.each([
 });
 
 it("cites an element-boundary selection in grouped Raw", async () => {
-  const { slot } = await mount(target, "# Heading\r\n" + "\n".repeat(300), "");
+  const { slot } = await mount(target, `# Heading\r\n${"\n".repeat(300)}`, "");
   fireEvent.click(slot.getByRole("button", { name: "Raw" }));
   const raw = slot.getByLabelText("Raw Markdown");
   const range = document.createRange();
@@ -416,6 +419,6 @@ it.each([
       8,
     );
     fireEvent.click(await slot.findByRole("button", { name: "Add to chat" }));
-    expect(slot.inspection.composer.text).toBe(reference + "> Selected\n");
+    expect(slot.inspection.composer.text).toBe(`${reference}> Selected\n`);
   },
 );

@@ -49,7 +49,7 @@ export const Reader = ({
   const [previousLineRange, setPreviousLineRange] = useState(lineRange);
   if (previousLineRange !== lineRange) {
     setPreviousLineRange(lineRange);
-    if (lineRange != null) {
+    if (lineRange !== null && lineRange !== undefined) {
       setView("raw");
     }
   }
