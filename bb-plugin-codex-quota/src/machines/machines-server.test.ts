@@ -157,8 +157,150 @@ describe("footer allowance selection", () => {
       summary.providers.map(({ provider, remaining, state }) => ({ provider, remaining, state })),
     ).toEqual([
       { provider: "codex", remaining: 63, state: "fresh" },
-      { provider: "antigravity", remaining: 99, state: "fresh" },
+      { provider: "antigravity", remaining: 72, state: "fresh" },
     ]);
+  });
+
+  it("uses Antigravity weekly window for footer summary, picks lowest weekly across machines, and falls back when weekly is absent", () => {
+    const dualWindowQuota = (fiveHour: number, weekly: number) => ({
+      reason: "ok" as const,
+      snapshot: {
+        additional: [],
+        bankedResets: null,
+        bindingRemainingPercent: Math.min(fiveHour, weekly),
+        bindingWindowId: fiveHour <= weekly ? "primary_window" : "secondary_window",
+        general: [
+          {
+            id: "primary_window",
+            name: "5 hours",
+            remainingPercent: fiveHour,
+            resetAt: new Date(now + 7_200_000).toISOString(),
+          },
+          {
+            id: "secondary_window",
+            name: "7 days",
+            remainingPercent: weekly,
+            resetAt: new Date(now + 86_400_000).toISOString(),
+          },
+        ],
+        observedAt: new Date(now).toISOString(),
+        plan: null,
+      },
+      state: "fresh" as const,
+    });
+
+    const multiMachine = accountsFixture(now);
+    multiMachine.accounts.push(
+      {
+        activity: emptyActivity("unavailable"),
+        identity: "local",
+        key: "antigravity-host_one",
+        machines: ["host_one"],
+        provider: "antigravity",
+        quota: dualWindowQuota(10, 98),
+      },
+      {
+        activity: emptyActivity("unavailable"),
+        identity: "local",
+        key: "antigravity-host_two",
+        machines: ["host_two"],
+        provider: "antigravity",
+        quota: dualWindowQuota(99, 92),
+      },
+    );
+    const multiSummary = footerAllowance(multiMachine, now);
+    expect(multiSummary.label).toBe("63%");
+    expect(
+      multiSummary.providers.map(({ provider, remaining, state }) => ({
+        provider,
+        remaining,
+        state,
+      })),
+    ).toEqual([
+      { provider: "codex", remaining: 63, state: "fresh" },
+      { provider: "antigravity", remaining: 92, state: "fresh" },
+    ]);
+
+    const antigravityOnly = accountsFixture(now);
+    antigravityOnly.accounts = [
+      {
+        activity: emptyActivity("unavailable"),
+        identity: "local",
+        key: "antigravity-host_one",
+        machines: ["host_one"],
+        provider: "antigravity",
+        quota: dualWindowQuota(10, 92),
+      },
+    ];
+    const singleProviderSummary = footerAllowance(antigravityOnly, now);
+    expect(singleProviderSummary.label).toBe("92%");
+    expect(singleProviderSummary.providers[0]?.remaining).toBe(92);
+    expect(singleProviderSummary.view.snapshot?.bindingRemainingPercent).toBe(92);
+    expect(singleProviderSummary.view.snapshot?.bindingWindowId).toBe("secondary_window");
+
+    const singleWindow = accountsFixture(now);
+    singleWindow.accounts = [
+      {
+        activity: emptyActivity("unavailable"),
+        identity: "local",
+        key: "antigravity-host_one",
+        machines: ["host_one"],
+        provider: "antigravity",
+        quota: {
+          ...dualWindowQuota(95, 92),
+          snapshot: {
+            ...dualWindowQuota(95, 92).snapshot,
+            bindingRemainingPercent: 95,
+            bindingWindowId: "primary_window",
+            general: [dualWindowQuota(95, 92).snapshot.general[0]],
+          },
+        },
+      },
+    ];
+    const fallbackSummary = footerAllowance(singleWindow, now);
+    expect(fallbackSummary.label).toBe("95%");
+    expect(fallbackSummary.providers[0]?.remaining).toBe(95);
+
+    const customSecondWindow = accountsFixture(now);
+    customSecondWindow.accounts = [
+      {
+        activity: emptyActivity("unavailable"),
+        identity: "local",
+        key: "antigravity-host_one",
+        machines: ["host_one"],
+        provider: "antigravity",
+        quota: {
+          reason: "ok",
+          snapshot: {
+            additional: [],
+            bankedResets: null,
+            bindingRemainingPercent: 40,
+            bindingWindowId: "primary_window",
+            general: [
+              {
+                id: "primary_window",
+                name: "5 hours",
+                remainingPercent: 40,
+                resetAt: new Date(now + 7_200_000).toISOString(),
+              },
+              {
+                id: "daily_bucket",
+                name: "24 hours",
+                remainingPercent: 85,
+                resetAt: new Date(now + 86_400_000).toISOString(),
+              },
+            ],
+            observedAt: new Date(now).toISOString(),
+            plan: null,
+          },
+          state: "fresh",
+        },
+      },
+    ];
+    const customFallbackSummary = footerAllowance(customSecondWindow, now);
+    expect(customFallbackSummary.label).toBe("40%");
+    expect(customFallbackSummary.providers[0]?.remaining).toBe(40);
+    expect(customFallbackSummary.view.snapshot?.bindingWindowId).toBe("primary_window");
   });
 });
 
@@ -543,7 +685,7 @@ describe("all-machine public reports", () => {
       summary.providers.map(({ provider, remaining, state }) => ({ provider, remaining, state })),
     ).toEqual([
       { provider: "codex", remaining: 63, state: "fresh" },
-      { provider: "antigravity", remaining: 91, state: "fresh" },
+      { provider: "antigravity", remaining: 72, state: "fresh" },
     ]);
     service.dispose();
   });

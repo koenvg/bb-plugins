@@ -12,6 +12,7 @@ const styles = `
 [data-codex-quota-footer] { width: max-content !important; min-height: 2.25rem; padding-inline: .5rem !important; gap: .35rem; align-items: center; line-height: normal; flex-shrink: 0; }
 /* Portal events follow React ancestry, not the native button's tree. Keep its hit target. */
 [data-codex-quota-badge] { display: inline-flex; align-items: center; flex-shrink: 0; overflow: visible !important; pointer-events: none; }
+[data-codex-quota-badge] [data-provider-icon] { width: 0.875rem; height: 0.875rem; flex-shrink: 0; }
 [data-codex-quota-badge] > span[title] { width: auto; min-width: 4ch; white-space: nowrap; text-align: left; }
 [data-codex-quota-suppressed] { display: none !important; }
 `;
@@ -233,6 +234,7 @@ export const mountFooterAdapter = function mountFooterAdapter(
       container.id = `codex-quota-badge-${(nextId += 1)}`;
       const descriptionId = `${container.id}-description`;
       container.dataset.codexQuotaBadge = "";
+      container.dataset.bbPlugin = pluginId;
       button.dataset.codexQuotaFooter = "";
       button.append(container);
       const target: Attachment = {

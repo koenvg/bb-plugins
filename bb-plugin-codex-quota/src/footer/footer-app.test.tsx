@@ -51,6 +51,34 @@ const fresh = (remainingPercent: number) => ({
   },
   state: "fresh" as const,
 });
+
+const freshDual = (fiveHour: number, weekly: number, now = Date.now()) => ({
+  reason: "ok" as const,
+  snapshot: {
+    additional: [],
+    bankedResets: null,
+    bindingRemainingPercent: Math.min(fiveHour, weekly),
+    bindingWindowId: fiveHour <= weekly ? "primary_window" : "secondary_window",
+    general: [
+      {
+        id: "primary_window",
+        name: "5 hours",
+        remainingPercent: fiveHour,
+        resetAt: new Date(now + 7_200_000).toISOString(),
+      },
+      {
+        id: "secondary_window",
+        name: "7 days",
+        remainingPercent: weekly,
+        resetAt: new Date(now + 86_400_000).toISOString(),
+      },
+    ],
+    observedAt: new Date(now - 1000).toISOString(),
+    plan: null,
+  },
+  state: "fresh" as const,
+});
+
 const accountResult = function accountResult(quota: QuotaStatus) {
   const data = accountsFixture(Date.now());
   data.machines = [{ id: host.id, name: host.name, status: "connected" }];
@@ -344,12 +372,26 @@ describe("Codex quota footer integration", () => {
     renderSlot(footerSlot, {}, config);
     await waitFor(() =>
       expect(button.querySelector("[data-codex-quota-badge] > [title]")?.textContent).toBe(
-        "C12%·G99%",
+        "12%·99%",
       ),
     );
+    const badgeHost = requireFixtureValue(
+      button.querySelector<HTMLElement>("[data-codex-quota-badge]"),
+    );
+    expect(badgeHost.dataset.bbPlugin).toBe("codex-quota");
     const badge = requireFixtureValue(
       button.querySelector<HTMLElement>("[data-codex-quota-badge] > [title]"),
     );
+    const codexIcon = requireFixtureValue(badge.querySelector('[data-provider-icon="codex"]'));
+    const antigravityIcon = requireFixtureValue(
+      badge.querySelector('[data-provider-icon="antigravity"]'),
+    );
+    expect(codexIcon.getAttribute("aria-hidden")).toBe("true");
+    expect(codexIcon.getAttribute("width")).toBe("14");
+    expect(codexIcon.getAttribute("height")).toBe("14");
+    expect(antigravityIcon.getAttribute("aria-hidden")).toBe("true");
+    expect(antigravityIcon.getAttribute("width")).toBe("14");
+    expect(antigravityIcon.getAttribute("height")).toBe("14");
     expect(within(badge).getByText("12%").parentElement?.className).toContain("text-destructive");
     expect(within(badge).getByText("99%").parentElement?.className).not.toContain(
       "text-destructive",
@@ -372,6 +414,171 @@ describe("Codex quota footer integration", () => {
     expect(within(tooltip).getAllByText("My Mac")).toHaveLength(2);
     expect(within(tooltip).getByText("12%").className).toContain("text-destructive");
     expect(within(tooltip).getByText("99%").textContent).toBe("99%");
+  });
+
+  it("shows only Antigravity weekly window in dual-provider badge, description, and tooltip even when 5-hour is lower", async () => {
+    const { button, sidebar } = footerFixture();
+    const scripts = await mountPluginContentScripts(app, { pluginId: "codex-quota" });
+    disposers.push(() => scripts.lifecycle.dispose());
+    const now = Date.UTC(2026, 9, 1, 12);
+    vi.spyOn(Date, "now").mockReturnValue(now);
+    const data = accountResult(fresh(12));
+    data.accounts.push({
+      activity: data.accounts[0].activity,
+      identity: "local",
+      key: "antigravity-host_1",
+      machines: [host.id],
+      provider: "antigravity",
+      quota: freshDual(10, 92, now),
+    });
+    const config = { rpc: { machineAccountsV2: () => Promise.resolve(data) } };
+    mountRefresh(config);
+    renderSlot(footerSlot, {}, config);
+    await waitFor(() =>
+      expect(button.querySelector("[data-codex-quota-badge] > [title]")?.textContent).toBe(
+        "12%·92%",
+      ),
+    );
+    const badgeHost = requireFixtureValue(
+      button.querySelector<HTMLElement>("[data-codex-quota-badge]"),
+    );
+    expect(badgeHost.dataset.bbPlugin).toBe("codex-quota");
+    const badge = requireFixtureValue(
+      button.querySelector<HTMLElement>("[data-codex-quota-badge] > [title]"),
+    );
+    const codexIcon = requireFixtureValue(badge.querySelector('[data-provider-icon="codex"]'));
+    const antigravityIcon = requireFixtureValue(
+      badge.querySelector('[data-provider-icon="antigravity"]'),
+    );
+    expect(codexIcon.getAttribute("aria-hidden")).toBe("true");
+    expect(codexIcon.getAttribute("width")).toBe("14");
+    expect(codexIcon.getAttribute("height")).toBe("14");
+    expect(antigravityIcon.getAttribute("aria-hidden")).toBe("true");
+    expect(antigravityIcon.getAttribute("width")).toBe("14");
+    expect(antigravityIcon.getAttribute("height")).toBe("14");
+    expect(within(badge).getByText("12%").parentElement?.className).toContain("text-destructive");
+    expect(within(badge).getByText("92%").parentElement?.className).not.toContain(
+      "text-destructive",
+    );
+    const title = badge.getAttribute("title") ?? "";
+    expect(title).toContain("Codex 12%, Antigravity 92%");
+    expect(title).toContain("Antigravity; My Mac; fresh; 92% remaining; 7 days; 1 day left");
+    expect(title).not.toContain("10%");
+    expect(title).not.toContain("Antigravity; My Mac; fresh; 10%");
+    expect(
+      within(sidebar).getByRole("button", {
+        description:
+          /Codex 12%, Antigravity 92%.*Antigravity; My Mac; fresh; 92% remaining; 7 days; 1 day left/u,
+        name: "Quota",
+      }),
+    ).toBe(button);
+    await act(() => resolveSyncFixture(() => button.focus()));
+    const tooltip = within(document.body).getByRole("tooltip");
+    expect(within(tooltip).getByText("92%").className).not.toContain("text-destructive");
+    expect(within(tooltip).getByText("7d · 1d").textContent).toBe("7d · 1d");
+    expect(tooltip.textContent).not.toContain("10%");
+    expect(tooltip.textContent).not.toContain("5h · 2h");
+  });
+
+  it("marks Antigravity destructive in badge, tooltip, and battery when its weekly window is low", async () => {
+    const { button } = footerFixture();
+    const scripts = await mountPluginContentScripts(app, { pluginId: "codex-quota" });
+    disposers.push(() => scripts.lifecycle.dispose());
+    const now = Date.UTC(2026, 9, 1, 12);
+    vi.spyOn(Date, "now").mockReturnValue(now);
+    const data = accountResult(fresh(72));
+    data.accounts.push({
+      activity: data.accounts[0].activity,
+      identity: "local",
+      key: "antigravity-host_1",
+      machines: [host.id],
+      provider: "antigravity",
+      quota: freshDual(95, 12, now),
+    });
+    const config = { rpc: { machineAccountsV2: () => Promise.resolve(data) } };
+    mountRefresh(config);
+    renderSlot(footerSlot, {}, config);
+    const Battery = app.icons[0].component;
+    const icon = render(<Battery />);
+    await waitFor(() =>
+      expect(button.querySelector("[data-codex-quota-badge] > [title]")?.textContent).toBe(
+        "72%·12%",
+      ),
+    );
+    const badgeHost = requireFixtureValue(
+      button.querySelector<HTMLElement>("[data-codex-quota-badge]"),
+    );
+    expect(badgeHost.dataset.bbPlugin).toBe("codex-quota");
+    const badge = requireFixtureValue(
+      button.querySelector<HTMLElement>("[data-codex-quota-badge] > [title]"),
+    );
+    const codexIcon = requireFixtureValue(badge.querySelector('[data-provider-icon="codex"]'));
+    const antigravityIcon = requireFixtureValue(
+      badge.querySelector('[data-provider-icon="antigravity"]'),
+    );
+    expect(codexIcon.getAttribute("aria-hidden")).toBe("true");
+    expect(codexIcon.getAttribute("width")).toBe("14");
+    expect(codexIcon.getAttribute("height")).toBe("14");
+    expect(antigravityIcon.getAttribute("aria-hidden")).toBe("true");
+    expect(antigravityIcon.getAttribute("width")).toBe("14");
+    expect(antigravityIcon.getAttribute("height")).toBe("14");
+    expect(within(badge).getByText("72%").parentElement?.className).not.toContain(
+      "text-destructive",
+    );
+    expect(within(badge).getByText("12%").parentElement?.className).toContain("text-destructive");
+    expect(
+      icon.container.querySelector<SVGElement>("[data-battery-fill]")?.dataset.batteryFill,
+    ).toBe("12");
+    await act(() => resolveSyncFixture(() => button.focus()));
+    const tooltip = within(document.body).getByRole("tooltip");
+    expect(within(tooltip).getByText("12%").className).toContain("text-destructive");
+    expect(within(tooltip).getByText("7d · 1d").textContent).toBe("7d · 1d");
+    expect(tooltip.textContent).not.toContain("95%");
+  });
+
+  it("shows only Antigravity weekly window for single-provider Antigravity badge, tooltip, and battery", async () => {
+    const { button, sidebar } = footerFixture();
+    const scripts = await mountPluginContentScripts(app, { pluginId: "codex-quota" });
+    disposers.push(() => scripts.lifecycle.dispose());
+    const now = Date.UTC(2026, 9, 1, 12);
+    vi.spyOn(Date, "now").mockReturnValue(now);
+    const data = accountResult(freshDual(10, 92, now));
+    data.accounts[0] = {
+      activity: data.accounts[0].activity,
+      identity: "local",
+      key: "antigravity-host_1",
+      machines: [host.id],
+      provider: "antigravity",
+      quota: freshDual(10, 92, now),
+    };
+    const config = { rpc: { machineAccountsV2: () => Promise.resolve(data) } };
+    mountRefresh(config);
+    renderSlot(footerSlot, {}, config);
+    const Battery = app.icons[0].component;
+    const icon = render(<Battery />);
+    await waitFor(() =>
+      expect(button.querySelector("[data-codex-quota-badge] > [title]")?.textContent).toBe("92%"),
+    );
+    const badge = requireFixtureValue(
+      button.querySelector<HTMLElement>("[data-codex-quota-badge] > [title]"),
+    );
+    expect(badge.className).not.toContain("text-destructive");
+    expect(
+      icon.container.querySelector<SVGElement>("[data-battery-fill]")?.dataset.batteryFill,
+    ).toBe("92");
+    expect(
+      within(sidebar).getByRole("button", {
+        description:
+          /Lowest account allowance; 92%\. Antigravity; My Mac; fresh; 92% remaining; 7 days; 1 day left/u,
+        name: "Quota",
+      }),
+    ).toBe(button);
+    await act(() => resolveSyncFixture(() => button.focus()));
+    const tooltip = within(document.body).getByRole("tooltip");
+    expect(within(tooltip).getByText("92%").className).not.toContain("text-destructive");
+    expect(within(tooltip).getByText("7d · 1d").textContent).toBe("7d · 1d");
+    expect(tooltip.textContent).not.toContain("10%");
+    expect(tooltip.textContent).not.toContain("5h ·");
   });
   it("ignores an old owner's late account result after a new owner starts", async () => {
     const { button } = footerFixture();
