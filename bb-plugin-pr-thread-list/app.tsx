@@ -48,6 +48,7 @@ import type { Tab } from "./tabs";
 import { DEFAULT_PREFERENCES, readPreferences, savePreferences } from "./preferences";
 import { isSettled, needsAttention, relativeTime, rowState, workItems } from "./row-cues";
 import { RunningGlyph } from "./running-glyph";
+import { ANTIGRAVITY_PROVIDER_ID, AntigravityIcon } from "./antigravity-icon";
 
 const OVERSCAN = 5;
 
@@ -824,6 +825,11 @@ export default definePluginApp((app) => {
   for (const command of snoozeCommands(snoozeClient)) {
     app.commands.register(command);
   }
+  app.slots.experimental_providerIcon({
+    icon: AntigravityIcon,
+    providerId: ANTIGRAVITY_PROVIDER_ID,
+    providerKind: "agent",
+  });
   app.slots.experimental_appOverlay({
     component: () => <SnoozeOwner client={snoozeClient} />,
     id: "snooze-state",
