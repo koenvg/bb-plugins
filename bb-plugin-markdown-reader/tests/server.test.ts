@@ -85,6 +85,7 @@ describe("public server RPC", () => {
           read: () =>
             Promise.try(() => ({
               content: "# Remote",
+              // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The BB SDK wire contract uses the literal "utf8".
               contentEncoding: "utf8",
               sha256: "hash",
               sizeBytes: 8,
@@ -142,6 +143,7 @@ describe("public server RPC", () => {
             read: () =>
               Promise.try(() => ({
                 content: "# Remote",
+                // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The BB SDK wire contract uses the literal "utf8".
                 contentEncoding: "utf8",
                 sha256: "hash",
                 sizeBytes: 8,

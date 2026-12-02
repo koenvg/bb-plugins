@@ -77,8 +77,18 @@ for (const { width, theme, viewport, zoom, name } of cases) {
       expect(measured.fullPath).toBe(path);
       expect(measured.title).toBe(path);
       expect(measured.filename).toBe("actual-document-name.md");
-      expect(Number.parseFloat(requireFixtureValue(measured.filenameSize))).toBeGreaterThan(
-        Number.parseFloat(requireFixtureValue(measured.directorySize)),
+      expect(
+        Number(
+          requireFixtureValue(measured.filenameSize).match(
+            /^\s*[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/u,
+          )?.[0],
+        ),
+      ).toBeGreaterThan(
+        Number(
+          requireFixtureValue(measured.directorySize).match(
+            /^\s*[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/u,
+          )?.[0],
+        ),
       );
       expect(measured.buttons.map((b) => b.name)).toEqual(["Preview", "Raw", "Outline", "Refresh"]);
       expect(measured.outlineBackground).not.toBeNull();

@@ -628,7 +628,7 @@ const editPatch = function editPatch(files: readonly ReviewFile[], path: string)
 
 const diffOf = function diffOf(slot: ReturnType<typeof renderTab>, path: string) {
   return requireFixtureValue(
-    slot.getAllByTestId("file-diff").find((diff) => diff.getAttribute("data-path") === path),
+    slot.getAllByTestId("file-diff").find((diff) => diff.dataset.path === path),
   );
 };
 
@@ -1013,9 +1013,7 @@ describe("Files tab drafts", () => {
     const card = requireFixtureValue(section.closest("article"));
     expect(card.textContent).toContain("There's no wait for the new row to mount");
     const lastComment = requireFixtureValue(within(card).getAllByTestId("bb-markdown").at(-1));
-    expect(
-      lastComment.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(lastComment.compareDocumentPosition(section)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it("shows the draft of an outdated thread", async () => {
@@ -1833,7 +1831,7 @@ describe("Files tab comment drafts", () => {
     const { card, box } = await findCommentDraft(slot);
     const preview = within(card).getByTestId("bb-markdown");
     expect(preview.textContent).toBe(`<img alt="Dialog &amp; menu" src="${signed}">`);
-    expect(box.compareDocumentPosition(preview) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(box.compareDocumentPosition(preview)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it("shows a screenshot added in the text box before the review reloads", async () => {
@@ -2299,9 +2297,7 @@ describe("Files tab drafts on an older commit", () => {
       (within(card).getByRole("textbox", { name: "Comment" }) as HTMLTextAreaElement).value,
     ).toBe("Name the slot id");
     const [firstDiff] = await slot.findAllByTestId("file-diff");
-    expect(
-      section.compareDocumentPosition(firstDiff) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(section.compareDocumentPosition(firstDiff)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(slot.queryAllByTestId("line-annotation")).toEqual([]);
   });
 
@@ -2704,7 +2700,7 @@ const resize = function resize() {
 
 const renderNavigation = async function renderNavigation(result: ReviewResult) {
   const slot = renderTab(result);
-  await slot.findByText(/files? changed/);
+  await slot.findByText(/files? changed/u);
   const area = requireFixtureValue(
     slot.container.querySelector<HTMLElement>("[data-diff-scroll-area]"),
   );

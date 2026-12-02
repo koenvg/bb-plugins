@@ -239,7 +239,7 @@ describe("authenticated HTTP boundary", () => {
     expect(result15.status).toBe(200);
     const malformed = await f.request("/mcp", {
       body: "{",
-      headers: { authorization: "Bearer " + (await f.token()), "content-type": "application/json" },
+      headers: { authorization: `Bearer ${await f.token()}`, "content-type": "application/json" },
       method: "POST",
     });
     expect(malformed.status).toBe(400);
@@ -315,10 +315,10 @@ describe("authenticated HTTP boundary", () => {
       const { promise: pendingPromise, resolve, reject } = Promise.withResolvers<number>();
       try {
         const request = httpRequest(
-          f.local + "/mcp",
+          `${f.local}/mcp`,
           {
             headers: {
-              authorization: "Bearer " + credential,
+              authorization: `Bearer ${credential}`,
               "content-type": "application/json",
               host: "mcp.example.org",
               "transfer-encoding": "chunked",
@@ -411,7 +411,7 @@ describe("authenticated HTTP boundary", () => {
     f.list.mockResolvedValueOnce([project("proj_a", "x".repeat(65_537))]);
     const result32 = await f.rpc("tools/call", call);
     expect(await result32.text()).toContain("PROJECTS_UNAVAILABLE");
-    expect(JSON.stringify(f.logs)).not.toMatch(/TOKEN|secret|Private/);
+    expect(JSON.stringify(f.logs)).not.toMatch(/TOKEN|secret|Private/u);
   });
 
   it("releases its port repeatedly and closes active requests without a BB mutation", async () => {
@@ -456,7 +456,7 @@ describe("authenticated HTTP boundary", () => {
     expect(result35.status).toBe(500);
     const response = await f.request("/mcp", {
       body: "{}",
-      headers: { authorization: "Bearer " + (await f.token()), "content-type": "text/plain" },
+      headers: { authorization: `Bearer ${await f.token()}`, "content-type": "text/plain" },
       method: "POST",
     });
     expect(response.status).toBe(415);

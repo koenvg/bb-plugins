@@ -93,7 +93,7 @@ it("sends an idle instruction once and inspects acceptance without claiming comp
   );
   f.host.harness.sdk.stub("threads.send", send);
   const credential = await f.token({ scope: "bb.read bb.control" });
-  const call = async () => {
+  const sendFixtureMessage = async () => {
     const result41 = await f.rpc(
       "tools/call",
       { arguments: input, name: "bb_send_message" },
@@ -102,7 +102,7 @@ it("sends an idle instruction once and inspects acceptance without claiming comp
     const result4 = await result41.json();
     return result4.result;
   };
-  const reply = await call();
+  const reply = await sendFixtureMessage();
   expect(reply.structuredContent).toMatchObject({
     delivery: "sent",
     state: "accepted",
@@ -110,15 +110,15 @@ it("sends an idle instruction once and inspects acceptance without claiming comp
     waitingOn: null,
   });
   expect(reply.structuredContent.meaning).toMatch(/not complete/u);
-  const result5 = await call();
+  const result5 = await sendFixtureMessage();
   expect(result5.structuredContent).toEqual(reply.structuredContent);
-  const operationId = reply.structuredContent.operationId;
+  const { operationId } = reply.structuredContent;
   const result6 = await f.rpc("tools/call", {
     arguments: { operationId },
     name: "bb_get_operation",
   });
-  const poll = await result6.json();
-  expect(poll.result.structuredContent).toEqual(reply.structuredContent);
+  const operationBody = await result6.json();
+  expect(operationBody.result.structuredContent).toEqual(reply.structuredContent);
   expect(send).toHaveBeenCalledTimes(1);
   expect(send.mock.calls[0][0]).toEqual({
     input: [{ mentions: [], text: input.message, type: "text" }],
@@ -481,7 +481,7 @@ it("a pending send hits its deadline, remains inspectable, and can record a late
   send.mockImplementation(() => work.promise);
   const result = await call(credential);
   expect(result.structuredContent.state).toBe("pending");
-  const operationId = result.structuredContent.operationId;
+  const { operationId } = result.structuredContent;
   await expect
     .poll(async () => {
       const result18 = await poll(operationId);
@@ -509,7 +509,7 @@ it.each([false, true])(
     const result = await call(credential);
     expect(result.structuredContent.state).toBe("pending");
     await restart(crash);
-    const operationId = result.structuredContent.operationId;
+    const { operationId } = result.structuredContent;
     const result21 = await poll(operationId);
     expect(result21.structuredContent.state).toBe("unknown");
     const result22 = await call(credential);

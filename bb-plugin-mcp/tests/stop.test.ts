@@ -547,7 +547,7 @@ it("deadline remains inspectable and a late stop reply can establish acceptance"
     state: "pending",
     stopRequested: null,
   });
-  const operationId = reply.structuredContent.operationId;
+  const { operationId } = reply.structuredContent;
   await expect
     .poll(async () => {
       const result20 = await poll(operationId);
@@ -755,12 +755,16 @@ it("observation deadlines keep unresponsive SDK read slots occupied until settle
   const approvals = Array.from({ length: 4 }, () =>
     deferred<Awaited<ReturnType<Threads["interactions"]["list"]>>>(),
   );
-  queues.forEach((q) => queue.mockImplementationOnce(() => q.promise));
-  approvals.forEach((a) => interactions.mockImplementationOnce(() => a.promise));
+  for (const q of queues) {
+    queue.mockImplementationOnce(() => q.promise);
+  }
+  for (const a of approvals) {
+    interactions.mockImplementationOnce(() => a.promise);
+  }
   await Array.fromAsync(
     Array.from({ length: 4 }, (_, index) => index),
     async (i) => {
-      await call(credential, { operationKey: "busy-" + i });
+      await call(credential, { operationKey: `busy-${i}` });
       await (() => {
         const { promise: pendingPromise7, resolve, reject: fail7 } = Promise.withResolvers();
         try {
@@ -774,8 +778,12 @@ it("observation deadlines keep unresponsive SDK read slots occupied until settle
   );
   unavailable(await call(credential, { operationKey: "blocked" }));
   expect(stop).toHaveBeenCalledTimes(4);
-  queues.forEach((q) => q.resolve([]));
-  approvals.forEach((a) => a.resolve([]));
+  for (const q of queues) {
+    q.resolve([]);
+  }
+  for (const a of approvals) {
+    a.resolve([]);
+  }
   await (() => {
     const { promise: pendingPromise8, resolve, reject: fail8 } = Promise.withResolvers();
     try {

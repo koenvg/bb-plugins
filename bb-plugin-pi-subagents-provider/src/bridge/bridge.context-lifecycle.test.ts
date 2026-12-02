@@ -6,8 +6,8 @@ import { tmpdir } from "node:os";
 import nodePath from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { afterEach, expect, it } from "vitest";
-import { EventEmitter } from "node:events";
+import { afterEach, expect, it, vi } from "vitest";
+import { Socket } from "node:net";
 import { randomUUID } from "node:crypto";
 import { runInNewContext } from "node:vm";
 import { Type } from "typebox";
@@ -242,22 +242,12 @@ it("keeps the Bun channel usable after session replacement and reload", async ()
 
 it("ignores late tool results from a replaced session", async () => {
   const replies: Record<string, unknown>[] = [];
-  const readers: EventEmitter[] = [];
-  const ignoreUnref = () => undefined;
+  const readers: Socket[] = [];
   const writeLine = (line: string) => {
     if (line.startsWith("{")) {
       replies.push(JSON.parse(line));
     }
   };
-  class BridgeSocket extends EventEmitter {
-    constructor() {
-      super();
-      readers.push(this);
-    }
-    unref = ignoreUnref;
-    writable = true;
-    write = writeLine;
-  }
   expect(BB_PI_EXTENSION_SOURCE.startsWith(CODEX_SPEED_SOURCE)).toBe(true);
   const source = BB_PI_EXTENSION_SOURCE.slice(CODEX_SPEED_SOURCE.length)
     .replaceAll(/^import .+;$/gmu, "")
@@ -271,7 +261,15 @@ it("ignores late tool results from a replaced session", async () => {
     Type,
     clearTimeout,
     connect: () => {
-      const socket = new BridgeSocket();
+      const socket = new Socket();
+      vi.spyOn(socket, "write").mockImplementation((chunk) => {
+        if (typeof chunk !== "string") {
+          throw new TypeError("Expected the fixture bridge to write text");
+        }
+        writeLine(chunk);
+        return true;
+      });
+      readers.push(socket);
       queueMicrotask(() => socket.emit("connect"));
       return socket;
     },

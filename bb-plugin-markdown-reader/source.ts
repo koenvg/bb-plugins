@@ -62,6 +62,7 @@ export interface SourceAdapter {
   resolveHostRoot: (target: { hostId: string; rootPath: string }) => Promise<string>;
   read: (target: { hostId: string; path: string; rootPath: string }) => Promise<{
     content: string;
+    // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The BB SDK wire contract uses the literal "utf8".
     contentEncoding: "base64" | "utf8";
     sha256: string;
     sizeBytes: number;
@@ -361,6 +362,7 @@ export const createSourceReader = function createSourceReader(
           };
         }
         if (
+          // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The BB SDK wire contract uses the literal "utf8".
           file.contentEncoding !== "utf8" ||
           Buffer.from(file.content, "utf-8").toString("utf-8") !== file.content
         ) {

@@ -33,6 +33,7 @@ const setup = function setup() {
     read: vi.fn(() =>
       Promise.try(() => ({
         content: "# Exact\r\n",
+        // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The BB SDK wire contract uses the literal "utf8".
         contentEncoding: "utf8" as const,
         sha256: "hash",
         sizeBytes: 9,
@@ -167,6 +168,7 @@ describe("workspace source interface", () => {
     await Array.fromAsync(["", "x".repeat(MAX_DOCUMENT_BYTES)], async (text) => {
       vi.mocked(adapter.read).mockResolvedValue({
         content: text,
+        // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The BB SDK wire contract uses the literal "utf8".
         contentEncoding: "utf8",
         sha256: "hash",
         sizeBytes: text.length,
@@ -176,13 +178,16 @@ describe("workspace source interface", () => {
     });
     await Array.fromAsync(
       [
+        // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The BB SDK wire contract uses the literal "utf8".
         { content: "ignored", contentEncoding: "utf8" as const, sizeBytes: MAX_DOCUMENT_BYTES + 1 },
         {
           content: "x".repeat(MAX_DOCUMENT_BYTES + 1),
+          // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The BB SDK wire contract uses the literal "utf8".
           contentEncoding: "utf8" as const,
           sizeBytes: 1,
         },
         { content: "AA==", contentEncoding: "base64" as const, sizeBytes: 1 },
+        // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The BB SDK wire contract uses the literal "utf8".
         { content: "a\0b", contentEncoding: "utf8" as const, sizeBytes: 3 },
       ],
       async (file) => {
@@ -228,6 +233,7 @@ describe("workspace source interface", () => {
     const { reader, adapter } = setup();
     vi.mocked(adapter.read).mockResolvedValue({
       content: "é".repeat(MAX_DOCUMENT_BYTES / 2 + 1),
+      // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The BB SDK wire contract uses the literal "utf8".
       contentEncoding: "utf8",
       sha256: "hash",
       sizeBytes: 1,

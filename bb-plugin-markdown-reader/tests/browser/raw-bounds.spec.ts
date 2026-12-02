@@ -266,7 +266,12 @@ for (const ending of ["lf", "crlf"] as const) {
           style.paddingBottom,
           style.borderTopWidth,
           style.borderBottomWidth,
-        ].reduce((sum, value) => sum + Number.parseFloat(value), 0);
+        ].reduce(
+          (sum, value) =>
+            sum +
+            Number(value.match(/^\s*[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/u)?.[0]),
+          0,
+        );
         return (element.getBoundingClientRect().height - edges) / 20;
       });
     expect(await raw.textContent()).toBe(rawSource);

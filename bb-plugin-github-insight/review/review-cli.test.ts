@@ -141,7 +141,7 @@ describe("review CLI", () => {
 
     expect(help.exitCode).toBe(0);
     expect(
-      Array.from(help.stdout.matchAll(/^ {2}bb github-insight (.+?) {2,}/gm), ([, name]) => name),
+      Array.from(help.stdout.matchAll(/^ {2}bb github-insight (.+?) {2,}/gmu), ([, name]) => name),
     ).toEqual([
       "queue list",
       "review list",
@@ -515,7 +515,7 @@ describe("review CLI", () => {
       expect(draft).toEqual({
         body: "Null check missing",
         commitOid: "def456",
-        id: expect.stringMatching(/^[a-z0-9]{8}$/),
+        id: expect.stringMatching(/^[a-z0-9]{8}$/u),
         line: 3,
         path: FILE,
         side: "RIGHT",
@@ -1198,19 +1198,19 @@ describe("review CLI", () => {
         },
       ]);
       expect(listed.summary).toBe("Two notes.");
-      expect(Array.from(result.stdout.matchAll(/^ {2}"([^"]+)":/gm), ([, key]) => key)).toEqual([
+      expect(Array.from(result.stdout.matchAll(/^ {2}"([^"]+)":/gmu), ([, key]) => key)).toEqual([
         "threads",
         "comments",
         "summary",
       ]);
       expect(result.stdout).toMatch(
-        /\n {6}"id": "[^"]+",\n {6}"path": "[^"]+",\n {6}"line": \d+,\n {6}"outdated": false,\n {6}"hasDraft": false,\n {6}"hasMoreComments": (?:true|false),\n {6}"comments": \[/,
+        /\n {6}"id": "[^"]+",\n {6}"path": "[^"]+",\n {6}"line": \d+,\n {6}"outdated": false,\n {6}"hasDraft": false,\n {6}"hasMoreComments": (?:true|false),\n {6}"comments": \[/u,
       );
       expect(result.stdout).toMatch(
-        /\n {10}"author": "[^"\n]+",\n {10}"createdAt": "[^"\n]+",\n {10}"body": [^\n]+,\n {10}"url": /,
+        /\n {10}"author": "[^"\n]+",\n {10}"createdAt": "[^"\n]+",\n {10}"body": [^\n]+,\n {10}"url": /u,
       );
       expect(result.stdout).toMatch(
-        /\n {6}"id": "[^"]+",\n {6}"body": "First",\n {6}"path": "[^"]+",\n {6}"side": "RIGHT",\n {6}"line": 3,\n {6}"startLine": null,\n {6}"commitOid": "def456",\n {6}"attachments": \[\]/,
+        /\n {6}"id": "[^"]+",\n {6}"body": "First",\n {6}"path": "[^"]+",\n {6}"side": "RIGHT",\n {6}"line": 3,\n {6}"startLine": null,\n {6}"commitOid": "def456",\n {6}"attachments": \[\]/u,
       );
     });
 

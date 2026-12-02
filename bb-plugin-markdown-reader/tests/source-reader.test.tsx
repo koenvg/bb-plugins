@@ -40,6 +40,7 @@ const mount = async function mount(
   target: ReaderTarget,
   read: () => Promise<{
     content: string;
+    // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The BB SDK wire contract uses the literal "utf8".
     contentEncoding: "utf8" | "base64";
     sizeBytes: number;
     sha256: string;
@@ -97,6 +98,7 @@ const mount = async function mount(
 };
 const file = function file(
   content: string,
+  // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The BB SDK wire contract uses the literal "utf8".
   contentEncoding: "utf8" | "base64" = "utf8",
   sizeBytes = new TextEncoder().encode(content).length,
 ) {
@@ -175,6 +177,7 @@ describe("source to rendered reader integration", () => {
         [
           [file(""), "This file is empty."],
           [
+            // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The BB SDK wire contract uses the literal "utf8".
             file("not sent to reader", "utf8", 1_048_577),
             "This file exceeds the 1 MiB reader limit. Use BB preview.",
           ],
@@ -206,6 +209,7 @@ describe("source to rendered reader integration", () => {
       let response = file("# Last snapshot");
       const { slot } = await mount(target, () => Promise.try(() => response));
       await slot.findByRole("heading", { name: "Last snapshot" });
+      // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The BB SDK wire contract uses the literal "utf8".
       response = file("rejected source", "utf8", 1_048_577);
       fireEvent.click(slot.getByRole("button", { name: "Refresh" }));
       await slot.findByText("Refresh failed. Showing stale snapshot.");

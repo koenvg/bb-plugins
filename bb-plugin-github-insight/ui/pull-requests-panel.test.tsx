@@ -642,7 +642,12 @@ describe("PR overview side panel", () => {
       Element.prototype.setPointerCapture = vi.fn();
       vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
         function overviewBounds(this: HTMLElement) {
-          const width = Number.parseFloat(this.style.getPropertyValue("--overview-width")) || 0;
+          const width =
+            Number(
+              this.style
+                .getPropertyValue("--overview-width")
+                .match(/^\s*[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/u)?.[0],
+            ) || 0;
           return {
             bottom: 0,
             height: 0,

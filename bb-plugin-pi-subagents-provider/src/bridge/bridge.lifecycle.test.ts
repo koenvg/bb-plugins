@@ -236,7 +236,7 @@ it("the fork helper child exits once the fork is done", async () => {
 const scratchFiles = function scratchFiles(): string[] {
   return readdirSync(experimental_scratchDirForTests())
     .filter((name) => name !== "bb-pi-extension.mjs")
-    .sort();
+    .toSorted();
 };
 
 const expectScratchFilesGone = async function expectScratchFilesGone(): Promise<void> {

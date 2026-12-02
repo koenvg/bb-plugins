@@ -53,9 +53,9 @@ const parseHSL = function parseHSL(hslStr: string): { h: number; s: number; l: n
     return { h: 40, l: 80, s: 80 };
   }
   return {
-    h: Number.parseFloat(match[1]),
-    l: Number.parseFloat(match[3]),
-    s: Number.parseFloat(match[2]),
+    h: Number(match[1].match(/^(?:\d+\.?\d*|\.\d+)/u)?.[0]),
+    l: Number(match[3].match(/^(?:\d+\.?\d*|\.\d+)/u)?.[0]),
+    s: Number(match[2].match(/^(?:\d+\.?\d*|\.\d+)/u)?.[0]),
   };
 };
 

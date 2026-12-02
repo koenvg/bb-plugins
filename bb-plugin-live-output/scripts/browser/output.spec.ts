@@ -596,19 +596,24 @@ for (const mode of ["popover", "fallback"]) {
       );
     }
     await page.addInitScript(() => {
-      const format = Date.prototype.toLocaleString;
-      Date.prototype.toLocaleString = function formatLongDate(
-        locales?: Intl.LocalesArgument,
-        options?: Intl.DateTimeFormatOptions,
-      ) {
-        return format.call(this, locales, {
-          ...options,
-          month: "long",
-          timeZoneName: "long",
-          weekday: "long",
-          year: "numeric",
-        });
-      };
+      const NativeDate = globalThis.Date;
+      globalThis.Date = new Proxy(NativeDate, {
+        construct(target, args, newTarget) {
+          const date: Date = Reflect.construct(target, args, newTarget);
+          date.toLocaleString = (
+            locales?: Intl.LocalesArgument,
+            options?: Intl.DateTimeFormatOptions,
+          ) =>
+            target.prototype.toLocaleString.call(date, locales, {
+              ...options,
+              month: "long",
+              timeZoneName: "long",
+              weekday: "long",
+              year: "numeric",
+            });
+          return date;
+        },
+      });
     });
     await start(page, "?waiting");
     await chart(page).focus();

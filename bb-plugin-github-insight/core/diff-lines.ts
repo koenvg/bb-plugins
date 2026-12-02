@@ -40,7 +40,7 @@ export interface Anchor {
 export type AnchorCheck = { ok: true } | { ok: false; reason: string };
 
 const rangesText = function rangesText(lines: Set<number>): string {
-  const sorted = Float64Array.from(lines).sort();
+  const sorted = Float64Array.from(lines).toSorted();
   const ranges: string[] = [];
   let [start] = sorted;
   for (let index = 0; index < sorted.length; index += 1) {

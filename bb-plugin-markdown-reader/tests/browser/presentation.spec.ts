@@ -73,8 +73,18 @@ for (const { width, theme, viewport, name } of cases) {
       expect(Math.abs(geometry.leftSpace - geometry.rightSpace)).toBeLessThan(1);
       expect(geometry.proseFont).toBe(width === 390 ? "15px" : "16px");
       expect(geometry.lineHeight).toBe(width === 390 ? "27px" : "28px");
-      expect(Number.parseFloat(geometry.sectionAbove)).toBeGreaterThan(
-        Number.parseFloat(geometry.sectionBelow),
+      expect(
+        Number(
+          geometry.sectionAbove.match(
+            /^\s*[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/u,
+          )?.[0],
+        ),
+      ).toBeGreaterThan(
+        Number(
+          geometry.sectionBelow.match(
+            /^\s*[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/u,
+          )?.[0],
+        ),
       );
       expect(geometry.pathTruncated).toBe(true);
       expect(geometry.buttons.every((b) => b.inside && b.height === 28)).toBe(true);

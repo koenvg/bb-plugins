@@ -616,7 +616,7 @@ describe("durable outcomes and loss", () => {
     expect(replay.structuredContent).toEqual(first.structuredContent);
     const result28 = await start(credential, { title: "Other" });
     expect(result28.content[0].text).toBe("OPERATION_CONFLICT");
-    const result29 = await start(credential, { prompt: " " + input.prompt, title: "Fixture" });
+    const result29 = await start(credential, { prompt: ` ${input.prompt}`, title: "Fixture" });
     expect(result29.content[0].text).toBe("OPERATION_CONFLICT");
     expect(spawn).toHaveBeenCalledTimes(1);
     expect(spawn.mock.calls[0][0].prompt).toBe(input.prompt);

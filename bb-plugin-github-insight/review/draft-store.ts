@@ -75,7 +75,7 @@ export const createDraftStore = function createDraftStore(kv: PluginKvStorage) {
           return draft === null ? null : { id: key.slice(prefix.length), ...draft };
         }),
       );
-      return listed.filter((draft) => draft !== null).sort(byPosition);
+      return listed.filter((draft) => draft !== null).toSorted(byPosition);
     },
 
     delete: (pr: PullRequestRef, reviewThreadId: string) =>

@@ -104,7 +104,14 @@ for (const [width, theme] of [
     if (width === 390) {
       expect(
         await line.evaluate(
-          (e) => e.clientHeight > 3 * Number.parseFloat(getComputedStyle(e).lineHeight),
+          (e) =>
+            e.clientHeight >
+            3 *
+              Number(
+                getComputedStyle(e).lineHeight.match(
+                  /^\s*[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/u,
+                )?.[0],
+              ),
         ),
       ).toBe(true);
     }

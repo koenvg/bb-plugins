@@ -69,7 +69,7 @@ export const createImageTransport = function createImageTransport(read: SourceAd
         const iv = randomBytes(12);
         const cipher = createCipheriv("aes-256-gcm", key, iv);
         const encrypted = Buffer.concat([
-          cipher.update(JSON.stringify(target), "utf8"),
+          cipher.update(JSON.stringify(target), "utf-8"),
           cipher.final(),
         ]);
         const asset = Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString("base64url");

@@ -37,7 +37,7 @@ export const fitPrFilesPage = function fitPrFilesPage(
   let bytes = jsonBytes(files);
   const byPatchSize = files
     .filter((file) => file.patch !== undefined)
-    .sort((a, b) => jsonBytes(b.patch) - jsonBytes(a.patch));
+    .toSorted((a, b) => jsonBytes(b.patch) - jsonBytes(a.patch));
   for (const file of byPatchSize) {
     if (bytes <= maxBytes) {
       break;

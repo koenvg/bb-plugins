@@ -303,6 +303,6 @@ describe("PR checks", () => {
     const failed = await view.findByText("build");
     const passed = view.getByText("1 passed");
     expect(failed.closest("details")).toBeNull();
-    expect(failed.compareDocumentPosition(passed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(failed.compareDocumentPosition(passed)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 });

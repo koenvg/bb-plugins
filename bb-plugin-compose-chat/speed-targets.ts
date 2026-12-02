@@ -153,7 +153,12 @@ const measureComposer = function measureComposer(
     id,
     left: rect.left,
     mode,
-    radius: Number.parseFloat(style.borderTopLeftRadius) || 14,
+    radius:
+      Number(
+        style.borderTopLeftRadius.match(
+          /^\s*[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/u,
+        )?.[0],
+      ) || 14,
     theme: lightSurface(frame) ? "light" : "dark",
     top: rect.top,
     visible,

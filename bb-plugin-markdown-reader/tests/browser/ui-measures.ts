@@ -11,7 +11,11 @@ export const measure = function measure(root: HTMLElement) {
     root.querySelectorAll<HTMLOListElement | HTMLUListElement>(".mr-prose ol,.mr-prose ul"),
     (e) => ({
       footnote: !!e.closest("[data-footnotes]"),
-      indent: Number.parseFloat(getComputedStyle(e).paddingLeft),
+      indent: Number(
+        getComputedStyle(e).paddingLeft.match(
+          /^\s*[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/u,
+        )?.[0],
+      ),
       items: Array.from(e.children, (li) => ({
         disabled: li.querySelector<HTMLInputElement>('input[type="checkbox"]')?.disabled ?? null,
         display: getComputedStyle(li).display,

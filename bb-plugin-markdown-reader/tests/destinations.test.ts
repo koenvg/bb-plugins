@@ -48,6 +48,7 @@ const setup = function setup() {
     read: vi.fn(() =>
       Promise.try(() => ({
         content: "# Note",
+        // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The BB SDK wire contract uses the literal "utf8".
         contentEncoding: "utf8" as const,
         sha256: "hash",
         sizeBytes: 6,

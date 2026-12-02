@@ -101,7 +101,15 @@ export const runChecks = function runChecks() {
     check("running again restores the inline lattice", lattice().content === '""');
     check(
       "lattice uses the native 20px icon/text column",
-      Number.parseFloat(lattice().width) + Number.parseFloat(lattice().marginInlineEnd) === 20,
+      Number(
+        lattice().width.match(/^\s*[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/u)?.[0],
+      ) +
+        Number(
+          lattice().marginInlineEnd.match(
+            /^\s*[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/u,
+          )?.[0],
+        ) ===
+        20,
     );
     const bundle = document.querySelector('[data-timeline-row-list="bundle"]');
     const childIcon = bundle.querySelector('[data-timeline-row-id="fixture:tool:2"] button svg');
@@ -113,7 +121,11 @@ export const runChecks = function runChecks() {
     const titleTextX = titleText.getBoundingClientRect().x;
     check(
       "bundle children have one logical indentation level",
-      Number.parseFloat(getComputedStyle(bundle).paddingInlineStart) === 20,
+      Number(
+        getComputedStyle(bundle).paddingInlineStart.match(
+          /^\s*[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/u,
+        )?.[0],
+      ) === 20,
     );
     check(
       "child icon aligns beneath the heading text",
@@ -190,8 +202,17 @@ export const runChecks = function runChecks() {
     }
     check(
       "theme-derived composer geometry",
-      Number.parseFloat(getComputedStyle(frame).borderTopLeftRadius) ===
-        Number.parseFloat(getComputedStyle(root).getPropertyValue("--radius")) + 6,
+      Number(
+        getComputedStyle(frame).borderTopLeftRadius.match(
+          /^\s*[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/u,
+        )?.[0],
+      ) ===
+        Number(
+          getComputedStyle(root)
+            .getPropertyValue("--radius")
+            .match(/^\s*[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/u)?.[0],
+        ) +
+          6,
     );
     if (nativeHidden) {
       check("native hidden footer stays hidden", getComputedStyle(footer).opacity === "0");
@@ -297,7 +318,11 @@ export const runChecks = function runChecks() {
     submit.focus();
     check(
       "keyboard focus outline remains visible",
-      Number.parseFloat(getComputedStyle(submit).outlineWidth) >= 2,
+      Number(
+        getComputedStyle(submit).outlineWidth.match(
+          /^\s*[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/u,
+        )?.[0],
+      ) >= 2,
     );
   }
 

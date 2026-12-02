@@ -2485,15 +2485,15 @@ describe("draft media", () => {
 
   const setupWithDrafts = function setupWithDrafts(
     renderMarkdown: () => unknown,
-    kv: Record<string, unknown> = {
-      "comment:collibra/frontend#25259:d1": withImages(3, ID_A),
-      "comment:collibra/frontend#25259:d2": withImages(4, ID_A, ID_B),
-    },
+    kv?: Record<string, unknown>,
   ) {
     return setup({
       host: (call) =>
         call.method === "renderMarkdown" ? renderMarkdown() : recordedReviewHost(call),
-      kv,
+      kv: kv ?? {
+        "comment:collibra/frontend#25259:d1": withImages(3, ID_A),
+        "comment:collibra/frontend#25259:d2": withImages(4, ID_A, ID_B),
+      },
       pullRequests: { env_1: linkedPr(25_259) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
@@ -2878,7 +2878,7 @@ describe("createCommentDraft", () => {
     expect(draft).toEqual({
       body: "",
       commitOid: "def456",
-      id: expect.stringMatching(/^[a-z0-9]{8}$/),
+      id: expect.stringMatching(/^[a-z0-9]{8}$/u),
       line: 147,
       path: DRAFT_FILE,
       side: "LEFT",
@@ -3109,7 +3109,7 @@ describe("submitReview", () => {
     };
   };
 
-  const setupWithPr = function setupWithPr(
+  const setupForSubmission = function setupForSubmission(
     host = submitHost(),
     kv: Record<string, unknown> = DRAFTS,
   ) {
@@ -3121,14 +3121,14 @@ describe("submitReview", () => {
     });
   };
 
-  const writes = function writes(harness: Awaited<ReturnType<typeof setup>>) {
+  const submissionWrites = function submissionWrites(harness: Awaited<ReturnType<typeof setup>>) {
     return harness.experimental_hostRpcCalls
       .filter(({ method }) => !READS.has(method))
       .map(({ method, input, hostId }) => ({ hostId, input, method }));
   };
 
   it("sends one review with the body, the verdict, and all comment drafts on the drafts' commit", async () => {
-    const harness = await setupWithPr();
+    const harness = await setupForSubmission();
 
     const result = await harness.behavior.callRpc("submitReview", {
       body: "Ship it",
@@ -3136,7 +3136,7 @@ describe("submitReview", () => {
       threadId: "thr_1",
     });
     expect(result).toEqual({ kind: "submitted" });
-    expect(writes(harness)).toEqual([
+    expect(submissionWrites(harness)).toEqual([
       {
         hostId: "host-1",
         input: {
@@ -3156,7 +3156,7 @@ describe("submitReview", () => {
   });
 
   it("deletes the drafts, tells the open tab, and refreshes the PR tab after a submit", async () => {
-    const harness = await setupWithPr();
+    const harness = await setupForSubmission();
 
     await harness.behavior.callRpc("submitReview", {
       body: "Ship it",
@@ -3178,7 +3178,7 @@ describe("submitReview", () => {
   });
 
   it("sends the review on the PR head when there are no comment drafts", async () => {
-    const harness = await setupWithPr(submitHost(), {});
+    const harness = await setupForSubmission(submitHost(), {});
 
     const result = await harness.behavior.callRpc("submitReview", {
       body: "",
@@ -3187,7 +3187,7 @@ describe("submitReview", () => {
     });
 
     expect(result).toEqual({ kind: "submitted" });
-    expect(writes(harness).map(({ input }) => input)).toEqual([
+    expect(submissionWrites(harness).map(({ input }) => input)).toEqual([
       {
         body: "",
         commitOid: "def456",
@@ -3199,7 +3199,7 @@ describe("submitReview", () => {
   });
 
   it("marks the PR reviewed at the submitted commit, so the next queue load tracks it", async () => {
-    const harness = await setupWithPr(submitHost(), {});
+    const harness = await setupForSubmission(submitHost(), {});
 
     await harness.behavior.callRpc("submitReview", {
       body: "",
@@ -3216,7 +3216,9 @@ describe("submitReview", () => {
   });
 
   it("keeps all drafts and names the GitHub error when the submit fails", async () => {
-    const harness = await setupWithPr(submitHost({ submit: failed({ kind: "gh_logged_out" }) }));
+    const harness = await setupForSubmission(
+      submitHost({ submit: failed({ kind: "gh_logged_out" }) }),
+    );
 
     const result = await harness.behavior.callRpc("submitReview", {
       body: "Notes",
@@ -3234,7 +3236,7 @@ describe("submitReview", () => {
   it("links the PR when the user has a pending review on GitHub", async () => {
     const pending =
       "GraphQL: User can only have one pending review per pull request (addPullRequestReview)";
-    const harness = await setupWithPr(
+    const harness = await setupForSubmission(
       submitHost({ submit: failed({ kind: "failed", message: pending }) }),
     );
 
@@ -3258,7 +3260,7 @@ describe("submitReview", () => {
     ["MERGED", "Pull request is merged"],
     ["CLOSED", "Pull request is closed"],
   ] as const)("rejects a submit on a %s PR without a GitHub write", async (state, message) => {
-    const harness = await setupWithPr(submitHost({ head: { state } }));
+    const harness = await setupForSubmission(submitHost({ head: { state } }));
 
     const result = await harness.behavior.callRpc("submitReview", {
       body: "Notes",
@@ -3267,13 +3269,13 @@ describe("submitReview", () => {
     });
 
     expect(result).toEqual({ kind: "error", message, url: null });
-    expect(writes(harness)).toEqual([]);
+    expect(submissionWrites(harness)).toEqual([]);
     const result9 = await reviewOf(harness);
     expect(result9.commentDrafts).toHaveLength(3);
   });
 
   it("rejects Request changes without a body", async () => {
-    const harness = await setupWithPr();
+    const harness = await setupForSubmission();
 
     const result = await harness.behavior.callRpc("submitReview", {
       body: " ",
@@ -3286,11 +3288,11 @@ describe("submitReview", () => {
       message: "Add a summary to request changes",
       url: null,
     });
-    expect(writes(harness)).toEqual([]);
+    expect(submissionWrites(harness)).toEqual([]);
   });
 
   it("rejects Approve on the viewer's own PR", async () => {
-    const harness = await setupWithPr(submitHost({ head: { viewerDidAuthor: true } }));
+    const harness = await setupForSubmission(submitHost({ head: { viewerDidAuthor: true } }));
 
     const result = await harness.behavior.callRpc("submitReview", {
       body: "",
@@ -3303,11 +3305,11 @@ describe("submitReview", () => {
       message: "On your own pull request you can only comment",
       url: null,
     });
-    expect(writes(harness)).toEqual([]);
+    expect(submissionWrites(harness)).toEqual([]);
   });
 
   it("sends only the comment drafts with text and deletes the empty ones too", async () => {
-    const harness = await setupWithPr(submitHost(), {
+    const harness = await setupForSubmission(submitHost(), {
       "comment:collibra/frontend#25259:d1": { ...commentDraftRow("abc123", 10), body: "  " },
       "comment:collibra/frontend#25259:d2": commentDraftRow("abc123", 20),
     });
@@ -3319,7 +3321,7 @@ describe("submitReview", () => {
     });
 
     expect(result).toEqual({ kind: "submitted" });
-    expect(writes(harness).map(({ input }) => input)).toEqual([
+    expect(submissionWrites(harness).map(({ input }) => input)).toEqual([
       expect.objectContaining({
         threads: [{ body: "Line 20", line: 20, path: DRAFT_FILE, side: "RIGHT", startLine: null }],
       }),
@@ -3329,7 +3331,7 @@ describe("submitReview", () => {
   });
 
   it("rejects Comment without a body when every comment draft is empty", async () => {
-    const harness = await setupWithPr(submitHost(), {
+    const harness = await setupForSubmission(submitHost(), {
       "comment:collibra/frontend#25259:d1": { ...commentDraftRow("abc123", 10), body: "  " },
     });
 
@@ -3340,11 +3342,11 @@ describe("submitReview", () => {
     });
 
     expect(result).toEqual({ kind: "error", message: "Add a summary or a comment", url: null });
-    expect(writes(harness)).toEqual([]);
+    expect(submissionWrites(harness)).toEqual([]);
   });
 
   it("rejects comment drafts on more than one commit", async () => {
-    const harness = await setupWithPr(submitHost(), {
+    const harness = await setupForSubmission(submitHost(), {
       "comment:collibra/frontend#25259:d1": commentDraftRow("abc123", 10),
       "comment:collibra/frontend#25259:d2": commentDraftRow("def456", 20),
     });
@@ -3361,11 +3363,11 @@ describe("submitReview", () => {
         "Comment drafts are on more than one commit (abc123, def456). Delete the older ones.",
       url: null,
     });
-    expect(writes(harness)).toEqual([]);
+    expect(submissionWrites(harness)).toEqual([]);
   });
 
   it("reports the load error and makes no write when GitHub cannot be read", async () => {
-    const harness = await setupWithPr((call) =>
+    const harness = await setupForSubmission((call) =>
       call.method === "fetchPrHead" ? failed({ kind: "gh_logged_out" }) : submitHost()(call),
     );
 
@@ -3376,7 +3378,7 @@ describe("submitReview", () => {
     });
 
     expect(result).toEqual({ kind: "error", message: "gh not logged in", url: null });
-    expect(writes(harness)).toEqual([]);
+    expect(submissionWrites(harness)).toEqual([]);
   });
 
   it("does not write when the thread has no PR", async () => {
@@ -3764,11 +3766,9 @@ describe("startReview", () => {
       await harness.behavior.callRpc("refreshReviewQueue", {});
 
       const thread = makeThreadResponse({ id: "thr_review" });
-      if (event === "thread.idle") {
-        await harness.behavior.emitThreadEvent(event, { lastAssistantText: null, thread });
-      } else {
-        await harness.behavior.emitThreadEvent(event, { error: "boom", thread });
-      }
+      await (event === "thread.idle"
+        ? harness.behavior.emitThreadEvent(event, { lastAssistantText: null, thread })
+        : harness.behavior.emitThreadEvent(event, { error: "boom", thread }));
       await settle();
 
       expect(
@@ -3917,7 +3917,7 @@ describe("runPrAction", () => {
     return (call: HostCall) => (call.method === "mergePullRequest" ? merge : overview(call));
   };
 
-  const setupWithPr = function setupWithPr(host = mergeHost()) {
+  const setupForMerge = function setupForMerge(host = mergeHost()) {
     return setup({
       host,
       pullRequests: { env_1: linkedPr(25_337) },
@@ -3928,7 +3928,7 @@ describe("runPrAction", () => {
   const enqueues = writesForMethod("enqueuePullRequest");
 
   it("merges with the cached PR id and method through the thread's host and refreshes", async () => {
-    const harness = await setupWithPr();
+    const harness = await setupForMerge();
     await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
 
     const result = await harness.behavior.callRpc("runPrAction", {
@@ -3952,7 +3952,7 @@ describe("runPrAction", () => {
   });
 
   it("updates a branch that is behind through the thread's host and refreshes", async () => {
-    const harness = await setupWithPr(pages());
+    const harness = await setupForMerge(pages());
     await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
 
     const result = await harness.behavior.callRpc("runPrAction", {
@@ -3976,7 +3976,7 @@ describe("runPrAction", () => {
   });
 
   it("does not merge before the tab has read the PR", async () => {
-    const harness = await setupWithPr();
+    const harness = await setupForMerge();
 
     const result = await harness.behavior.callRpc("runPrAction", {
       action: "merge",
@@ -3989,7 +3989,7 @@ describe("runPrAction", () => {
   });
 
   it("gives the GitHub error when GitHub rejects the merge", async () => {
-    const harness = await setupWithPr(
+    const harness = await setupForMerge(
       mergeHost(
         failed({
           kind: "failed",
@@ -4014,7 +4014,7 @@ describe("runPrAction", () => {
   it("reports the merge as done when the refresh after it fails", async () => {
     let merged = false;
     const overview = mergeHost();
-    const harness = await setupWithPr((call) => {
+    const harness = await setupForMerge((call) => {
       if (call.method === "mergePullRequest") {
         merged = true;
       } else if (merged) {
@@ -4036,7 +4036,7 @@ describe("runPrAction", () => {
 
   it("enqueues a ready merge queue PR with the cached PR id through the thread's host and refreshes", async () => {
     const overview = pages(readyToEnqueuePage);
-    const harness = await setupWithPr((call) =>
+    const harness = await setupForMerge((call) =>
       call.method === "enqueuePullRequest"
         ? ok({ data: { enqueuePullRequest: { mergeQueueEntry: { state: "QUEUED" } } } })
         : overview(call),
@@ -4059,7 +4059,7 @@ describe("runPrAction", () => {
   });
 
   it("offers no CLI command that merges, enqueues, updates the branch, or changes auto-merge", async () => {
-    const harness = await setupWithPr();
+    const harness = await setupForMerge();
 
     const help = await harness.behavior.runCli(["--help"]);
 
@@ -4085,10 +4085,8 @@ const forkPage = function forkPage() {
   };
 };
 
-const counting = function counting(
-  count: unknown = { count: 2, kind: "count" },
-  first: unknown = pageOne,
-) {
+const counting = function counting(result?: unknown, first: unknown = pageOne) {
+  const count = result === undefined ? { count: 2, kind: "count" } : result;
   const overview = pages(first);
   return (call: HostCall) => {
     if (call.method !== "countLocalCommitsAhead") {

@@ -62,6 +62,7 @@ const result = await build({
     {
       name: "bb-speed-profile",
       setup(builder) {
+        // oxlint-disable-next-line require-unicode-regexp -- Esbuild compiles filters as Go regexes, which reject the Unicode flag.
         builder.onResolve({ filter: /.*/ }, ({ path, importer, namespace, kind }) => {
           if (kind === "entry-point" && path === entry) {
             return { namespace: "bb-speed", path: entry };
@@ -77,6 +78,7 @@ const result = await build({
           }
           throw new Error("Unverified Codex speed import rejected.");
         });
+        // oxlint-disable-next-line require-unicode-regexp -- Esbuild compiles filters as Go regexes, which reject the Unicode flag.
         builder.onLoad({ filter: /.*/, namespace: "bb-speed" }, ({ path }) => {
           if (!path.endsWith(".js") || !verifiedFiles.has(path)) {
             throw new Error("Unverified Codex speed source rejected.");

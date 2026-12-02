@@ -75,7 +75,7 @@ const setup = function setup(rows = [thread()], events: ThreadEventRow[] = []) {
                     (!args.beforeSeq || event.seq < Number(args.beforeSeq)) &&
                     args.types?.includes(event.type),
                 )
-                .sort((a, b) => (args.order === "desc" ? b.seq - a.seq : a.seq - b.seq))
+                .toSorted((a, b) => (args.order === "desc" ? b.seq - a.seq : a.seq - b.seq))
                 .slice(0, Number(args.limit)),
             ),
         },
@@ -373,7 +373,7 @@ describe("observed output collector", () => {
               (!args.beforeSeq || event.seq < Number(args.beforeSeq)) &&
               (!args.afterSeq || event.seq > Number(args.afterSeq)),
           )
-          .sort((a, b) => (args.order === "desc" ? b.seq - a.seq : a.seq - b.seq))
+          .toSorted((a, b) => (args.order === "desc" ? b.seq - a.seq : a.seq - b.seq))
           .slice(0, Number(args.limit)),
       );
     let failed = false;

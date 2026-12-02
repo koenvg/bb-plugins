@@ -375,7 +375,9 @@ const parseColor = (value: string): number[] => {
   }
   const rgb = /^rgba?\(\s*(?<red>[\d.]+)[\s,]+(?<green>[\d.]+)[\s,]+(?<blue>[\d.]+)/iu.exec(text);
   if (rgb) {
-    return [rgb[1], rgb[2], rgb[3]].map((channel) => clamp(Number.parseFloat(channel) / 255, 0, 1));
+    return [rgb[1], rgb[2], rgb[3]].map((channel) =>
+      clamp(Number(channel.match(/^(?:\d+\.?\d*|\.\d+)/u)?.[0]) / 255, 0, 1),
+    );
   }
   if (typeof document !== "undefined") {
     const context = document.createElement("canvas").getContext("2d");

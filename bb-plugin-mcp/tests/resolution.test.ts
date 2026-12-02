@@ -183,9 +183,9 @@ it("rejects pending and timed-out active operations atomically even when a late 
   const credential = await setup({ limits: { responseWaitMs: 50, sdkDeadlineMs: 300 } });
   let complete!: (thread: ReturnType<typeof makeThreadResponse>) => void;
   const spawn = vi.fn(() => {
-    const { promise: pendingPromise, resolve } =
+    const { promise: pendingPromise, resolve: completeSpawn } =
       Promise.withResolvers<ReturnType<typeof makeThreadResponse>>();
-    complete = resolve;
+    complete = completeSpawn;
     return pendingPromise;
   });
   f.host.harness.sdk.stub("threads.spawn", spawn);
@@ -302,13 +302,13 @@ it.each(["project", "owner", "issuer", "remote", "moved", "deleted", "missing"])
         ["bb_start_thread", inputs.bb_start_thread, credential],
       ] as const,
       async ([name, args, auth]) => {
-        const reply = await f.rpc("tools/call", { arguments: args, name }, auth);
-        const body = await reply.text();
+        const deniedReply = await f.rpc("tools/call", { arguments: args, name }, auth);
+        const body = await deniedReply.text();
         expect(body).not.toMatch(/thr_target|OWNER_VERIFIED_ACCEPTED|private thread details/u);
-        if (reply.status === 200) {
+        if (deniedReply.status === 200) {
           expect(JSON.parse(body).result.isError).toBe(true);
         } else {
-          expect([401, 403, 503]).toContain(reply.status);
+          expect([401, 403, 503]).toContain(deniedReply.status);
         }
       },
     );

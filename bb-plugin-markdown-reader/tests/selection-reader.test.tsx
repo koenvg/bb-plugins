@@ -51,6 +51,7 @@ const mount = async function mount(
         read: () =>
           Promise.try(() => ({
             content,
+            // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The BB SDK wire contract uses the literal "utf8".
             contentEncoding: "utf8",
             sha256: "hash",
             sizeBytes: new TextEncoder().encode(content).length,

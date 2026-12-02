@@ -65,7 +65,7 @@ export const commentStops = function commentStops({
       kind: "thread",
     })),
     ...[...byPath.values()].flatMap((comments) =>
-      comments.sort(byPlaceInFile).map(({ stop }) => stop),
+      comments.toSorted(byPlaceInFile).map(({ stop }) => stop),
     ),
   ];
 };

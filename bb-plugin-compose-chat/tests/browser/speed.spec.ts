@@ -91,11 +91,13 @@ for (const { theme, layout, mobile } of cases) {
             1,
           );
         }
-        const corner = await layer
-          .locator(".border-glow-card")
-          .evaluate((el) =>
-            Number.parseFloat(getComputedStyle(el).getPropertyValue("--cursor-angle")),
-          );
+        const corner = await layer.locator(".border-glow-card").evaluate((el) =>
+          Number(
+            getComputedStyle(el)
+              .getPropertyValue("--cursor-angle")
+              .match(/^\s*[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/u)?.[0],
+          ),
+        );
         if (tier === "Ultrafast") {
           expect(corner).toBeCloseTo(
             (Math.atan2(
@@ -278,7 +280,13 @@ test("Electric backing pixels never exceed the hard cap across frame sizes", asy
     await expect
       .poll(() =>
         Promise.try(() =>
-          canvas.evaluate((el) => Number.parseFloat((el as HTMLCanvasElement).style.width)),
+          canvas.evaluate((el) =>
+            Number(
+              (el as HTMLCanvasElement).style.width.match(
+                /^\s*[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/u,
+              )?.[0],
+            ),
+          ),
         ),
       )
       .toBe(width + 64);
@@ -308,7 +316,11 @@ for (const theme of ["dark", "light"]) {
       const bounds = requireFixtureValue(await page.locator(".compose-speed-frame").boundingBox());
       const angle = () =>
         card.evaluate((el) =>
-          Number.parseFloat(getComputedStyle(el).getPropertyValue("--cursor-angle")),
+          Number(
+            getComputedStyle(el)
+              .getPropertyValue("--cursor-angle")
+              .match(/^\s*[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/u)?.[0],
+          ),
         );
       await Array.fromAsync(
         [

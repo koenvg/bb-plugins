@@ -91,7 +91,7 @@ export const projectServer = function projectServer(
         }
         const all = result
           .filter(({ id }) => isRemoteProject(id))
-          .sort((a, b) => a.id.localeCompare(b.id));
+          .toSorted((a, b) => a.id.localeCompare(b.id));
         const offset = Number(cursor ?? 0);
         const projects = all.slice(offset, offset + limit).map(({ id, name }) => ({ id, name }));
         const data = {
@@ -148,7 +148,7 @@ export const projectServer = function projectServer(
           providers: providerSummarySchema
             .array()
             .parse(listed)
-            .sort((a, b) => a.id.localeCompare(b.id)),
+            .toSorted((a, b) => a.id.localeCompare(b.id)),
         };
         const result = {
           content: [
