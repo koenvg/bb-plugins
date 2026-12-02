@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, expect, it, vi } from "vitest";
 import { HistoryReadinessPanel } from "../history-view.js";
 import type { HistoryReadiness, CollectorRequest } from "../history-contract.js";
+import { fixtureReply } from "../../fixture-reply.test-support.js";
 
 afterEach(cleanup);
 const token = "00000000-0000-4000-8000-000000000001";
@@ -118,8 +119,8 @@ it("cancels queued retirement before dispatch when selection becomes pending", a
     />,
   );
   fireEvent.click(await screen.findByRole("checkbox"));
-  await act(() => {
-    try {
+  await act(
+    fixtureReply(() => {
       fireEvent.click(screen.getByRole("button", { name: "Retire stopped legacy logs" }));
       page.rerender(
         <HistoryReadinessPanel
@@ -129,10 +130,7 @@ it("cancels queued retirement before dispatch when selection becomes pending", a
           control={control}
         />,
       );
-      return Promise.resolve();
-    } catch (error) {
-      return Promise.reject(error);
-    }
-  });
+    }),
+  );
   expect(control).not.toHaveBeenCalled();
 });

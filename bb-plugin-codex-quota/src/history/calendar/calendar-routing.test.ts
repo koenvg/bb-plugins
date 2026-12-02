@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { createFakePluginHost, makeHostResponse } from "@get-bb/plugin-sdk/testing";
 import plugin from "../../plugin/server.js";
 import type { CalendarSnapshot } from "./calendar-contract.js";
+import { resolveSyncFixture } from "../../fixture-reply.test-support.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
 
 const query = {
@@ -11,16 +12,8 @@ const query = {
   timezone: "UTC",
 };
 
-function replyWith<T>(build: () => T) {
-  try {
-    return Promise.resolve(build());
-  } catch (error) {
-    return Promise.reject(error);
-  }
-}
-
 const getFixtureHost = (input: { hostId: string }) =>
-  replyWith(() => makeHostResponse({ id: input.hostId }));
+  resolveSyncFixture(() => makeHostResponse({ id: input.hostId }));
 
 it("routes only the frozen calendar query without metadata, account, quota or import work", async () => {
   const { bb, harness } = createFakePluginHost({
@@ -161,7 +154,7 @@ it("rejects a valid-shaped report for a different frozen query", async () => {
   const { calendarSnapshot } = await import("./calendar-test-support.js");
   const { bb, harness } = createFakePluginHost({
     experimental_callHostRpc: () =>
-      replyWith(() =>
+      resolveSyncFixture(() =>
         calendarSnapshot({
           group: "workspace",
           scope: { kind: "host" },
@@ -197,7 +190,7 @@ it("rejects daily values outside the request range even when the echoed query ma
   };
   const { bb, harness } = createFakePluginHost({
     experimental_callHostRpc: () =>
-      replyWith(() => {
+      resolveSyncFixture(() => {
         const value = calendarSnapshot(input);
         value.days[0].date = "2026-08-01";
         return value;
@@ -230,7 +223,7 @@ it("rejects priced entity counts that exceed the corresponding accepted token en
   };
   const { bb, harness } = createFakePluginHost({
     experimental_callHostRpc: () =>
-      replyWith(() => {
+      resolveSyncFixture(() => {
         const value = calendarSnapshot(input);
         value.days[14].activeEntities = 1;
         value.days[14].money = {
@@ -282,7 +275,7 @@ it.each([
   };
   const { bb, harness } = createFakePluginHost({
     experimental_callHostRpc: () =>
-      replyWith(() => {
+      resolveSyncFixture(() => {
         const value = calendarSnapshot(input);
         value.summary.money = {
           capturedCost: 10,
@@ -355,7 +348,7 @@ it.each([
   };
   const { bb, harness } = createFakePluginHost({
     experimental_callHostRpc: () =>
-      replyWith(() => {
+      resolveSyncFixture(() => {
         const value = calendarSnapshot(input);
         change(value);
         return value;
@@ -419,7 +412,7 @@ it("rejects any monetary or token percentage in the conservative contract", asyn
   };
   const { bb, harness } = createFakePluginHost({
     experimental_callHostRpc: () =>
-      replyWith(() => {
+      resolveSyncFixture(() => {
         const value = calendarSnapshot(input);
         return { ...value, comparison: { ...value.comparison, percentage: 5 } };
       }),
@@ -466,7 +459,7 @@ it.each(
   };
   const { bb, harness } = createFakePluginHost({
     experimental_callHostRpc: () =>
-      replyWith(() => {
+      resolveSyncFixture(() => {
         const value = calendarEmptySnapshot(input, "observed-inactivity");
         if (location === "day") {
           value.days[14].coverage = { ...value.days[14].coverage, ...change };

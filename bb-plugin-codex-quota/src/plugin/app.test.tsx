@@ -2,11 +2,8 @@
 import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
-import {
-  accountsFixture,
-  reportsFixture,
-  resolveSyncFixture,
-} from "../machines/machines.test-support.js";
+import { accountsFixture, reportsFixture } from "../machines/machines.test-support.js";
+import { resolveSyncFixture } from "../fixture-reply.test-support.js";
 import type { CalendarQuery } from "../history/calendar/calendar-contract.js";
 import { emptyActivity } from "../activity/activity-contract.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";

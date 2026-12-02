@@ -9,18 +9,9 @@ import type { HistoryDatabase } from "../storage/history-storage.js";
 import { initializeHistory } from "../storage/history-projection.js";
 import { initializeIdentityStorage, acceptIdentityBatch } from "./identity-storage.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
+import { fixtureReply } from "../../fixture-reply.test-support.js";
 
 const { join } = nodePath;
-
-const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
-  return (...args: Args): Promise<Awaited<T>> => {
-    try {
-      return Promise.resolve(build(...args));
-    } catch (error) {
-      return Promise.reject(error);
-    }
-  };
-};
 
 const fixtures: { root: string; db: HistoryDatabase }[] = [];
 afterEach(async () => {

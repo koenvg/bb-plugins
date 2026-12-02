@@ -4,16 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { HistoryReadinessPanel } from "./history-view.js";
 import { QuotaDashboard } from "../quota/quota-view.js";
 import type { HistoryReadiness, HistoryRequest } from "./history-contract.js";
-
-function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
-  return (...args: Args): Promise<Awaited<T>> => {
-    try {
-      return Promise.resolve(build(...args));
-    } catch (error) {
-      return Promise.reject(error);
-    }
-  };
-}
+import { fixtureReply } from "../fixture-reply.test-support.js";
 
 const missing: HistoryReadiness = {
   collector: "missing",

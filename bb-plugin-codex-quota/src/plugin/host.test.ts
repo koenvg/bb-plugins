@@ -3,18 +3,9 @@ import { experimental_createHostEntryHarness } from "@get-bb/plugin-sdk/testing/
 import hostEntry, { createQuotaHostEntry } from "./host.js";
 import type { QuotaSnapshot } from "../quota/quota.js";
 import type { HostHistory } from "../history/history-host.js";
+import { fixtureReply } from "../fixture-reply.test-support.js";
 
 const unexpected = (): Promise<never> => Promise.reject(new Error("Unrelated host operation"));
-
-function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
-  return (...args: Args): Promise<Awaited<T>> => {
-    try {
-      return Promise.resolve(build(...args));
-    } catch (error) {
-      return Promise.reject(error);
-    }
-  };
-}
 
 describe("Codex Quota host entry", () => {
   it("answers a validated RPC without exposing host data", async () => {

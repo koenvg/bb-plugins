@@ -13,6 +13,7 @@ import { accountsFixture, quotaFixture } from "../src/machines/machines.test-sup
 import { importUnavailable } from "../src/history/import/import-contract.js";
 import { latestStart, shiftDate } from "../src/history/calendar/calendar-time.js";
 import { requireFixtureValue } from "../src/require-fixture-value.test-support.js";
+import { fixtureReply } from "../src/fixture-reply.test-support.js";
 const state = new URLSearchParams(location.search).get("state") ?? "partial";
 const now = Date.parse("2026-10-01T12:00:00Z");
 const latestRange = latestStart(now, "UTC");
@@ -430,15 +431,6 @@ const preparation: MachineReports["machines"][number]["preparation"] = ["stale",
 )
   ? { progress: "", reason: "storage-unavailable" as const, state: "unavailable" as const }
   : { progress: "ready", state: "settled" as const };
-const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
-  return (...args: Args): Promise<Awaited<T>> => {
-    try {
-      return Promise.resolve(build(...args));
-    } catch (error) {
-      return Promise.reject(error);
-    }
-  };
-};
 const options = {
   rpc: {
     historicalImport: async (input: unknown) => {
