@@ -102,17 +102,12 @@ const nativeSourceConfig = function nativeSourceConfig(fact: RecordedUsageFact) 
   throw new Error("Native admission unavailable");
 };
 
-export const admitNativeFact = function admitNativeFact(
-  db: HistoryDatabase,
+const hashUnpricedOwnershipProof = function hashUnpricedOwnershipProof(
   fact: RecordedUsageFact,
-  now: number,
+  idField: "conversationId" | "providerThreadId",
 ) {
-  const config = nativeSourceConfig(fact);
-  const key = responseKey(db, config.responseId, config.provider);
-  const retention = effectiveRetentionState(db, now);
-  // Match the stored proof's field order and omit the root session ID.
-  const proof = hash(
-    JSON.stringify(fact, [
+  return hash(
+    JSON.stringify({ ...fact, capturedCost: null }, [
       "eventId",
       "occurredAt",
       "workspace",
@@ -128,9 +123,20 @@ export const admitNativeFact = function admitNativeFact(
       "source",
       "kind",
       "responseId",
-      config.idField,
+      idField,
     ]),
   );
+};
+
+export const admitNativeFact = function admitNativeFact(
+  db: HistoryDatabase,
+  fact: RecordedUsageFact,
+  now: number,
+) {
+  const config = nativeSourceConfig(fact);
+  const key = responseKey(db, config.responseId, config.provider);
+  const retention = effectiveRetentionState(db, now);
+  const proof = hashUnpricedOwnershipProof(fact, config.idField);
   const owner = db.prepare("SELECT * FROM usage_response_owners WHERE response_key=?").get(key) as
     | {
         pi_event: string | null;
@@ -183,7 +189,7 @@ export const admitNativeFact = function admitNativeFact(
       ["cacheReadTokens", classes.cacheRead],
       ["cacheWriteTokens", classes.cacheWrite],
       ["totalTokens", fact.totalTokens],
-      ["capturedCost", null],
+      ["capturedCost", fact.capturedCost],
     ]),
   );
   insertCompact(db, payload, 1, 1);

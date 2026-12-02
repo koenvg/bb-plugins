@@ -7,7 +7,10 @@ import { z } from "zod";
 import { loadHistoryStorage } from "../storage/history-storage.js";
 import type { HistoryDatabase, HistoryDatabaseFactory } from "../storage/history-storage.js";
 import type { RecordedUsageFact } from "../recorded-usage.js";
+import { usageDigest, usageEvidence } from "../collection/usage-evidence.js";
+import { usageRecordSchema } from "../collection/usage-record.js";
 import { hash, responseKey } from "../storage/usage-metadata.js";
+import { estimateGeminiCost } from "./gemini-pricing.js";
 import { missing, openSource, proveDirectory, stamp } from "./native-source.js";
 import { count, object, readBoundedNativeFile, scalar, uuid } from "./native-common.js";
 import type { NativeSourceReader, NativeSourceRow } from "./native-common.js";
@@ -21,6 +24,7 @@ const DEFAULT_WORKSPACE = "/antigravity";
 const MAX_DIRS = 64;
 const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_LINES = 256;
+const BACKFILL_BATCH = 256;
 const PASS_BUDGET_MS = 250;
 
 const sourceName = (conversationId: string) =>
@@ -172,9 +176,11 @@ const decodeAntigravityLine = function decodeAntigravityLine(
   const reasoning = count(thinking) && thinking <= output ? thinking : 0;
   const id = `${conversationId}:${stepIndex}`;
   const key = responseKey(db, id, "antigravity");
+  const model = scalar(row.model, 128);
+  const capturedCost = estimateGeminiCost(model, { cacheRead, input, output });
   return {
     fact: {
-      capturedCost: null,
+      capturedCost,
       classes: {
         cacheRead,
         cacheWrite: 0,
@@ -183,7 +189,7 @@ const decodeAntigravityLine = function decodeAntigravityLine(
         reasoning,
       },
       eventId: uuid(key),
-      model: scalar(row.model, 128),
+      model,
       occurredAt: new Date(timestamp.data).toISOString(),
       source: {
         conversationId,
@@ -195,6 +201,69 @@ const decodeAntigravityLine = function decodeAntigravityLine(
     },
     kind: "fact",
   };
+};
+
+const backfillAntigravityPrices = function backfillAntigravityPrices(
+  db: HistoryDatabase,
+  after: string,
+  signal: AbortSignal,
+): { after: string; count: number; done: boolean } {
+  signal.throwIfAborted();
+  return db.transaction(() => {
+    const rows = db
+      .prepare(
+        `SELECT c.event_id, e.payload
+        FROM usage_metadata m
+        JOIN usage_compact c ON c.event_id = m.event_id
+        JOIN usage_events e ON e.event_id = m.event_id
+        WHERE m.source = 'antigravity-native'
+          AND m.event_id > ?
+          AND c.captured_cost IS NULL
+          AND c.detail_available = 1
+        ORDER BY m.event_id
+        LIMIT ?`,
+      )
+      .all(after, BACKFILL_BATCH) as { event_id: string; payload: string }[];
+    const updateEvent = db.prepare("UPDATE usage_events SET payload=? WHERE event_id=?");
+    const updateCompact = db.prepare(
+      "UPDATE usage_compact SET captured_cost=?, digest=?, evidence=? WHERE event_id=? AND captured_cost IS NULL",
+    );
+    let cursor = after;
+    let updated = 0;
+    for (const row of rows) {
+      signal.throwIfAborted();
+      cursor = row.event_id;
+      let raw: unknown;
+      try {
+        raw = JSON.parse(row.payload);
+      } catch {
+        continue;
+      }
+      const parsed = usageRecordSchema.safeParse(raw);
+      if (!parsed.success || parsed.data.capturedCost !== null) {
+        continue;
+      }
+      const cost = estimateGeminiCost(parsed.data.model, {
+        cacheRead: parsed.data.cacheReadTokens,
+        input: parsed.data.inputTokens,
+        output: parsed.data.outputTokens,
+      });
+      if (cost === null) {
+        continue;
+      }
+      const updatedPayload = JSON.stringify({ ...parsed.data, capturedCost: cost });
+      updateEvent.run(updatedPayload, row.event_id);
+      updateCompact.run(
+        cost,
+        usageDigest(updatedPayload),
+        usageEvidence(updatedPayload),
+        row.event_id,
+      );
+      updated += 1;
+    }
+    signal.throwIfAborted();
+    return { after: cursor, count: updated, done: rows.length < BACKFILL_BATCH };
+  });
 };
 
 const markUnsafeSource = function markUnsafeSource(db: HistoryDatabase, name: string) {
@@ -212,6 +281,10 @@ export const createAntigravityUsage = function createAntigravityUsage(
   let brainProof = "";
   let scannedEntries = 0;
   let fileAfter = "";
+  let backfillHostKey: string | null = null;
+  let backfillAfter = "";
+  let backfillDone = false;
+  let backfilledCount = 0;
 
   const home = () =>
     resolve(
@@ -255,6 +328,19 @@ export const createAntigravityUsage = function createAntigravityUsage(
       brainProof = "";
       scannedEntries = 0;
       fileAfter = "";
+      backfillHostKey = null;
+    }
+    const hostKey =
+      (
+        db.prepare("SELECT host_key FROM history_owner WHERE id=1").get() as
+          | { host_key: string }
+          | undefined
+      )?.host_key ?? "";
+    if (hostKey !== backfillHostKey) {
+      backfillHostKey = hostKey;
+      backfillAfter = "";
+      backfillDone = false;
+      backfilledCount = 0;
     }
     try {
       let discovered = 0;
@@ -395,8 +481,17 @@ export const createAntigravityUsage = function createAntigravityUsage(
       }
 
       signal.throwIfAborted();
+      if (!backfillDone && performance.now() < deadline) {
+        const result = backfillAntigravityPrices(db, backfillAfter, signal);
+        backfillAfter = result.after;
+        backfilledCount += result.count;
+        backfillDone = result.done;
+      }
+
+      signal.throwIfAborted();
       const pending =
         !!brainDir ||
+        !backfillDone ||
         !!db.prepare(`SELECT name FROM native_sources WHERE ${PENDING_FILTER} LIMIT 1`).get();
       const progress = db
         .prepare(
@@ -405,7 +500,17 @@ export const createAntigravityUsage = function createAntigravityUsage(
         .all();
       return {
         pending,
-        progress: hash(JSON.stringify([pending, scannedEntries, fileAfter, progress])),
+        progress: hash(
+          JSON.stringify([
+            pending,
+            scannedEntries,
+            fileAfter,
+            progress,
+            backfillDone,
+            backfillAfter,
+            backfilledCount,
+          ]),
+        ),
       };
     } catch (error) {
       await close();

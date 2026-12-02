@@ -138,14 +138,6 @@ const ReportHeader = ({
           </span>
           {hasCost ? " est." : ""}
         </span>
-        {metric === "cost" && (
-          <span
-            className="hidden text-xs text-muted-foreground @min-[36rem]:inline"
-            title={pricingTitle}
-          >
-            Codex Pi est.
-          </span>
-        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
