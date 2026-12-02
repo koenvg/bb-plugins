@@ -251,16 +251,18 @@ const LazyFileDiff = ({
             )
           }
           headerMetadata={
-            <>
-              <ThreadCount count={threads.length} />
-              {viewed && (
-                <ViewedCheckbox
-                  path={path}
-                  checked={viewed.viewed}
-                  onToggle={() => viewed.toggleViewed()}
-                />
-              )}
-            </>
+            threads.length > 0 || viewed !== undefined ? (
+              <span className="ml-2 inline-flex items-center gap-2.5">
+                <ThreadCount count={threads.length} />
+                {viewed && (
+                  <ViewedCheckbox
+                    path={path}
+                    checked={viewed.viewed}
+                    onToggle={() => viewed.toggleViewed()}
+                  />
+                )}
+              </span>
+            ) : undefined
           }
           renderAnnotation={({ metadata }) =>
             metadata.kind === "thread" ? (
