@@ -10,6 +10,7 @@ import {
   useSdk,
   useSidebarThreadDraft,
   useSidebarThreadRowStatus,
+  useSidebarThreadRowStatuses,
   useSidebarThreadShortcut,
 } from "@get-bb/plugin-sdk/app";
 import type {
@@ -102,15 +103,17 @@ const STATE_TONE = {
 const StateOrTime = ({
   thread,
   hasDraft,
+  rowStatus,
   now,
   wakeAt,
 }: {
   thread: PluginSidebarThread;
   hasDraft: boolean;
+  rowStatus: PluginSidebarThreadRowStatus | null;
   now: number;
   wakeAt: number | undefined;
 }) => {
-  const state = rowState(thread, hasDraft);
+  const state = rowState(thread, hasDraft, rowStatus);
   const fade =
     "transition-opacity group-focus-within/row:opacity-0 group-hover/row:opacity-0 group-has-[[aria-haspopup=menu][aria-expanded=true]]/row:opacity-0 [@media(hover:none)]:hidden";
   const timeClass = `text-[11px] tabular-nums text-muted-foreground ${fade}`;
@@ -233,7 +236,7 @@ const ThreadRow = ({
     thread.indicator !== "draft" &&
     thread.indicator !== "working-draft";
   const selected = thread.id === activeThreadId;
-  const quiet = isSettled(thread) && !selected;
+  const quiet = isSettled(thread, rowStatus) && !selected;
   return (
     <div
       className={`group/row relative flex min-w-0 items-start ${item.context ? "opacity-60" : ""}`}
@@ -301,7 +304,13 @@ const ThreadRow = ({
             </kbd>
           ) : null}
           <span className="relative flex h-5 min-w-7 items-center justify-end">
-            <StateOrTime thread={thread} hasDraft={hasDraft} now={now} wakeAt={wakeAt} />
+            <StateOrTime
+              thread={thread}
+              hasDraft={hasDraft}
+              rowStatus={rowStatus}
+              now={now}
+              wakeAt={wakeAt}
+            />
             <span className="absolute -right-1 top-1/2 -translate-y-1/2 opacity-0 transition-opacity group-focus-within/row:opacity-100 group-hover/row:opacity-100 has-[[aria-expanded=true]]:opacity-100 [@media(hover:none)]:opacity-100">
               <ActionMenu
                 label={`Actions for ${thread.displayTitle}`}
@@ -745,14 +754,25 @@ const ThreadList = (props: PluginThreadListProps & { snoozeClient: SnoozeClient 
       });
   }, [threads]);
   const snoozes = useSnoozeControls(props.snoozeClient);
+  const rowStatuses = useSidebarThreadRowStatuses();
   const placements = useMemo(
-    () => naturalTreePlacements(activeThreads, pullRequests, snoozes.snoozed),
-    [activeThreads, pullRequests, snoozes.snoozed],
+    () => naturalTreePlacements(activeThreads, pullRequests, snoozes.snoozed, rowStatuses),
+    [activeThreads, pullRequests, snoozes.snoozed, rowStatuses],
   );
   const heldTree = useHeldTree(placements, props.activeThreadId);
   const items = useMemo(
-    () => visibleItems(threads, projects, sections, prefs, pullRequests, snoozes.snoozed, heldTree),
-    [threads, projects, sections, prefs, pullRequests, snoozes.snoozed, heldTree],
+    () =>
+      visibleItems(
+        threads,
+        projects,
+        sections,
+        prefs,
+        pullRequests,
+        snoozes.snoozed,
+        heldTree,
+        rowStatuses,
+      ),
+    [threads, projects, sections, prefs, pullRequests, snoozes.snoozed, heldTree, rowStatuses],
   );
   const { scroller, setScrollTop, offsets, start, end, windowItems } = useThreadListWindow(items);
   const tabCopy = TABS.find(({ value }) => value === prefs.tab) ?? TABS[0];

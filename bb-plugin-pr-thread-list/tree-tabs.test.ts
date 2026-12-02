@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
+import type { PluginSidebarThread, PluginSidebarThreadRowStatus } from "@get-bb/plugin-sdk/app";
 import { project, thread } from "./fixtures";
 import { visibleItems, naturalTreePlacements } from "./list-model";
 import type { TreePlacement, ListOptions } from "./list-model";
@@ -156,6 +156,130 @@ describe("tree-wide tab priority", () => {
     const read = rows({ top: { status: "active" } });
     expect(shape(read, "attention")).toEqual([]);
     expect(shape(read, "inflight")).toEqual(tree);
+  });
+
+  it("keeps an idle parent with running rowStatus in flight, sorts it above idle rows, keeps hidden children out, and returns to Needs attention when cleared", () => {
+    const runningStatus: PluginSidebarThreadRowStatus = {
+      icon: "Bot",
+      label: "1 hidden subthread running",
+      tone: "running",
+    };
+    const rowStatuses = new Map<string, PluginSidebarThreadRowStatus>([
+      ["top", runningStatus],
+      ["hiddenChild", runningStatus],
+    ]);
+    const withHidden = [
+      ...rows(),
+      thread({
+        displayTitle: "Hidden worker",
+        id: "hiddenChild",
+        isHidden: true,
+        parentThreadId: "top",
+        status: "active",
+      }),
+    ];
+
+    expect(
+      visibleItems(
+        withHidden,
+        [project],
+        [],
+        { ...options, tab: "attention" },
+        prs,
+        new Map(),
+        undefined,
+        rowStatuses,
+      ),
+    ).toEqual([]);
+    expect(
+      visibleItems(
+        withHidden,
+        [project],
+        [],
+        { ...options, tab: "inflight" },
+        prs,
+        new Map(),
+        undefined,
+        rowStatuses,
+      )
+        .filter((item) => item.kind === "thread")
+        .map((item) => [item.id, item.depth, item.context]),
+    ).toEqual(tree);
+    expect(naturalTreePlacements(withHidden, prs, new Map(), rowStatuses).get("top")).toEqual({
+      rootId: "top",
+      tab: "inflight",
+    });
+
+    const cleared = visibleItems(
+      withHidden,
+      [project],
+      [],
+      { ...options, tab: "attention" },
+      prs,
+      new Map(),
+      undefined,
+      new Map(),
+    );
+    expect(
+      cleared
+        .filter((item) => item.kind === "thread")
+        .map((item) => [item.id, item.depth, item.context]),
+    ).toEqual(tree);
+
+    const noPrParent = thread({ displayTitle: "Parent", id: "parent", updatedAt: 100 });
+    const newerIdle = thread({ displayTitle: "Newer idle", id: "newer", updatedAt: 500 });
+    const hiddenOnly = thread({
+      displayTitle: "Hidden child",
+      id: "hidden",
+      isHidden: true,
+      parentThreadId: "parent",
+      status: "active",
+      updatedAt: 600,
+    });
+    const parentRunning = new Map<string, PluginSidebarThreadRowStatus>([
+      ["parent", runningStatus],
+    ]);
+    const updatedOrder = visibleItems(
+      [noPrParent, newerIdle, hiddenOnly],
+      [project],
+      [],
+      { ...options, direction: "desc", sort: "updated", tab: "all" },
+      new Map(),
+      new Map(),
+      undefined,
+      parentRunning,
+    )
+      .filter((item) => item.kind === "thread")
+      .map((item) => item.id);
+    expect(updatedOrder).toEqual(["parent", "newer"]);
+    expect(
+      visibleItems(
+        [noPrParent, hiddenOnly],
+        [project],
+        [],
+        { ...options, tab: "inflight" },
+        new Map(),
+        new Map(),
+        undefined,
+        parentRunning,
+      )
+        .filter((item) => item.kind === "thread")
+        .map((item) => item.id),
+    ).toEqual(["parent"]);
+    expect(
+      visibleItems(
+        [noPrParent, hiddenOnly],
+        [project],
+        [],
+        { ...options, tab: "attention" },
+        new Map(),
+        new Map(),
+        undefined,
+        new Map(),
+      )
+        .filter((item) => item.kind === "thread")
+        .map((item) => item.id),
+    ).toEqual(["parent"]);
   });
 });
 

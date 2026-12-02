@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
-import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
+import type { PluginSidebarThread, PluginSidebarThreadRowStatus } from "@get-bb/plugin-sdk/app";
 import { thread } from "./fixtures";
-import { describeIndicator, isActive, relativeTime, rowState, workItems } from "./row-cues";
+import {
+  describeIndicator,
+  isActive,
+  isBusy,
+  isRunningRowStatus,
+  isSettled,
+  relativeTime,
+  rowState,
+  workItems,
+} from "./row-cues";
 
 describe("thread indicator", () => {
   it("keeps the host's attention label and distinguishes runtime/queued state", () => {
@@ -144,5 +153,65 @@ describe("isActive", () => {
     ["is idle", {}, false],
   ])("a thread that %s is active: %s", (_name, overrides, active) => {
     expect(isActive(thread(overrides))).toBe(active);
+  });
+});
+
+describe("plugin row status", () => {
+  const runningStatus: PluginSidebarThreadRowStatus = {
+    icon: "Bot",
+    label: "1 hidden subthread running",
+    tone: "running",
+  };
+
+  it("marks an idle thread busy, active, unsettled, and live when rowStatus is running", () => {
+    const idle = thread();
+    expect(isRunningRowStatus(runningStatus)).toBe(true);
+    expect(isBusy(idle, runningStatus)).toBe(true);
+    expect(isActive(idle, runningStatus)).toBe(true);
+    expect(isSettled(idle, runningStatus)).toBe(false);
+    expect(rowState(idle, false, runningStatus)).toEqual({
+      label: "Working",
+      title: "1 hidden subthread running",
+      tone: "live",
+    });
+    expect(
+      rowState(thread({ indicator: "unread-success", isUnread: true }), true, runningStatus),
+    ).toEqual({
+      label: "Working",
+      title: "1 hidden subthread running",
+      tone: "live",
+    });
+    expect(
+      rowState(thread({ runtimeStatus: "active", status: "active" }), false, runningStatus),
+    ).toEqual({
+      label: "Working",
+      title: "Thread active",
+      tone: "live",
+    });
+  });
+
+  it.each<[string, PluginSidebarThreadRowStatus]>([
+    ["default", { icon: "Clock", label: "Scheduled", tone: "default" }],
+    ["error", { icon: "AlertCircle", label: "Failed", tone: "error" }],
+    ["success", { icon: "Check", label: "Done", tone: "success" }],
+    ["omitted tone", { icon: "Clock", label: "Scheduled" }],
+  ])("does not treat a %s rowStatus as running work", (_name, status) => {
+    const idle = thread();
+    expect(isRunningRowStatus(status)).toBe(false);
+    expect(isBusy(idle, status)).toBe(false);
+    expect(isActive(idle, status)).toBe(false);
+    expect(isSettled(idle, status)).toBe(true);
+    expect(rowState(idle, false, status)).toBeNull();
+  });
+
+  it.each<[string, Partial<PluginSidebarThread>, string]>([
+    ["waiting for input", { indicator: "waiting-for-input" }, "Needs you"],
+    ["unread error", { indicator: "unread-error" }, "Failed"],
+    ["queued failure", { indicator: "queued-failed", queuedWork: "failed" }, "Not sent"],
+  ])("keeps %s ahead of a running rowStatus", (_name, overrides, label) => {
+    expect(rowState(thread(overrides), false, runningStatus)).toMatchObject({
+      label,
+      tone: "danger",
+    });
   });
 });

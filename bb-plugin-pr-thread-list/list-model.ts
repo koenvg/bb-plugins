@@ -2,6 +2,7 @@ import type {
   PluginSidebarProject,
   PluginSidebarSection,
   PluginSidebarThread,
+  PluginSidebarThreadRowStatus,
 } from "@get-bb/plugin-sdk/app";
 import { isActive, isBusy, needsAttention } from "./row-cues";
 import { pullsTreeToAttention } from "./tabs";
@@ -79,6 +80,7 @@ const compare = function compare(
   a: PluginSidebarThread,
   b: PluginSidebarThread,
   options: ListOptions,
+  rowStatuses: ReadonlyMap<string, PluginSidebarThreadRowStatus>,
 ): number {
   if (a.isPinned && b.isPinned) {
     if (a.pinSortKey !== null || b.pinSortKey !== null) {
@@ -96,8 +98,11 @@ const compare = function compare(
       return (b.pinnedAt ?? 0) - (a.pinnedAt ?? 0);
     }
   }
-  if (options.sort === "updated" && isBusy(a) !== isBusy(b)) {
-    return isBusy(a) ? -1 : 1;
+  if (options.sort === "updated") {
+    const aBusy = isBusy(a, rowStatuses.get(a.id));
+    if (aBusy !== isBusy(b, rowStatuses.get(b.id))) {
+      return aBusy ? -1 : 1;
+    }
   }
   const value =
     options.sort === "title"
@@ -211,11 +216,12 @@ const tabOfTree = function tabOfTree(
   forest: Forest,
   isMember: (thread: PluginSidebarThread) => boolean,
   pullRequests: ReadonlyMap<string, PrSummary | null>,
+  rowStatuses: ReadonlyMap<string, PluginSidebarThreadRowStatus>,
 ): AttentionTab {
   if (members.some((t) => needsAttention(t) || t.isUnread)) {
     return "attention";
   }
-  if (members.some(isActive)) {
+  if (members.some((t) => isActive(t, rowStatuses.get(t.id)))) {
     return "inflight";
   }
   // No eligible work or direct attention remains; apply the existing idle/PR rules.
@@ -239,6 +245,7 @@ export const naturalTreePlacements = function naturalTreePlacements(
   threads: readonly PluginSidebarThread[],
   pullRequests: ReadonlyMap<string, PrSummary | null>,
   snoozed: ReadonlyMap<string, number>,
+  rowStatuses: ReadonlyMap<string, PluginSidebarThreadRowStatus> = new Map(),
 ): ReadonlyMap<string, TreePlacement> {
   const forest = buildForest(threads);
   const isMember = (t: PluginSidebarThread) => !t.isHidden && !t.isArchived && !snoozed.has(t.id);
@@ -246,7 +253,7 @@ export const naturalTreePlacements = function naturalTreePlacements(
   for (const tree of collectTrees(forest, threads.filter(isMember))) {
     const placement = {
       rootId: tree.root.id,
-      tab: tabOfTree(tree, forest, isMember, pullRequests),
+      tab: tabOfTree(tree, forest, isMember, pullRequests, rowStatuses),
     };
     for (const member of tree.members) {
       placements.set(member.id, placement);
@@ -265,6 +272,7 @@ export const visibleItems = function visibleItems(
   pullRequests: ReadonlyMap<string, PrSummary | null> = new Map(),
   snoozed: ReadonlyMap<string, number> = new Map(),
   heldTree?: TreePlacement,
+  rowStatuses: ReadonlyMap<string, PluginSidebarThreadRowStatus> = new Map(),
 ): ListItem[] {
   const { tab } = options;
   const projectNames = new Map(projects.map((p) => [p.id, p.name]));
@@ -351,7 +359,7 @@ export const visibleItems = function visibleItems(
     const effectiveTab =
       heldTree?.rootId === tree.root.id
         ? heldTree.tab
-        : tabOfTree(tree, forest, isMember, pullRequests);
+        : tabOfTree(tree, forest, isMember, pullRequests, rowStatuses);
     if (tab !== "all" && effectiveTab !== tab) {
       continue;
     }
@@ -390,12 +398,12 @@ export const visibleItems = function visibleItems(
         thread,
       });
       if (!folded) {
-        for (const child of descendants.toSorted((a, b) => compare(a, b, options))) {
+        for (const child of descendants.toSorted((a, b) => compare(a, b, options, rowStatuses))) {
           append(child, depth + 1);
         }
       }
     };
-    for (const root of roots.toSorted((a, b) => compare(a, b, options))) {
+    for (const root of roots.toSorted((a, b) => compare(a, b, options, rowStatuses))) {
       append(root, 0);
     }
   }
