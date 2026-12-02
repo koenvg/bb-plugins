@@ -160,10 +160,7 @@ describe("annotate controller", () => {
     const { controller, page, calls } = setup();
     await controller.attach("https://example.com/a");
     page.evaluate.mockClear();
-    let rejectPending!: (error: Error) => void;
-    const pending = new Promise<boolean>((_resolve, reject) => {
-      rejectPending = reject;
-    });
+    const { promise: pending, reject: rejectPending } = Promise.withResolvers<boolean>();
     page.evaluate.mockImplementationOnce(() => pending);
 
     const failed = expect(controller.ensureInstalled()).rejects.toThrow("Page unavailable");

@@ -15,11 +15,8 @@ const snapshot = (time = start): QuotaSnapshot => ({
 const success = (time = start) => ({ snapshot: snapshot(time), status: "ok" as const });
 
 const delayed = function delayed<T>() {
-  let resolvePending!: (value: T) => void;
-  const promise = new Promise<T>((resolve) => {
-    resolvePending = resolve;
-  });
-  return { promise, resolve: resolvePending };
+  const { promise, resolve } = Promise.withResolvers<T>();
+  return { promise, resolve };
 };
 
 describe("host-owned account cache", () => {

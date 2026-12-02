@@ -107,15 +107,9 @@ describe("bounded selected-host history routing", () => {
     await harness.lifecycle.dispose();
   });
   it("aborts and excludes an old host result after a generation change", async () => {
-    let finish!: (result: unknown) => void;
-    let started!: () => void;
-    const delayed = new Promise<unknown>((resolve) => {
-      finish = resolve;
-    });
-    const entered = new Promise<void>((resolve) => {
-      started = resolve;
-    });
-    const harness = await setup(async () => {
+    const { promise: delayed, resolve: finish } = Promise.withResolvers<unknown>();
+    const { promise: entered, resolve: started } = Promise.withResolvers<void>();
+    const harness = await setup(() => {
       started();
       return delayed;
     });
@@ -134,14 +128,8 @@ describe("bounded selected-host history routing", () => {
     await harness.lifecycle.dispose();
   });
   it("does not return a host result after disposal", async () => {
-    let finish!: () => void;
-    let started!: () => void;
-    const delayed = new Promise<void>((resolve) => {
-      finish = resolve;
-    });
-    const entered = new Promise<void>((resolve) => {
-      started = resolve;
-    });
+    const { promise: delayed, resolve: finish } = Promise.withResolvers<void>();
+    const { promise: entered, resolve: started } = Promise.withResolvers<void>();
     const harness = await setup(async () => {
       started();
       await delayed;
@@ -211,15 +199,9 @@ describe("bounded selected-host history routing", () => {
     await harness.lifecycle.dispose();
   });
   it("routes explicit controls with strict selected-host guards and excludes late results", async () => {
-    let finish!: (value: unknown) => void;
-    let start!: () => void;
-    const delayed = new Promise((resolve) => {
-      finish = resolve;
-    });
-    const entered = new Promise<void>((resolve) => {
-      start = resolve;
-    });
-    const harness = await setup(async ({ hostId, method }) => {
+    const { promise: delayed, resolve: finish } = Promise.withResolvers<unknown>();
+    const { promise: entered, resolve: start } = Promise.withResolvers<void>();
+    const harness = await setup(({ hostId, method }) => {
       expect(hostId).toBe("host_a");
       expect(method).toBe("collectorControl");
       start();
@@ -270,14 +252,8 @@ describe("bounded selected-host history routing", () => {
     const selected = (await harness.behavior.callRpc("selectHost", { hostId: "host_a" })) as {
       generation: number;
     };
-    let finish!: () => void;
-    let start!: () => void;
-    const delayed = new Promise<void>((resolve) => {
-      finish = resolve;
-    });
-    const entered = new Promise<void>((resolve) => {
-      start = resolve;
-    });
+    const { promise: delayed, resolve: finish } = Promise.withResolvers<void>();
+    const { promise: entered, resolve: start } = Promise.withResolvers<void>();
     harness.inspection.sdk.stub("hosts.get", async () => {
       start();
       await delayed;

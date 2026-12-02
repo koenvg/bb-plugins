@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { setImmediate as yieldWork } from "node:timers/promises";
+import { whileAsync } from "../../serial.js";
 import type { HistoryDatabase } from "../storage/history-storage.js";
 import { importCommandSchema } from "./import-contract.js";
 import type { ImportCommand, ImportView } from "./import-contract.js";
@@ -54,41 +55,51 @@ const cycle = async function cycle(db: HistoryDatabase, g: Generation, o: Import
     }
     return;
   }
-  while (budget.bytes > 0 && budget.rows > 0) {
-    o.signal.throwIfAborted();
-    const c = db
-      .prepare(
-        `SELECT c.* FROM import_candidates c WHERE c.generation=? AND c.state='ready' AND (c.parent IS NULL OR EXISTS(SELECT 1 FROM import_candidates p WHERE p.generation=c.generation AND p.path=c.parent AND p.state='done')) ORDER BY c.path LIMIT 1`,
-      )
-      .get(g.id) as Candidate | undefined;
-    if (!c) {
+  const nextReadyCandidate = (): Candidate | null => {
+    while (budget.bytes > 0 && budget.rows > 0) {
+      o.signal.throwIfAborted();
+      const c = db
+        .prepare(
+          `SELECT c.* FROM import_candidates c WHERE c.generation=? AND c.state='ready' AND (c.parent IS NULL OR EXISTS(SELECT 1 FROM import_candidates p WHERE p.generation=c.generation AND p.path=c.parent AND p.state='done')) ORDER BY c.path LIMIT 1`,
+        )
+        .get(g.id) as Candidate | undefined;
+      if (c) {
+        return c;
+      }
       const waiting = db
         .prepare("SELECT * FROM import_candidates WHERE generation=? AND state='ready' LIMIT 1")
         .get(g.id) as Candidate | undefined;
-      if (waiting) {
-        if (f.includeUncertain) {
-          diagnostic(db, g, "unresolved-ancestry");
-          db.prepare("INSERT OR REPLACE INTO import_uncertain_candidates VALUES (?,?,?)").run(
-            g.id,
-            waiting.path,
-            "unresolved-ancestry",
-          );
-          db.prepare("UPDATE import_candidates SET parent=NULL WHERE generation=? AND path=?").run(
-            g.id,
-            waiting.path,
-          );
-        } else {
-          omit(db, g, waiting, "unresolved-ancestry");
-        }
-        budget.rows -= 1;
-        continue;
+      if (!waiting) {
+        db.prepare("UPDATE import_generations SET state='completed' WHERE id=?").run(g.id);
+        return null;
       }
-      db.prepare("UPDATE import_generations SET state='completed' WHERE id=?").run(g.id);
-      break;
+      if (f.includeUncertain) {
+        diagnostic(db, g, "unresolved-ancestry");
+        db.prepare("INSERT OR REPLACE INTO import_uncertain_candidates VALUES (?,?,?)").run(
+          g.id,
+          waiting.path,
+          "unresolved-ancestry",
+        );
+        db.prepare("UPDATE import_candidates SET parent=NULL WHERE generation=? AND path=?").run(
+          g.id,
+          waiting.path,
+        );
+      } else {
+        omit(db, g, waiting, "unresolved-ancestry");
+      }
+      budget.rows -= 1;
+    }
+    return null;
+  };
+  await whileAsync(async () => {
+    const c = nextReadyCandidate();
+    if (!c) {
+      return false;
     }
     await slice(db, g, f, c, o, budget);
     await yieldWork();
-  }
+    return true;
+  });
 };
 export const executeImport = async function executeImport(
   db: HistoryDatabase,

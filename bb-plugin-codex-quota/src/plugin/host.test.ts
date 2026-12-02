@@ -70,18 +70,15 @@ describe("Codex Quota host entry", () => {
       plan: null,
     };
     let active = "account-a";
-    let resolveRead!: (result: { status: "ok"; snapshot: QuotaSnapshot }) => void;
-    const read = new Promise<{ status: "ok"; snapshot: QuotaSnapshot }>((resolve) => {
-      resolveRead = resolve;
-    });
-    let started!: () => void;
-    const readStarted = new Promise<void>((resolve) => {
-      started = resolve;
-    });
+    const { promise: read, resolve: resolveRead } = Promise.withResolvers<{
+      status: "ok";
+      snapshot: QuotaSnapshot;
+    }>();
+    const { promise: readStarted, resolve: started } = Promise.withResolvers<void>();
     const entry = createQuotaHostEntry({
       auth: fixtureReply(() => ({ identity: active, status: "ok", token: "secret" })),
       now: () => observedAt,
-      read: async () => {
+      read: () => {
         started();
         return read;
       },
@@ -111,14 +108,8 @@ describe("Codex Quota host entry", () => {
       observedAt: new Date(observedAt).toISOString(),
       plan: null,
     };
-    let finish!: () => void;
-    let started!: () => void;
-    const delayed = new Promise<void>((resolve) => {
-      finish = resolve;
-    });
-    const entered = new Promise<void>((resolve) => {
-      started = resolve;
-    });
+    const { promise: delayed, resolve: finish } = Promise.withResolvers<void>();
+    const { promise: entered, resolve: started } = Promise.withResolvers<void>();
     let calls = 0;
     const entry = createQuotaHostEntry({
       auth: () => Promise.resolve({ identity: "account-a", status: "ok", token: "secret" }),
@@ -239,9 +230,9 @@ describe("Codex Quota host entry", () => {
     const now = Date.UTC(2026, 9, 15, 14, 30, 0);
     let antigravityCalls = 0;
     const entry = createQuotaHostEntry({
-      antigravityRead: async () => {
+      antigravityRead: () => {
         antigravityCalls += 1;
-        return {
+        return Promise.resolve({
           snapshot: {
             additional: [],
             bankedResets: null,
@@ -253,23 +244,26 @@ describe("Codex Quota host entry", () => {
             observedAt: new Date(now).toISOString(),
             plan: null,
           },
-          status: "ok",
-        };
+          status: "ok" as const,
+        });
       },
-      auth: async () => ({ identity: "account-a", status: "ok", token: "secret" }),
+      auth: () => Promise.resolve({ identity: "account-a", status: "ok", token: "secret" }),
       now: () => now,
-      read: async () => ({
-        snapshot: {
-          additional: [],
-          bankedResets: 0,
-          bindingRemainingPercent: 60,
-          bindingWindowId: "primary_window",
-          general: [{ id: "primary_window", name: "5 hours", remainingPercent: 60, resetAt: null }],
-          observedAt: new Date(now).toISOString(),
-          plan: "pro",
-        },
-        status: "ok",
-      }),
+      read: () =>
+        Promise.resolve({
+          snapshot: {
+            additional: [],
+            bankedResets: 0,
+            bindingRemainingPercent: 60,
+            bindingWindowId: "primary_window",
+            general: [
+              { id: "primary_window", name: "5 hours", remainingPercent: 60, resetAt: null },
+            ],
+            observedAt: new Date(now).toISOString(),
+            plan: "pro",
+          },
+          status: "ok",
+        }),
     });
     const harness = experimental_createHostEntryHarness(entry);
     try {

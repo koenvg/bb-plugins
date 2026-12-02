@@ -6,6 +6,7 @@ import {
   reportTheme,
   repeatUntil,
   runInOrder,
+  waitFrames,
 } from "./fixtures.js";
 import { chart, rows, pointAtDate } from "./calendar-driver.js";
 import { requireFixtureValue } from "../../src/require-fixture-value.test-support.js";
@@ -40,12 +41,7 @@ for (const width of [375, 1280]) {
       const receipts: unknown[] = [];
       await runInOrder([15, 16], async (index) => {
         await surface.hover({ position: { x: 1, y: 1 } });
-        await page.evaluate(
-          () =>
-            new Promise<void>((resolve) => {
-              requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-            }),
-        );
+        await waitFrames(page);
         await page.mouse.move(0, 0);
         await surface.focus();
         await page.keyboard.press("ArrowRight");

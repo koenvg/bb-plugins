@@ -15,11 +15,8 @@ const query: CalendarQuery = {
   timezone: "UTC",
 };
 const deferred = () => {
-  let resolvePending!: () => void;
-  const promise = new Promise<void>((resolve) => {
-    resolvePending = resolve;
-  });
-  return { promise, resolve: resolvePending };
+  const { promise, resolve } = Promise.withResolvers<void>();
+  return { promise, resolve };
 };
 
 it.each(["save", "removeQuery", "remove"] as const)(

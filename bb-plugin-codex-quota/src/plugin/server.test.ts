@@ -163,16 +163,10 @@ describe("Codex Quota scaffold", () => {
   });
 
   it("rejects a late host result after a selection generation change", async () => {
-    let complete!: (value: unknown) => void;
-    let started!: () => void;
-    const inFlight = new Promise<unknown>((resolve) => {
-      complete = resolve;
-    });
-    const called = new Promise<void>((resolve) => {
-      started = resolve;
-    });
+    const { promise: inFlight, resolve: complete } = Promise.withResolvers<unknown>();
+    const { promise: called, resolve: started } = Promise.withResolvers<void>();
     const { bb, harness } = createFakePluginHost({
-      experimental_callHostRpc: async () => {
+      experimental_callHostRpc: () => {
         started();
         return inFlight;
       },
@@ -215,14 +209,8 @@ describe("Codex Quota scaffold", () => {
   });
 
   it("keeps the newest selection when an older enrollment finishes last", async () => {
-    let release!: () => void;
-    let started!: () => void;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const entered = new Promise<void>((resolve) => {
-      started = resolve;
-    });
+    const { promise: held, resolve: release } = Promise.withResolvers<void>();
+    const { promise: entered, resolve: started } = Promise.withResolvers<void>();
     const { bb, harness } = createFakePluginHost({
       pluginId: "codex-quota",
       sdk: {

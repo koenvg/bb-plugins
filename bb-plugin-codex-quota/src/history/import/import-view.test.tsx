@@ -105,12 +105,11 @@ it("host selection immediately hides old roots/progress and cancels queued dispa
 });
 it("drops old in-flight results and requires explicit resume after remount", async () => {
   let release!: (v: ImportView) => void;
-  const call = vi.fn(
-    async (_input: Input) =>
-      new Promise<ImportView>((resolve) => {
-        release = resolve;
-      }),
-  );
+  const call = vi.fn((_input: Input) => {
+    const gate = Promise.withResolvers<ImportView>();
+    release = gate.resolve;
+    return gate.promise;
+  });
   const f = render(<ImportPanel selection={{ generation: 1, hostId: "host-a" }} call={call} />);
   await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
   f.rerender(

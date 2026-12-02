@@ -28,33 +28,33 @@ const cancellable = function cancellable<T>(
   work: () => Promise<T>,
   signal: AbortSignal,
 ): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const abort = () => {
+  const { promise, reject, resolve } = Promise.withResolvers<T>();
+  const abort = () => {
+    signal.removeEventListener("abort", abort);
+    reject(signal.reason);
+  };
+  if (signal.aborted) {
+    abort();
+    return promise;
+  }
+  signal.addEventListener("abort", abort, { once: true });
+  const pending = Promise.resolve().then(() => {
+    signal.throwIfAborted();
+    return work();
+  });
+  void (async () => {
+    let value: T;
+    try {
+      value = await pending;
+    } catch (error) {
       signal.removeEventListener("abort", abort);
-      reject(signal.reason);
-    };
-    if (signal.aborted) {
-      abort();
+      reject(error);
       return;
     }
-    signal.addEventListener("abort", abort, { once: true });
-    const pending = Promise.resolve().then(() => {
-      signal.throwIfAborted();
-      return work();
-    });
-    void (async () => {
-      let value: T;
-      try {
-        value = await pending;
-      } catch (error) {
-        signal.removeEventListener("abort", abort);
-        reject(error);
-        return;
-      }
-      signal.removeEventListener("abort", abort);
-      resolve(value);
-    })();
-  });
+    signal.removeEventListener("abort", abort);
+    resolve(value);
+  })();
+  return promise;
 };
 
 /** One owner for selected-host privacy checks and request cancellation. */

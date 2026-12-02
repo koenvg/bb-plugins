@@ -4,6 +4,7 @@ import { calendarReportSchema } from "../history/calendar/calendar-contract.js";
 import type { CalendarQuery, CalendarSnapshot } from "../history/calendar/calendar-contract.js";
 import { dayBoundary, latestStart, shiftDate } from "../history/calendar/calendar-time.js";
 import { retentionCutoffs } from "../history/storage/history-retention.js";
+import { forEachSerial } from "../serial.js";
 
 export interface SummaryStorage {
   get: <T>(key: string) => Promise<T | undefined>;
@@ -96,7 +97,7 @@ export const createReportCache = function createReportCache(
     const retained: { key: string; report: CalendarSnapshot }[] = [];
     const clock = now();
     const cutoff = retentionCutoffs(clock).compact;
-    for (const key of keys) {
+    await forEachSerial(keys, async (key) => {
       const parsed = calendarReportSchema.safeParse(
         decodeLegacyReport(await storage.get<unknown>(root + key)),
       );
@@ -111,7 +112,7 @@ export const createReportCache = function createReportCache(
       } else {
         retained.push({ key, report });
       }
-    }
+    });
     const indexKey = `${root}index`;
     await (retained.length
       ? storage.set(
@@ -125,11 +126,9 @@ export const createReportCache = function createReportCache(
     const root = `${prefix}${hostId}/`;
     // The index is the durable reachability boundary when body deletion fails.
     await storage.set(`${root}index`, []);
-    for (const key of await storage.list(root)) {
-      if (key !== `${root}index`) {
-        await storage.delete(key);
-      }
-    }
+    const allKeys = await storage.list(root);
+    const keys = allKeys.filter((key) => key !== `${root}index`);
+    await forEachSerial(keys, (key) => storage.delete(key));
     await storage.delete(`${root}index`);
   };
   return {
@@ -137,14 +136,11 @@ export const createReportCache = function createReportCache(
       return serial(async () => {
         const entries = await storage.list(prefix);
         const hosts = new Set(entries.map((key) => key.slice(prefix.length).split("/")[0]));
-        for (const hostId of hosts) {
-          if (!ids.has(hostId)) {
-            await removeHost(hostId);
-          }
-        }
-        for (const hostId of ids) {
-          await pruneHost(hostId);
-        }
+        await forEachSerial(
+          [...hosts].filter((hostId) => !ids.has(hostId)),
+          removeHost,
+        );
+        await forEachSerial(ids, pruneHost);
       });
     },
     read(hostId: string, query: CalendarQuery): Promise<CalendarSnapshot | null> {
@@ -171,7 +167,7 @@ export const createReportCache = function createReportCache(
         const root = `${prefix}${hostId}/`;
         const keys = indexSchema.parse((await storage.get<unknown>(`${root}index`)) ?? []);
         const remove: string[] = [];
-        for (const key of keys) {
+        await forEachSerial(keys, async (key) => {
           const parsed = calendarReportSchema.safeParse(
             decodeLegacyReport(await storage.get<unknown>(root + key)),
           );
@@ -182,7 +178,7 @@ export const createReportCache = function createReportCache(
           ) {
             remove.push(key);
           }
-        }
+        });
         if (!admit()) {
           return;
         }
@@ -191,9 +187,7 @@ export const createReportCache = function createReportCache(
           `${root}index`,
           keys.filter((key) => !remove.includes(key)),
         );
-        for (const key of remove) {
-          await storage.delete(root + key);
-        }
+        await forEachSerial(remove, (key) => storage.delete(root + key));
       });
     },
     save(hostId: string, report: CalendarSnapshot, admit = () => true) {
@@ -218,9 +212,10 @@ export const createReportCache = function createReportCache(
           return;
         }
         await storage.set(`${root}index`, keys);
-        for (const remove of old.filter((entry) => !keys.includes(entry))) {
-          await storage.delete(root + remove);
-        }
+        await forEachSerial(
+          old.filter((entry) => !keys.includes(entry)),
+          (remove) => storage.delete(root + remove),
+        );
         await pruneHost(hostId);
       });
     },

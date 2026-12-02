@@ -1,6 +1,7 @@
 import { constants } from "node:fs";
 import type { BigIntStats } from "node:fs";
 import { lstat, open, rename, unlink } from "node:fs/promises";
+import { everySerial, someSerial, whileAsync } from "../../serial.js";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -195,27 +196,29 @@ const begin = async function begin(
       detail_cutoff: string;
     }
   ).detail_cutoff;
-  const groups: Group[] = [];
-  for (const kind of ["events", "confirmations"] as const) {
+  const buildGroup = async (kind: Group["kind"]): Promise<Group> => {
     const paths = names(kind);
-    const inputs = [];
-    for (const name of [paths.retained, paths.legacy]) {
-      inputs.push({ dropping: false, manifest: await manifest(join(directory, name)), offset: 0 });
-    }
+    const retainedManifest = await manifest(join(directory, paths.retained));
+    const legacyManifest = await manifest(join(directory, paths.legacy));
+    const inputs: Group["inputs"] = [
+      { dropping: false, manifest: retainedManifest, offset: 0 },
+      { dropping: false, manifest: legacyManifest, offset: 0 },
+    ];
     const staged = await manifest(join(directory, paths.spool));
     const owned = previous?.groups.find((group) => group.kind === kind)?.outputIdentity;
     if (staged && staged.size && staged.identity !== owned) {
       throw new Error("Legacy retirement unavailable");
     }
-    groups.push({
-      inputs: inputs as Group["inputs"],
+    return {
+      inputs,
       kind,
       output: 0,
       outputIdentity: staged?.identity ?? null,
       phase: "copy",
       published: null,
-    });
-  }
+    };
+  };
+  const groups: Group[] = [await buildGroup("events"), await buildGroup("confirmations")];
   return receiptSchema.parse({
     created: new Date(now).toISOString(),
     cutoff,
@@ -228,8 +231,8 @@ const begin = async function begin(
     version: 1,
   });
 };
-const validSources = async function validSources(directory: string, receipt: Receipt) {
-  for (const group of receipt.groups) {
+const validSources = function validSources(directory: string, receipt: Receipt) {
+  const isGroupValid = async (group: Group): Promise<boolean> => {
     const paths = names(group.kind);
     const retained = await manifest(join(directory, paths.retained));
     const published =
@@ -256,34 +259,30 @@ const validSources = async function validSources(directory: string, receipt: Rec
     ) {
       return false;
     }
-  }
-  return true;
+    return true;
+  };
+  return everySerial(receipt.groups, isGroupValid);
 };
-const needsReconciliation = async function needsReconciliation(
-  db: HistoryDatabase,
-  directory: string,
-) {
-  for (const kind of ["events", "confirmations"] as const) {
+const needsReconciliation = function needsReconciliation(db: HistoryDatabase, directory: string) {
+  const candidateNames = (["events", "confirmations"] as const).flatMap((kind) => {
     const paths = names(kind);
-    for (const name of [paths.retained, paths.legacy]) {
-      const source = await manifest(join(directory, name));
-      if (!source?.size) {
-        continue;
-      }
-      const indexed = db
-        .prepare("SELECT identity,size,offset FROM collector_sources WHERE name=?")
-        .get(name) as { identity: string; size: number; offset: number } | undefined;
-      if (
-        !indexed ||
-        indexed.identity !== source.identity ||
-        indexed.size !== source.size ||
-        indexed.offset !== source.size
-      ) {
-        return true;
-      }
+    return [paths.retained, paths.legacy];
+  });
+  return someSerial(candidateNames, async (name) => {
+    const source = await manifest(join(directory, name));
+    if (!source?.size) {
+      return false;
     }
-  }
-  return false;
+    const indexed = db
+      .prepare("SELECT identity,size,offset FROM collector_sources WHERE name=?")
+      .get(name) as { identity: string; size: number; offset: number } | undefined;
+    return (
+      !indexed ||
+      indexed.identity !== source.identity ||
+      indexed.size !== source.size ||
+      indexed.offset !== source.size
+    );
+  });
 };
 
 const keep = function keep(db: HistoryDatabase, line: string, kind: Group["kind"], cutoff: string) {
@@ -330,11 +329,34 @@ const copy = async function copy(
     await output.truncate(group.output);
     let rows = Math.max(1, Math.min(options.rows ?? 500, 500));
     let bytesLeft = 128 * 1024;
-    for (let index = 0; index < 2 && rows > 0 && bytesLeft > 0; index += 1) {
+    const writeAll = async (line: Buffer): Promise<void> => {
+      let written = 0;
+      await whileAsync(async () => {
+        if (written >= line.length) {
+          return false;
+        }
+        const result = await output.write(
+          line,
+          written,
+          line.length - written,
+          group.output + written,
+        );
+        if (!result.bytesWritten) {
+          throw new Error("Legacy retirement unavailable");
+        }
+        written += result.bytesWritten;
+        return true;
+      });
+      group.output += line.length;
+    };
+    const copyInput = async (index: 0 | 1): Promise<void> => {
+      if (rows <= 0 || bytesLeft <= 0) {
+        return;
+      }
       const input = group.inputs[index];
       const boundary = input.manifest;
       if (!boundary || input.offset === boundary.size) {
-        continue;
+        return;
       }
       const file = await open(
         join(directory, index === 0 ? paths.retained : paths.legacy),
@@ -348,43 +370,41 @@ const copy = async function copy(
         const { bytesRead } = await file.read(chunk, 0, chunk.length, input.offset);
         bytesLeft -= bytesRead;
         let consumed = 0;
-        while (consumed < bytesRead && rows > 0) {
-          options.signal.throwIfAborted();
-          const end = chunk.indexOf(10, consumed);
-          if (end < 0) {
-            if (input.dropping || bytesRead - consumed > MAX_LINE) {
-              input.dropping = true;
-              consumed = bytesRead;
-            } else if (input.offset + bytesRead === boundary.size) {
-              throw new Error("Legacy retirement source incomplete");
-            }
-            break;
-          }
-          rows -= 1;
-          if (
-            !input.dropping &&
-            end - consumed <= MAX_LINE &&
-            keep(db, chunk.subarray(consumed, end).toString("utf8"), group.kind, receipt.cutoff)
-          ) {
-            const line = chunk.subarray(consumed, end + 1);
-            let written = 0;
-            while (written < line.length) {
-              const result = await output.write(
-                line,
-                written,
-                line.length - written,
-                group.output + written,
-              );
-              if (!result.bytesWritten) {
-                throw new Error("Legacy retirement unavailable");
+        const nextKeptLine = (): Buffer | null => {
+          while (consumed < bytesRead && rows > 0) {
+            options.signal.throwIfAborted();
+            const end = chunk.indexOf(10, consumed);
+            if (end < 0) {
+              if (input.dropping || bytesRead - consumed > MAX_LINE) {
+                input.dropping = true;
+                consumed = bytesRead;
+              } else if (input.offset + bytesRead === boundary.size) {
+                throw new Error("Legacy retirement source incomplete");
               }
-              written += result.bytesWritten;
+              return null;
             }
-            group.output += line.length;
+            rows -= 1;
+            const kept =
+              !input.dropping &&
+              end - consumed <= MAX_LINE &&
+              keep(db, chunk.subarray(consumed, end).toString("utf8"), group.kind, receipt.cutoff);
+            const line = kept ? chunk.subarray(consumed, end + 1) : null;
+            input.dropping = false;
+            consumed = end + 1;
+            if (line) {
+              return line;
+            }
           }
-          input.dropping = false;
-          consumed = end + 1;
-        }
+          return null;
+        };
+        await whileAsync(async () => {
+          const line = nextKeptLine();
+          if (!line) {
+            return false;
+          }
+          await writeAll(line);
+          return true;
+        });
         if (!same(describe(await file.stat({ bigint: true })), boundary)) {
           throw new Error("Legacy retirement source changed");
         }
@@ -392,7 +412,9 @@ const copy = async function copy(
       } finally {
         await file.close();
       }
-    }
+    };
+    await copyInput(0);
+    await copyInput(1);
     await output.sync();
     options.checkpoint?.("output-written");
     if (group.inputs.every((input) => !input.manifest || input.offset === input.manifest.size)) {

@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { visibleView, FRESH_MS, MAX_AGE_MS } from "../account/freshness.js";
 import { abortable } from "../activity/activity-cancellation.js";
+import { forEachSerial, whileAsync } from "../serial.js";
 import { emptyActivity } from "../activity/activity-contract.js";
 import {
   calendarReportSchema,
@@ -160,11 +161,10 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
           }
         }
         try {
-          for (const key of await deps.storage.list(aliasPrefix)) {
-            if (key !== `${aliasPrefix}challenge` && !ids.has(key.slice(aliasPrefix.length))) {
-              await deps.storage.delete(key);
-            }
-          }
+          const staleKeys = (await deps.storage.list(aliasPrefix)).filter(
+            (key) => key !== `${aliasPrefix}challenge` && !ids.has(key.slice(aliasPrefix.length)),
+          );
+          await forEachSerial(staleKeys, (key) => deps.storage.delete(key));
         } catch {
           /* Reads remain usable; report persistence is checked separately. */
         }
@@ -172,7 +172,7 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
     }
     return { machines, persistence, truncated: all.length > MAX_MACHINES };
   };
-  const onMachine = async function onMachine<T>(
+  const onMachine = function onMachine<T>(
     machine: Machine,
     schema: z.ZodType<T>,
     work: (signal: AbortSignal) => Promise<unknown>,
@@ -180,7 +180,7 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
     timeoutMs = 12_000,
   ): Promise<T | null> {
     if (machine.status !== "connected" || lifetime.signal.aborted || deadline?.aborted) {
-      return null;
+      return Promise.resolve(null);
     }
     const signal = AbortSignal.any([
       lifetime.signal,
@@ -216,12 +216,17 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
     const results: T[] = Array.from({ length: machines.length });
     let next = 0;
     await Promise.all(
-      Array.from({ length: Math.min(4, machines.length) }, async () => {
-        while (next < machines.length && !lifetime.signal.aborted) {
-          const index = (next += 1) - 1;
+      Array.from({ length: Math.min(4, machines.length) }, () =>
+        whileAsync(async () => {
+          if (next >= machines.length || lifetime.signal.aborted) {
+            return false;
+          }
+          const index = next;
+          next += 1;
           results[index] = await work(machines[index]);
-        }
-      }),
+          return true;
+        }),
+      ),
     );
     lifetime.signal.throwIfAborted();
     return results;

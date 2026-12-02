@@ -56,12 +56,11 @@ describe("activity-only browser request state", () => {
   });
   it("rejects late host/generation output and cancels pending work on close", async () => {
     let finish!: (value: typeof fresh) => void;
-    const read = vi.fn(
-      (_input: unknown, _signal: AbortSignal) =>
-        new Promise<typeof fresh>((resolve) => {
-          finish = resolve;
-        }),
-    );
+    const read = vi.fn((_input: unknown, _signal: AbortSignal) => {
+      const gate = Promise.withResolvers<typeof fresh>();
+      finish = gate.resolve;
+      return gate.promise;
+    });
     const store = new ActivityRequestState(read, () => time);
     store.open({ generation: 1, hostId: "a" });
     const pending = store.refresh();

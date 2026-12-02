@@ -19,12 +19,11 @@ describe("account refresh ownership", () => {
   it("clears observations on disposal and ignores a late result from the old owner", async () => {
     const store = new MachineAccountsStore();
     let resolvePending!: (value: unknown) => void;
-    const stop = store.start(
-      async () =>
-        new Promise((resolve) => {
-          resolvePending = resolve;
-        }),
-    );
+    const stop = store.start(() => {
+      const { promise, resolve } = Promise.withResolvers<unknown>();
+      resolvePending = resolve;
+      return promise;
+    });
     await vi.waitFor(() => expect(resolvePending).toBeTypeOf("function"));
     stop();
     const stopNew = store.start(() => resolveSyncFixture(() => accountsFixture()));

@@ -17,11 +17,8 @@ function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
 
 afterEach(cleanup);
 const deferred = <T,>() => {
-  let resolvePending!: (value: T) => void;
-  const promise = new Promise<T>((resolve) => {
-    resolvePending = resolve;
-  });
-  return { promise, resolve: resolvePending };
+  const { promise, resolve } = Promise.withResolvers<T>();
+  return { promise, resolve };
 };
 it.each([
   [false, false],
@@ -36,15 +33,15 @@ it.each([
     const stale = deferred<unknown>();
     const ready = requireFixtureValue(f.historyReadiness.getMockImplementation());
     let selected = 0;
-    f.selectHost.mockImplementation(async (raw) => {
+    f.selectHost.mockImplementation((raw) => {
       const { hostId } = raw as { hostId: string };
       if ((selected += 1) === 1) {
-        return { generation: 1, hostId };
+        return Promise.resolve({ generation: 1, hostId });
       }
       if (hostId === "host_two") {
         return selection.promise;
       }
-      return { generation: 3, hostId };
+      return Promise.resolve({ generation: 3, hostId });
     });
     const dashboard = within(f.page().container);
     const settings = f.settings();
@@ -53,7 +50,7 @@ it.each([
     await setHistoryManagementOpen(settings.container);
     await q.findByText("History not configured on this host.");
     if (late) {
-      f.historyReadiness.mockImplementationOnce(async () => stale.promise);
+      f.historyReadiness.mockImplementationOnce(() => stale.promise);
       fireEvent.click(q.getByRole("button", { name: "Check readiness" }));
       await waitFor(() => expect(f.historyReadiness.mock.calls.length).toBe(2));
     }
@@ -99,7 +96,7 @@ it("does not dispatch management reads while an explicit machine choice is pendi
   const pending = deferred<{ hostId: string; generation: number }>();
   f.selectHost
     .mockImplementationOnce(() => Promise.resolve({ generation: 1, hostId: "host_one" }))
-    .mockImplementationOnce(async () => pending.promise);
+    .mockImplementationOnce(() => pending.promise);
   const page = f.settings();
   const q = within(page.container);
   await setHistoryManagementOpen(page.container);
@@ -125,7 +122,7 @@ it("blocks a queued collector request when a same-turn machine choice starts", a
   const pending = deferred<{ hostId: string; generation: number }>();
   f.selectHost
     .mockImplementationOnce(() => Promise.resolve({ generation: 1, hostId: "host_one" }))
-    .mockImplementationOnce(async () => pending.promise);
+    .mockImplementationOnce(() => pending.promise);
   const page = f.settings();
   const q = within(page.container);
   await setHistoryManagementOpen(page.container);

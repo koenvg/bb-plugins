@@ -308,7 +308,7 @@ try {
     await expect(open).toBeVisible();
     checks.push("The negative candidate does not replace the positive candidate's controls.");
 
-    for (const action of ["mouse", "Enter", "Space"] as const) {
+    const verifyOpenAction = async (action: "mouse" | "Enter" | "Space") => {
       if (action === "mouse") {
         await open.click();
       } else {
@@ -337,7 +337,10 @@ try {
       await expect(
         good.section.getByRole("checkbox", { exact: true, name: `Viewed ${WORKSPACE_PATH}` }),
       ).not.toBeChecked();
-    }
+    };
+    await verifyOpenAction("mouse");
+    await verifyOpenAction("Enter");
+    await verifyOpenAction("Space");
     checks.push("Open-file activation preserves expanded and unviewed state.");
     const patchLine = good.section.getByText(
       "Historical patch content. This is not the live workspace file.",
@@ -427,7 +430,7 @@ try {
       { exact: true },
     );
     await expect(existingComment).toBeVisible();
-    for (const view of ["Unified view", "Split view"] as const) {
+    const verifyContextView = async (view: "Unified view" | "Split view") => {
       await good.page.getByRole("button", { exact: true, name: view }).click();
       await good.page.getByRole("button", { exact: true, name: "Refresh" }).click();
       await contextSection.scrollIntoViewIfNeeded();
@@ -501,7 +504,9 @@ try {
       checks.push(
         `${view} loads context after refresh without a setup click. Native above/below controls expand hidden lines using keyboard and pointer. Revealed lines refuse comments with visible feedback. Loaded-context Collapse and Viewed controls retain keyboard focus.`,
       );
-    }
+    };
+    await verifyContextView("Unified view");
+    await verifyContextView("Split view");
     const refresh = good.page.getByRole("button", { exact: true, name: "Refresh" });
     const retry = contextSection.getByRole("button", { exact: true, name: "Retry context" });
     good.fixture.failNextContext("read");

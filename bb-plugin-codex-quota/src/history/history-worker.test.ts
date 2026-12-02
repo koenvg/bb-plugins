@@ -5,15 +5,9 @@ import { createQuotaHostEntry } from "../plugin/host.js";
 import { createHostHistory } from "./history-host.js";
 
 it("disposal settles active and queued history calls without opening queued storage", async () => {
-  let release!: () => void;
-  let entered!: () => void;
   let opens = 0;
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const started = new Promise<void>((resolve) => {
-    entered = resolve;
-  });
+  const { promise: held, resolve: release } = Promise.withResolvers<void>();
+  const { promise: started, resolve: entered } = Promise.withResolvers<void>();
   const history = createHostHistory({
     storage: async () => {
       opens += 1;
@@ -57,14 +51,8 @@ it("disposal settles active and queued history calls without opening queued stor
 });
 
 it("retains an import worker until canceled storage work has actually drained", async () => {
-  let release!: () => void;
-  let entered!: () => void;
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const started = new Promise<void>((resolve) => {
-    entered = resolve;
-  });
+  const { promise: held, resolve: release } = Promise.withResolvers<void>();
+  const { promise: started, resolve: entered } = Promise.withResolvers<void>();
   const history = createHostHistory({
     storage: async () => {
       entered();
@@ -103,15 +91,9 @@ it("retains an import worker until canceled storage work has actually drained", 
 });
 
 it("caller cancellation does not let the next history operation enter storage early", async () => {
-  let release!: () => void;
-  let entered!: () => void;
   let opens = 0;
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const started = new Promise<void>((resolve) => {
-    entered = resolve;
-  });
+  const { promise: held, resolve: release } = Promise.withResolvers<void>();
+  const { promise: started, resolve: entered } = Promise.withResolvers<void>();
   const history = createHostHistory({
     storage: async () => {
       if ((opens += 1) === 1) {

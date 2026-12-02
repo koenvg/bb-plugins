@@ -91,16 +91,10 @@ it.each([
   await harness.lifecycle.dispose();
 });
 it.each(["switch", "dispose"])("suppresses a late report after %s", async (action) => {
-  let finish!: (value: unknown) => void;
-  let entered!: () => void;
-  const pendingResult = new Promise((resolve) => {
-    finish = resolve;
-  });
-  const started = new Promise<void>((resolve) => {
-    entered = resolve;
-  });
+  const { promise: pendingResult, resolve: finish } = Promise.withResolvers<unknown>();
+  const { promise: started, resolve: entered } = Promise.withResolvers<void>();
   const { bb, harness } = createFakePluginHost({
-    experimental_callHostRpc: async () => {
+    experimental_callHostRpc: () => {
       entered();
       return pendingResult;
     },
@@ -132,14 +126,8 @@ it.each(["switch", "dispose"])("suppresses a late report after %s", async (actio
   }
 });
 it("cancels immediately before dispatch when enrollment preparation is disposed", async () => {
-  let finish!: () => void;
-  let entered!: () => void;
-  const prepared = new Promise<void>((resolve) => {
-    finish = resolve;
-  });
-  const started = new Promise<void>((resolve) => {
-    entered = resolve;
-  });
+  const { promise: prepared, resolve: finish } = Promise.withResolvers<void>();
+  const { promise: started, resolve: entered } = Promise.withResolvers<void>();
   const { bb, harness } = createFakePluginHost({
     experimental_callHostRpc: () => Promise.reject(new Error("must not dispatch")),
     pluginId: "codex-quota",
@@ -390,14 +378,8 @@ it.each([
   await harness.lifecycle.dispose();
 });
 it("routes a frozen comparison once and cancels it before dispatch after enrollment disposal", async () => {
-  let finish!: () => void;
-  let entered!: () => void;
-  const prepared = new Promise<void>((resolve) => {
-    finish = resolve;
-  });
-  const started = new Promise<void>((resolve) => {
-    entered = resolve;
-  });
+  const { promise: prepared, resolve: finish } = Promise.withResolvers<void>();
+  const { promise: started, resolve: entered } = Promise.withResolvers<void>();
   const { bb, harness } = createFakePluginHost({
     experimental_callHostRpc: () => Promise.reject(new Error("must not dispatch")),
     pluginId: "codex-quota",

@@ -32,11 +32,8 @@ const errors: string[] = [];
 window.addEventListener("error", (event) => errors.push(event.message));
 window.addEventListener("unhandledrejection", (event) => errors.push(String(event.reason)));
 const gate = function gate() {
-  let release!: () => void;
-  const promise = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  return { promise, release };
+  const { promise, resolve } = Promise.withResolvers<void>();
+  return { promise, release: resolve };
 };
 const live = gate();
 const preparation = gate();

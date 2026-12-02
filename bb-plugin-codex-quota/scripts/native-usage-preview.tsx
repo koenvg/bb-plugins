@@ -35,9 +35,9 @@ const report = function report(query: CalendarQuery) {
 const read = async function read(query: CalendarQuery) {
   calls.push(JSON.stringify(query));
   if (first && state === "loading") {
-    await new Promise<void>((resolve) => {
-      pending.push(resolve);
-    });
+    const gate = Promise.withResolvers<void>();
+    pending.push(gate.resolve);
+    await gate.promise;
   }
   if (retryBlocked) {
     first = false;

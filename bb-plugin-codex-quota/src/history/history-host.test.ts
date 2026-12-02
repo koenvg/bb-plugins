@@ -111,10 +111,7 @@ describe("host-local readiness", () => {
     });
   });
   it("discards a late capability result after host lifecycle cancellation", async () => {
-    let release!: () => void;
-    const delayed = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const { promise: delayed, resolve: release } = Promise.withResolvers<void>();
     const { paths } = await fixture();
     const history = createHostHistory({
       storage: async () => {

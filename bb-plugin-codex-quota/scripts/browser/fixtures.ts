@@ -26,6 +26,23 @@ export const test = base.extend<{ localOnly: undefined }>({
 });
 export { expect };
 
+export const waitFrames = async function waitFrames(page: Page, count = 2): Promise<void> {
+  await page.evaluate((frames) => {
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    let remaining = frames;
+    const step = () => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        resolve(undefined);
+        return;
+      }
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+    return promise;
+  }, count);
+};
+
 export const reportTheme = async function reportTheme(page: Page, theme: "light" | "dark") {
   await page.evaluate((theme) => {
     const root = document.documentElement.style;
@@ -165,9 +182,13 @@ export const capture = async function capture(
       await runInOrder(tops, async (top) => {
         const position = await page.evaluate(async (top) => {
           window.scrollTo({ behavior: "instant", left: 0, top });
-          await new Promise<void>((resolve) => {
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+          const { promise, resolve } = Promise.withResolvers<undefined>();
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              resolve(undefined);
+            });
           });
+          await promise;
           return { x: scrollX, y: scrollY };
         }, top);
         expect(position, "Each tile must cover the requested document offset").toEqual({

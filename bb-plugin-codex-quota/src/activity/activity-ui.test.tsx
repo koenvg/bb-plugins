@@ -114,12 +114,11 @@ describe("account activity disclosure and presentation", () => {
   });
   it("hides stale identity on host changes and ignores delayed output after disposal", async () => {
     let resolvePending!: (result: ReturnType<typeof fresh>) => void;
-    const read = vi.fn(
-      (_input: unknown, _signal: AbortSignal) =>
-        new Promise<ReturnType<typeof fresh>>((resolve) => {
-          resolvePending = resolve;
-        }),
-    );
+    const read = vi.fn((_input: unknown, _signal: AbortSignal) => {
+      const gate = Promise.withResolvers<ReturnType<typeof fresh>>();
+      resolvePending = gate.resolve;
+      return gate.promise;
+    });
     const page = render(<AccountActivity selection={{ generation: 1, hostId: "a" }} read={read} />);
     await toggle(page.container, true);
     expect(read).toHaveBeenCalledTimes(1);
@@ -187,16 +186,17 @@ describe("account activity disclosure and presentation", () => {
       const f = await dashboardFixture();
       let reads = 0;
       let finish!: (value: unknown) => void;
-      f.machineAccounts.mockImplementation(async (input) => {
+      f.machineAccounts.mockImplementation((input) => {
         if (!(input as { includeActivity: boolean }).includeActivity) {
-          return f.data;
+          return Promise.resolve(f.data);
         }
         reads += 1;
-        return mode === "pending"
-          ? new Promise((resolve) => {
-              finish = resolve;
-            })
-          : f.data;
+        if (mode === "pending") {
+          const gate = Promise.withResolvers<unknown>();
+          finish = gate.resolve;
+          return gate.promise;
+        }
+        return Promise.resolve(f.data);
       });
       const settings = f.settings();
       const q = within(settings.container);

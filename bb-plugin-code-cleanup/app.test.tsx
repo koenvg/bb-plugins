@@ -43,11 +43,8 @@ const summaries = (enabled = false): ProjectSummary[] =>
     promptSource: "custom",
   }));
 const deferred = function deferred<T>() {
-  let resolvePending!: (value: T) => void;
-  const promise = new Promise<T>((resolve) => {
-    resolvePending = resolve;
-  });
-  return { promise, resolve: resolvePending };
+  const { promise, resolve } = Promise.withResolvers<T>();
+  return { promise, resolve };
 };
 const mount = async function mount(
   overrides: Partial<PluginRpcTestHandlers<SettingsContract>> = {},

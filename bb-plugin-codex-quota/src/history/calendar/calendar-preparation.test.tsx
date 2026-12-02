@@ -78,12 +78,11 @@ it.each(["host", "hidden", "unmount"])(
   async (cancel) => {
     vi.useFakeTimers();
     let finish!: (value: unknown) => void;
-    const prepare = vi.fn(
-      () =>
-        new Promise((resolve) => {
-          finish = resolve;
-        }),
-    );
+    const prepare = vi.fn(() => {
+      const gate = Promise.withResolvers<unknown>();
+      finish = gate.resolve;
+      return gate.promise;
+    });
     const read = vi.fn(readReport);
     const page = render(
       <CalendarReportPanel selection={selection} now={now} read={read} prepare={prepare} />,
@@ -125,12 +124,11 @@ it("waits for a held request after visibility return and ignores late settlement
   let finish!: (value: unknown) => void;
   const prepare = vi
     .fn()
-    .mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          finish = resolve;
-        }),
-    )
+    .mockImplementationOnce(() => {
+      const gate = Promise.withResolvers<unknown>();
+      finish = gate.resolve;
+      return gate.promise;
+    })
     .mockResolvedValue(settled);
   const read = vi.fn(readReport);
   const page = render(
@@ -243,12 +241,11 @@ it("continues a hidden in-flight round without overlapping requests or resetting
   let finish!: (value: unknown) => void;
   const prepare = vi
     .fn()
-    .mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          finish = resolve;
-        }),
-    )
+    .mockImplementationOnce(() => {
+      const gate = Promise.withResolvers<unknown>();
+      finish = gate.resolve;
+      return gate.promise;
+    })
     .mockResolvedValue(settled);
   const read = vi.fn(readReport);
   render(<CalendarReportPanel selection={selection} now={now} read={read} prepare={prepare} />);

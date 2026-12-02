@@ -62,13 +62,14 @@ it("includes uncertain tokens by default without toggles, status clutter or extr
 
 it("includes estimates for each selected host while discarding late responses from another host", async () => {
   let release!: (value: ReturnType<typeof snapshot>) => void;
-  const read = vi.fn(async ({ hostId, query }: { hostId: string; query: CalendarQuery }) =>
-    hostId === "host-a"
-      ? new Promise<ReturnType<typeof snapshot>>((resolve) => {
-          release = resolve;
-        })
-      : snapshot(query),
-  );
+  const read = vi.fn(({ hostId, query }: { hostId: string; query: CalendarQuery }) => {
+    if (hostId === "host-a") {
+      const gate = Promise.withResolvers<ReturnType<typeof snapshot>>();
+      release = gate.resolve;
+      return gate.promise;
+    }
+    return Promise.resolve(snapshot(query));
+  });
   const ui = render(
     <CalendarReportPanel selection={{ generation: 1, hostId: "host-a" }} now={now} read={read} />,
   );

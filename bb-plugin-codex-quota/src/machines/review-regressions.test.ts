@@ -93,9 +93,9 @@ it.each([false, true])(
           return recordedFixture(input as CalendarQuery, Date.now());
         }
         if (method === "collectorControl") {
-          await new Promise<void>((resolve) => {
-            finish = resolve;
-          });
+          const gate = Promise.withResolvers<void>();
+          finish = gate.resolve;
+          await gate.promise;
           if (failure) {
             throw new Error("Synthetic failure");
           }

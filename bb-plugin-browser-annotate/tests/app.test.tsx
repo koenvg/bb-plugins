@@ -86,13 +86,8 @@ describe("Annotate control", () => {
     const view = renderSlot(toolbar, props({ experimental_page: page }), { rpc: rpc() });
     await act(async () => {});
     const button = view.getByRole("button", { name: "Annotate page" });
-    let rejectPending!: (error: Error) => void;
-    page.evaluate.mockImplementationOnce(
-      () =>
-        new Promise<boolean>((_resolve, reject) => {
-          rejectPending = reject;
-        }),
-    );
+    const firstAttempt = Promise.withResolvers<boolean>();
+    page.evaluate.mockImplementationOnce(() => firstAttempt.promise);
 
     fireEvent.click(button);
     await act(async () => {});
@@ -100,22 +95,17 @@ describe("Annotate control", () => {
     expect(button.getAttribute("aria-pressed")).toBe("false");
     expect(button.getAttribute("aria-busy")).toBe("true");
     expect(button.hasAttribute("disabled")).toBe(true);
-    await act(fixtureReply(() => rejectPending(new Error("Page scripting denied"))));
+    await act(fixtureReply(() => firstAttempt.reject(new Error("Page scripting denied"))));
     expect(view.getByRole("alert").textContent).toContain("Page scripting denied");
     expect(button.getAttribute("aria-pressed")).toBe("false");
     expect(button.hasAttribute("disabled")).toBe(false);
 
-    let resolvePending!: (value: boolean) => void;
-    page.evaluate.mockImplementationOnce(
-      () =>
-        new Promise<boolean>((resolve) => {
-          resolvePending = resolve;
-        }),
-    );
+    const secondAttempt = Promise.withResolvers<boolean>();
+    page.evaluate.mockImplementationOnce(() => secondAttempt.promise);
     fireEvent.click(button);
     await act(async () => {});
     expect(button.getAttribute("aria-pressed")).toBe("false");
-    await act(fixtureReply(() => resolvePending(true)));
+    await act(fixtureReply(() => secondAttempt.resolve(true)));
 
     expect(button.getAttribute("aria-pressed")).toBe("true");
     expect(view.queryByRole("alert")).toBeNull();

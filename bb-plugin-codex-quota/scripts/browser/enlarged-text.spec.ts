@@ -6,6 +6,7 @@ import {
   noOverflow,
   reportTheme,
   runInOrder,
+  waitFrames,
 } from "./fixtures.js";
 import type { Locator, Page } from "@playwright/test";
 
@@ -127,7 +128,7 @@ for (const coarse of [true, false]) {
         await surface.focus();
         await page.keyboard.press("Home");
         await runInOrder(Array.from({ length: 13 }), async () => {
-          await page.evaluate(() => new Promise(requestAnimationFrame));
+          await waitFrames(page, 1);
           await page.keyboard.press("ArrowRight");
         });
         const tooltip = page.getByRole("tooltip");

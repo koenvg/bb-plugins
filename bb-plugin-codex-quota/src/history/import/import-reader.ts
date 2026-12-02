@@ -1,5 +1,6 @@
 import { keepUncertainUsage, uncertainCandidate } from "./import-uncertain.js";
 import type { UncertainReason } from "./import-uncertain.js";
+import { whileAsync } from "../../serial.js";
 import { realpath } from "node:fs/promises";
 import { basename, join, normalize } from "node:path";
 import { setImmediate as yieldWork } from "node:timers/promises";
@@ -295,7 +296,8 @@ export const slice = async function slice(
         await p.file.close();
       }
     }
-    const length = Math.min(budget.bytes, source.stamp.size - c.offset);
+    const size = source.stamp.size;
+    const length = Math.min(budget.bytes, size - c.offset);
     if (!length) {
       db.prepare("UPDATE import_candidates SET state='done' WHERE generation=? AND path=?").run(
         g.id,
@@ -310,42 +312,51 @@ export const slice = async function slice(
     budget.bytes -= bytesRead;
     let at = 0;
     const operations: { value?: unknown; code?: ImportDiagnostic }[] = [];
-    while (at < bytesRead && budget.rows > 0) {
-      const end = bytes.subarray(0, bytesRead).indexOf(10, at);
-      if (end < 0) {
-        if (c.dropping || bytesRead - at >= 1024 * 1024) {
-          if (!c.dropping) {
-            operations.push({ code: "oversize-record" });
+    const parseUntilYield = (): boolean => {
+      while (at < bytesRead && budget.rows > 0) {
+        const end = bytes.subarray(0, bytesRead).indexOf(10, at);
+        if (end < 0) {
+          if (c.dropping || bytesRead - at >= 1024 * 1024) {
+            if (!c.dropping) {
+              operations.push({ code: "oversize-record" });
+            }
+            c.dropping = 1;
+            at = bytesRead;
+          } else if (c.offset + bytesRead === size) {
+            operations.push({ code: "invalid-record" });
+            at = bytesRead;
           }
-          c.dropping = 1;
-          at = bytesRead;
-        } else if (c.offset + bytesRead === source.stamp.size) {
-          operations.push({ code: "invalid-record" });
-          at = bytesRead;
+          return false;
         }
-        break;
-      }
-      budget.rows -= 1;
-      if (c.dropping) {
-        c.dropping = 0;
-      } else if (end - at > 1024 * 1024) {
-        operations.push({ code: "oversize-record" });
-      } else {
-        try {
-          operations.push({ value: parseLine(bytes.subarray(at, end)) });
-        } catch {
-          operations.push({ code: "invalid-record" });
+        budget.rows -= 1;
+        if (c.dropping) {
+          c.dropping = 0;
+        } else if (end - at > 1024 * 1024) {
+          operations.push({ code: "oversize-record" });
+        } else {
+          try {
+            operations.push({ value: parseLine(bytes.subarray(at, end)) });
+          } catch {
+            operations.push({ code: "invalid-record" });
+          }
+        }
+        at = end + 1;
+        if (operations.length % 25 === 0) {
+          return true;
         }
       }
-      at = end + 1;
-      if (operations.length % 25 === 0) {
-        await yieldWork();
-        o.signal.throwIfAborted();
+      return false;
+    };
+    await whileAsync(async () => {
+      if (!parseUntilYield()) {
+        return false;
       }
-    }
+      await yieldWork();
+      o.signal.throwIfAborted();
+      return true;
+    });
     await revalidateFile(source.file, f.roots[c.root], c.name, source.stamp);
     o.signal.throwIfAborted();
-    const size = source.stamp.size;
     db.transaction(() => {
       for (const op of operations) {
         o.signal.throwIfAborted();

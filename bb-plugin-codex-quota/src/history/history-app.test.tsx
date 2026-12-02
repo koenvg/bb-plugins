@@ -42,12 +42,11 @@ it.each([false, true])(
     await setHistoryManagementOpen(settings.container);
     await q.findByText("History not configured on this host.");
     let finish!: (value: unknown) => void;
-    f.machineAccounts.mockImplementationOnce(
-      async () =>
-        new Promise((resolve) => {
-          finish = resolve;
-        }),
-    );
+    f.machineAccounts.mockImplementationOnce(() => {
+      const gate = Promise.withResolvers<unknown>();
+      finish = gate.resolve;
+      return gate.promise;
+    });
     fireEvent.click(q.getByRole("button", { name: "Refresh" }));
     await waitFor(() => expect(finish).toBeTypeOf("function"));
     fireEvent.click(q.getAllByRole("button", { name: "Manage history" })[1]);

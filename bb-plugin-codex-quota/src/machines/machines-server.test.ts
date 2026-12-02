@@ -296,12 +296,11 @@ describe("all-machine public reports", () => {
     const service = f.create();
     await service.reports({ prepare: false, query, refresh: false });
     let resolvePending!: (value: unknown) => void;
-    f.report.mockImplementation(
-      async () =>
-        new Promise((resolve) => {
-          resolvePending = resolve;
-        }),
-    );
+    f.report.mockImplementation(() => {
+      const gate = Promise.withResolvers<unknown>();
+      resolvePending = gate.resolve;
+      return gate.promise;
+    });
     f.setMachines([machineFixture()]);
     const pending = service.reports({ prepare: false, query, refresh: false });
     await vi.waitFor(() => expect(resolvePending).toBeTypeOf("function"));
@@ -369,15 +368,17 @@ describe("all-machine public reports", () => {
       ...quotaFixture(now, 41),
       snapshot: { ...quotaFixture(now, 41).snapshot, bankedResets: null, plan: null },
     };
-    f.observe.mockImplementation(async (id) => ({
-      activity: emptyActivity("unavailable"),
-      antigravity:
-        id === "host_one"
-          ? geminiOne
-          : { reason: "runtime-unavailable", snapshot: null, state: "unavailable" },
-      proof: (id === "host_one" ? "a" : "b").repeat(64),
-      quota: quotaFixture(now, id === "host_one" ? 63 : 38),
-    }));
+    f.observe.mockImplementation((id) =>
+      Promise.resolve({
+        activity: emptyActivity("unavailable"),
+        antigravity:
+          id === "host_one"
+            ? geminiOne
+            : { reason: "runtime-unavailable", snapshot: null, state: "unavailable" },
+        proof: (id === "host_one" ? "a" : "b").repeat(64),
+        quota: quotaFixture(now, id === "host_one" ? 63 : 38),
+      }),
+    );
     const service = f.create();
     const first = accountsSchema.parse(
       await service.accounts({ includeActivity: false, refresh: false }),
@@ -400,12 +401,14 @@ describe("all-machine public reports", () => {
       { key: first.accounts[2]?.key, machines: ["host_two"], provider: "codex", remaining: 38 },
     ]);
 
-    f.observe.mockImplementation(async (id) => ({
-      activity: emptyActivity("unavailable"),
-      antigravity: id === "host_one" ? geminiOne : geminiTwo,
-      proof: (id === "host_one" ? "a" : "b").repeat(64),
-      quota: quotaFixture(now, id === "host_one" ? 63 : 38),
-    }));
+    f.observe.mockImplementation((id) =>
+      Promise.resolve({
+        activity: emptyActivity("unavailable"),
+        antigravity: id === "host_one" ? geminiOne : geminiTwo,
+        proof: (id === "host_one" ? "a" : "b").repeat(64),
+        quota: quotaFixture(now, id === "host_one" ? 63 : 38),
+      }),
+    );
     const second = accountsSchema.parse(
       await service.accounts({ includeActivity: false, refresh: false }),
     );
@@ -421,15 +424,17 @@ describe("all-machine public reports", () => {
       ...quotaFixture(now, 95),
       snapshot: { ...quotaFixture(now, 95).snapshot, bankedResets: null, plan: null },
     };
-    f.observe.mockImplementation(async (id) => ({
-      activity: emptyActivity("unavailable"),
-      antigravity:
-        id === "host_one"
-          ? gemini
-          : { reason: "auth-required", snapshot: null, state: "unavailable" },
-      proof: "a".repeat(64),
-      quota: quotaFixture(now, 63),
-    }));
+    f.observe.mockImplementation((id) =>
+      Promise.resolve({
+        activity: emptyActivity("unavailable"),
+        antigravity:
+          id === "host_one"
+            ? gemini
+            : { reason: "auth-required", snapshot: null, state: "unavailable" },
+        proof: "a".repeat(64),
+        quota: quotaFixture(now, 63),
+      }),
+    );
     const service = f.create();
     const online = accountsSchema.parse(
       await service.accounts({ includeActivity: false, refresh: false }),
@@ -628,20 +633,16 @@ describe("saved machine observations", () => {
     await service.reports({ prepare: false, query, refresh: false });
     let finishOne!: () => void;
     let finishTwo!: () => void;
-    const one = service.mutate(
-      "host_one",
-      () =>
-        new Promise<void>((resolve) => {
-          finishOne = resolve;
-        }),
-    );
-    const two = service.mutate(
-      "host_one",
-      () =>
-        new Promise<void>((resolve) => {
-          finishTwo = resolve;
-        }),
-    );
+    const one = service.mutate("host_one", () => {
+      const gate = Promise.withResolvers<void>();
+      finishOne = gate.resolve;
+      return gate.promise;
+    });
+    const two = service.mutate("host_one", () => {
+      const gate = Promise.withResolvers<void>();
+      finishTwo = gate.resolve;
+      return gate.promise;
+    });
     await vi.waitFor(() =>
       expect([typeof finishOne, typeof finishTwo]).toEqual(["function", "function"]),
     );
@@ -732,9 +733,9 @@ describe("saved machine observations", () => {
       const { get } = f.deps;
       f.deps.get = async (id) => {
         if (id === "host_one") {
-          await new Promise<void>((resolve) => {
-            finish = resolve;
-          });
+          const gate = Promise.withResolvers<void>();
+          finish = gate.resolve;
+          await gate.promise;
         }
         return get(id);
       };
@@ -773,11 +774,8 @@ describe("saved machine observations", () => {
     await service.reports({ prepare: false, query, refresh: false });
     const { get } = f.storage;
     let hold = false;
-    let entered!: () => void;
     let release!: () => void;
-    const waiting = new Promise<void>((resolve) => {
-      entered = resolve;
-    });
+    const { promise: waiting, resolve: entered } = Promise.withResolvers<void>();
     f.report.mockImplementation((_id, q) =>
       resolveSyncFixture(() => {
         hold = true;
@@ -788,9 +786,9 @@ describe("saved machine observations", () => {
       if (hold && key === "machine-summary-v1/host_one/index") {
         hold = false;
         entered();
-        await new Promise<void>((resolve) => {
-          release = resolve;
-        });
+        const gate = Promise.withResolvers<void>();
+        release = gate.resolve;
+        await gate.promise;
       }
       return get<T>(key);
     };
@@ -846,12 +844,11 @@ describe("saved machine observations", () => {
     const service = f.create();
     await service.reports({ prepare: false, query, refresh: false });
     let finish!: (value: unknown) => void;
-    f.report.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          finish = resolve;
-        }),
-    );
+    f.report.mockImplementationOnce(() => {
+      const gate = Promise.withResolvers<unknown>();
+      finish = gate.resolve;
+      return gate.promise;
+    });
     const old = service.reports({ prepare: false, query, refresh: false });
     await vi.waitFor(() => expect(typeof finish).toBe("function"));
     f.report.mockImplementation((id, q) =>
@@ -888,15 +885,9 @@ describe("saved machine observations", () => {
       const f = fixture();
       const service = f.create();
       await service.reports({ prepare: false, query, refresh: false });
-      let entered!: () => void;
-      let finish!: () => void;
       let firstHostChecks = 0;
-      const waiting = new Promise<void>((resolve) => {
-        entered = resolve;
-      });
-      const held = new Promise<void>((resolve) => {
-        finish = resolve;
-      });
+      const { promise: waiting, resolve: entered } = Promise.withResolvers<void>();
+      const { promise: held, resolve: finish } = Promise.withResolvers<void>();
       const { get } = f.deps;
       f.deps.get = async (id) => {
         if (id === "host_two") {
@@ -917,9 +908,9 @@ describe("saved machine observations", () => {
         await setTimeout(0);
         const { set } = f.storage;
         if (failure) {
-          f.storage.set = async (key, value) => {
+          f.storage.set = (key, value) => {
             if (key === "machine-summary-v1/host_one/index") {
-              throw new Error("invalidation unavailable");
+              return Promise.reject(new Error("invalidation unavailable"));
             }
             return set(key, value);
           };

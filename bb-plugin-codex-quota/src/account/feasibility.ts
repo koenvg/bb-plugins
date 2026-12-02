@@ -1,3 +1,4 @@
+import { whileAsync } from "../serial.js";
 import { normalizeQuota } from "../quota/quota.js";
 import type { QuotaSnapshot } from "../quota/quota.js";
 
@@ -33,17 +34,18 @@ const boundedJson = async function boundedJson(response: Response): Promise<unkn
   let sizeRead = 0;
   const chunks: Uint8Array[] = [];
   try {
-    while (true) {
+    await whileAsync(async () => {
       const { value, done } = await reader.read();
       if (done) {
-        break;
+        return false;
       }
       sizeRead += value.byteLength;
       if (sizeRead > MAX_RESPONSE_BYTES) {
         throw new Error("oversize");
       }
       chunks.push(value);
-    }
+      return true;
+    });
   } finally {
     await reader.cancel().catch(() => undefined);
   }

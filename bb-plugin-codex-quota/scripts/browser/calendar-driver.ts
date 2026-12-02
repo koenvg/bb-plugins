@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, runInOrder } from "./fixtures.js";
+import { expect, runInOrder, waitFrames } from "./fixtures.js";
 import { accessibleFacts, verifyTooltip } from "./proof.js";
 import type { Metric, AxNode } from "./proof.js";
 import { requireFixtureValue } from "../../src/require-fixture-value.test-support.js";
@@ -111,33 +111,25 @@ export const pointAtDate = async function pointAtDate(
   expect(point.y).toBeLessThan(viewport.height);
   await page.mouse.move(point.x, point.y);
 };
-const renderedInputFrames = async function renderedInputFrames(page: Page) {
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-      }),
-  );
-};
 export const tooltip = async function tooltip(page: Page, metric: Metric, dailyRows: string[][]) {
   const surface = page.locator('.ts-chart[role="img"]');
   await page.mouse.move(0, 0);
   await surface.focus();
-  await renderedInputFrames(page);
+  await waitFrames(page);
   await page.keyboard.press("Home");
   const date = page.locator(".calendar-tooltip time");
   await expect(date).toHaveAttribute("datetime", dailyRows[0][0]);
   await runInOrder(Array.from({ length: 14 }), async (_, step) => {
-    await renderedInputFrames(page);
+    await waitFrames(page);
     await page.keyboard.press("ArrowRight");
     await expect(date).toHaveAttribute("datetime", dailyRows[step + 1][0]);
   });
   const keyboard = await tooltipFacts(page, metric, dailyRows[14]);
-  await renderedInputFrames(page);
+  await waitFrames(page);
   await page.keyboard.press("ArrowLeft");
   await expect(date).toHaveAttribute("datetime", dailyRows[13][0]);
   const fromDate = await date.getAttribute("datetime");
-  await renderedInputFrames(page);
+  await waitFrames(page);
   await pointAtDate(page, 14);
   await expect(date).toHaveAttribute("datetime", dailyRows[14][0]);
   const pointer = await tooltipFacts(page, metric, dailyRows[14], fromDate);

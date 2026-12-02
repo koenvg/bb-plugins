@@ -34,22 +34,36 @@ export const createImageStore = function createImageStore(root: string) {
       await rm(inside(path), { force: true });
     },
     async sweep(keep: ReadonlySet<string>, olderThan: number): Promise<void> {
+      const sweepFile = async (path: string): Promise<void> => {
+        if (keep.has(path)) {
+          return;
+        }
+        const info = await stat(path).catch(() => null);
+        if (info?.isFile() && info.mtimeMs < olderThan) {
+          await rm(path, { force: true });
+        }
+      };
+      const sweepDirectory = async (directory: string): Promise<void> => {
+        const files = await readdir(directory).catch(() => []);
+        const removals = function* removals() {
+          for (const file of files) {
+            yield sweepFile(join(directory, file));
+          }
+        };
+        for await (const result of removals()) {
+          void result;
+        }
+      };
       const threads = await readdir(absoluteRoot, { withFileTypes: true }).catch(() => []);
-      for (const thread of threads) {
-        if (!thread.isDirectory() || !SEGMENT.test(thread.name)) {
-          continue;
-        }
-        const directory = join(absoluteRoot, thread.name);
-        for (const file of await readdir(directory).catch(() => [])) {
-          const path = join(directory, file);
-          if (keep.has(path)) {
-            continue;
-          }
-          const info = await stat(path).catch(() => null);
-          if (info?.isFile() && info.mtimeMs < olderThan) {
-            await rm(path, { force: true });
+      const directories = function* directories() {
+        for (const thread of threads) {
+          if (thread.isDirectory() && SEGMENT.test(thread.name)) {
+            yield sweepDirectory(join(absoluteRoot, thread.name));
           }
         }
+      };
+      for await (const result of directories()) {
+        void result;
       }
     },
     async write(threadId: string, id: string, bytes: Uint8Array): Promise<string> {

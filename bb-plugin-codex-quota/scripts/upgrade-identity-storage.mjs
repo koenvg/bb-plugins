@@ -8,7 +8,7 @@ import { upgradeRetainedIdentityStorage } from "../dist/host.js";
 const backupDirectory = async function backupDirectory(path) {
   let ancestor = path;
   const missing = [];
-  for (;;) {
+  const probeAncestor = async () => {
     let info;
     try {
       info = await lstat(ancestor);
@@ -34,7 +34,19 @@ const backupDirectory = async function backupDirectory(path) {
     }
     missing.unshift(basename(ancestor));
     ancestor = parent;
+    return null;
+  };
+  const probes = function* probes() {
+    for (;;) {
+      yield probeAncestor();
+    }
+  };
+  for await (const resolved of probes()) {
+    if (resolved !== null) {
+      return resolved;
+    }
   }
+  throw new Error("Backup directory is unavailable.");
 };
 
 const { values } = parseArgs({

@@ -16,13 +16,7 @@ const query: CalendarQuery = {
   timezone: "UTC",
 };
 const deferred = <T,>() => {
-  let resolvePending!: (value: T) => void;
-  let rejectPending!: (reason: unknown) => void;
-  const promise = new Promise<T>((resolve, reject) => {
-    resolvePending = resolve;
-    rejectPending = reject;
-  });
-  return { promise, reject: rejectPending, resolve: resolvePending };
+  return Promise.withResolvers<T>();
 };
 const observation = function observation(q: CalendarQuery, tokens = 1200, cached = false) {
   const value = reportsFixture(q, now);
@@ -53,9 +47,9 @@ it("renders saved 1200 and cost 6 in the real dashboard before live and preparat
   const threads = deferred<unknown>();
   f.machinePreparation.mockReturnValue(prepare.promise);
   f.machineReports.mockImplementation(() => live.promise);
-  f.machineReportSnapshot.mockImplementation(async (input) => {
+  f.machineReportSnapshot.mockImplementation((input) => {
     const q = (input as { query: CalendarQuery }).query;
-    return q.group === "thread" ? threads.promise : observation(q, 1200, true);
+    return q.group === "thread" ? threads.promise : Promise.resolve(observation(q, 1200, true));
   });
   const page = f.page();
   const q = within(page.container);
