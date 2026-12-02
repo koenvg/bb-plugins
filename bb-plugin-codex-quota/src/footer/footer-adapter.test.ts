@@ -8,10 +8,10 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
 const disposers: (() => void)[] = [];
 afterEach(() => {
-  disposers
-    .splice(0)
-    .reverse()
-    .forEach((dispose) => dispose());
+  const pending = disposers.splice(0);
+  for (let index = pending.length - 1; index >= 0; index -= 1) {
+    pending[index]();
+  }
   document.body.replaceChildren();
 });
 const mount = () => {
@@ -157,7 +157,7 @@ describe("quota footer attachment", () => {
     const adapter = mount();
     adapter.setNavigationReady(true);
     adapter.getSnapshot()[0].commit();
-    expect(row.hasAttribute("data-codex-quota-suppressed")).toBe(false);
+    expect(Object.hasOwn(row.dataset, "codexQuotaSuppressed")).toBe(false);
     button.setAttribute(
       "aria-describedby",
       `${button.getAttribute("aria-describedby")} new-description`,

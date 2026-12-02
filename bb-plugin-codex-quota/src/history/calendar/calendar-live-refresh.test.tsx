@@ -51,7 +51,7 @@ it("refreshes the visible graph on its own cadence without adding account owners
   page.lifecycle.unmount();
   settings.lifecycle.unmount();
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(2000);
   });
   expect(vi.getTimerCount()).toBe(0);
 }, 15_000);
@@ -70,23 +70,23 @@ it("ages the last report while preparation is stopped, supports manual reread, a
   const page = f.page();
   const q = within(page.container);
   await flush();
-  expect(q.getByText(/History preparation stopped/)).toBeTruthy();
+  expect(q.getByText(/History preparation stopped/u)).toBeTruthy();
   expect(q.getByRole("group", { name: "Daily recorded values" })).toBeTruthy();
   await act(() =>
     resolveSyncFixture(() => {
       vi.advanceTimersByTime(300_000);
     }),
   );
-  expect(q.queryByText(/Recorded values are out of date/)).toBeNull();
+  expect(q.queryByText(/Recorded values are out of date/u)).toBeNull();
   await act(() =>
     resolveSyncFixture(() => {
-      vi.advanceTimersByTime(1_000);
+      vi.advanceTimersByTime(1000);
     }),
   );
-  expect(q.getByText(/Recorded values are out of date/)).toBeTruthy();
+  expect(q.getByText(/Recorded values are out of date/u)).toBeTruthy();
   fireEvent.click(q.getByRole("button", { name: "Refresh chart" }));
   await flush();
-  expect(q.queryByText(/Recorded values are out of date/)).toBeNull();
+  expect(q.queryByText(/Recorded values are out of date/u)).toBeNull();
   expect(q.getByRole("button", { name: "Retry preparation" })).toBeTruthy();
   expect(f.machinePreparation).toHaveBeenCalledTimes(1);
   expect(f.machineReports).toHaveBeenCalledTimes(2);

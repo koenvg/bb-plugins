@@ -1,6 +1,6 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { createFakePluginHost, makeThreadResponse } from "@get-bb/plugin-sdk/testing";
 import { createIdentityDiscovery } from "./identity-discovery.js";
@@ -15,6 +15,8 @@ import {
   identityView,
 } from "./identity-storage.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
+
+const { join } = nodePath;
 
 const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
   return (...args: Args): Promise<Awaited<T>> => {
@@ -124,14 +126,14 @@ it("resolves removed worktrees with bounded metadata reads and keeps unknown own
       threads: {
         events: {
           list: fixtureReply((args: { threadId: string }) => {
-            const ids =
-              args.threadId === "thr_unknown"
-                ? ["unknown", "shared"]
-                : args.threadId === "thr_active"
-                  ? ["active", "shared"]
-                  : args.threadId === "thr_removed_0"
-                    ? ["removed"]
-                    : [];
+            let ids: string[] = [];
+            if (args.threadId === "thr_unknown") {
+              ids = ["unknown", "shared"];
+            } else if (args.threadId === "thr_active") {
+              ids = ["active", "shared"];
+            } else if (args.threadId === "thr_removed_0") {
+              ids = ["removed"];
+            }
             return ids.map((providerThreadId, n) => ({
               data: { providerThreadId },
               seq: n + 1,
@@ -560,7 +562,7 @@ it("refreshes B despite an unfinished A delivery and resumes unchanged A after c
   discovery.delivered(b);
   const before = calls;
   conflict = true;
-  now = 120001;
+  now = 120_001;
   const changed = await complete("host_b");
   expect(calls).toBeGreaterThan(before);
   expect(changed.generation).toBeGreaterThan(b.generation);
@@ -676,7 +678,7 @@ it.each(["pi", "codex"])(
       () => db,
       () => now,
     );
-    const signal = new AbortController().signal;
+    const { signal } = new AbortController();
     const complete = async () => {
       let batch = await discovery.next("host_a", signal);
       const readUntilReady = async function readUntilReady(remaining: number): Promise<void> {

@@ -16,9 +16,10 @@ import {
 import { openHistoryDatabase } from "./storage/history-storage.js";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import type { Preparation } from "./report-preparation-contract.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
+const { join } = nodePath;
 
 function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
   return (...args: Args): Promise<Awaited<T>> => {
@@ -52,17 +53,23 @@ it("settles a large catalog over bounded RPC batches without management, account
   const { bb, harness } = createFakePluginHost({
     experimental_callHostRpc: fixtureReply(({ method, input }) => {
       expect(method).toBe("reportPreparation");
-      const batch = (input as { identities: Parameters<typeof acceptIdentityBatch>[1] }).identities;
+      const batch = (
+        input as {
+          identities: Parameters<typeof acceptIdentityBatch>[1];
+        }
+      ).identities;
       if (!hardUnknown) {
         acceptIdentityBatch(usage, batch);
         reconcileIdentity(usage, new AbortController().signal);
       }
+      const attribution = identityView(usage);
+      if (hardUnknown) {
+        attribution.discovery = "unknown";
+      } else if (batch.total === null) {
+        attribution.discovery = "partial";
+      }
       return {
-        attribution: hardUnknown
-          ? { ...identityView(usage), discovery: "unknown" }
-          : batch.total === null
-            ? { ...identityView(usage), discovery: "partial" }
-            : identityView(usage),
+        attribution,
         ingestionPending: false,
         progress: "host",
         state: "available",
@@ -91,7 +98,7 @@ it("settles a large catalog over bounded RPC batches without management, account
   bb.onDispose(() => {
     discovery.close();
   });
-  const clock = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+  const clock = vi.spyOn(Date, "now").mockReturnValue(1000000);
   try {
     plugin({
       ...bb,
@@ -151,7 +158,7 @@ it("settles a large catalog over bounded RPC batches without management, account
       }),
     ).toMatchObject({ reason: "identity-unavailable", state: "unavailable" });
     hardUnknown = false;
-    clock.mockReturnValue(1_000_000 + calls * 10_000 + 60_000);
+    clock.mockReturnValue(1000000 + calls * 10000 + 60000);
     expect(
       await harness.behavior.callRpc("reportPreparation", {
         generation: selection.generation,
@@ -175,7 +182,6 @@ it("settles a large catalog over bounded RPC batches without management, account
     usage.close();
   }
 });
-
 it("does not deliver a late metadata page after the selected host changes", async () => {
   let finish!: (value: unknown[]) => void;
   const { promise: entered, resolve: started } = Promise.withResolvers<void>();
@@ -215,7 +221,6 @@ it("does not deliver a late metadata page after the selected host changes", asyn
     await harness.lifecycle.dispose();
   }
 });
-
 it("stops an unexpected metadata failure without dispatching host or management work", async () => {
   const { bb, harness } = createFakePluginHost({
     pluginId: "codex-quota",
@@ -248,7 +253,6 @@ it("stops an unexpected metadata failure without dispatching host or management 
     await harness.lifecycle.dispose();
   }
 });
-
 it.each([
   [true, "pending"],
   [false, "settled"],

@@ -4,7 +4,6 @@ import { createQuotaHostEntry } from "../plugin/host.js";
 import { quotaFixture, resolveSyncFixture } from "../machines/machines.test-support.js";
 import { z } from "zod";
 import { fetchNormalizedQuota } from "./feasibility.js";
-
 const legacyWindow = z.strictObject({
   id: z.string(),
   name: z.string(),
@@ -27,10 +26,9 @@ const legacyQuota = z.strictObject({
 });
 const legacyObservation = z.strictObject({
   activity: z.unknown(),
-  proof: z.string().regex(/^[a-f0-9]{64}$/),
+  proof: z.string().regex(/^[a-f0-9]{64}$/u),
   quota: legacyQuota,
 });
-
 const now = Date.UTC(2026, 9, 1, 12);
 const token = (account: string, suffix: string, user = "shared-user") =>
   `header.${Buffer.from(JSON.stringify({ "https://api.openai.com/auth": { chatgpt_account_id: account, chatgpt_user_id: user } })).toString("base64url")}.${suffix}`;
@@ -97,14 +95,14 @@ describe("host account observations", () => {
       const first = await harness.experimental_call("accountObservation", request);
       suffix = "rotated";
       const rotated = await harness.experimental_call("accountObservation", request);
-      expect(first.proof).toMatch(/^[a-f0-9]{64}$/);
+      expect(first.proof).toMatch(/^[a-f0-9]{64}$/u);
       expect(rotated.proof).toBe(first.proof);
       const differentChallenge = await harness.experimental_call("accountObservation", {
         ...request,
         challenge: "d".repeat(64),
       });
       expect(differentChallenge.proof).not.toBe(first.proof);
-      expect(JSON.stringify(rotated)).not.toMatch(/private-account-id|header\.|rotated/);
+      expect(JSON.stringify(rotated)).not.toMatch(/private-account-id|header\.|rotated/u);
     } finally {
       await harness.experimental_dispose();
     }
@@ -164,7 +162,7 @@ describe("host account observations", () => {
       });
       expect(result.proof).toBeNull();
       expect(result.quota.state).toBe("fresh");
-      expect(JSON.stringify(result)).not.toMatch(/fingerprint|secret-token/);
+      expect(JSON.stringify(result)).not.toMatch(/fingerprint|secret-token/u);
     } finally {
       await harness.experimental_dispose();
     }
@@ -219,7 +217,7 @@ describe("host account observations", () => {
         includeActivity: false,
         refresh: false,
       });
-      expect(result.proof).toMatch(/^[a-f0-9]{64}$/);
+      expect(result.proof).toMatch(/^[a-f0-9]{64}$/u);
       expect(result.quota.snapshot).toBeNull();
     } finally {
       await harness.experimental_dispose();

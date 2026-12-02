@@ -110,49 +110,59 @@ export const ActivityPanel = ({
             UTC dates from returned daily buckets only. Weeks start Monday. Cumulative values are
             not lifetime totals. Missing dates remain unknown.
           </p>
-          {rows === null || rows === undefined ? (
-            <p className="mt-3 text-sm">{mode} activity unknown.</p>
-          ) : rows.length === 0 ? (
-            <p className="mt-3 text-sm">
-              No activity buckets returned. Unreported dates remain unknown.
-            </p>
-          ) : (
-            <section
-              aria-label={`Account-wide ${mode} token table`}
-              className="mt-3 max-h-64 w-full overflow-auto focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              <table className="w-full text-left text-sm tabular-nums">
-                <caption className="sr-only">Account-wide {mode} tokens, UTC dates</caption>
-                <thead>
-                  <tr>
-                    <th scope="col" className="px-3 py-2">
-                      UTC date
-                    </th>
-                    <th scope="col" className="px-3 py-2 text-right">
-                      Tokens
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => (
-                    <tr key={row.date} className="border-t border-border">
-                      <th scope="row" className="whitespace-nowrap px-3 py-2 font-normal">
-                        {row.date}
-                      </th>
-                      <td className="whitespace-nowrap px-3 py-2 text-right">
-                        {count(row.tokens)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </section>
-          )}
+          <ActivityRows mode={mode} rows={rows} />
         </>
       )}
     </section>
   );
 };
+const ActivityRows = ({
+  mode,
+  rows,
+}: {
+  mode: "daily" | "weekly" | "cumulative";
+  rows: { date: string; tokens: number }[] | null | undefined;
+}) => {
+  if (rows === null || rows === undefined) {
+    return <p className="mt-3 text-sm">{mode} activity unknown.</p>;
+  }
+  if (rows.length === 0) {
+    return (
+      <p className="mt-3 text-sm">No activity buckets returned. Unreported dates remain unknown.</p>
+    );
+  }
+  return (
+    <section
+      aria-label={`Account-wide ${mode} token table`}
+      className="mt-3 max-h-64 w-full overflow-auto focus-visible:outline-2 focus-visible:outline-ring"
+    >
+      <table className="w-full text-left text-sm tabular-nums">
+        <caption className="sr-only">Account-wide {mode} tokens, UTC dates</caption>
+        <thead>
+          <tr>
+            <th scope="col" className="px-3 py-2">
+              UTC date
+            </th>
+            <th scope="col" className="px-3 py-2 text-right">
+              Tokens
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.date} className="border-t border-border">
+              <th scope="row" className="whitespace-nowrap px-3 py-2 font-normal">
+                {row.date}
+              </th>
+              <td className="whitespace-nowrap px-3 py-2 text-right">{count(row.tokens)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+};
+
 const ActivityBody = ({ selection, read }: { selection: ActivitySelection; read: ActivityApi }) => {
   const store = useMemo(() => new ActivityRequestState(), []);
   useLayoutEffect(() => store.setReader(read), [store, read]);

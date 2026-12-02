@@ -1,6 +1,6 @@
 import { mkdtemp, rm, writeFile, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { openHistoryDatabase } from "./storage/history-storage.js";
 import type { HistoryDatabase } from "./storage/history-storage.js";
@@ -20,7 +20,11 @@ import { reconcileCollector } from "./storage/history-ingest.js";
 import { pruneCollectorLogs, collectorLogNames } from "./collection/history-logs.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
-const fixtures: { root: string; db: HistoryDatabase }[] = [];
+const { join } = nodePath;
+const fixtures: {
+  root: string;
+  db: HistoryDatabase;
+}[] = [];
 afterEach(async () => {
   await fixtures.splice(0).reduce(async (previous, f) => {
     await previous;
@@ -37,7 +41,7 @@ const fixture = async function fixture() {
   return f;
 };
 const now = Date.parse("2026-10-01T12:00:00.000Z");
-const signal = new AbortController().signal;
+const { signal } = new AbortController();
 const event = function event(n: number, at = "2026-08-10T00:00:00.000Z") {
   return {
     cacheReadTokens: 0,
@@ -95,20 +99,20 @@ it("backfills supported v1 in durable bounded transactions before pruning; origi
 it("does not prune a daily source until bounded ingestion reaches its stable complete boundary, preserves compact tokens and reports legacy limits", async () => {
   const f = await fixture();
   const path = join(f.root, "events-v1-2026-08-10.jsonl");
-  await writeFile(path, [1, 2, 3].map((n) => JSON.stringify(event(n)) + "\n").join(""));
+  await writeFile(path, [1, 2, 3].map((n) => `${JSON.stringify(event(n))}\n`).join(""));
   await reconcileCollector(f.db, f.root, { now, rows: 2, signal });
   expect(await pruneCollectorLogs(f.db, f.root, now, signal)).toMatchObject({ pending: true });
-  expect(await readFile(path, "utf8")).toContain("000000000003");
+  expect(await readFile(path, "utf-8")).toContain("000000000003");
   await reconcileCollector(f.db, f.root, { now, rows: 2, signal });
   await pruneCollectorLogs(f.db, f.root, now, signal);
   await expect(readFile(path)).rejects.toThrow();
   maintainHistory(f.db, now);
   expect(collectionView(f.db, true, false).workspaces[0].totalTokens).toBe(15);
   expect(f.db.prepare("SELECT count(*) AS n FROM usage_events").get()).toMatchObject({ n: 0 });
-  await writeFile(join(f.root, "events-v1.jsonl"), JSON.stringify(event(1)) + "\n");
+  await writeFile(join(f.root, "events-v1.jsonl"), `${JSON.stringify(event(1))}\n`);
   const result = await pruneCollectorLogs(f.db, f.root, now, signal);
   expect(result.legacyLogsPending).toBe(true);
-  expect(await readFile(join(f.root, "events-v1.jsonl"), "utf8")).toContain("000000000001");
+  expect(await readFile(join(f.root, "events-v1.jsonl"), "utf-8")).toContain("000000000001");
   expect(collectorLogNames(f.db, now).length).toBeLessThanOrEqual(124);
 });
 it("late conflicting replay after detail expiry excludes totals without replacing original compact ownership or prices", async () => {
@@ -172,11 +176,11 @@ it("regroups repeated DST instants and indexes executed compact aggregate and mo
   expect(view.days).toMatchObject([{ date: "2026-11-01", events: 2, totalTokens: 10 }]);
   expect(view.days[0]).toMatchObject({ capturedCost: 0.246, pricedEvents: 2 });
   const compactReads = capture.executed.filter((execution) =>
-    /\bFROM usage_compact\b/i.test(execution.sql),
+    /\bFROM usage_compact\b/iu.test(execution.sql),
   );
   // One indexed read per local day serves totals and both model breakdowns.
   const detailReads = compactReads.filter((execution) =>
-    /\bJOIN usage_events\b/i.test(execution.sql),
+    /\bJOIN usage_events\b/iu.test(execution.sql),
   );
   expect(detailReads.map((execution) => execution.values.slice(-3))).toEqual([
     ["/original", "2026-11-01T00:00:00.000Z", "2026-11-01T07:00:00.000Z"],
@@ -186,8 +190,8 @@ it("regroups repeated DST instants and indexes executed compact aggregate and mo
   for (const execution of compactReads) {
     const plan = explainHistoryExecution(f.db, execution).join("\n");
     expect(plan, execution.sql).toMatch(
-      /\bSEARCH (?:c|usage_compact) USING (?:COVERING )?INDEX \S+ \([^\n)]*occurred_at>\? AND occurred_at<\?\)/,
+      /\bSEARCH (?:c|usage_compact) USING (?:COVERING )?INDEX \S+ \([^\n)]*occurred_at>\? AND occurred_at<\?\)/u,
     );
-    expect(plan, execution.sql).not.toMatch(/\bSCAN (?:c|usage_compact|e|usage_events)\b/);
+    expect(plan, execution.sql).not.toMatch(/\bSCAN (?:c|usage_compact|e|usage_events)\b/u);
   }
 });

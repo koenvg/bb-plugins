@@ -49,7 +49,9 @@ const createControllerSlot = function createControllerSlot() {
         return;
       }
       controller = next;
-      listeners.forEach((listener) => listener());
+      for (const listener of listeners) {
+        listener();
+      }
     },
     subscribe(listener: () => void) {
       listeners.add(listener);
@@ -76,7 +78,14 @@ export const AnnotateControl = ({
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const reportError = useCallback((cause: unknown, replaceCurrent = false) => {
-    const message = cause instanceof Error ? cause.message : typeof cause === "string" ? cause : "";
+    let message;
+    if (cause instanceof Error) {
+      ({ message } = cause);
+    } else if (typeof cause === "string") {
+      message = cause;
+    } else {
+      message = "";
+    }
     const nextError = message.trim() || "Browser Annotate could not run on this page.";
     setError((current) => (replaceCurrent ? nextError : (current ?? nextError)));
   }, []);
@@ -94,7 +103,7 @@ export const AnnotateControl = ({
       onModeChange: setOn,
       page,
       pills: () => {
-        const current = composer.current;
+        const { current } = composer;
         return (
           current && {
             insert: (pill) => insertAnnotationPill(current, pill),
@@ -119,10 +128,9 @@ export const AnnotateControl = ({
     if (!controller || error) {
       return;
     }
-    const timer = setInterval(
-      () => void controller.ensureInstalled().catch(reportError),
-      INSTALL_CHECK_MS,
-    );
+    const timer = setInterval(() => {
+      controller.ensureInstalled().catch(reportError);
+    }, INSTALL_CHECK_MS);
     return () => clearInterval(timer);
   }, [controller, error, reportError]);
 
@@ -130,7 +138,9 @@ export const AnnotateControl = ({
     if (!controller) {
       return;
     }
-    return hiddenPins.subscribe(() => void controller.applyHidden().catch(reportError));
+    return hiddenPins.subscribe(() => {
+      controller.applyHidden().catch(reportError);
+    });
   }, [controller, hiddenPins, reportError]);
 
   useEffect(() => {
@@ -173,7 +183,9 @@ export const AnnotateControl = ({
         disabled={!controller || pending}
         aria-label={on ? "Stop annotating" : "Annotate page"}
         title={on ? "Stop annotating (Esc)" : "Annotate page"}
-        onClick={() => void setMode(!on)}
+        onClick={() => {
+          setMode(!on);
+        }}
         onKeyDown={(event) => {
           if (event.key === "Escape" && on) {
             event.preventDefault();
@@ -256,7 +268,11 @@ export const PillSync = ({ hiddenPins }: { hiddenPins: HiddenPins }) => {
     );
     submissions.current = {
       key: composerKey,
-      unsubscribe: () => unsubscribes.forEach((unsubscribe) => unsubscribe()),
+      unsubscribe: () => {
+        for (const unsubscribe of unsubscribes) {
+          unsubscribe();
+        }
+      },
     };
   });
 

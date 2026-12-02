@@ -48,10 +48,9 @@ describe("concurrent public configuration writes", () => {
         rpc("setPrompt", { expectedPrompt: loaded.prompt, projectId: "proj_a", prompt }),
       ),
     );
-    expect(results.map((r) => (r as { status: string }).status).sort()).toEqual([
-      "conflict",
-      "saved",
-    ]);
+    expect(new Set(results.map((r) => (r as { status: string }).status))).toEqual(
+      new Set(["conflict", "saved"]),
+    );
     await cli(["enable", "--project", "proj_a"]);
     const before = (await rpc("getProject", { projectId: "proj_a" })) as ProjectState;
     const exact = `  # CLI\r\n\n\`$(name)\` and \${HOME}\n `;

@@ -6,7 +6,7 @@ export const MAX_COMMENT_LENGTH = 4000;
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 export const MAX_IMAGE_BASE64_LENGTH = Math.ceil(MAX_IMAGE_BYTES / 3) * 4;
 
-const idSchema = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
+const idSchema = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
 const sizeSchema = z.number().finite().nonnegative();
 
 export const rectSchema = z.object({
@@ -23,7 +23,7 @@ export const commentSchema = z
   .string()
   .max(MAX_COMMENT_LENGTH)
   .refine((comment) => comment.trim().length > 0, "A comment cannot be blank.");
-export const kindSchema = z.string().regex(/^(region|[a-z][a-z0-9-]{0,31})$/);
+export const kindSchema = z.string().regex(/^(?:region|[a-z][a-z0-9-]{0,31})$/u);
 
 export type Rect = z.infer<typeof rectSchema>;
 export type Viewport = z.infer<typeof viewportSchema>;

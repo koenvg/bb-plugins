@@ -1,6 +1,8 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
+
+const { join } = nodePath;
 
 export const createBundleFixture = function createBundleFixture(prefix) {
   const root = mkdtempSync(join(tmpdir(), prefix));

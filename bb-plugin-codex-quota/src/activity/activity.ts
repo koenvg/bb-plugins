@@ -28,7 +28,7 @@ const dailyBuckets = function dailyBuckets(value: unknown): Bucket[] | null {
     const row = record(item);
     const date = row?.start_date ?? row?.date;
     const tokens = number(row?.tokens);
-    if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || tokens === null) {
+    if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/u.test(date) || tokens === null) {
       return null;
     }
     const parsed = new Date(`${date}T00:00:00.000Z`);

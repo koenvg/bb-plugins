@@ -22,4 +22,4 @@ const Fixture = () => {
     />
   );
 };
-createRoot(requireFixtureValue(document.getElementById("root"))).render(<Fixture />);
+createRoot(requireFixtureValue(document.querySelector("#root"))).render(<Fixture />);

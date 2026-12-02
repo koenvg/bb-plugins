@@ -97,7 +97,7 @@ it("uses public BB navigation and clears verified totals during a host switch", 
   ]);
   fireEvent.click(q.getAllByRole("button", { name: "Manage history" })[1]);
   expect(q.queryByRole("button", { name: "Open thread thr_verified" })).toBeNull();
-  await q.findByText(/Identity discovery: partial/);
+  await q.findByText(/Identity discovery: partial/u);
   expect(q.queryByText("Verified synthetic thread")).toBeNull();
   expect(quotaReads).toBeLessThanOrEqual(2);
   panel.lifecycle.unmount();

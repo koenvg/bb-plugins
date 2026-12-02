@@ -9,20 +9,16 @@ import type { FileTreeRow } from "../core/file-tree";
 import { FileTypeIcon } from "./file-icons/file-type-icon";
 import { getFileIconName } from "./file-icons/icon-map";
 import { OUTLINE_WIDTH, useOutlineWidth } from "./use-outline-width";
-
 type OutlineWidth = ReturnType<typeof useOutlineWidth>;
-
 interface FileOutlineProps {
   files: readonly ChangedFile[];
   commentCounts: ReadonlyMap<string, number>;
   current: string | null;
   onSelect: (path: string) => void;
 }
-
 const INDENT_PX = 16;
 const ROW_START_PX = 8;
 const CHEVRON_GAP_PX = 6;
-
 const CommentCount = ({ count }: { count: number }) => {
   if (count === 0) {
     return null;
@@ -37,11 +33,9 @@ const CommentCount = ({ count }: { count: number }) => {
     </span>
   );
 };
-
 const rowStart = function rowStart(depth: number): number {
   return ROW_START_PX + depth * INDENT_PX;
 };
-
 const revealRow = function revealRow(nav: HTMLElement, path: string) {
   const row = nav.querySelector<HTMLElement>(`button[data-path="${CSS.escape(path)}"]`);
   if (row === null) {
@@ -53,18 +47,22 @@ const revealRow = function revealRow(nav: HTMLElement, path: string) {
     row.scrollIntoView({ block: "nearest" });
   }
 };
-
-const STATUS: Record<ChangedFile["status"], { letter: string; label: string; className: string }> =
+const STATUS: Record<
+  ChangedFile["status"],
   {
-    added: { className: "text-success", label: "Added", letter: "A" },
-    copied: { className: "text-muted-foreground", label: "Copied", letter: "C" },
-    deleted: { className: "text-destructive", label: "Deleted", letter: "D" },
-    modified: { className: "text-attention", label: "Modified", letter: "M" },
-    renamed: { className: "text-muted-foreground", label: "Renamed", letter: "R" },
-    type_changed: { className: "text-muted-foreground", label: "Type changed", letter: "T" },
-    untracked: { className: "text-success", label: "Untracked", letter: "U" },
-  };
-
+    letter: string;
+    label: string;
+    className: string;
+  }
+> = {
+  added: { className: "text-success", label: "Added", letter: "A" },
+  copied: { className: "text-muted-foreground", label: "Copied", letter: "C" },
+  deleted: { className: "text-destructive", label: "Deleted", letter: "D" },
+  modified: { className: "text-attention", label: "Modified", letter: "M" },
+  renamed: { className: "text-muted-foreground", label: "Renamed", letter: "R" },
+  type_changed: { className: "text-muted-foreground", label: "Type changed", letter: "T" },
+  untracked: { className: "text-success", label: "Untracked", letter: "U" },
+};
 const StatusBadge = ({ status }: { status: ChangedFile["status"] }) => {
   const { letter, label, className } = STATUS[status];
   return (
@@ -77,7 +75,6 @@ const StatusBadge = ({ status }: { status: ChangedFile["status"] }) => {
     </span>
   );
 };
-
 const IndentGuides = function IndentGuides({ depth }: { depth: number }) {
   return Array.from({ length: depth }, (_, level) => (
     <span
@@ -89,17 +86,20 @@ const IndentGuides = function IndentGuides({ depth }: { depth: number }) {
     />
   ));
 };
-
 const ROW =
   "flex h-[26px] w-full cursor-pointer items-center gap-1.5 pr-2 text-left text-sm hover:bg-state-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50";
-
 const FileRow = ({
   row,
   commentCount,
   current,
   onSelect,
 }: {
-  row: Extract<FileTreeRow, { kind: "file" }>;
+  row: Extract<
+    FileTreeRow,
+    {
+      kind: "file";
+    }
+  >;
   commentCount: number;
   current: boolean;
   onSelect: () => void;
@@ -122,13 +122,17 @@ const FileRow = ({
     </button>
   );
 };
-
 const FolderRow = ({
   row,
   open,
   onToggle,
 }: {
-  row: Extract<FileTreeRow, { kind: "folder" }>;
+  row: Extract<
+    FileTreeRow,
+    {
+      kind: "folder";
+    }
+  >;
   open: boolean;
   onToggle: () => void;
 }) => {
@@ -159,7 +163,6 @@ const FolderRow = ({
     </button>
   );
 };
-
 const renderedWidth = function renderedWidth(handle: HTMLElement): number {
   const parent = handle.parentElement;
   if (!parent) {
@@ -167,11 +170,13 @@ const renderedWidth = function renderedWidth(handle: HTMLElement): number {
   }
   return parent.getBoundingClientRect().width;
 };
-
 const ResizeHandle = ({ outline, controls }: { outline: OutlineWidth; controls: string }) => {
-  const drag = useRef<{ startX: number; startWidth: number; width: number } | null>(null);
+  const drag = useRef<{
+    startX: number;
+    startWidth: number;
+    width: number;
+  } | null>(null);
   const [dragging, setDragging] = useState(false);
-
   const onPointerDown = function onPointerDown(event: PointerEvent<HTMLHRElement>) {
     if (event.button !== 0) {
       return;
@@ -182,7 +187,6 @@ const ResizeHandle = ({ outline, controls }: { outline: OutlineWidth; controls: 
     drag.current = { startWidth, startX: event.clientX, width: startWidth };
     setDragging(true);
   };
-
   const onPointerMove = function onPointerMove(event: PointerEvent<HTMLHRElement>) {
     if (drag.current === null) {
       return;
@@ -190,7 +194,6 @@ const ResizeHandle = ({ outline, controls }: { outline: OutlineWidth; controls: 
     drag.current.width = drag.current.startWidth + event.clientX - drag.current.startX;
     outline.preview(drag.current.width);
   };
-
   const endDrag = function endDrag() {
     if (drag.current === null) {
       return;
@@ -199,16 +202,21 @@ const ResizeHandle = ({ outline, controls }: { outline: OutlineWidth; controls: 
     drag.current = null;
     setDragging(false);
   };
-
   const onKeyDown = function onKeyDown(event: KeyboardEvent<HTMLHRElement>) {
-    const step = event.key === "ArrowRight" ? 10 : event.key === "ArrowLeft" ? -10 : 0;
+    let step;
+    if (event.key === "ArrowRight") {
+      step = 10;
+    } else if (event.key === "ArrowLeft") {
+      step = -10;
+    } else {
+      step = 0;
+    }
     if (step === 0) {
       return;
     }
     event.preventDefault();
     outline.commit(renderedWidth(event.currentTarget) + step);
   };
-
   const handleReset = outline.reset;
   return (
     <hr
@@ -230,7 +238,6 @@ const ResizeHandle = ({ outline, controls }: { outline: OutlineWidth; controls: 
     />
   );
 };
-
 export const FileOutline = ({ files, commentCounts, current, onSelect }: FileOutlineProps) => {
   const rows = useMemo(() => buildFileTree(files), [files]);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
@@ -243,7 +250,6 @@ export const FileOutline = ({ files, commentCounts, current, onSelect }: FileOut
       revealRow(nav.current, current);
     }
   }, [current]);
-
   const toggle = function toggle(path: string) {
     setCollapsed((previous) => {
       const next = new Set(previous);
@@ -253,7 +259,6 @@ export const FileOutline = ({ files, commentCounts, current, onSelect }: FileOut
       return next;
     });
   };
-
   return (
     <div
       className="relative hidden shrink-0 border-r border-border @3xl:flex"

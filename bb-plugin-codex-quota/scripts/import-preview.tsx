@@ -18,10 +18,10 @@ const view: ImportView = {
   configuration: {
     bbRoot: "/synthetic/custom-bb-root",
     ordinaryRoots: ["/synthetic/pi/workspace-sessions"],
-    workspaces: ["/synthetic/workspace/" + "long-path-".repeat(12)],
+    workspaces: [`/synthetic/workspace/${"long-path-".repeat(12)}`],
   },
   generation: {
-    bytes: 8388608,
+    bytes: 8_388_608,
     candidates: 256,
     coverage: "partial",
     diagnostics: ["unresolved-ancestry", "oversize-record"],
@@ -32,16 +32,16 @@ const view: ImportView = {
     records: 100,
     replayed: 20,
     sourceRoots: [
-      "/synthetic/resolved-custom-bb-root/" + "long-root-".repeat(12),
+      `/synthetic/resolved-custom-bb-root/${"long-root-".repeat(12)}`,
       "/synthetic/pi/workspace-sessions",
     ],
     startAt: "2026-06-24T00:00:00.000Z",
     state: "stopped",
-    workspaces: ["/synthetic/workspace/" + "long-path-".repeat(12)],
+    workspaces: [`/synthetic/workspace/${"long-path-".repeat(12)}`],
   },
   reason: "ok",
 };
-createRoot(requireFixtureValue(document.getElementById("root"))).render(
+createRoot(requireFixtureValue(document.querySelector("#root"))).render(
   <QuotaDashboard
     now={Date.now()}
     selectedHostId="synthetic-host"

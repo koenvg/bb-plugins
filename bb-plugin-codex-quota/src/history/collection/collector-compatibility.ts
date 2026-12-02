@@ -1,19 +1,18 @@
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
 import { lstat, open } from "node:fs/promises";
-import { isAbsolute, join } from "node:path";
+import nodePath from "node:path";
 import type { HistoryReadiness } from "../history-contract.js";
-
 import { COLLECTOR_ENTRY } from "./collector-entry.js";
 
+const { isAbsolute, join } = nodePath;
 export const COLLECTOR_NAME = "bb-codex-usage";
 export const COLLECTOR_PROTOCOL = 2;
 const MAX_ASSET_BYTES = 64 * 1024;
 export const validHostDataDir = function validHostDataDir(path: string): boolean {
   // oxlint-disable-next-line no-control-regex -- Reject control characters in untrusted input.
-  return isAbsolute(path) && path.length <= 16_384 && !/[\u0000-\u001f]/.test(path);
+  return isAbsolute(path) && path.length <= 16384 && !/[\u0000-\u001F]/u.test(path);
 };
-
 /** Self-contained Pi asset. It fails closed until explicit compatible control metadata exists. */
 export const packagedCollectorAsset = function packagedCollectorAsset(dataDir: string): string {
   if (!validHostDataDir(dataDir)) {
@@ -30,9 +29,7 @@ export const packagedCollectorAsset = function packagedCollectorAsset(dataDir: s
     `export default function bbCodexUsage(pi) { return (${COLLECTOR_ENTRY})(pi, configuration); }\n`
   );
 };
-
 const hash = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
-
 export const inspectCollectorAsset = async function inspectCollectorAsset(
   agentDir: string,
   dataDir: string,
@@ -46,17 +43,11 @@ export const inspectCollectorAsset = async function inspectCollectorAsset(
   }
   const directory = join(agentDir, "extensions", COLLECTOR_NAME);
   try {
-    const root = await lstat(agentDir);
-    if (!root.isDirectory() || root.isSymbolicLink()) {
-      return "unsafe";
-    }
-    const parent = await lstat(join(agentDir, "extensions"));
-    if (!parent.isDirectory() || parent.isSymbolicLink()) {
-      return "unsafe";
-    }
-    const folder = await lstat(directory);
-    if (!folder.isDirectory() || folder.isSymbolicLink()) {
-      return "unsafe";
+    for (const path of [agentDir, join(agentDir, "extensions"), directory]) {
+      const stat = await lstat(path);
+      if (!stat.isDirectory() || stat.isSymbolicLink()) {
+        return "unsafe";
+      }
     }
     const existing = await lstat(join(directory, "index.js"));
     if (!existing.isFile() || existing.isSymbolicLink() || existing.size > MAX_ASSET_BYTES) {
@@ -88,16 +79,17 @@ export const inspectCollectorAsset = async function inspectCollectorAsset(
       : "unsafe";
   }
 };
-
 export const readCollectorCompatibility = async function readCollectorCompatibility(
   agentDir: string,
   dataDir: string,
   runtimeSupported: boolean,
 ): Promise<HistoryReadiness["collector"]> {
   const asset = await inspectCollectorAsset(agentDir, dataDir, runtimeSupported);
-  return asset === "compatible"
-    ? "compatible-v1"
-    : asset === "missing"
-      ? "missing"
-      : "incompatible";
+  if (asset === "compatible") {
+    return "compatible-v1";
+  }
+  if (asset === "missing") {
+    return "missing";
+  }
+  return "incompatible";
 };

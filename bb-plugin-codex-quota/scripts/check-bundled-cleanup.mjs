@@ -10,13 +10,13 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-
+const { join } = nodePath;
 // Run the public bundle commands, recording only roots allocated by each child.
 const packageDir = fileURLToPath(new URL("..", import.meta.url));
-const manifest = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8"));
+const manifest = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf-8"));
 const [build, ...commands] = manifest.scripts["test:bundle"].split(" && ");
 assert.equal(build, "bb plugin build");
 assert.equal(commands.pop(), "node scripts/check-bundled-input-isolation.mjs");
@@ -27,7 +27,7 @@ try {
   writeFileSync(sentinel, "Preserve unowned data");
   await Array.from(commands.entries()).reduce(async (previous, [index, command]) => {
     await previous;
-    assert.match(command, /^node scripts\/check-[\w-]+\.mjs(?: --[\w-]+)*$/);
+    assert.match(command, /^node scripts\/check-[\w-]+\.mjs(?: --[\w-]+)*$/u);
     const temp = join(root, String(index));
     mkdirSync(temp);
     const ledger = join(root, `${index}.jsonl`);
@@ -75,18 +75,18 @@ try {
       ],
       {
         cwd: packageDir,
-        encoding: "utf8",
+        encoding: "utf-8",
         env: { ...process.env, TMPDIR: temp },
-        timeout: 120_000,
+        timeout: 120000,
       },
     );
     const events = existsSync(ledger)
-      ? readFileSync(ledger, "utf8").trim().split("\n").map(JSON.parse)
+      ? readFileSync(ledger, "utf-8").trim().split("\n").map(JSON.parse)
       : [];
     const owned = events.filter((event) => event.event === "owned");
-    const absentAtCompletion = owned.every(({ root }) => !existsSync(root));
+    const absentAtCompletion = owned.every(({ root: directory }) => !existsSync(directory));
     await sleep(250);
-    const absentAfterDelay = owned.every(({ root }) => !existsSync(root));
+    const absentAfterDelay = owned.every(({ root: directoryValue }) => !existsSync(directoryValue));
     const evidence = {
       absentAfterDelay,
       absentAtCompletion,
@@ -105,7 +105,7 @@ try {
     );
     assert.ok(owned.length > 0, `${command}: fixture ownership recorded`);
   }, Promise.resolve());
-  assert.equal(readFileSync(sentinel, "utf8"), "Preserve unowned data");
+  assert.equal(readFileSync(sentinel, "utf-8"), "Preserve unowned data");
   assert.ok(
     results.every((result) => result.absentAtCompletion),
     "Exact owned roots absent at command completion",

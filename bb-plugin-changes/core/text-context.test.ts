@@ -10,7 +10,6 @@ import {
 import type { Snapshot } from "./text-context";
 import type { ChangedFile } from "./changes";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
-
 const file: ChangedFile = {
   additions: 1,
   binary: false,
@@ -21,7 +20,7 @@ const file: ChangedFile = {
   status: "modified",
 };
 const header = "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n";
-const patch = header + "@@ -2,3 +2,3 @@\n before\n-old\n+new\n after\n";
+const patch = `${header}@@ -2,3 +2,3 @@\n before\n-old\n+new\n after\n`;
 const oldText = "prefix\nbefore\nold\nafter\nsuffix\n";
 const newText = "prefix\nbefore\nnew\nafter\nsuffix\n";
 const snapshot: Snapshot = {
@@ -63,7 +62,6 @@ const rejected = function rejected(run: () => unknown) {
   }
 };
 const STALE = "Context does not match this diff. Refresh changes.";
-
 describe("complete text context", () => {
   it("retains original hunks and enables native expansion with complete prefix and suffix", () => {
     const texts = validateContext(snapshot, pair());
@@ -84,7 +82,7 @@ describe("complete text context", () => {
   it.each(["prefix", "gap", "suffix"])("rejects drift outside the patch in the %s", (position) => {
     const p =
       position === "gap"
-        ? header + "@@ -2 +2 @@\n-before\n+BEFORE\n@@ -4 +4 @@\n-after\n+AFTER\n"
+        ? `${header}@@ -2 +2 @@\n-before\n+BEFORE\n@@ -4 +4 @@\n-after\n+AFTER\n`
         : patch;
     const after =
       position === "gap"
@@ -99,35 +97,33 @@ describe("complete text context", () => {
     ["new coordinates", patch.replace("+2,3", "+3,3")],
     ["counts", patch.replace("-2,3", "-2,4")],
     ["unsafe count", patch.replace("-2,3", "-9007199254740999,3")],
-    ["overlapping hunks", patch + "@@ -2 +2 @@\n-before\n+new\n"],
+    ["overlapping hunks", `${patch}@@ -2 +2 @@\n-before\n+new\n`],
     ["wrong path", patch.replace("+++ b/a.txt", "+++ b/other.txt")],
     ["binary metadata", patch.replace("--- a", "GIT binary patch\n--- a")],
     ["multiple files", patch + patch],
     ["wrong status", patch.replace("--- a", "new file mode 100644\n--- a")],
-    ["unexpected trailing data", patch + "garbage\n"],
+    ["unexpected trailing data", `${patch}garbage\n`],
   ])("rejects %s instead of relocating or rediffing", (_name, p) => {
     expect(rejected(() => validatePatch(file, p, oldText, newText))).toBe(STALE);
   });
   it("preserves CRLF and missing final newlines exactly", () => {
-    const p = header + "@@ -1,2 +1,2 @@\n keep\r\n-old\r\n+new\r\n";
+    const p = `${header}@@ -1,2 +1,2 @@\n keep\r\n-old\r\n+new\r\n`;
     validatePatch(file, p, "keep\r\nold\r\n", "keep\r\nnew\r\n");
-    const eof =
-      header +
-      "@@ -1 +1 @@\n-old\n\\ No newline at end of file\n+new\n\\ No newline at end of file\n";
+    const eof = `${header}@@ -1 +1 @@\n-old\n\\ No newline at end of file\n+new\n\\ No newline at end of file\n`;
     validatePatch(file, eof, "old", "new");
     expect(rejected(() => validatePatch(file, eof, "old\n", "new"))).toBe(STALE);
     expect(rejected(() => validatePatch(file, p, "keep\nold\n", "keep\nnew\n"))).toBe(STALE);
   });
   it("handles zero-count insertion, deletion, absent additions and empty files", () => {
-    validatePatch(file, header + "@@ -1,0 +2 @@\n+insert\n", "a\nz\n", "a\ninsert\nz\n");
-    validatePatch(file, header + "@@ -2 +1,0 @@\n-delete\n", "a\ndelete\nz\n", "a\nz\n");
+    validatePatch(file, `${header}@@ -1,0 +2 @@\n+insert\n`, "a\nz\n", "a\ninsert\nz\n");
+    validatePatch(file, `${header}@@ -2 +1,0 @@\n-delete\n`, "a\ndelete\nz\n", "a\nz\n");
     const added = { ...file, status: "untracked" as const };
-    const p = header.replace("--- a/a.txt", "--- /dev/null") + "@@ -0,0 +1 @@\n+new\n";
+    const p = `${header.replace("--- a/a.txt", "--- /dev/null")}@@ -0,0 +1 @@\n+new\n`;
     validatePatch(added, p, "", "new\n");
     const deleted = { ...file, status: "deleted" as const };
     validatePatch(
       deleted,
-      header.replace("+++ b/a.txt", "+++ /dev/null") + "@@ -1 +0,0 @@\n-old\n",
+      `${header.replace("+++ b/a.txt", "+++ /dev/null")}@@ -1 +0,0 @@\n-old\n`,
       "old\n",
       "",
     );
@@ -154,7 +150,7 @@ describe("complete text context", () => {
       STALE,
     );
     expect(
-      validateContext({ ...snapshot, patch: header + "@@ -0,0 +1 @@\n+new\n" }, pair("", "new\n")),
+      validateContext({ ...snapshot, patch: `${header}@@ -0,0 +1 @@\n+new\n` }, pair("", "new\n")),
     ).toEqual({ new: "new\n", old: "" });
   });
   it("validates response paths, revisions, actual UTF-8 bytes and limits without truncation", () => {
@@ -182,12 +178,12 @@ describe("complete text context", () => {
       ),
     ).toBe("Context is not valid UTF-8 text.");
     expect(rejected(() => validateText("é", 1))).toBe("Context is not valid UTF-8 text.");
-    expect(rejected(() => validateText("\ud800", 3))).toBe("Context is not valid UTF-8 text.");
+    expect(rejected(() => validateText("\uD800", 3))).toBe("Context is not valid UTF-8 text.");
     expect(rejected(() => validateText("\0", 1))).toBe("Context is not valid UTF-8 text.");
     expect(rejected(() => validateText("x".repeat(1024 * 1024 + 1), 0))).toBe(
       "Context exceeds the 1 MiB or 20,000 line limit.",
     );
-    expect(rejected(() => validateText("x\n".repeat(20_001), 40_002))).toBe(
+    expect(rejected(() => validateText("x\n".repeat(20001), 40002))).toBe(
       "Context exceeds the 1 MiB or 20,000 line limit.",
     );
     expect(validateContext(snapshot, pair())).toEqual({ new: newText, old: oldText });

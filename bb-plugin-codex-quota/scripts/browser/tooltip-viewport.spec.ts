@@ -10,7 +10,6 @@ import {
 import { chart, calls, rows } from "./calendar-driver.js";
 import { layout } from "./chart-layout.js";
 import { requireFixtureValue } from "../../src/require-fixture-value.test-support.js";
-
 for (const theme of ["light", "dark"] as const) {
   for (const portalMode of ["popover", "fallback"] as const) {
     for (const state of ["model-totals", "tooltip-max"]) {
@@ -38,9 +37,9 @@ for (const theme of ["light", "dark"] as const) {
             const spacer = document.createElement("div");
             spacer.style.height = "900px";
             document.body.append(shell);
-            const element2 = document.getElementById("root");
+            const element2 = document.querySelector("#root");
             if (element2 == null) {
-              throw new Error('Missing browser fixture value: document.getElementById("root")');
+              throw new Error('Missing browser fixture value: document.querySelector("#root")');
             }
             shell.append(spacer, element2);
             const element3 = document.querySelector(".ts-chart");
@@ -49,7 +48,7 @@ for (const theme of ["light", "dark"] as const) {
             }
             shell.scrollTop = element3.getBoundingClientRect().top - 532;
           });
-          const surface = page.getByRole("img", { name: /^Daily usage chart:/ });
+          const surface = page.getByRole("img", { name: /^Daily usage chart:/u });
           await expect
             .poll(async () => Math.abs(requireFixtureValue(await surface.boundingBox()).y - 532))
             .toBeLessThanOrEqual(1);
@@ -78,13 +77,18 @@ for (const theme of ["light", "dark"] as const) {
           await expect(card.locator("time")).toHaveAttribute("datetime", "2026-09-16");
           await page.keyboard.press("Enter");
           await expect(native).toHaveAttribute("data-sticky", "true");
-          const expected =
-            metric === "cost" ? "$0.40" : state === "tooltip-max" ? "3,000 tokens" : "600 tokens";
-          if (metric === "tokens") {
-            await expect(card.locator("dd").first()).toHaveAttribute("title", expected);
+          let expected;
+          if (metric === "cost") {
+            expected = "$0.40";
+          } else if (state === "tooltip-max") {
+            expected = "3,000 tokens";
           } else {
-            await expect(card.locator("dd").first()).toHaveText(expected);
+            expected = "600 tokens";
           }
+          const firstValue = expect(card.locator("dd").first());
+          await (metric === "tokens"
+            ? firstValue.toHaveAttribute("title", expected)
+            : firstValue.toHaveText(expected));
           if (metric === "tokens") {
             await expect(card.locator("dl dt")).toHaveText(
               state === "tooltip-max"
@@ -101,7 +105,9 @@ for (const theme of ["light", "dark"] as const) {
               await expect(detail).toHaveText(["gpt-6.1100", "gpt-6.1-sol500"]);
             } else {
               await expect(detail).toHaveCount(10);
-              await expect(detail.locator("span.tabular-nums")).toHaveText(Array(10).fill("300"));
+              await expect(detail.locator("span.tabular-nums")).toHaveText(
+                Array.from({ length: 10 }, () => "300"),
+              );
               await expect(detail.first()).toHaveText(`model-0-${"x".repeat(120)}300`);
               await expect(detail.nth(7)).toHaveText(`model-7-${"x".repeat(120)}300`);
               await expect(detail.nth(8)).toHaveText("Other models300");
@@ -111,8 +117,8 @@ for (const theme of ["light", "dark"] as const) {
             }
           }
           const geometry = await native.evaluate((element) => {
-            const card = element.querySelector<HTMLElement>('[role="tooltip"]');
-            if (card == null) {
+            const tooltipValue = element.querySelector<HTMLElement>('[role="tooltip"]');
+            if (tooltipValue == null) {
               throw new Error(
                 "Missing browser fixture value: element.querySelector<HTMLElement>('[role=\"tooltip\"]')",
               );
@@ -124,11 +130,11 @@ for (const theme of ["light", "dark"] as const) {
               );
             }
             return {
-              card: card.getBoundingClientRect().toJSON(),
-              clientHeight: card.clientHeight,
+              card: tooltipValue.getBoundingClientRect().toJSON(),
+              clientHeight: tooltipValue.clientHeight,
               native: element.getBoundingClientRect().toJSON(),
               portal: (element as HTMLElement).dataset.tsChartTooltipPortal ?? null,
-              scrollHeight: card.scrollHeight,
+              scrollHeight: tooltipValue.scrollHeight,
               surface: element4.getBoundingClientRect().toJSON(),
             };
           });
@@ -203,7 +209,7 @@ for (const theme of ["light", "dark"] as const) {
               return promise;
             });
             await card.hover();
-            await page.mouse.wheel(0, 10000);
+            await page.mouse.wheel(0, 10_000);
             await expect
               .poll(() =>
                 card.evaluate(
@@ -297,7 +303,6 @@ for (const theme of ["light", "dark"] as const) {
     }
   }
 }
-
 for (const portalMode of ["popover", "fallback"] as const) {
   for (const textSize of ["default", "larger"] as const) {
     test(`keyboard tall content ${portalMode} ${textSize}`, async ({ page }, info) => {
@@ -321,9 +326,9 @@ for (const portalMode of ["popover", "fallback"] as const) {
         const spacer = document.createElement("div");
         spacer.style.height = "900px";
         document.body.append(shell);
-        const element6 = document.getElementById("root");
+        const element6 = document.querySelector("#root");
         if (element6 == null) {
-          throw new Error('Missing browser fixture value: document.getElementById("root")');
+          throw new Error('Missing browser fixture value: document.querySelector("#root")');
         }
         shell.append(spacer, element6);
         const element7 = document.querySelector(".ts-chart");
@@ -332,7 +337,7 @@ for (const portalMode of ["popover", "fallback"] as const) {
         }
         shell.scrollTop = element7.getBoundingClientRect().top - 300;
       });
-      const surface = page.getByRole("img", { name: /^Daily usage chart:/ });
+      const surface = page.getByRole("img", { name: /^Daily usage chart:/u });
       await expect
         .poll(async () => Math.abs(requireFixtureValue(await surface.boundingBox()).y - 300))
         .toBeLessThanOrEqual(1);
@@ -369,7 +374,9 @@ for (const portalMode of ["popover", "fallback"] as const) {
       await expect(native).toBeVisible();
       const detail = card.getByLabel("Tokens by model").locator("li");
       await expect(detail).toHaveCount(10);
-      await expect(detail.locator("span.tabular-nums")).toHaveText(Array(10).fill("300"));
+      await expect(detail.locator("span.tabular-nums")).toHaveText(
+        Array.from({ length: 10 }, () => "300"),
+      );
       await expect(card.locator("dd").first()).toHaveAttribute("title", "3,000 tokens");
       const scroll: number[] = [];
       await repeatUntil(32, async () => {
@@ -440,7 +447,6 @@ for (const portalMode of ["popover", "fallback"] as const) {
       await expect(surface).toBeFocused();
     });
   }
-
   test(`transient hover preserves external focus ${portalMode}`, async ({ page }) => {
     if (portalMode === "fallback") {
       await page.addInitScript(() => {

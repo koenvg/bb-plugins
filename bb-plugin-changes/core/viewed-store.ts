@@ -1,21 +1,16 @@
 import { messageOf, targetKey } from "./changes";
 import type { DiffTarget } from "./changes";
 import type { UpdateViewedResult, ViewedMarks } from "./viewed-files";
-
 export interface ViewedEntry {
   marks: ViewedMarks | null;
   collapsed: ReadonlyMap<string, boolean>;
   error: string | null;
 }
-
 type Save = () => Promise<UpdateViewedResult>;
-
 export const EMPTY_ENTRY: ViewedEntry = { collapsed: new Map(), error: null, marks: null };
-
 export const viewedKey = function viewedKey(threadId: string, target: DiffTarget): string {
   return `${threadId}\n${targetKey(target)}`;
 };
-
 const withMark = function withMark(
   marks: ViewedMarks | null,
   path: string,
@@ -28,7 +23,6 @@ const withMark = function withMark(
   next[path] = identity;
   return next;
 };
-
 const withoutCollapsed = function withoutCollapsed(
   collapsed: ReadonlyMap<string, boolean>,
   paths: readonly string[],
@@ -39,7 +33,6 @@ const withoutCollapsed = function withoutCollapsed(
   }
   return next;
 };
-
 const saveError = async function saveError(save: Save): Promise<string | null> {
   const result = await save().catch((error: unknown) => ({
     kind: "error" as const,
@@ -47,23 +40,19 @@ const saveError = async function saveError(save: Save): Promise<string | null> {
   }));
   return result.kind === "error" ? `Could not save viewed state: ${result.message}` : null;
 };
-
 export const createViewedStore = function createViewedStore() {
   const entries = new Map<string, ViewedEntry>();
   const listeners = new Set<() => void>();
   const writes = new Map<string, number>();
-
   const get = function get(key: string): ViewedEntry {
     return entries.get(key) ?? EMPTY_ENTRY;
   };
-
   const update = function update(key: string, change: (entry: ViewedEntry) => ViewedEntry) {
     entries.set(key, change(get(key)));
     for (const listener of listeners) {
       listener();
     }
   };
-
   return {
     failed(key: string, error: string) {
       update(key, (entry) => ({ ...entry, error }));
@@ -108,10 +97,10 @@ export const createViewedStore = function createViewedStore() {
       if (error === null) {
         return;
       }
-      if (writes.get(writeKey) !== write) {
-        update(key, (entry) => ({ ...entry, error }));
-      } else {
+      if (writes.get(writeKey) === write) {
         update(key, (entry) => ({ ...entry, error, marks: withMark(entry.marks, path, previous) }));
+      } else {
+        update(key, (entry) => ({ ...entry, error }));
       }
     },
     subscribe(listener: () => void): () => void {
@@ -120,5 +109,4 @@ export const createViewedStore = function createViewedStore() {
     },
   };
 };
-
 export const viewedFiles = createViewedStore();

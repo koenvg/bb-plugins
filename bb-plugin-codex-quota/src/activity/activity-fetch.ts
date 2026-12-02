@@ -3,7 +3,6 @@ import { normalizeActivity } from "./activity.js";
 import type { ActivityRead } from "./activity-contract.js";
 import { whileAsync } from "../serial.js";
 import { abortable } from "./activity-cancellation.js";
-
 const ACTIVITY_URL = "https://chatgpt.com/backend-api/wham/profiles/me";
 const MAX_RESPONSE_BYTES = 64 * 1024;
 type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
@@ -12,9 +11,9 @@ const accountClaim = function accountClaim(token: string): string | null {
     return null;
   }
   try {
-    const jwt = JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8"));
+    const jwt = JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf-8"));
     const id = jwt?.["https://api.openai.com/auth"]?.chatgpt_account_id;
-    return typeof id === "string" && /^[a-zA-Z0-9_-]{1,256}$/.test(id) ? id : null;
+    return typeof id === "string" && /^[a-zA-Z0-9_-]{1,256}$/u.test(id) ? id : null;
   } catch {
     return null;
   }
@@ -23,17 +22,17 @@ const boundedJson = async function boundedJson(
   response: Response,
   signal: AbortSignal,
 ): Promise<unknown> {
-  const body = response.body;
+  const { body } = response;
   if (!body) {
     throw new Error("unsupported");
   }
   if (Number(response.headers.get("content-length")) > MAX_RESPONSE_BYTES) {
-    void body.cancel().catch(() => undefined);
+    void body.cancel().catch(() => {});
     throw new Error("unsupported");
   }
   const reader = body.getReader();
   const cancel = () => {
-    void reader.cancel().catch(() => undefined);
+    void reader.cancel().catch(() => {});
   };
   signal.addEventListener("abort", cancel, { once: true });
   let bytes = 0;
@@ -57,7 +56,7 @@ const boundedJson = async function boundedJson(
       chunks.push(result.value);
       return true;
     });
-    return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
+    return JSON.parse(Buffer.concat(chunks).toString("utf-8")) as unknown;
   } finally {
     signal.removeEventListener("abort", cancel);
     cancel();
@@ -94,7 +93,7 @@ export const fetchNormalizedActivity = async function fetchNormalizedActivity(
     return { snapshot: null, status: "network" };
   }
   if (!response.ok) {
-    void response.body?.cancel().catch(() => undefined);
+    void response.body?.cancel().catch(() => {});
     return {
       snapshot: null,
       status: response.status === 401 || response.status === 403 ? "auth-expired" : "service",

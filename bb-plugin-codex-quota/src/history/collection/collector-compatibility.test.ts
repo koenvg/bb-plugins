@@ -1,9 +1,11 @@
 import { mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { packagedCollectorAsset, readCollectorCompatibility } from "./collector-compatibility.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
+
+const { join } = nodePath;
 
 const roots: string[] = [];
 const fixture = async function fixture() {
@@ -18,7 +20,7 @@ afterEach(async () => {
 
 describe("self-contained collector compatibility", () => {
   it("rejects unsafe configuration and missing/incompatible loader support", async () => {
-    for (const path of ["relative", "/x\u0000", "/x\n", "/" + "x".repeat(16_384)]) {
+    for (const path of ["relative", "/x\u0000", "/x\n", `/${"x".repeat(16_384)}`]) {
       expect(() => packagedCollectorAsset(path)).toThrow();
     }
     expect(await readCollectorCompatibility("/tmp", "/tmp", false)).toBe("incompatible");
@@ -94,7 +96,7 @@ describe("self-contained collector compatibility", () => {
     );
     await requireFixtureValue(handlers.get("message_end"))({ message }, context);
     await requireFixtureValue(handlers.get("session_shutdown"))();
-    const text = await readFile(log, "utf8");
+    const text = await readFile(log, "utf-8");
     const event = JSON.parse(text.trim());
     expect(event).toMatchObject({
       capturedCost: null,
@@ -112,7 +114,7 @@ describe("self-contained collector compatibility", () => {
       context,
     );
     await requireFixtureValue(handlers.get("session_shutdown"))();
-    expect(await readFile(log, "utf8")).toBe(text);
+    expect(await readFile(log, "utf-8")).toBe(text);
     await writeFile(
       join(root, "history/collector-control-v1.json"),
       JSON.stringify({
@@ -123,13 +125,13 @@ describe("self-contained collector compatibility", () => {
     );
     await requireFixtureValue(handlers.get("message_end"))({ message }, context);
     await requireFixtureValue(handlers.get("session_shutdown"))();
-    expect(await readFile(log, "utf8")).toBe(text);
+    expect(await readFile(log, "utf-8")).toBe(text);
     await writeFile(
       join(root, "history/collector-control-v1.json"),
       JSON.stringify({ enabled: true, protocol: 99 }),
     );
     await requireFixtureValue(handlers.get("message_end"))({ message }, context);
     await requireFixtureValue(handlers.get("session_shutdown"))();
-    expect(await readFile(log, "utf8")).toBe(text);
+    expect(await readFile(log, "utf-8")).toBe(text);
   });
 });

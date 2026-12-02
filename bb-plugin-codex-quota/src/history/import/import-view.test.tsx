@@ -65,7 +65,7 @@ it("mount and disclosure read status only; resume/start/cancel require activatio
   fireEvent.click(screen.getByRole("button", { name: `Resume import` }));
   await waitFor(() => expect(call).toHaveBeenCalledTimes(2));
   expect(call.mock.calls[1][0].command).toEqual({ action: "resume" });
-  expect(screen.getByText(/Already committed host records remain/)).toBeTruthy();
+  expect(screen.getByText(/Already committed host records remain/u)).toBeTruthy();
 });
 it("host selection immediately hides old roots/progress and cancels queued dispatch", async () => {
   const call = vi.fn((_input: Input) => Promise.resolve(configured));
@@ -116,7 +116,7 @@ it("drops old in-flight results and requires explicit resume after remount", asy
     <ImportPanel selection={{ generation: 2, hostId: "host-b" }} selectionPending call={call} />,
   );
   await act(fixtureReply(() => release(stopped)));
-  expect(screen.queryByText(/Frozen UTC range/)).toBeNull();
+  expect(screen.queryByText(/Frozen UTC range/u)).toBeNull();
   f.unmount();
   const fresh = vi.fn((_input: Input) => Promise.resolve(stopped));
   render(<ImportPanel selection={{ generation: 1, hostId: "host-a" }} call={fresh} />);

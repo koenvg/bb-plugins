@@ -68,7 +68,7 @@ it("toggles one exact model locally and restores complete recorded facts", () =>
 });
 it("filters captured models independently of token model identities and retains complete currency facts", () => {
   const view = snapshot();
-  const day = view.days[14];
+  const { 14: day } = view.days;
   day.money = {
     capturedCost: 10,
     pricedEntities: 2,
@@ -202,9 +202,9 @@ it("distinguishes reserved display names, unknown buckets, and punctuation witho
     expect(control.getAttribute("aria-pressed")).toBe("true");
   }
   expect(
-    Array.from(table().querySelectorAll("tbody tr")[14].children)
-      .slice(-6)
-      .map((cell) => cell.textContent),
+    Array.from(table().querySelectorAll("tbody tr")[14].children, (cell) => cell.textContent).slice(
+      -6,
+    ),
   ).toEqual(["100", "100", "100", "100", "100", "100"]);
 });
 it.each(["unknown", "observed-inactivity"] as const)(
@@ -218,7 +218,6 @@ it.each(["unknown", "observed-inactivity"] as const)(
     );
   },
 );
-
 it("filters the projected overflow bucket without changing its constituents or facts", () => {
   const view = calendarSnapshot(query);
   view.days[14].totalTokens = 800;
@@ -253,9 +252,9 @@ it("filters the projected overflow bucket without changing its constituents or f
   expect(button("model-7").getAttribute("aria-pressed")).toBe("true");
   expect(table().textContent).toBe(original);
   expect(
-    Array.from(table().querySelectorAll("tbody tr")[15].children)
-      .slice(-9)
-      .map((node) => node.textContent),
+    Array.from(table().querySelectorAll("tbody tr")[15].children, (node) => node.textContent).slice(
+      -9,
+    ),
   ).toEqual(["0", "0", "0", "0", "0", "0", "0", "0", "100"]);
 });
 it("discards selection on unmount", () => {
@@ -266,7 +265,6 @@ it("discards selection on unmount", () => {
   render(<CalendarValues view={view} metric="tokens" />);
   expect(button("gpt-6.1-sol").getAttribute("aria-pressed")).toBe("true");
 });
-
 it("keeps the host report request, money and facts unchanged by local filters", async () => {
   const options = Intl.DateTimeFormat().resolvedOptions();
   vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
@@ -276,14 +274,16 @@ it("keeps the host report request, money and facts unchanged by local filters", 
   const read = vi.fn(
     fixtureReply((input: { query: CalendarQuery }) => {
       const view = snapshot(input.query);
-      view.days[14].money = view.summary.money = {
+      const money = {
         capturedCost: 1.25,
         pricedEntities: 60,
         pricedRecords: 60,
-        reason: "ok",
+        reason: "ok" as const,
         records: 60,
-        state: "available",
+        state: "available" as const,
       };
+      view.summary.money = money;
+      view.days[14].money = money;
       return view;
     }),
   );
@@ -319,7 +319,6 @@ it("keeps the host report request, money and facts unchanged by local filters", 
     ],
   ]);
 });
-
 it("keeps the default legend compact and exposes selection status without routine clutter", () => {
   render(<CalendarValues view={snapshot()} metric="tokens" />);
   expect(screen.queryByRole("button", { name: "Restore all series" })).toBeNull();
@@ -383,7 +382,6 @@ it("falls back to the first current series if the last toggled identity is absen
   page.rerender(<CalendarValues view={view} metric="tokens" />);
   expect(button("gpt-6.1-sol").getAttribute("aria-pressed")).toBe("true");
 });
-
 it("keeps focus on a surviving metric control and uses the stable group for an empty query reset", () => {
   const view = snapshot();
   const metricControl = <button type="button">Change metric</button>;

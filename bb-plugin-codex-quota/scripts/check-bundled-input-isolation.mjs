@@ -2,18 +2,18 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { fileURLToPath } from "node:url";
-
+const { join } = nodePath;
 // Exercise the same checks and flags as test:bundle, without duplicating its list.
 const packageDir = fileURLToPath(new URL("..", import.meta.url));
-const manifest = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8"));
+const manifest = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf-8"));
 const [build, ...commands] = manifest.scripts["test:bundle"].split(" && ");
 assert.equal(build, "bb plugin build");
 assert.equal(commands.pop(), "node scripts/check-bundled-input-isolation.mjs");
 assert.ok(commands.length > 0);
 const checks = commands.map((command) => {
-  assert.match(command, /^node scripts\/check-[\w-]+\.mjs(?: --[\w-]+)*$/);
+  assert.match(command, /^node scripts\/check-[\w-]+\.mjs(?: --[\w-]+)*$/u);
   return command.slice("node ".length).split(" ");
 });
 const root = realpathSync(mkdtempSync(join(tmpdir(), "codex-bundle-isolation-")));
@@ -96,9 +96,9 @@ try {
         ],
         {
           cwd: packageDir,
-          encoding: "utf8",
+          encoding: "utf-8",
           env,
-          timeout: 120_000,
+          timeout: 120000,
         },
       );
       assert.equal(

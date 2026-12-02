@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, copyFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { pathToFileURL } from "node:url";
 
+const { join } = nodePath;
 assert.ok(Number(process.versions.node.split(".")[0]) >= 22);
 const root = mkdtempSync(join(tmpdir(), "bbp20-calendar-bundle-"));
 const oldAgent = process.env.PI_CODING_AGENT_DIR;
@@ -58,7 +59,7 @@ try {
   const artifact = join(root, "host.mjs");
   copyFileSync(new URL("../dist/host.js", import.meta.url), artifact);
   let bundled = await import(pathToFileURL(artifact).href);
-  const signal = new AbortController().signal;
+  const { signal } = new AbortController();
   const dataDir = join(root, "data");
   mkdirSync(dataDir);
   const context = {
@@ -79,10 +80,7 @@ try {
   const path = join(historyDir, "usage-v1.sqlite");
   writeFileSync(
     join(historyDir, "events-v1.jsonl"),
-    Array.from({ length: 12060 }, (_, n) => JSON.stringify(event(n + 1))).join("\n") +
-      "\n" +
-      JSON.stringify(event(20000, "2026-08-05T12:00:00.000Z", "/expired", 17)) +
-      "\n",
+    `${Array.from({ length: 12_060 }, (_, n) => JSON.stringify(event(n + 1))).join("\n")}\n${JSON.stringify(event(20_000, "2026-08-05T12:00:00.000Z", "/expired", 17))}\n`,
   );
   const readUntilReady = async function readUntilReady(remaining) {
     const result = await bundled.default.handlers.historyReadiness(null, context);
@@ -102,20 +100,20 @@ try {
       pricedEntities: 1,
       pricedRecords: 1,
       reason: "missing-prices",
-      records: 12060,
+      records: 12_060,
       state: "partial",
     },
-    totalTokens: 120600,
+    totalTokens: 120_600,
   });
   assert.equal(report.days.length, 30);
   assert.deepEqual(report.ranking, []);
   assert.equal(report.next, false);
   assert.deepEqual(report.days[14].classes, {
-    cacheRead: 24120,
+    cacheRead: 24_120,
     cacheWrite: 0,
-    input: 48240,
-    output: 72360,
-    reasoning: 36180,
+    input: 48_240,
+    output: 72_360,
+    reasoning: 36_180,
     state: "available",
   });
   assert.deepEqual(report.days[14].money, report.summary.money);
@@ -148,9 +146,9 @@ try {
   );
   assert.ok(plan.includes("compact_accepted_date"));
   db.close();
-  bundled = await import(pathToFileURL(artifact).href + "?reload=1");
+  bundled = await import(`${pathToFileURL(artifact).href}?reload=1`);
   const report3 = await bundled.default.handlers.calendarReport(query, context);
-  assert.equal(report3.summary.totalTokens, 120600);
+  assert.equal(report3.summary.totalTokens, 120_600);
   const canceled = { ...context, signal: AbortSignal.abort() };
   const report4 = await bundled.default.handlers.calendarReport(query, canceled);
   assert.equal(report4.reason, "selection-changed");
@@ -172,7 +170,7 @@ try {
   writeFileSync(controlPath, control);
   clock = NativeDate.parse("2026-11-15T12:00:00Z");
   const dormant = await bundled.default.handlers.calendarReport(query, context);
-  assert.equal(dormant.summary.totalTokens, 120600);
+  assert.equal(dormant.summary.totalTokens, 120_600);
   assert.deepEqual(dormant.days[14].classes, { state: "unavailable" });
   assert.equal(dormant.previous, false);
   assert.equal(dormant.compactFrom, "2026-08-06T00:00:00.000Z");
@@ -203,8 +201,8 @@ try {
     experimental_paths: { dataDir: importedDir, tempDir: join(root, "import-temp") },
     experimental_retainWorker: () => ({ dispose: () => Promise.resolve() }),
   };
-  const command = (command) => ({
-    command,
+  const command = (inputValue) => ({
+    command: inputValue,
     hostId: "host_synthetic",
     knownWorkspaces: [workspace],
   });
@@ -222,7 +220,7 @@ try {
   );
   writeFileSync(
     join(source, "owned.jsonl"),
-    [
+    `${[
       JSON.stringify({
         cwd: workspace,
         id: "owned-session",
@@ -250,7 +248,7 @@ try {
         parentId: null,
         type: "message",
       }),
-    ].join("\n") + "\n",
+    ].join("\n")}\n`,
   );
   let imported = await bundled.default.handlers.historicalImport(
     command({ action: "start" }),

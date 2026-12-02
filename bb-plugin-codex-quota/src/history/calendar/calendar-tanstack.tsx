@@ -10,7 +10,6 @@ import { portal } from "@tanstack/charts/tooltip/portal";
 import { UsageTooltip, displayValue } from "./calendar-tooltip.js";
 import { axisValue, dateTick, weekdayTick, metricName } from "./calendar-chart-data.js";
 import type { chartData, TokenMetric } from "./calendar-chart-data.js";
-
 type ChartData = ReturnType<typeof chartData>;
 type DailyRow = ChartData["rows"][number];
 interface DrawingRow {
@@ -20,7 +19,6 @@ interface DrawingRow {
   color: string;
   uncertain: boolean;
 }
-
 const dailyInspection = function dailyInspection(
   rows: DailyRow[],
   models: ChartData["models"][number][],
@@ -76,7 +74,6 @@ const dailyInspection = function dailyInspection(
     },
   }));
 };
-
 export const CalendarChart = ({
   data,
   visibleModels,
@@ -108,53 +105,56 @@ export const CalendarChart = ({
         )
       : data.maximum;
     // Rebuild coordinates from facts; an all-model ratio may already have underflowed.
-    const rows = modelMetric
-      ? data.rows.map((row) => ({
-          ...row,
-          modelHeights: Object.fromEntries(
-            visibleModels.map(({ key }) => [
-              key,
-              row.modelHeights[key] == null
-                ? null
-                : maximum
-                  ? (row.modelFacts[key] ?? 0) / maximum
-                  : 0,
-            ]),
-          ),
-          uncertainHeight:
-            includeUncertain && metric === "tokens" && maximum
-              ? (row.day.uncertain?.totalTokens ?? 0) / maximum
-              : 0,
-        }))
-      : data.rows;
+    let rows;
+    if (modelMetric) {
+      rows = data.rows.map((row) => ({
+        ...row,
+        modelHeights: Object.fromEntries(
+          visibleModels.map(({ key }) => {
+            if ((row.modelHeights[key] ?? null) === null) {
+              return [key, null];
+            }
+            return [key, maximum ? (row.modelFacts[key] ?? 0) / maximum : 0];
+          }),
+        ),
+        uncertainHeight:
+          includeUncertain && metric === "tokens" && maximum
+            ? (row.day.uncertain?.totalTokens ?? 0) / maximum
+            : 0,
+      }));
+    } else {
+      rows = data.rows;
+    }
     const drawing: DrawingRow[] = rows.flatMap((row) => {
-      const recorded: DrawingRow[] =
-        metric === "tokens" || metric === "cost"
-          ? visibleModels.flatMap((series) => {
-              const height = row.modelHeights[series.key];
-              return height == null
-                ? []
-                : [
-                    {
-                      color: series.color,
-                      date: row.date,
-                      height,
-                      series: series.key,
-                      uncertain: false,
-                    },
-                  ];
-            })
-          : row.height == null
+      let recorded: DrawingRow[];
+      if (metric === "tokens" || metric === "cost") {
+        recorded = visibleModels.flatMap((series) => {
+          const height = row.modelHeights[series.key];
+          return height === null || height === undefined
             ? []
             : [
                 {
-                  color: "var(--primary)",
+                  color: series.color,
                   date: row.date,
-                  height: row.height,
-                  series: "recorded",
+                  height,
+                  series: series.key,
                   uncertain: false,
                 },
               ];
+        });
+      } else if (row.height === null || row.height === undefined) {
+        recorded = [];
+      } else {
+        recorded = [
+          {
+            color: "var(--primary)",
+            date: row.date,
+            height: row.height,
+            series: "recorded",
+            uncertain: false,
+          },
+        ];
+      }
       return includeUncertain && metric === "tokens" && row.uncertainHeight > 0
         ? [
             ...recorded,
@@ -168,6 +168,10 @@ export const CalendarChart = ({
           ]
         : recorded;
     });
+    let ticks = maximum < 4 ? [0, 1] : [0, 0.25, 0.5, 0.75, 1];
+    if (modelMetric && maximum === 0) {
+      ticks = [0];
+    }
     return defineChart({
       focus: "nearest-x",
       margin: { bottom: 46, right: 8, top: 14 },
@@ -197,8 +201,15 @@ export const CalendarChart = ({
           axis: {
             line: { stroke: "currentColor", strokeOpacity: 0.3 },
             tickLabels: {
-              anchor: ({ index }) =>
-                index === 0 ? "start" : index === data.rows.length - 1 ? "end" : "middle",
+              anchor: ({ index }) => {
+                if (index === 0) {
+                  return "start";
+                }
+                if (index === data.rows.length - 1) {
+                  return "end";
+                }
+                return "middle";
+              },
               fontSize: 11,
               opacity: 1,
               thin: { minGap: 12, priority: "ends" },
@@ -221,8 +232,7 @@ export const CalendarChart = ({
             ticks: {
               format: (value) => axisValue(value * maximum, metric),
               line: false,
-              values:
-                modelMetric && maximum === 0 ? [0] : maximum < 4 ? [0, 1] : [0, 0.25, 0.5, 0.75, 1],
+              values: ticks,
             },
           },
           grid: { stroke: "currentColor", strokeOpacity: 0.16 },

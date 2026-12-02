@@ -1,6 +1,5 @@
 import { placeLabel } from "./geometry";
 import type { CropPlan } from "./geometry";
-
 export const OUTLINE_DARK = "#111111";
 export const OUTLINE_LIGHT = "#ffffff";
 const OUTLINE_WIDTH = 2;
@@ -8,7 +7,6 @@ const LABEL_FONT_SIZE = 14;
 const LABEL_PADDING_X = 6;
 const LABEL_HEIGHT = 22;
 const LABEL_GAP = 4;
-
 export type DrawingContext = Pick<
   CanvasRenderingContext2D,
   "drawImage" | "strokeRect" | "fillRect" | "fillText" | "measureText"
@@ -19,7 +17,6 @@ export type DrawingContext = Pick<
   font: string;
   textBaseline: CanvasTextBaseline;
 };
-
 export const drawAnnotation = function drawAnnotation(
   ctx: DrawingContext,
   image: CanvasImageSource,
@@ -38,7 +35,6 @@ export const drawAnnotation = function drawAnnotation(
     source.width,
     source.height,
   );
-
   const lineWidth = OUTLINE_WIDTH * scale;
   ctx.lineWidth = lineWidth;
   ctx.strokeStyle = OUTLINE_DARK;
@@ -55,7 +51,6 @@ export const drawAnnotation = function drawAnnotation(
     box.width + lineWidth * 3,
     box.height + lineWidth * 3,
   );
-
   const text = String(number);
   ctx.font = `bold ${LABEL_FONT_SIZE * scale}px system-ui, sans-serif`;
   ctx.textBaseline = "middle";
@@ -77,21 +72,21 @@ export const drawAnnotation = function drawAnnotation(
   ctx.fillStyle = OUTLINE_LIGHT;
   ctx.fillText(text, at.x + LABEL_PADDING_X * scale, at.y + label.height / 2);
 };
-
 const toBase64 = function toBase64(bytes: Uint8Array): string {
   let binary = "";
-  for (let index = 0; index < bytes.length; index += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+  for (let index = 0; index < bytes.length; index += 0x80_00) {
+    binary += String.fromCodePoint(...bytes.subarray(index, index + 0x80_00));
   }
   return btoa(binary);
 };
-
 export const renderAnnotatedJpeg = async function renderAnnotatedJpeg(
-  capture: { base64: string },
+  capture: {
+    base64: string;
+  },
   plan: CropPlan,
   number: number,
 ): Promise<string> {
-  const bytes = Uint8Array.from(atob(capture.base64), (char) => char.charCodeAt(0));
+  const bytes = Uint8Array.from(atob(capture.base64), (char) => char.codePointAt(0) ?? 0);
   const image = await createImageBitmap(new Blob([bytes], { type: "image/jpeg" }));
   try {
     const canvas = new OffscreenCanvas(plan.source.width, plan.source.height);

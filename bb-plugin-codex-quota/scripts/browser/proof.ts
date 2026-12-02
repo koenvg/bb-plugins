@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
-
 export type Metric = "tokens" | "cost";
 export interface AxNode {
   nodeId: string;
   ignored?: boolean;
-  role?: { value?: string };
-  name?: { value?: string };
+  role?: {
+    value?: string;
+  };
+  name?: {
+    value?: string;
+  };
   childIds?: string[];
 }
 export const accessibleFacts = function accessibleFacts(
@@ -21,7 +24,7 @@ export const accessibleFacts = function accessibleFacts(
   const descendants = function descendants(node: AxNode): AxNode[] {
     return (node.childIds ?? []).flatMap((id) => {
       const child = byId.get(id);
-      assert(child, `Incomplete accessibility tree: ${id}`);
+      assert.ok(child, `Incomplete accessibility tree: ${id}`);
       return [...(child.ignored ? [] : [child]), ...descendants(child)];
     });
   };
@@ -36,9 +39,9 @@ export const accessibleFacts = function accessibleFacts(
     .filter((node) => role(node) === "StaticText")
     .map(name)
     .join("");
-  assert(caption.includes(`Daily recorded usage in ${timezone}.`), caption);
+  assert.ok(caption.includes(`Daily recorded usage in ${timezone}.`), caption);
   if (metric === "cost") {
-    assert(caption.includes("Captured estimate, not billed charges."), caption);
+    assert.ok(caption.includes("Captured estimate, not billed charges."), caption);
   }
   const axRows = children.filter((node) => role(node) === "row");
   assert.equal(rows.length, 30);
@@ -71,13 +74,13 @@ export const accessibleFacts = function accessibleFacts(
       .map(name),
     headers,
   );
-  axRows.slice(1).forEach((row, index) => {
+  for (const [index, row] of axRows.slice(1).entries()) {
     const cells = descendants(row).filter((node) =>
       ["rowheader", "cell"].includes(role(node) ?? ""),
     );
     assert.equal(role(cells[0]), "rowheader", "Missing accessible date");
     assert.deepEqual(cells.map(name), rows[index], "Inaccessible or misplaced daily facts");
-  });
+  }
   return { caption, dates: rows.length, metric, table: "Daily recorded usage" };
 };
 const tooltipTokens = new Intl.NumberFormat("en-US", {
@@ -103,7 +106,7 @@ export const tooltipDefinitions = function tooltipDefinitions(row: string[], met
       definitions.push(["Uncertain estimate", `${readableTokens(row[8])} tokens`]);
     }
   }
-  const exclusions = row[metric === "tokens" ? 10 : 3].replace(/ excluded tokens$/, "");
+  const exclusions = row[metric === "tokens" ? 10 : 3].replace(/ excluded tokens$/u, "");
   if (exclusions !== "0") {
     definitions.push(["Excluded tokens", readableTokens(exclusions)]);
   }

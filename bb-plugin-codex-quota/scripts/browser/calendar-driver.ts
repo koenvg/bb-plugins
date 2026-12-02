@@ -80,7 +80,7 @@ export const pointAtDate = async function pointAtDate(
   position: "top" | "baseline" = "baseline",
 ) {
   const point = await page.locator(".ts-chart").evaluate(
-    (surface, { index, position }) => {
+    (surface, { index: targetIndex, position: targetPosition }) => {
       const bounds = surface.getBoundingClientRect();
       const grid = surface.querySelector<SVGLineElement>("[data-ts-key^='y-grid:']");
       if (grid == null) {
@@ -90,16 +90,17 @@ export const pointAtDate = async function pointAtDate(
       }
       const left = grid.x1.baseVal.value;
       const right = grid.x2.baseVal.value;
-      const lines = Array.from(
+      const y = Array.from(
         surface.querySelectorAll<SVGLineElement>("[data-ts-key^='y-grid:']"),
+        (line) => line.y1.baseVal.value,
       );
-      const top = Math.min(...lines.map((line) => line.y1.baseVal.value));
-      const baseline = Math.max(...lines.map((line) => line.y1.baseVal.value));
+      const top = Math.min(...y);
+      const baseline = Math.max(...y);
       const plotWidth = right - left;
       const step = plotWidth / 30.2;
       return {
-        x: bounds.left + left + step * (index + 0.6),
-        y: bounds.top + (position === "top" ? top + 2 : baseline - 2),
+        x: bounds.left + left + step * (targetIndex + 0.6),
+        y: bounds.top + (targetPosition === "top" ? top + 2 : baseline - 2),
       };
     },
     { index, position },
@@ -194,20 +195,18 @@ export const interactions = async function interactions(page: Page, state: strin
     await expect(page.getByRole("button", { exact: true, name: "Retry chart" })).toBeEnabled();
     expect(await chartReads()).toBe(start + 1);
     const visibleRows = await rows(page);
-    expect(visibleRows[14][1]).not.toMatch(/^(Unavailable|0)$/);
+    expect(visibleRows[14][1]).not.toMatch(/^(?:Unavailable|0)$/u);
   }
   if (["latest", "cancel"].includes(state)) {
     const start = await chartReads();
     await click("Previous 30 days");
     await expect.poll(chartReads).toBe(start + 1);
     await expect(daily).toHaveCount(0);
-    if (state === "latest") {
-      await expect(
-        page.getByText("No usable recorded history for this range.", { exact: false }),
-      ).toBeVisible();
-    } else {
-      await page.waitForFunction(() => window.calendarFixture.pending() > 0);
-    }
+    await (state === "latest"
+      ? expect(
+          page.getByText("No usable recorded history for this range.", { exact: false }),
+        ).toBeVisible()
+      : page.waitForFunction(() => window.calendarFixture.pending() > 0));
     await click("Latest");
     await chart(page);
     const visibleRows = await rows(page);

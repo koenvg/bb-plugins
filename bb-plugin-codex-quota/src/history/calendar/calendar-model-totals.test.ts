@@ -1,13 +1,13 @@
 import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { expect, it } from "vitest";
 import { calendarDaySchema } from "./calendar-contract.js";
 import { calendarSnapshot } from "./calendar-test-support.js";
 import { mergeDayModels, projectTokenModels } from "./calendar-models.js";
 import { prepareNativeUsageFixture } from "../../../scripts/prepare-native-usage-fixture.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
-
+const { join } = nodePath;
 const day = {
   coverage: { zero: false },
   models: {
@@ -23,7 +23,7 @@ it("draws model-only scalar series with authoritative literal totals", () => {
   const graph = projectTokenModels([day]);
   expect(graph.series.map((row) => row.label)).toEqual(["gpt-6.1", "gpt-6.1-sol"]);
   expect(graph.facts).toEqual([{ m0: 100, m1: 200 }]);
-  expect(JSON.stringify(graph)).not.toMatch(/speed|Default|Fast/);
+  expect(JSON.stringify(graph)).not.toMatch(/speed|Default|Fast/u);
 });
 it("keeps named, overflow and unknown attribution distinct", () => {
   const graph = projectTokenModels([
@@ -63,12 +63,12 @@ it("sums the same model across machines without losing legacy named totals", () 
   ).toEqual([{ m0: 300 }]);
 });
 it("rejects over-attribution and unsafe scalar model totals at the report boundary", () => {
-  const sample = calendarSnapshot({
+  const { 14: sample } = calendarSnapshot({
     group: "workspace",
     scope: { kind: "host" },
     startDate: "2026-09-01",
     timezone: "UTC",
-  }).days[14];
+  }).days;
   expect(
     calendarDaySchema.safeParse({ ...sample, ...day, coverage: sample.coverage }).success,
   ).toBe(true);
@@ -96,7 +96,7 @@ it("carries captured model totals and raw money from public preparation into the
   );
   expect(report.summary.totalTokens).toBe(450);
   expect(report.summary.money.capturedCost).toBe(0.03);
-  expect(report.days.find((day) => day.date === "2026-09-15")?.models).toEqual({
+  expect(report.days.find((candidate) => candidate.date === "2026-09-15")?.models).toEqual({
     named: [{ model: "synthetic", totalTokens: 450 }],
     otherTokens: 0,
   });
@@ -131,25 +131,23 @@ it("bounds ranking at eight with deterministic overflow and certified zero seman
   expect(graph.facts[1].m0).toBeNull();
   expect(graph.facts[2].m0).toBe(0);
 });
-
 it("keeps a missing native model unknown without discarding a real Pi model named unavailable", async () => {
   const root = await mkdtemp(join(tmpdir(), "model-totals-fixture-"));
   try {
     const base = new URL("../../../fixtures/", import.meta.url);
-    const contents = await readFile(new URL("native-legacy-usage.jsonl", base), "utf8");
-    const native =
-      contents
-        .trim()
-        .split("\n")
-        .map((line) => {
-          const value = JSON.parse(line);
-          if (value.type === "turn_context") {
-            delete value.payload.model;
-          }
-          return JSON.stringify(value);
-        })
-        .join("\n") + "\n";
-    const contents2 = await readFile(new URL("pi-legacy-usage.jsonl", base), "utf8");
+    const contents = await readFile(new URL("native-legacy-usage.jsonl", base), "utf-8");
+    const native = `${contents
+      .trim()
+      .split("\n")
+      .map((line) => {
+        const value = JSON.parse(line);
+        if (value.type === "turn_context") {
+          delete value.payload.model;
+        }
+        return JSON.stringify(value);
+      })
+      .join("\n")}\n`;
+    const contents2 = await readFile(new URL("pi-legacy-usage.jsonl", base), "utf-8");
     const pi = contents2.replaceAll('"model":"synthetic"', '"model":"unavailable"');
     await writeFile(join(root, "native-legacy-usage.jsonl"), native);
     await writeFile(join(root, "pi-legacy-usage.jsonl"), pi);

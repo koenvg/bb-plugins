@@ -9,47 +9,61 @@ import {
   waitFrames,
 } from "./fixtures.js";
 import type { Locator, Page } from "@playwright/test";
-
 const controlsFit = async function controlsFit(page: Page, panel: Locator, coarse: boolean) {
   await noOverflow(page);
   expect(
     await page.getByRole("main").evaluate((element) => element.scrollWidth - element.clientWidth),
   ).toBe(0);
   const measurements = await panel.evaluate((element) => {
-    const panel = element.getBoundingClientRect();
+    const panelRect = element.getBoundingClientRect();
     return Array.from(
       element.querySelectorAll<HTMLButtonElement | HTMLSelectElement>("button, select"),
-    ).map((control) => {
-      const box = control.getBoundingClientRect();
-      const style = getComputedStyle(control);
-      const range = document.createRange();
-      range.selectNodeContents(control);
-      const textBoxes = control.tagName === "SELECT" ? [] : Array.from(range.getClientRects());
-      const canvas = document.createElement("canvas");
-      const context = canvas.getContext("2d");
-      if (context == null) {
-        throw new Error('Missing browser fixture value: canvas.getContext("2d")');
-      }
-      context.font = style.font;
-      const select = control as HTMLSelectElement;
-      return {
-        contained: box.left >= panel.left && box.right <= panel.right && box.right <= innerWidth,
-        height: box.height,
-        label: control.getAttribute("aria-label") ?? control.textContent?.trim(),
-        selectedLabelFits:
-          control.tagName !== "SELECT" ||
-          context.measureText(select.selectedOptions[0].text).width <=
-            box.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 2,
-        textContained: textBoxes.every(
-          (text) =>
-            text.left >= box.left &&
-            text.right <= box.right &&
-            text.top >= box.top &&
-            text.bottom <= box.bottom,
-        ),
-        width: box.width,
-      };
-    });
+      (control) => {
+        const box = control.getBoundingClientRect();
+        const style = getComputedStyle(control);
+        const range = document.createRange();
+        range.selectNodeContents(control);
+        const textBoxes = control.tagName === "SELECT" ? null : range.getClientRects();
+        let textContained = true;
+        for (let index = 0; textBoxes && index < textBoxes.length; index += 1) {
+          const text = textBoxes.item(index);
+          if (
+            !text ||
+            !(
+              text.left >= box.left &&
+              text.right <= box.right &&
+              text.top >= box.top &&
+              text.bottom <= box.bottom
+            )
+          ) {
+            textContained = false;
+            break;
+          }
+        }
+        const canvas = document.createElement("canvas");
+        const context = canvas.getContext("2d");
+        if (context == null) {
+          throw new Error('Missing browser fixture value: canvas.getContext("2d")');
+        }
+        context.font = style.font;
+        const select = control as HTMLSelectElement;
+        return {
+          contained:
+            box.left >= panelRect.left && box.right <= panelRect.right && box.right <= innerWidth,
+          height: box.height,
+          label: control.getAttribute("aria-label") ?? control.textContent?.trim(),
+          selectedLabelFits:
+            control.tagName !== "SELECT" ||
+            context.measureText(select.selectedOptions[0].text).width <=
+              box.width -
+                Number(style.paddingLeft.replace(/px$/u, "")) -
+                Number(style.paddingRight.replace(/px$/u, "")) -
+                2,
+          textContained,
+          width: box.width,
+        };
+      },
+    );
   });
   for (const control of measurements) {
     expect(control.contained, control.label ?? "control").toBe(true);
@@ -67,20 +81,28 @@ const controlsFit = async function controlsFit(page: Page, panel: Locator, coars
         const box = element.getBoundingClientRect();
         const range = document.createRange();
         range.selectNodeContents(element);
-        return Array.from(range.getClientRects()).every(
-          (text) =>
-            text.left >= box.left &&
-            text.right <= box.right &&
-            text.top >= box.top &&
-            text.bottom <= box.bottom,
-        );
+        const rects = range.getClientRects();
+        for (let index = 0; index < rects.length; index += 1) {
+          const text = rects.item(index);
+          if (
+            !text ||
+            !(
+              text.left >= box.left &&
+              text.right <= box.right &&
+              text.top >= box.top &&
+              text.bottom <= box.bottom
+            )
+          ) {
+            return false;
+          }
+        }
+        return true;
       }),
       "date label stays readable",
     ).toBe(true);
   }
   return measurements;
 };
-
 for (const coarse of [true, false]) {
   test.describe(coarse ? "coarse pointer" : "fine pointer", () => {
     test.use({ hasTouch: coarse });
@@ -98,13 +120,16 @@ for (const coarse of [true, false]) {
         const next = panel.getByRole("button", { exact: true, name: "Next 30 days" });
         await expect(previous).toBeEnabled();
         const fontBefore = await previous.evaluate((element) =>
-          parseFloat(getComputedStyle(element).fontSize),
+          Number(getComputedStyle(element).fontSize.replace(/px$/u, "")),
         );
+        expect(fontBefore).toBeGreaterThan(0);
         await page.evaluate(() => {
           document.documentElement.style.fontSize = "200%";
         });
         expect(
-          await previous.evaluate((element) => parseFloat(getComputedStyle(element).fontSize)),
+          await previous.evaluate((element) =>
+            Number(getComputedStyle(element).fontSize.replace(/px$/u, "")),
+          ),
         ).toBe(fontBefore * 2);
         expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(coarse);
         const initial = await controlsFit(page, panel, coarse);
@@ -122,7 +147,7 @@ for (const coarse of [true, false]) {
         await expect(next).toBeDisabled();
         const total = scope === "all" ? "900" : "450";
         const daily = panel.getByRole("table", { exact: true, name: "Daily recorded usage" });
-        const recordedDay = daily.getByRole("row", { name: /^2026-09-15 / });
+        const recordedDay = daily.getByRole("row", { name: /^2026-09-15 /u });
         await expect(recordedDay.locator("td").first()).toHaveText(total);
         const surface = panel.getByRole("img", { exact: true, name: "Daily usage chart: Tokens" });
         await surface.focus();
@@ -157,17 +182,9 @@ for (const coarse of [true, false]) {
         }
         const changed = await controlsFit(page, panel, coarse);
         // Repeat navigation with pointer input, after the layout has wrapped.
-        if (coarse) {
-          await previous.tap();
-        } else {
-          await previous.click();
-        }
+        await (coarse ? previous.tap() : previous.click());
         await expect(next).toBeEnabled();
-        if (coarse) {
-          await next.tap();
-        } else {
-          await next.click();
-        }
+        await (coarse ? next.tap() : next.click());
         await expect(next).toBeDisabled();
         await controlsFit(page, panel, coarse);
         await capture(page, info, `${scope}-320-text200-${coarse ? "coarse" : "fine"}`);

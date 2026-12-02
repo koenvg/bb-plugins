@@ -5,6 +5,7 @@ import {
   assignModelColors,
   dayModelsSchema,
   mergeDayModels,
+  modelColor,
   projectTokenModels,
 } from "./calendar-models.js";
 import { projectCostModels, capturedSubtotal } from "./calendar-model-costs.js";
@@ -34,16 +35,19 @@ it("rejects duplicate, unsafe, malformed, and excessive model attribution at the
   ]) {
     expect(dayModelsSchema.safeParse(models).success).toBe(false);
   }
-  const value = calendarSnapshot({
+  const { 14: value } = calendarSnapshot({
     group: "workspace",
     scope: { kind: "host" },
     startDate: "2026-09-01",
     timezone: "UTC",
-  }).days[14];
+  }).days;
   expect(calendarDaySchema.safeParse(value).success).toBe(true);
   expect(calendarDaySchema.safeParse({ ...value, models: day("gpt", 601).models }).success).toBe(
     false,
   );
+});
+it("keeps the palette slot for a model whose mixed hash has the high bit set", () => {
+  expect(modelColor("a")).toBe("light-dark(#3b6df0, #6ea0ff)");
 });
 it("keeps Other distinct from Unknown and uses safe generated drawing keys", () => {
   const merged = mergeDayModels(Array.from({ length: 10 }, (_, n) => day(`gpt.${n}`, 10)));

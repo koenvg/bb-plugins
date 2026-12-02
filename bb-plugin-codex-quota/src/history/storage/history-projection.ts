@@ -14,10 +14,14 @@ import {
 import type { CompactRow } from "./history-retention.js";
 import { initializeIdentityStorage } from "../identity/identity-storage.js";
 import { initializeImport } from "../import/import-state.js";
-
 type CompactRecord = NonNullable<ReturnType<typeof parseCompact>>;
 type EventRow = CompactRow;
-type UsageRecord = Extract<CompactRecord, { workspace: string }>;
+type UsageRecord = Extract<
+  CompactRecord,
+  {
+    workspace: string;
+  }
+>;
 interface ConfirmedUsage {
   eventId: string;
   record: UsageRecord;
@@ -41,14 +45,16 @@ interface Owner {
   evidence: string;
   conflicted: number;
 }
-
 export const initializeHistory = function initializeHistory(
   db: HistoryDatabase,
   firstObservedAt: string,
   collector = true,
 ) {
-  const version = (db.prepare("PRAGMA user_version").get() as { user_version: number })
-    .user_version;
+  const version = (
+    db.prepare("PRAGMA user_version").get() as {
+      user_version: number;
+    }
+  ).user_version;
   if (
     version !== 0 &&
     (!supportedHistoryVersion(version) || !supportedHistoryLayout(db, version))
@@ -104,7 +110,10 @@ const adjustWorkspace = function adjustWorkspace(
   );
   const total = db
     .prepare("SELECT total_tokens,events FROM workspace_totals WHERE workspace=?")
-    .get(row.workspace) as { total_tokens: number; events: number };
+    .get(row.workspace) as {
+    total_tokens: number;
+    events: number;
+  };
   if (![total.total_tokens, total.events].every((n) => Number.isSafeInteger(n) && n >= 0)) {
     throw new Error("History totals unavailable");
   }
@@ -275,34 +284,40 @@ export const projectCompactRecord = function projectCompactRecord(
     }
     recordPiMetadata(db, record.eventId, metadata);
   } else {
-    const binding: Binding = { entry_id: record.entryId, session_id: record.sessionId };
-    const prior = db
-      .prepare("SELECT session_id,entry_id FROM usage_confirmations WHERE event_id=?")
-      .get(record.eventId) as Binding | undefined;
-    if (prior && (prior.session_id !== binding.session_id || prior.entry_id !== binding.entry_id)) {
-      invalid(db);
-      quarantine(db, record.eventId);
-      const owner = db
-        .prepare(
-          "SELECT event_id,evidence,conflicted FROM usage_entry_owners WHERE session_id=? AND entry_id=?",
-        )
-        .get(prior.session_id, prior.entry_id) as Owner | undefined;
-      if (owner) {
-        conflictOwner(db, prior, owner);
-      }
-      return;
+    projectConfirmation(db, record);
+  }
+};
+const projectConfirmation = function projectConfirmation(
+  db: HistoryDatabase,
+  record: Exclude<CompactRecord, UsageRecord>,
+) {
+  const binding: Binding = { entry_id: record.entryId, session_id: record.sessionId };
+  const prior = db
+    .prepare("SELECT session_id,entry_id FROM usage_confirmations WHERE event_id=?")
+    .get(record.eventId) as Binding | undefined;
+  if (prior && (prior.session_id !== binding.session_id || prior.entry_id !== binding.entry_id)) {
+    invalid(db);
+    quarantine(db, record.eventId);
+    const owner = db
+      .prepare(
+        "SELECT event_id,evidence,conflicted FROM usage_entry_owners WHERE session_id=? AND entry_id=?",
+      )
+      .get(prior.session_id, prior.entry_id) as Owner | undefined;
+    if (owner) {
+      conflictOwner(db, prior, owner);
     }
-    if (!prior) {
-      db.prepare("INSERT INTO usage_confirmations VALUES (?,?,?)").run(
-        record.eventId,
-        record.sessionId,
-        record.entryId,
-      );
-    }
-    const row = eventRow(db, record.eventId);
-    if (row && !prior) {
-      resolveBinding(db, row, binding);
-    }
+    return;
+  }
+  if (!prior) {
+    db.prepare("INSERT INTO usage_confirmations VALUES (?,?,?)").run(
+      record.eventId,
+      record.sessionId,
+      record.entryId,
+    );
+  }
+  const row = eventRow(db, record.eventId);
+  if (row && !prior) {
+    resolveBinding(db, row, binding);
   }
 };
 /** Resolve an attempted confirmed event to its immutable first owner, including exclusion state. */
@@ -316,7 +331,11 @@ const confirmedUsage = function confirmedUsage(
     FROM usage_confirmations c JOIN usage_compact attempted ON attempted.event_id=c.event_id AND attempted.session_id=c.session_id
     JOIN usage_entry_owners o ON o.session_id=c.session_id AND o.entry_id=c.entry_id
     JOIN usage_compact e ON e.event_id=o.event_id WHERE c.event_id=?`)
-    .get(eventId) as (CompactRow & { conflicted: number }) | undefined;
+    .get(eventId) as
+    | (CompactRow & {
+        conflicted: number;
+      })
+    | undefined;
   if (!row) {
     return null;
   }
@@ -350,8 +369,13 @@ export const confirmedReplay = function confirmedReplay(
   return owner?.accepted ? owner : null;
 };
 type ImportAdmission =
-  | { kind: "unresolved-overlap" }
-  | { kind: "usage"; owner: ConfirmedUsage | null };
+  | {
+      kind: "unresolved-overlap";
+    }
+  | {
+      kind: "usage";
+      owner: ConfirmedUsage | null;
+    };
 /** Retained unconfirmed captures cannot be matched by scalar equality or file identity. */
 export const admitImportedUsage = function admitImportedUsage(
   db: HistoryDatabase,
@@ -408,20 +432,26 @@ export const collectionView = function collectionView(
     invalid_records: number;
     conflicting_entries: number;
   };
-  const invalid = (
-    db.prepare("SELECT coalesce(sum(invalid),0) AS n FROM collector_sources").get() as { n: number }
+  const malformed = (
+    db.prepare("SELECT coalesce(sum(invalid),0) AS n FROM collector_sources").get() as {
+      n: number;
+    }
   ).n;
   const rows = db
     .prepare(
       "SELECT workspace,total_tokens AS totalTokens,events FROM workspace_totals ORDER BY total_tokens DESC,workspace LIMIT 51",
     )
-    .all() as { workspace: string; totalTokens: number; events: number }[];
+    .all() as {
+    workspace: string;
+    totalTokens: number;
+    events: number;
+  }[];
   return {
     backlog,
     conflictingEntries: counts.conflicting_entries,
     enabled,
     firstObservedAt: meta.first_observed,
-    invalidRecords: invalid + counts.invalid_records,
+    invalidRecords: malformed + counts.invalid_records,
     pauseCount: counts.pause_count,
     truncated: rows.length > 50,
     unconfirmedEvents: counts.unconfirmed_events,

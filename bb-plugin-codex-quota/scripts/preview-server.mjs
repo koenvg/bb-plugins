@@ -5,15 +5,15 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import nodePath from "node:path";
+import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { reportPreviewReady } from "../../scripts/browser-fixture-runner.mjs";
-
-const scripts = dirname(fileURLToPath(import.meta.url));
+const { dirname, join } = nodePath;
+const scripts = import.meta.dirname;
 const packageRoot = dirname(scripts);
 const requested = process.env.CODEX_QUOTA_PREVIEW_PORT ?? process.env.BB_FIXTURE_PORT ?? "0";
-if (!/^\d+$/.test(requested) || Number(requested) > 65535) {
+if (!/^\d+$/u.test(requested) || Number(requested) > 65_535) {
   throw new Error("Invalid CODEX_QUOTA_PREVIEW_PORT (expected 0 through 65535)");
 }
 const port = Number(requested);
@@ -48,8 +48,11 @@ try {
       {
         name: "fixture-dependencies",
         setup(builder) {
+          const dependency = /^[^./]/u;
+          // esbuild compiles the filter in Go, where Unicode is implicit and the u flag is invalid.
+          const filter = new RegExp(dependency.source, dependency.flags.replace("u", ""));
           // Keep installed dependencies at their real package roots, including Pi's runtime metadata.
-          builder.onResolve({ filter: /^[^./]/ }, (args) => ({
+          builder.onResolve({ filter }, (args) => ({
             external: true,
             path: import.meta.resolve(args.path),
           }));
@@ -61,7 +64,7 @@ try {
   const { prepareNativeUsageFixture } = await import(pathToFileURL(fixtureArtifact).href);
   const nativeUsageReports = await prepareNativeUsageFixture(join(packageRoot, "fixtures"));
   cancellation.signal.throwIfAborted();
-  const css = await compile(await readFile(join(scripts, "preview.css"), "utf8"), {
+  const css = await compile(await readFile(join(scripts, "preview.css"), "utf-8"), {
     base: scripts,
     onDependency() {
       return undefined;
@@ -75,7 +78,7 @@ try {
     ],
   });
   await writeFile(join(root, "app.css"), css.build(scanner.scan()));
-  const html = await readFile(join(scripts, "activity-preview.html"), "utf8");
+  const html = await readFile(join(scripts, "activity-preview.html"), "utf-8");
   await suites.reduce(async (previous, suite) => {
     await previous;
     cancellation.signal.throwIfAborted();
@@ -111,15 +114,17 @@ try {
     }
     try {
       const body = await readFile(join(root, name));
+      let contentType = "text/html";
+      if (name.endsWith(".js")) {
+        contentType = "text/javascript";
+      } else if (name.endsWith(".css")) {
+        contentType = "text/css";
+      }
       response
         .writeHead(200, {
           "Content-Security-Policy":
             "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'none'; img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'none'",
-          "Content-Type": name.endsWith(".js")
-            ? "text/javascript"
-            : name.endsWith(".css")
-              ? "text/css"
-              : "text/html",
+          "Content-Type": contentType,
         })
         .end(body);
     } catch {
@@ -135,7 +140,7 @@ try {
   }
   await started.promise;
   cancellation.signal.throwIfAborted();
-  const origin = new URL(`http://127.0.0.1:${server.address().port}`).origin;
+  const { origin } = new URL(`http://127.0.0.1:${server.address().port}`);
   console.log(`Synthetic preview ready at ${origin} (${root})`);
   reportPreviewReady(origin);
   await once(cancellation.signal, "abort");

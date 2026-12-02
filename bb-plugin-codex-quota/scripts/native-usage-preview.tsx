@@ -25,7 +25,9 @@ let first = true;
 let retryBlocked = state === "retry";
 const report = function report(query: CalendarQuery) {
   const value = reports.find(
-    (value) => value.query.startDate === query.startDate && value.query.group === query.group,
+    (candidateValue) =>
+      candidateValue.query.startDate === query.startDate &&
+      candidateValue.query.group === query.group,
   );
   if (!value) {
     throw new Error("Fixture query unavailable");
@@ -62,7 +64,14 @@ const Preview = () => {
         <button type="button" onClick={() => setScope("host")} aria-pressed={scope === "host"}>
           Host fixture
         </button>
-        <button type="button" onClick={() => pending.splice(0).forEach((resolve) => resolve())}>
+        <button
+          type="button"
+          onClick={() => {
+            for (const resolve of pending.splice(0)) {
+              resolve();
+            }
+          }}
+        >
           Release loading
         </button>
         {state === "retry" && (
@@ -110,4 +119,4 @@ const Preview = () => {
   );
 };
 Object.assign(window, { nativeUsageFixture: { calls, reports } });
-createRoot(requireFixtureValue(document.getElementById("root"))).render(<Preview />);
+createRoot(requireFixtureValue(document.querySelector("#root"))).render(<Preview />);

@@ -1,5 +1,4 @@
 import { test, expect, sizes, viewport, noOverflow, capture, jsonEvidence } from "./fixtures.js";
-
 const cases = [
   ["fresh", "fresh", "63%", "63%", "verified"],
   ["aged", "stale · Observation at least 5 minutes old", "63%", "63%", "verified"],
@@ -15,7 +14,6 @@ const cases = [
   ],
   ["offline", "unavailable · Machine offline", "—", "Unavailable", "verified"],
 ] as const;
-
 for (const width of sizes) {
   for (const [scenario, observation, allowance, retained, identity] of cases) {
     test(`footer ${scenario} hover and keyboard at ${width}px`, async ({ page }, info) => {
@@ -26,15 +24,15 @@ for (const width of sizes) {
       const badge = button.locator("[data-codex-quota-badge] > [title]");
       await expect(badge).toHaveText(allowance);
       const detail = observation.replace(" · ", "; ");
-      await expect(button).toHaveAccessibleDescription(new RegExp(`MacBook; ${detail};`));
+      await expect(button).toHaveAccessibleDescription(new RegExp(`MacBook; ${detail};`, "u"));
       if (identity === "unknown") {
-        await expect(button).toHaveAccessibleDescription(/account identity unverified/);
+        await expect(button).toHaveAccessibleDescription(/account identity unverified/u);
       }
       await button.hover();
       const tooltip = page.getByRole("tooltip");
       if (scenario === "fresh") {
         await expect(tooltip.getByText(retained, { exact: true })).toBeVisible();
-        await expect(tooltip).not.toContainText(/\bok\b|refresh failed/);
+        await expect(tooltip).not.toContainText(/\bok\b|refresh failed/u);
       } else {
         await expect(tooltip.getByText(observation, { exact: true })).toBeVisible();
       }
@@ -55,15 +53,18 @@ for (const width of sizes) {
       } else {
         await expect(tooltip.getByText(observation, { exact: true })).toBeVisible();
       }
-      await expect(button).toHaveAccessibleDescription(new RegExp(`MacBook; ${detail};`));
+      await expect(button).toHaveAccessibleDescription(new RegExp(`MacBook; ${detail};`, "u"));
       const layout = await tooltip.evaluate((element) => {
         const box = element.getBoundingClientRect();
+        const paragraphs = element.querySelectorAll("p");
+        let overflowing = false;
+        paragraphs.forEach((paragraph) => {
+          overflowing ||= paragraph.scrollWidth > paragraph.clientWidth;
+        });
         return {
           bottom: box.bottom,
           left: box.left,
-          overflowing: Array.from(element.querySelectorAll("p")).some(
-            (p) => p.scrollWidth > p.clientWidth,
-          ),
+          overflowing,
           right: box.right,
           top: box.top,
           viewport: { height: innerHeight, width: innerWidth },

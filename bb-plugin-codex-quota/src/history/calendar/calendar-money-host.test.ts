@@ -1,6 +1,6 @@
 import { mkdtemp, mkdir, rm, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { experimental_createHostEntryHarness } from "@get-bb/plugin-sdk/testing/host";
 import { createQuotaHostEntry } from "../../plugin/host.js";
@@ -18,7 +18,7 @@ import type { CalendarQuery } from "./calendar-contract.js";
 import { importedUsage } from "../import/import-parser.js";
 import { acceptIdentityBatch, reconcileIdentity } from "../identity/identity-storage.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
-
+const { join } = nodePath;
 const roots: string[] = [];
 const now = Date.parse("2026-10-01T12:00:00Z");
 const query: CalendarQuery = {
@@ -61,7 +61,10 @@ const put = function put(
   workspace: string,
   capturedCost: number | null,
   occurredAt = "2026-09-15T12:00:00.000Z",
-  details: { model?: string; totalTokens?: number } = {},
+  details: {
+    model?: string;
+    totalTokens?: number;
+  } = {},
 ) {
   const record = usageRecordSchema.parse({
     cacheReadTokens: 2,
@@ -154,7 +157,7 @@ it("caps money by captured dollars, includes zero-token prices, and directly sum
   if (report.state === "unavailable") {
     throw new Error(report.reason);
   }
-  const day = report.days[14];
+  const { 14: day } = report.days;
   expect(day.money).toMatchObject({ capturedCost: 55, pricedRecords: 11, records: 11 });
   expect(day.modelCosts?.named.map((row) => [row.model, row.money.capturedCost])).toEqual([
     ["model-9", 10],
@@ -279,9 +282,9 @@ it("keeps the known captured estimate and priced denominator separate from all t
 });
 it("keeps imported tokens with missing, zero, negative, invalid and non-finite prices unpriced", async () => {
   const f = await fixture();
-  const prices: unknown[] = [4, 6, undefined, 0, -1, "9", NaN, Infinity, -Infinity, 1e10];
-  f.db.transaction(() =>
-    prices.forEach((cost, n) => {
+  const prices: unknown[] = [4, 6, undefined, 0, -1, "9", Number.NaN, Infinity, -Infinity, 1e10];
+  f.db.transaction(() => {
+    for (const [n, cost] of prices.entries()) {
       const value = importedUsage(
         {
           id: `entry-${n}`,
@@ -310,8 +313,8 @@ it("keeps imported tokens with missing, zero, negative, invalid and non-finite p
         throw new Error("Expected scalar import fixture");
       }
       projectCompactRecord(f.db, value.record);
-    }),
-  );
+    }
+  });
   f.db.close();
   expect(await f.read()).toMatchObject({
     capture: "unconfirmed",
@@ -364,7 +367,7 @@ it("never creates a monetary zero when accepted usage has no eligible prices or 
 it("uses every accepted priced entity and record beyond the old event cap", async () => {
   const f = await fixture();
   f.db.transaction(() => {
-    for (let n = 0; n < 12060; n += 1) {
+    for (let n = 0; n < 12_060; n += 1) {
       put(f.db, n + 1, `/workspace-${n % 60}`, n % 60 === 59 ? null : 1);
     }
   });
@@ -373,17 +376,17 @@ it("uses every accepted priced entity and record beyond the old event cap", asyn
     summary: {
       activeEntities: 60,
       money: {
-        capturedCost: 11859,
+        capturedCost: 11_859,
         pricedEntities: 59,
-        pricedRecords: 11859,
-        records: 12060,
+        pricedRecords: 11_859,
+        records: 12_060,
         state: "partial",
       },
-      totalTokens: 120600,
+      totalTokens: 120_600,
     },
   });
   await f.harness.experimental_dispose();
-}, 30000);
+}, 30_000);
 it("preserves tiny and large finite originally captured values without price lookup", async () => {
   const f = await fixture();
   put(f.db, 1, "/tiny", Number.MIN_VALUE);
@@ -524,7 +527,6 @@ it("retains prices but never restores classes or expired ranges after saved cuto
   });
   await f.harness.experimental_dispose();
 });
-
 it("reads current/prior subtotals in one bounded read and withholds active percentages despite settled evidence", async () => {
   const { recordCoverage, recordReconciliation } =
     await import("../collection/history-coverage.js");
@@ -641,7 +643,6 @@ it("keeps retained current subtotals when the immediately prior range expired, w
   });
   await f.harness.experimental_dispose();
 });
-
 it.each(["paused", "backlog", "omitted", "recovery", "unknown"])(
   "withholds percentages for %s prior collection without hiding current values",
   async (mode) => {
@@ -725,7 +726,6 @@ it("compares the immediately adjacent local dates across DST, not a fixed UTC du
   });
   await f.harness.experimental_dispose();
 });
-
 it("keeps current tokens/prices when prior token arithmetic is unsafe, without claiming a monetary overflow proof", async () => {
   const f = await fixture();
   put(f.db, 1, "/current", 4);

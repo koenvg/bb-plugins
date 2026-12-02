@@ -90,7 +90,7 @@ const mount = async function mount(
 };
 const open = async function open(trigger: HTMLElement) {
   await userEvent.click(trigger);
-  return await screen.findByRole("dialog", { name: /Cleanup guidance for/ });
+  return await screen.findByRole("dialog", { name: /Cleanup guidance for/u });
 };
 const edit = async function edit(text: string) {
   const editor = await screen.findByRole("textbox", { name: "Cleanup guidance" });
@@ -104,7 +104,6 @@ const edit = async function edit(text: string) {
 const escape = function escape(dialog: HTMLElement) {
   fireEvent(dialog, new Event("cancel", { bubbles: false, cancelable: true }));
 };
-
 describe("project-bound native prompt dialog", () => {
   it("opens read-only from either row control without selector/inline editor, including disabled projects", async () => {
     const client = await mount();
@@ -123,7 +122,6 @@ describe("project-bound native prompt dialog", () => {
     await userEvent.click(screen.getByRole("button", { name: "Close cleanup prompt for Alpha" }));
     await waitFor(() => expect(document.activeElement).toBe(action));
   });
-
   it("preserves exact draft through preview and closes only after a confirmed Save", async () => {
     const client = await mount();
     await open(client.trigger);
@@ -144,7 +142,6 @@ describe("project-bound native prompt dialog", () => {
     expect(client.states.get("proj_a")?.enabledOverride).toBe(false);
     expect(client.states.get("proj_b")?.prompt).toBeNull();
   });
-
   it("retains invalid exact text without writing", async () => {
     const client = await mount();
     await open(client.trigger);
@@ -158,19 +155,20 @@ describe("project-bound native prompt dialog", () => {
     }, Promise.resolve());
     expect(client.writes()).toEqual([]);
   });
-
   it.each(["Cancel", "Close", "Escape"])(
     "protects dirty %s in the same dialog with safe focus and no writes",
     async (action) => {
       const client = await mount();
       const modal = await open(client.trigger);
       const editor = await edit("Keep exactly\n");
-      const origin =
-        action === "Cancel"
-          ? screen.getByRole("button", { name: "Cancel" })
-          : action === "Close"
-            ? screen.getByRole("button", { name: "Close cleanup prompt for Alpha" })
-            : editor;
+      let origin;
+      if (action === "Cancel") {
+        origin = screen.getByRole("button", { name: "Cancel" });
+      } else if (action === "Close") {
+        origin = screen.getByRole("button", { name: "Close cleanup prompt for Alpha" });
+      } else {
+        origin = editor;
+      }
       if (action === "Escape") {
         escape(modal);
       } else {
@@ -190,9 +188,11 @@ describe("project-bound native prompt dialog", () => {
       expect(client.writes()).toEqual([]);
     },
   );
-
   it("blocks pending dismissal/duplicates, keeps failed drafts and permits explicit retry", async () => {
-    const pending = deferred<{ status: "saved"; state: ProjectState }>();
+    const pending = deferred<{
+      status: "saved";
+      state: ProjectState;
+    }>();
     let calls = 0;
     const client = await mount({
       setPrompt: ({ projectId, prompt }) => {
@@ -220,14 +220,13 @@ describe("project-bound native prompt dialog", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(client.writes()).toHaveLength(2);
   });
-
   it("confirms immediate Reset, keeps dialog open on factory text, and Cancel does not undo it", async () => {
     const client = await mount();
     await open(client.trigger);
     await edit("Draft");
     const reset = screen.getByRole("button", { name: "Reset to plugin default" });
     await userEvent.click(reset);
-    expect(screen.getByText(/Reset saves immediately/)).toBeTruthy();
+    expect(screen.getByText(/Reset saves immediately/u)).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" }));
     await userEvent.keyboard("{Escape}");
     expect(document.activeElement).toBe(reset);
@@ -246,7 +245,6 @@ describe("project-bound native prompt dialog", () => {
     const row = requireFixtureValue(client.trigger.closest("tr"));
     expect(within(row).getByText("Plugin default")).toBeTruthy();
   });
-
   it("keeps dirty baseline on external refresh, rejects stale Save and confirms discard before reload", async () => {
     const client = await mount();
     await open(client.trigger);
@@ -258,11 +256,11 @@ describe("project-bound native prompt dialog", () => {
         projectId: "proj_a",
       });
     });
-    await screen.findByText(/Saved settings changed/);
+    await screen.findByText(/Saved settings changed/u);
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Local draft");
     expect(screen.getByText("Saved prompt source: Custom")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    await screen.findByText(/Prompt conflict/);
+    await screen.findByText(/Prompt conflict/u);
     expect(screen.getByRole("dialog")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
     await userEvent.click(screen.getByRole("button", { name: "Reload saved settings" }));
@@ -276,7 +274,6 @@ describe("project-bound native prompt dialog", () => {
     );
     expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
   });
-
   it("ignores project-A responses after close and project-B opening", async () => {
     const late = deferred<ProjectState>();
     const client = await mount({
@@ -304,14 +301,13 @@ describe("project-bound native prompt dialog", () => {
       projectId: "proj_a",
     });
     await userEvent.click(screen.getByRole("button", { name: "Confirm reset" }));
-    await screen.findByText(/Prompt conflict/);
+    await screen.findByText(/Prompt conflict/u);
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe(source);
     expect(client.writes()).toEqual([
       { input: { expectedPrompt: source, projectId: "proj_a", prompt: null }, method: "setPrompt" },
     ]);
     expect(client.states.get("proj_a")?.prompt).toBe("External saved text");
   });
-
   it.each(["Cancel", "Close", "Escape"])(
     "closes a clean dialog on %s without confirmation or writes",
     async (action) => {
@@ -332,9 +328,11 @@ describe("project-bound native prompt dialog", () => {
       expect(client.writes()).toEqual([]);
     },
   );
-
   it("blocks all dismissal routes and duplicate Reset while persistence is pending", async () => {
-    const gate = deferred<{ status: "saved"; state: ProjectState }>();
+    const gate = deferred<{
+      status: "saved";
+      state: ProjectState;
+    }>();
     const client = await mount({ setPrompt: () => gate.promise });
     const modal = await open(client.trigger);
     await screen.findByRole("textbox");
@@ -358,7 +356,6 @@ describe("project-bound native prompt dialog", () => {
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe(factory);
     expect(screen.getByRole("dialog")).toBe(modal);
   });
-
   it.each(["resolve", "reject"] as const)(
     "ignores an old closed-instance %s after reopening the same project",
     async (outcome) => {
@@ -385,7 +382,6 @@ describe("project-bound native prompt dialog", () => {
       expect(screen.queryByRole("alert")).toBeNull();
     },
   );
-
   it("returns focus to the overview heading if a notification removes the opening row", async () => {
     const client = await mount();
     await open(client.trigger);
@@ -438,7 +434,7 @@ describe("project-bound native prompt dialog", () => {
         gate.resolve({ state: state("proj_a", "External prompt"), status: "conflict" });
       }),
     );
-    await within(dialog).findByText(/Prompt conflict/);
+    await within(dialog).findByText(/Prompt conflict/u);
     expect(document.activeElement).toBe(title);
     await userEvent.tab();
     expect(dialog.contains(document.activeElement)).toBe(true);

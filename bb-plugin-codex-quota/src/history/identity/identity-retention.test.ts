@@ -1,6 +1,6 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { createFakePluginHost, makeThreadResponse } from "@get-bb/plugin-sdk/testing";
 import { createIdentityDiscovery } from "./identity-discovery.js";
@@ -9,6 +9,8 @@ import type { HistoryDatabase } from "../storage/history-storage.js";
 import { initializeHistory } from "../storage/history-projection.js";
 import { initializeIdentityStorage, acceptIdentityBatch } from "./identity-storage.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
+
+const { join } = nodePath;
 
 const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
   return (...args: Args): Promise<Awaited<T>> => {

@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import {
   test,
   expect,
@@ -12,7 +13,6 @@ import {
 import { chart, calls, rows, tooltip, axFacts, interactions } from "./calendar-driver.js";
 import { layout } from "./chart-layout.js";
 import { requireFixtureValue } from "../../src/require-fixture-value.test-support.js";
-
 const matrices = {
   calendar: [
     "partial",
@@ -42,6 +42,64 @@ const matrices = {
     "loading",
   ],
 };
+async function checkMetric(page: Page, state: string, metric: "tokens" | "cost") {
+  await chart(page);
+  const dailyRows = await rows(page);
+  expect(dailyRows).toHaveLength(30);
+  const values: Record<string, Record<string, string>> = {
+    cost: {
+      huge: "$9,007,199,254,740,991.00",
+      inactive: "Unavailable",
+      "no-prices": "Unavailable",
+      offline: "$0.80",
+      partial: "$287.24",
+      tiny: "<$0.01",
+      unknown: "Unavailable",
+    },
+    tokens: {
+      huge: "9,007,199,254,740,991",
+      inactive: "0",
+      offline: "1,200",
+      unknown: "Unavailable",
+    },
+  };
+  const expected = values[metric][state] ?? (metric === "cost" ? "$0.40" : "600");
+  expect(dailyRows[14][1]).toBe(expected);
+  expect(dailyRows[14][metric === "tokens" ? 9 : 2]).toContain(
+    state === "inactive" ? "Observed inactivity" : "Partial, coverage gaps",
+  );
+  if (!["inactive", "unknown"].includes(state)) {
+    expect(dailyRows[0][1]).toBe("Unavailable");
+    expect(dailyRows[14][metric === "tokens" ? 10 : 3]).toBe(
+      state === "offline" ? "4 excluded tokens" : "2 excluded tokens",
+    );
+  }
+  const tip = await tooltip(page, metric, dailyRows);
+  const accessibility = await axFacts(page, dailyRows, metric);
+  const measurements = await layout(page);
+  expect(measurements.x.length).toBeGreaterThanOrEqual(2);
+  expect(measurements.axisSpacing).not.toBeNull();
+  expect(requireFixtureValue(measurements.axisSpacing).gap).toBeGreaterThanOrEqual(8);
+  expect(measurements.x.every((label) => /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)/u.test(label))).toBe(
+    true,
+  );
+  expect(requireFixtureValue(measurements.axisSpacing).contained).toBe(true);
+  expect(measurements.tooltipContained).toBe(true);
+  const theme = measurements.tooltipTheme;
+  expect(theme.backgroundAlpha).toBe(1);
+  expect(theme.opacity).toBe(1);
+  expect(theme.textContrast.length).toBeGreaterThan(0);
+  expect(theme.textContrast.every((text) => text.ratio >= 4.5)).toBe(true);
+  if (!["Unavailable", "0"].includes(expected)) {
+    expect(measurements.y.length).toBeGreaterThanOrEqual(2);
+  }
+  await expect(page.locator("[data-ts-key='y-label']")).toHaveCount(1);
+  expect(await page.locator("[data-ts-key='y-label']").allTextContents()).toContain(
+    metric === "cost" ? "USD estimate" : "Tokens",
+  );
+  await expect(page.getByRole("button", { exact: true, name: "Next 30 days" })).toBeDisabled();
+  return { ...tip, accessibility, layout: measurements, theme };
+}
 for (const [suite, states] of Object.entries(matrices)) {
   for (const width of sizes) {
     for (const state of states) {
@@ -56,7 +114,7 @@ for (const [suite, states] of Object.entries(matrices)) {
             await expect(page.getByLabel(label)).toHaveCount(0);
           },
         );
-        expect(await page.locator("body").innerText()).not.toContain(
+        expect(await page.locator("body").textContent()).not.toContain(
           "Collection and history management",
         );
         await expect(
@@ -105,85 +163,26 @@ for (const [suite, states] of Object.entries(matrices)) {
             .click();
           expect(await calls(page), "Metric switch must not send an RPC").toEqual(before);
           if (!unavailable) {
-            await chart(page);
-            const dailyRows = await rows(page);
-            expect(dailyRows).toHaveLength(30);
-            const values: Record<string, Record<string, string>> = {
-              cost: {
-                huge: "$9,007,199,254,740,991.00",
-                inactive: "Unavailable",
-                "no-prices": "Unavailable",
-                offline: "$0.80",
-                partial: "$287.24",
-                tiny: "<$0.01",
-                unknown: "Unavailable",
-              },
-              tokens: {
-                huge: "9,007,199,254,740,991",
-                inactive: "0",
-                offline: "1,200",
-                unknown: "Unavailable",
-              },
-            };
-            const expected = values[metric][state] ?? (metric === "cost" ? "$0.40" : "600");
-            expect(dailyRows[14][1]).toBe(expected);
-            expect(dailyRows[14][metric === "tokens" ? 9 : 2]).toContain(
-              state === "inactive" ? "Observed inactivity" : "Partial, coverage gaps",
-            );
-            if (!["inactive", "unknown"].includes(state)) {
-              expect(dailyRows[0][1]).toBe("Unavailable");
-              expect(dailyRows[14][metric === "tokens" ? 10 : 3]).toBe(
-                state === "offline" ? "4 excluded tokens" : "2 excluded tokens",
-              );
-            }
-            const tip = await tooltip(page, metric, dailyRows);
-            const accessibility = await axFacts(page, dailyRows, metric);
-            const measurements = await layout(page);
-            expect(measurements.x.length).toBeGreaterThanOrEqual(2);
-            expect(measurements.axisSpacing).not.toBeNull();
-            expect(requireFixtureValue(measurements.axisSpacing).gap).toBeGreaterThanOrEqual(8);
-            expect(
-              measurements.x.every((label) => /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/.test(label)),
-            ).toBe(true);
-            expect(requireFixtureValue(measurements.axisSpacing).contained).toBe(true);
-            expect(measurements.tooltipContained).toBe(true);
-            const theme = measurements.tooltipTheme;
-            expect(theme.backgroundAlpha).toBe(1);
-            expect(theme.opacity).toBe(1);
-            expect(theme.textContrast.length).toBeGreaterThan(0);
-            expect(theme.textContrast.every((text) => text.ratio >= 4.5)).toBe(true);
-            if (!["Unavailable", "0"].includes(expected)) {
-              expect(measurements.y.length).toBeGreaterThanOrEqual(2);
-            }
-            await expect(page.locator("[data-ts-key='y-label']")).toHaveCount(1);
-            expect(await page.locator("[data-ts-key='y-label']").allTextContents()).toContain(
-              metric === "cost" ? "USD estimate" : "Tokens",
-            );
-            await expect(
-              page.getByRole("button", { exact: true, name: "Next 30 days" }),
-            ).toBeDisabled();
-            facts.push({ ...tip, accessibility, layout: measurements, theme });
+            facts.push(await checkMetric(page, state, metric));
           }
           await expect(page.locator('input[type="checkbox"]')).toHaveCount(0);
           await expect(page.getByLabel("Estimated token summary")).toHaveCount(0);
-          expect(await page.locator("body").innerText()).not.toContain(
+          await expect(page.locator("body")).not.toContainText(
             "Preparing history. The chart remains available.",
+            { useInnerText: true },
           );
           if (state === "partial" && metric === "tokens") {
             const requests = await calls(page);
-            expect(
-              requireFixtureValue(
-                requireFixtureValue(
-                  requests
-                    .filter(
-                      (call) =>
-                        call.method === "machineReports" &&
-                        requireFixtureValue(call.input.query).group === "workspace",
-                    )
-                    .at(-1),
-                ).input.query,
-              ).includeUncertain,
-            ).toBe(true);
+            let latestWorkspaceQuery;
+            for (const call of requests) {
+              if (
+                call.method === "machineReports" &&
+                requireFixtureValue(call.input.query).group === "workspace"
+              ) {
+                latestWorkspaceQuery = call.input.query;
+              }
+            }
+            expect(requireFixtureValue(latestWorkspaceQuery).includeUncertain).toBe(true);
             const visibleRows = await rows(page);
             expect(visibleRows[14][8]).toBe("300");
             expect(
@@ -211,8 +210,8 @@ for (const [suite, states] of Object.entries(matrices)) {
           ),
         ).toBe(true);
         expect(requests.some((call) => call.method === "machineReportSnapshot")).toBe(true);
-        for (const call of requests.filter((call) =>
-          ["machineReports", "machineReportSnapshot"].includes(call.method),
+        for (const call of requests.filter((request) =>
+          ["machineReports", "machineReportSnapshot"].includes(request.method),
         )) {
           expect(call.input.query).toMatchObject({ group: "workspace", includeUncertain: true });
           if (call.method === "machineReports") {

@@ -21,7 +21,7 @@ export default async function plugin(bb: BbPluginApi): Promise<void> {
   });
   let { enableByDefault } = await defaults.get();
   defaults.onChange((next) => {
-    enableByDefault = next.enableByDefault;
+    ({ enableByDefault } = next);
     notifySettings(bb, { kind: "default" });
   });
   const settings = openProjectSettings(bb);

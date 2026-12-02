@@ -1,7 +1,9 @@
 import { constants } from "node:fs";
 import { lstat, open, realpath } from "node:fs/promises";
-import { basename, dirname, normalize, join } from "node:path";
+import nodePath from "node:path";
 import type { FileHandle } from "node:fs/promises";
+
+const { basename, dirname, normalize, join } = nodePath;
 
 export interface RootProof {
   configured: string;

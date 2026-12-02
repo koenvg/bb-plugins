@@ -5,22 +5,29 @@ import { z } from "zod";
 import type { GitStatus, GitFiles } from "./git-rpc";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import plugin from "./server";
-
 type StatusResult = GitStatus;
 type DiffFilesResult = GitFiles;
 interface DiffPatchResult {
   outcome: "available";
-  patches: { path: string; patch: string; truncated: boolean }[];
+  patches: {
+    path: string;
+    patch: string;
+    truncated: boolean;
+  }[];
 }
 type SendResult = Awaited<ReturnType<BbPluginApi["sdk"]["threads"]["send"]>>;
-
 const deferred = function deferred<T>() {
   const { promise, resolve } = Promise.withResolvers<T>();
   return { promise, resolve };
 };
-
 const status = function status(
-  mergeBase: { sha: string; shortSha: string; subject: string }[] | null,
+  mergeBase:
+    | {
+        sha: string;
+        shortSha: string;
+        subject: string;
+      }[]
+    | null,
 ): StatusResult {
   return {
     outcome: "available",
@@ -36,9 +43,7 @@ const status = function status(
     },
   } as unknown as StatusResult;
 };
-
 const COMMIT = { sha: "abc1234def", shortSha: "abc1234", subject: "feat: add a" };
-
 const AVAILABLE_FILES = {
   files: [
     {
@@ -92,7 +97,6 @@ const AVAILABLE_FILES = {
   shortstat: "4 files changed",
   truncated: false,
 } satisfies DiffFilesResult;
-
 interface Calls {
   status: unknown[];
   branches: unknown[];
@@ -100,14 +104,11 @@ interface Calls {
   diffPatch: { keys: string[] }[];
   send: unknown[];
 }
-
 let dispose: (() => Promise<void>) | undefined;
-
 afterEach(async () => {
   await dispose?.();
   dispose = undefined;
 });
-
 const setup = async function setup(
   options: {
     environmentId?: string | null;
@@ -171,13 +172,14 @@ const setup = async function setup(
               )(args);
               break;
             }
-            case "branches":
+            case "branches": {
               calls.branches.push(input);
               if (options.remoteBranches instanceof Error) {
                 throw options.remoteBranches;
               }
               output = { remoteBranches: options.remoteBranches ?? ["origin/main"] };
               break;
+            }
             case "files": {
               const args = z
                 .object({
@@ -240,8 +242,9 @@ const setup = async function setup(
               );
               break;
             }
-            default:
+            default: {
               throw new Error(`Unexpected Git RPC: ${method}`);
+            }
           }
           const parsed = await outputSchema["~standard"].validate(output);
           if (parsed.issues) {
@@ -315,10 +318,14 @@ describe("getTextContext", () => {
   beforeEach(() => {
     readArgs.length = 0;
   });
-  it("accepts the absolute host path returned by Git fileSide", async () => {
+  it("loads context from Git fileSide's utf8 wire response with an absolute host path", async () => {
     const { harness } = await setup({ diffFile: read });
     const result = textContextResultSchema.parse(await harness.callRpc("getTextContext", request));
-    expect(result.kind).toBe("ready");
+    expect(result).toMatchObject({
+      kind: "ready",
+      new: { contents: "prefix\nnew\nsuffix\n", kind: "text" },
+      old: { contents: "prefix\nold\nsuffix\n", kind: "text" },
+    });
   });
   it.each(["all", "uncommitted", "branch_committed", "commit"])(
     "reads the captured %s revisions",
@@ -347,16 +354,12 @@ describe("getTextContext", () => {
       expect(result.new.kind === "text" ? result.new.contents : "absent").toBe(
         "prefix\nnew\nsuffix\n",
       );
+      const beforeSha = kind === "uncommitted" ? "a".repeat(40) : "b".repeat(40);
       expect(readArgs).toEqual([
         {
           environmentId: "env-1",
           path: "a.txt",
-          sha:
-            kind === "commit"
-              ? "c".repeat(40)
-              : kind === "uncommitted"
-                ? "a".repeat(40)
-                : "b".repeat(40),
+          sha: kind === "commit" ? "c".repeat(40) : beforeSha,
           side: kind === "commit" ? "old" : "new",
           target: "commit",
         },
@@ -382,29 +385,36 @@ describe("getTextContext", () => {
     expect(textContextResultSchema.parse(result).kind).toBe("ready");
     expect(readArgs.map((args) => args.path)).toEqual(["old.txt", "a.txt"]);
   });
-  it.each(["added", "untracked", "deleted"])("does not read the absent %s side", async (status) => {
-    const content = status === "deleted" ? "old\n" : "new\n";
-    const { harness } = await setup({
-      diffFile: (args) =>
-        Promise.try(() => {
-          readArgs.push(args as Record<string, unknown>);
-          return { content, contentEncoding: "utf8", path: "a.txt", sizeBytes: 4 };
+  it.each(["added", "untracked", "deleted"])(
+    "does not read the absent %s side",
+    async (fileStatus) => {
+      const content = fileStatus === "deleted" ? "old\n" : "new\n";
+      const { harness } = await setup({
+        diffFile: (args) =>
+          Promise.try(() => {
+            readArgs.push(args as Record<string, unknown>);
+            return { content, contentEncoding: "utf8", path: "a.txt", sizeBytes: 4 };
+          }),
+      });
+      const p =
+        fileStatus === "deleted"
+          ? "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ /dev/null\n@@ -1 +0,0 @@\n-old\n"
+          : "diff --git a/a.txt b/a.txt\n--- /dev/null\n+++ b/a.txt\n@@ -0,0 +1 @@\n+new\n";
+      const result = textContextResultSchema.parse(
+        await harness.callRpc("getTextContext", {
+          ...request,
+          file: { ...file, status: fileStatus },
+          patch: p,
         }),
-    });
-    const p =
-      status === "deleted"
-        ? "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ /dev/null\n@@ -1 +0,0 @@\n-old\n"
-        : "diff --git a/a.txt b/a.txt\n--- /dev/null\n+++ b/a.txt\n@@ -0,0 +1 @@\n+new\n";
-    const result = textContextResultSchema.parse(
-      await harness.callRpc("getTextContext", { ...request, file: { ...file, status }, patch: p }),
-    );
-    expect(result.kind).toBe("ready");
-    if (result.kind !== "ready") {
-      throw new Error(result.message);
-    }
-    expect(result[status === "deleted" ? "new" : "old"]).toEqual({ kind: "absent" });
-    expect(readArgs).toHaveLength(1);
-  });
+      );
+      expect(result.kind).toBe("ready");
+      if (result.kind !== "ready") {
+        throw new Error(result.message);
+      }
+      expect(result[fileStatus === "deleted" ? "new" : "old"]).toEqual({ kind: "absent" });
+      expect(readArgs).toHaveLength(1);
+    },
+  );
   it("refuses an environment mismatch before any file read", async () => {
     const { harness } = await setup({ diffFile: read, environmentId: "other" });
     expect(await harness.callRpc("getTextContext", request)).toEqual({
@@ -464,7 +474,7 @@ describe("getTextContext", () => {
     ],
     [
       "too many lines",
-      { content: "x\n".repeat(20_001), sizeBytes: 40_002 },
+      { content: "x\n".repeat(20001), sizeBytes: 40002 },
       "Context exceeds the 1 MiB or 20,000 line limit.",
     ],
     [
@@ -538,7 +548,7 @@ describe("getImage", () => {
     ["added", "before"],
     ["untracked", "before"],
     ["deleted", "after"],
-  ])("does not read absent %s %s", async (status, side) => {
+  ])("does not read absent %s %s", async (fileStatusValue, side) => {
     const calls: unknown[] = [];
     const { harness } = await setup({
       diffFile: (args) =>
@@ -550,7 +560,7 @@ describe("getImage", () => {
     expect(
       await harness.callRpc("getImage", {
         basis: { environmentId: "env-1", headSha, mergeBaseRef, target: { kind: "all" } },
-        file: { ...file, status },
+        file: { ...file, status: fileStatusValue },
         side,
         threadId: "thr_1",
       }),
@@ -610,7 +620,6 @@ describe("getImage", () => {
     },
   );
 });
-
 describe("getChanges", () => {
   it.each([
     ["origin/main", { kind: "branch_committed" }],
@@ -634,7 +643,6 @@ describe("getChanges", () => {
       });
     },
   );
-
   it("runs branch commits alongside the sequential checkout/file-list bracket", async () => {
     const commits = deferred<StatusResult>();
     const files = deferred<DiffFilesResult>();
@@ -692,7 +700,6 @@ describe("getChanges", () => {
       patches: { "src/a.ts": "@@ -1 +1 @@\n-a\n+b\n" },
     });
   });
-
   it("returns a bracket failure while branch commits are pending and handles their later failure", async () => {
     const commits = deferred<StatusResult>();
     let commitsStarted = false;
@@ -725,7 +732,6 @@ describe("getChanges", () => {
       await loading;
     }
   });
-
   it("brackets moving checkout heads, retries once and retains the actual merge base", async () => {
     let read = 0;
     const { harness, calls } = await setup({
@@ -809,38 +815,30 @@ describe("getChanges", () => {
     ],
   ])("maps target %j to the environment diff query", async (target, expected) => {
     const { harness, calls } = await setup();
-
     await harness.callRpc("getChanges", { target, threadId: "thr_1" });
-
     const { environmentId, target: type, ...rest } = expected;
     expect(calls.diffFiles).toEqual([
       { environmentId, ignoreWhitespace: false, target: { type, ...rest } },
     ]);
   });
-
   it("returns the environment resolved from the requested thread", async () => {
     const { harness } = await setup({ environmentId: "env-thread-2" });
-
     const result = await harness.callRpc("getChanges", {
       target: { kind: "uncommitted" },
       threadId: "thr_2",
     });
-
     expect(result).toMatchObject({
       environmentId: "env-thread-2",
       kind: "ok",
       query: { target: "uncommitted" },
     });
   });
-
   it("returns files, initial patches, and branch commits", async () => {
     const { harness } = await setup();
-
     const result = await harness.callRpc("getChanges", {
       target: { kind: "all" },
       threadId: "thr_1",
     });
-
     expect(result).toEqual({
       commits: [COMMIT],
       environmentId: "env-1",
@@ -888,24 +886,18 @@ describe("getChanges", () => {
       query: { mergeBaseBranch: "origin/main", target: "all" },
     });
   });
-
   it("compares against the remote default branch", async () => {
     const { harness, calls } = await setup();
-
     await harness.callRpc("getChanges", { target: { kind: "all" }, threadId: "thr_1" });
-
     expect(calls.status).toEqual([
       { environmentId: "env-1" },
       { environmentId: "env-1", mergeBaseBranch: "origin/main" },
       { environmentId: "env-1" },
     ]);
   });
-
   it("falls back to the local default branch without a remote one", async () => {
     const { harness, calls } = await setup({ remoteBranches: [] });
-
     await harness.callRpc("getChanges", { target: { kind: "all" }, threadId: "thr_1" });
-
     expect(calls.diffFiles).toEqual([
       {
         environmentId: "env-1",
@@ -914,7 +906,6 @@ describe("getChanges", () => {
       },
     ]);
   });
-
   it("still returns the diff when bb fails to list the branch commits", async () => {
     const { harness } = await setup({
       status: (query) => {
@@ -924,26 +915,20 @@ describe("getChanges", () => {
         return status(null);
       },
     });
-
     const result = await harness.callRpc("getChanges", {
       target: { kind: "all" },
       threadId: "thr_1",
     });
-
     expect(result).toMatchObject({ commits: [], kind: "ok" });
   });
-
   it("reports a thread without an environment as an error", async () => {
     const { harness } = await setup({ environmentId: null });
-
     const result = await harness.callRpc("getChanges", {
       target: { kind: "all" },
       threadId: "thr_1",
     });
-
     expect(result).toEqual({ kind: "error", message: "This thread has no environment" });
   });
-
   it("reports a non-git environment as no_git", async () => {
     const { harness } = await setup({
       status: () =>
@@ -953,15 +938,12 @@ describe("getChanges", () => {
           reason: "non_git_environment",
         }) as StatusResult,
     });
-
     const result = await harness.callRpc("getChanges", {
       target: { kind: "all" },
       threadId: "thr_1",
     });
-
     expect(result).toEqual({ kind: "no_git" });
   });
-
   it("reports no_git when the branch list fails in a non-git environment", async () => {
     const { harness } = await setup({
       remoteBranches: new Error("not a git repository"),
@@ -972,15 +954,12 @@ describe("getChanges", () => {
           reason: "non_git_environment",
         }) as StatusResult,
     });
-
     const result = await harness.callRpc("getChanges", {
       target: { kind: "all" },
       threadId: "thr_1",
     });
-
     expect(result).toEqual({ kind: "no_git" });
   });
-
   it("asks for the branch list while the workspace status is still loading", async () => {
     const first = deferred<StatusResult>();
     const { harness, calls } = await setup({
@@ -989,14 +968,11 @@ describe("getChanges", () => {
           ? first.promise
           : status(query.mergeBaseBranch === undefined ? null : [COMMIT]),
     });
-
     const loading = harness.callRpc("getChanges", { target: { kind: "all" }, threadId: "thr_1" });
-
     await vi.waitFor(() => expect(calls.branches).toEqual([{ environmentId: "env-1" }]));
     first.resolve(status(null));
     expect(await loading).toMatchObject({ kind: "ok" });
   });
-
   it("reports a deleted file as deleted", async () => {
     const { harness } = await setup({
       diffFiles: {
@@ -1016,15 +992,12 @@ describe("getChanges", () => {
         ],
       } as DiffFilesResult,
     });
-
     const result = await harness.callRpc("getChanges", {
       target: { kind: "all" },
       threadId: "thr_1",
     });
-
     expect(result).toMatchObject({ files: [{ path: "gone.ts", status: "deleted" }], kind: "ok" });
   });
-
   it("keeps the message of an unavailable diff", async () => {
     const { harness } = await setup({
       diffFiles: {
@@ -1032,27 +1005,21 @@ describe("getChanges", () => {
         outcome: "unavailable",
       },
     });
-
     const result = await harness.callRpc("getChanges", {
       target: { kind: "all" },
       threadId: "thr_1",
     });
-
     expect(result).toEqual({ kind: "error", message: "permission denied" });
   });
-
   it("returns a thrown error as an error result", async () => {
     const { harness } = await setup({ diffFiles: new Error("daemon gone") });
-
     const result = await harness.callRpc("getChanges", {
       target: { kind: "all" },
       threadId: "thr_1",
     });
-
     expect(result).toEqual({ kind: "error", message: "daemon gone" });
   });
 });
-
 describe("getPatches", () => {
   it("loads more than 50 requested patches through the bounded Git API", async () => {
     const files = Array.from({ length: 51 }, (_, index) => ({
@@ -1096,62 +1063,47 @@ describe("getPatches", () => {
     ],
   ])("asks for the patches of the requested paths with query %j", async (query, target) => {
     const { harness, calls } = await setup();
-
     await harness.callRpc("getPatches", { paths: ["src/new.ts"], query, threadId: "thr_1" });
-
     expect(calls.diffPatch).toEqual([
       { keys: [JSON.stringify(["env-1", target, false, "src/new.ts", "fixture-revision"])] },
     ]);
     expect(calls.status).toEqual([]);
   });
-
   it("returns the patches per path", async () => {
     const { harness } = await setup();
-
     const result = await harness.callRpc("getPatches", {
       paths: ["src/new.ts"],
       query: { target: "uncommitted" },
       threadId: "thr_1",
     });
-
     expect(result).toEqual({ kind: "ok", patches: { "src/new.ts": "@@ -1 +1 @@\n-x\n+y\n" } });
   });
 });
-
 describe("sendFeedback", () => {
   it.each(["sent", "queued"] as const)("returns the %s delivery", async (delivery) => {
     const { harness, calls } = await setup({ send: { delivery, ok: true } as SendResult });
-
     const result = await harness.callRpc("sendFeedback", { text: "Fix it", threadId: "thr_1" });
-
     expect(result).toEqual({ delivery, kind: "sent" });
     expect(calls.send).toEqual([
       { input: [{ mentions: [], text: "Fix it", type: "text" }], mode: "auto", threadId: "thr_1" },
     ]);
   });
-
   it("rejects blank text", async () => {
     const { harness, calls } = await setup();
-
     await expect(
       harness.callRpc("sendFeedback", { text: "  ", threadId: "thr_1" }),
     ).rejects.toThrow();
     expect(calls.send).toEqual([]);
   });
-
   it("returns a thrown error as an error result", async () => {
     const { harness } = await setup({ send: new Error("thread archived") });
-
     const result = await harness.callRpc("sendFeedback", { text: "Fix it", threadId: "thr_1" });
-
     expect(result).toEqual({ kind: "error", message: "thread archived" });
   });
 });
-
 describe("viewed marks", () => {
   const ALL = { kind: "all" } as const;
   const KEY = "viewed:v1:thr_1:all";
-
   it("reads the marks of a thread and target", async () => {
     const { harness } = await setup({
       kv: {
@@ -1159,20 +1111,14 @@ describe("viewed marks", () => {
         "viewed:v1:thr_1:uncommitted": { marks: { "src/b.ts": "5:bbbb" }, v: 1 },
       },
     });
-
     const result = await harness.callRpc("getViewed", { target: ALL, threadId: "thr_1" });
-
     expect(result).toEqual({ kind: "ok", marks: { "src/a.ts": "5:aaaa" } });
   });
-
   it("reads a bad stored value as no marks", async () => {
     const { harness } = await setup({ kv: { [KEY]: { marks: "?", v: 2 } } });
-
     const result = await harness.callRpc("getViewed", { target: ALL, threadId: "thr_1" });
-
     expect(result).toEqual({ kind: "ok", marks: {} });
   });
-
   it("sets and removes marks in one update, per commit sha", async () => {
     const commit = { kind: "commit", sha: "abc1234def" } as const;
     const { harness, kv } = await setup({
@@ -1183,21 +1129,18 @@ describe("viewed marks", () => {
         },
       },
     });
-
     const result = await harness.callRpc("updateViewed", {
       remove: ["src/a.ts"],
       set: { "src/c.ts": "5:cccc" },
       target: commit,
       threadId: "thr_1",
     });
-
     expect(result).toEqual({ kind: "ok" });
     expect(await kv.get("viewed:v1:thr_1:commit:abc1234def")).toEqual({
       marks: { "src/b.ts": "5:bbbb", "src/c.ts": "5:cccc" },
       v: 1,
     });
   });
-
   it("keeps the default comparison's Viewed marks separate from the composer's comparison", async () => {
     const { harness } = await setup({
       kv: { "viewed:v1:thr_1:branch_committed": { marks: { "src/main.ts": "5:aaaa" }, v: 1 } },
@@ -1220,25 +1163,20 @@ describe("viewed marks", () => {
       }),
     ).toEqual({ kind: "ok", marks: { "src/main.ts": "5:aaaa" } });
   });
-
   it("deletes the key when no marks are left", async () => {
     const { harness, kv } = await setup({
       kv: { [KEY]: { marks: { "src/a.ts": "5:aaaa" }, v: 1 } },
     });
-
     await harness.callRpc("updateViewed", {
       remove: ["src/a.ts"],
       set: {},
       target: ALL,
       threadId: "thr_1",
     });
-
     expect(await kv.list("viewed:")).toEqual([]);
   });
-
   it("keeps both changes of two parallel updates", async () => {
     const { harness, kv } = await setup();
-
     await Promise.all([
       harness.callRpc("updateViewed", {
         remove: [],
@@ -1253,13 +1191,11 @@ describe("viewed marks", () => {
         threadId: "thr_1",
       }),
     ]);
-
     expect(await kv.get(KEY)).toEqual({
       marks: { "src/a.ts": "5:aaaa", "src/b.ts": "5:bbbb" },
       v: 1,
     });
   });
-
   it("returns a storage error as an error result", async () => {
     const { harness, kv } = await setup();
     kv.set = () =>
@@ -1273,7 +1209,6 @@ describe("viewed marks", () => {
       target: ALL,
       threadId: "thr_1",
     });
-
     expect(result).toEqual({ kind: "error", message: "disk full" });
   });
 });

@@ -1,6 +1,6 @@
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { expect, it } from "vitest";
 import { openHistoryDatabase } from "../storage/history-storage.js";
 import { initializeHistory, projectCompactRecord } from "../storage/history-projection.js";
@@ -9,6 +9,8 @@ import { importedUsage } from "./import-parser.js";
 import { executeImport } from "./import-engine.js";
 import type { ImportCommand } from "./import-contract.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
+
+const { join } = nodePath;
 
 const at = "2026-10-01T00:00:00.000Z";
 const message = (id: string, parentId: string | null = null) => ({
@@ -58,10 +60,10 @@ const fixture = async function fixture() {
   const parent = join(sources, "provider-a.jsonl");
   const child = join(ordinary, "child.jsonl");
   const chained = join(ordinary, "chained.jsonl");
-  const write = (path: string, session: string, entries: unknown[], parentSession?: string) =>
+  const write = (directory: string, session: string, entries: unknown[], parentSession?: string) =>
     writeFile(
-      path,
-      [
+      directory,
+      `${[
         {
           cwd: workspace,
           id: session,
@@ -72,7 +74,7 @@ const fixture = async function fixture() {
         ...entries,
       ]
         .map((row) => JSON.stringify(row))
-        .join("\n") + "\n",
+        .join("\n")}\n`,
     );
   const shared = [contextEntry, message("entry-a", "context")];
   const branch = [...shared, message("child-entry", "entry-a")];

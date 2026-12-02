@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { dirname, join } from "node:path";
+import nodePath from "node:path";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { CHANGED_CHANNEL, MAX_IMAGE_BYTES, MENTION_PROVIDER_ID, pillLabel } from "./lib/annotation";
 import type { Annotation } from "./lib/annotation";
@@ -12,6 +12,8 @@ import { rpcContract } from "./lib/contract";
 import { createImageStore } from "./lib/images";
 import { ANNOTATION_MIGRATIONS, createAnnotationStore } from "./lib/store";
 import type { StoredAnnotation } from "./lib/store";
+
+const { dirname, join } = nodePath;
 
 // BB may read a sent image after the send, for example for a queued message,
 // so the files of sent annotations outlive their rows.
@@ -60,7 +62,7 @@ export default function plugin(bb: BbPluginApi) {
   const images = createImageStore(imageRoot(bb));
   const changed = (threadId: string) => bb.realtime.publish(CHANGED_CHANNEL, { threadId });
   const sweep = () =>
-    images.sweep(store.imagePaths(), Date.now() - SENT_IMAGE_GRACE_MS).catch(() => undefined);
+    images.sweep(store.imagePaths(), Date.now() - SENT_IMAGE_GRACE_MS).catch(() => {});
 
   const owned = function owned(threadId: string, id: string): StoredAnnotation | null {
     const annotation = store.get(id);

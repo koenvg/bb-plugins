@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import nodePath from "node:path";
 import { pathToFileURL } from "node:url";
+
+const { resolve } = nodePath;
 
 // Use parent-aware ESM resolution without loading Pi or starting its runtime.
 try {
@@ -10,12 +12,12 @@ try {
   const minimatch = import.meta.resolve("minimatch", pi);
   const brace = import.meta.resolve("brace-expansion", minimatch);
   const manifestPath = import.meta.resolve("brace-expansion/package.json", minimatch);
-  const manifest = JSON.parse(readFileSync(new URL(manifestPath), "utf8"));
+  const manifest = JSON.parse(readFileSync(new URL(manifestPath), "utf-8"));
   assert.equal(manifest.name, "brace-expansion", `Unexpected package at ${manifestPath}`);
 
   // Pi's accepted graph uses major 5. Reject older versions and prereleases.
   // 5.0.12 fixes GHSA-qhr7-859c-m2p7, GHSA-6j4f-fj2g-mc7p, GHSA-q2hr-2g5m-vwhr.
-  const version = /^(\d+)\.(\d+)\.(\d+)$/.exec(manifest.version);
+  const version = /^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$/u.exec(manifest.version);
   const [major, minor, patch] = version ? version.slice(1).map(Number) : [];
   assert.ok(
     version && (major > 5 || (major === 5 && (minor > 0 || patch >= 12))),

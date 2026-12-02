@@ -11,7 +11,7 @@ for (const width of [375, 1280]) {
       await chart(page);
       const legend = page.getByLabel("Models", { exact: true });
       await expect(legend).toHaveText("gpt-6.1gpt-6.1-sol");
-      await expect(legend).not.toContainText(/Default|Fast|Ultrafast/);
+      await expect(legend).not.toContainText(/Default|Fast|Ultrafast/u);
       const daily = await rows(page);
       expect(daily[14].slice(-2)).toEqual(["100", "500"]);
       const colors = await legend

@@ -22,7 +22,6 @@ import {
   updateViewedResultSchema,
   viewedMarksSchema,
 } from "./core/viewed-files";
-
 export const workspaceVideoRequestSchema = z
   .object({
     path: imagePathSchema,
@@ -36,7 +35,6 @@ export const workspaceVideoRequestSchema = z
 export const hostContract = defineRpcContract({
   readVideo: { input: workspaceVideoRequestSchema, output: videoResultSchema },
 });
-
 export const rpcContract = defineRpcContract({
   getChanges: {
     input: z.object({ target: diffTargetSchema, threadId: z.string().min(1) }).strict(),
@@ -95,7 +93,7 @@ export const rpcContract = defineRpcContract({
     output: getViewedResultSchema,
   },
   sendFeedback: {
-    input: z.object({ text: z.string().regex(/\S/), threadId: z.string().min(1) }).strict(),
+    input: z.object({ text: z.string().regex(/\S/u), threadId: z.string().min(1) }).strict(),
     output: sendFeedbackResultSchema,
   },
   updateViewed: {

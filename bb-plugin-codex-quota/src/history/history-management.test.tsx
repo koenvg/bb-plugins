@@ -159,8 +159,8 @@ it("discards closed-host results and refreshes readiness and import status on re
       old[1].resolve(importUnavailable("storage-incompatible"));
     }),
   );
-  expect(f.q.queryByText(/Collector is incompatible/)).toBeNull();
-  expect(f.q.queryByText(/Import storage is incompatible/)).toBeNull();
+  expect(f.q.queryByText(/Collector is incompatible/u)).toBeNull();
+  expect(f.q.queryByText(/Import storage is incompatible/u)).toBeNull();
   await f.settle();
   await f.q.findByText("History not configured on this host.");
   await setHistoryManagementOpen(f.page.container, false);
@@ -181,7 +181,7 @@ it.each(["close", "unmount"])(
     await f.settle();
     const privacy = requireFixtureValue(f.q.getByText("Collection and privacy").closest("details"));
     privacy.open = true;
-    const imports = requireFixtureValue(f.q.getByText(/^Historical import$/).closest("details"));
+    const imports = requireFixtureValue(f.q.getByText(/^Historical import$/u).closest("details"));
     imports.open = true;
     await act(
       promiseFixture(() => {
@@ -212,7 +212,7 @@ it("does not publish a late collector or import result after closing and reopeni
   await waitFor(() => expect(f.pending).toHaveLength(2));
   await f.settle();
   requireFixtureValue(f.q.getByText("Collection and privacy").closest("details")).open = true;
-  requireFixtureValue(f.q.getByText(/^Historical import$/).closest("details")).open = true;
+  requireFixtureValue(f.q.getByText(/^Historical import$/u).closest("details")).open = true;
   fireEvent.click(f.q.getByRole("button", { name: "Install collector" }));
   fireEvent.click(f.q.getByRole("button", { name: "Check import status" }));
   await waitFor(() => expect(f.pending).toHaveLength(4));
@@ -230,8 +230,8 @@ it("does not publish a late collector or import result after closing and reopeni
       f.pending[3].resolve(importUnavailable("storage-incompatible"));
     }),
   );
-  expect(f.q.queryByText(/Collector is incompatible/)).toBeNull();
-  expect(f.q.queryByText(/Import storage is incompatible/)).toBeNull();
+  expect(f.q.queryByText(/Collector is incompatible/u)).toBeNull();
+  expect(f.q.queryByText(/Import storage is incompatible/u)).toBeNull();
   await f.settle();
   await f.q.findByText("History not configured on this host.");
   f.stop();
@@ -247,7 +247,7 @@ it.each(["commands", "host"])(
     await waitFor(() => expect(f.pending).toHaveLength(2));
     await f.settle();
     requireFixtureValue(f.q.getByText("Collection and privacy").closest("details")).open = true;
-    requireFixtureValue(f.q.getByText(/^Historical import$/).closest("details")).open = true;
+    requireFixtureValue(f.q.getByText(/^Historical import$/u).closest("details")).open = true;
     await act(async () => {
       if (action === "commands") {
         fireEvent.click(f.q.getByRole("button", { name: "Install collector" }));

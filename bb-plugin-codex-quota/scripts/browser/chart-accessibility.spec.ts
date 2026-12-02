@@ -11,7 +11,6 @@ import {
 import { chart, rows, axFacts, pointAtDate, calls } from "./calendar-driver.js";
 import { tooltipDefinitions, verifyTooltip } from "./proof.js";
 import { requireFixtureValue } from "../../src/require-fixture-value.test-support.js";
-
 for (const width of sizes) {
   for (const scope of ["all", "host"] as const) {
     test(`named keyboard chart ${scope} ${width}px`, async ({ page }, info) => {
@@ -19,24 +18,19 @@ for (const width of sizes) {
       await page.goto(`/native-usage.html?scope=${scope}`);
       const receipts: unknown[] = [];
       await runInOrder(["tokens", "cost", "tokens"] as const, async (metric) => {
-        if (scope === "host") {
-          await page.getByRole("combobox", { name: "Report metric" }).selectOption(metric);
-        } else {
-          await page
-            .getByRole("group", { name: "Chart metric" })
-            .getByRole("button", {
-              exact: true,
-              name: metric === "tokens" ? "Tokens" : "Cost",
-            })
-            .click();
-        }
+        const metricLabel = metric === "tokens" ? "Tokens" : "Cost";
+        await (scope === "host"
+          ? page.getByRole("combobox", { name: "Report metric" }).selectOption(metric)
+          : page
+              .getByRole("group", { name: "Chart metric" })
+              .getByRole("button", { exact: true, name: metricLabel })
+              .click());
         await chart(page);
         const name = `Daily usage chart: ${metric === "tokens" ? "Tokens" : "USD estimate"}`;
         const application = page.getByRole("img", { exact: true, name });
         await expect(application).toHaveCount(1);
         expect(await application.evaluate((element) => element.tagName.toLowerCase())).toBe("svg");
         await expect(application).toHaveAttribute("tabindex", "0");
-
         const session = await page.context().newCDPSession(page);
         let applications;
         try {
@@ -56,7 +50,6 @@ for (const width of sizes) {
             .reduce((sum, row) => sum + Number(row[1].replaceAll(",", "")), 0);
           expect(total).toBe(scope === "all" ? 900 : 450);
         }
-
         // Reach the real SVG through Tab, then check both arrow directions.
         await application.hover({ position: { x: 1, y: 1 } });
         await waitFrames(page);
@@ -67,7 +60,7 @@ for (const width of sizes) {
         await expect(application).toBeFocused();
         const date = page.locator(".calendar-tooltip time");
         await page.keyboard.press("ArrowRight");
-        await expect(date).toHaveAttribute("datetime", /2026-/);
+        await expect(date).toHaveAttribute("datetime", /2026-/u);
         await repeatUntil(30, async () => {
           if ((await date.getAttribute("datetime")) === dailyRows[0][0]) {
             return true;
@@ -82,7 +75,7 @@ for (const width of sizes) {
         await expect(date).toHaveAttribute("datetime", dailyRows[1][0]);
         await page.keyboard.press("ArrowLeft");
         await expect(date).toHaveAttribute("datetime", dailyRows[0][0]);
-        const keyboardDate = dailyRows[0][0];
+        const [[keyboardDate]] = dailyRows;
         await page.keyboard.press("Home");
         await runInOrder(
           Array.from({ length: 30 }, (_, index) => index),
@@ -114,7 +107,6 @@ for (const width of sizes) {
         await page.keyboard.press("Escape");
         await expect(page.locator(".calendar-tooltip")).not.toBeVisible();
         await page.keyboard.press("Home");
-
         // Real pointer input must restore a positive bar's date and exact facts.
         await page
           .locator(".ts-chart__bar :is(rect,path)")
@@ -123,7 +115,9 @@ for (const width of sizes) {
           .hover();
         await expect(date).not.toHaveAttribute("datetime", keyboardDate);
         const pointerDate = await date.getAttribute("datetime");
-        const row = requireFixtureValue(dailyRows.find((row) => row[0] === pointerDate));
+        const row = requireFixtureValue(
+          dailyRows.find((candidateRow) => candidateRow[0] === pointerDate),
+        );
         expect(row).toBeDefined();
         const definitions = await page
           .locator(".calendar-tooltip dl > div")
@@ -161,7 +155,6 @@ for (const width of sizes) {
     });
   }
 }
-
 for (const width of sizes) {
   for (const state of ["model-totals", "unknown", "inactive", "filter-uncertain-only"]) {
     test(`native inspection every date ${state} ${width}px`, async ({ page }, info) => {
@@ -263,7 +256,9 @@ for (const width of sizes) {
       }));
       expect(axis.ticks.length).toBeGreaterThanOrEqual(2);
       for (let index = 0; index < axis.ticks.length; index += 1) {
-        expect(axis.ticks[index].text).toMatch(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) (Sep|Oct) \d+$/);
+        expect(axis.ticks[index].text).toMatch(
+          /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (?:Sep|Oct) \d+$/u,
+        );
         expect(axis.ticks[index].left).toBeGreaterThanOrEqual(axis.bounds.left);
         expect(axis.ticks[index].right).toBeLessThanOrEqual(axis.bounds.right);
         if (index) {
@@ -284,7 +279,6 @@ for (const width of sizes) {
     });
   }
 }
-
 test("native pinned date identity survives filtering, metric switches and same-query refresh", async ({
   page,
 }) => {

@@ -98,15 +98,15 @@ vi.mock("@pierre/diffs/react", async () => {
         data-metadata-renderer={String(renderHeaderMetadata !== undefined)}
         data-partial={String(fileDiff.isPartial)}
       >
-        {renderCustomHeader !== undefined ? (
-          renderCustomHeader()
-        ) : (
+        {renderCustomHeader === undefined ? (
           <>
             {renderHeaderPrefix?.()}
             {fileDiff.prevName !== undefined && <span>{fileDiff.prevName}</span>}
             <span>{fileDiff.name}</span>
             {renderHeaderMetadata?.()}
           </>
+        ) : (
+          renderCustomHeader()
         )}
         <pre aria-label="After contents">{fileDiff.additionLines.join("")}</pre>
         {(["additions", "deletions"] as const).flatMap((side) =>
@@ -339,14 +339,12 @@ describe("Changes raster review", () => {
         threadId,
       );
       const diff = await slot.findByTestId("file-diff");
-      expect(diff.getAttribute("data-additions")).toContain(
-        "version https://git-lfs.github.com/spec/v1",
-      );
-      expect(diff.getAttribute("data-additions")).toContain("size 10000001");
+      expect(diff.dataset.additions).toContain("version https://git-lfs.github.com/spec/v1");
+      expect(diff.dataset.additions).toContain("size 10000001");
       const card = slot.getByRole("article", { name: "Pending comment" });
       expect(within(card).getByText("Keep the LFS object tracked")).toBeTruthy();
-      expect(card.closest("[data-testid=line-annotation]")?.getAttribute("data-line")).toBe("2");
-      expect(slot.queryByRole("button", { name: /Load (before|after) video/ })).toBeNull();
+      expect(card.closest<HTMLElement>("[data-testid=line-annotation]")?.dataset.line).toBe("2");
+      expect(slot.queryByRole("button", { name: /Load (?:before|after) video/u })).toBeNull();
       expect(callsTo(slot, "getVideo")).toEqual([]);
       const viewed = slot.getByRole("checkbox", { name: `Viewed ${path}` }) as HTMLInputElement;
       fireEvent.click(viewed);
@@ -422,12 +420,12 @@ describe("Changes raster review", () => {
     expect(slot.queryByRole("checkbox")).toBeNull();
     fireEvent.click(slot.getByRole("button", { name: "Open logo.png in file viewer" }));
     fireEvent.click(slot.getByRole("button", { name: "Refresh" }));
-    expect(slot.queryByRole("img", { name: /^After:/ })).toBeNull();
+    expect(slot.queryByRole("img", { name: /^After:/u })).toBeNull();
     expect(revoke).toHaveBeenCalledWith("blob:changes");
     await act(() => Promise.try(() => finish?.(value)));
     await slot.findByRole("img", { name: "After: logo.png (Live working tree (at read time))" });
     fireEvent.click(slot.getByRole("button", { name: "Collapse logo.png" }));
-    expect(slot.queryByRole("img", { name: /^After:/ })).toBeNull();
+    expect(slot.queryByRole("img", { name: /^After:/u })).toBeNull();
     expect(callsTo(slot, "getImage")).toHaveLength(2);
     create.mockRestore();
     revoke.mockRestore();
@@ -503,7 +501,7 @@ describe("far-away diffs", () => {
     const outline = await slot.findByRole("navigation", { name: "Files" });
     expect(callsTo(slot, "getPatches")).toEqual([]);
 
-    fireEvent.click(within(outline).getByRole("button", { name: /^b\.ts/ }));
+    fireEvent.click(within(outline).getByRole("button", { name: /^b\.ts/u }));
     await waitFor(() =>
       expect(callsTo(slot, "getPatches")).toEqual([
         { paths: ["src/b.ts"], query: ALL_QUERY, threadId: slot.threadId },
@@ -540,7 +538,7 @@ describe("far-away diffs", () => {
     });
     const selectFile = async () => {
       const outline = await slot.findByRole("navigation", { name: "Files" });
-      fireEvent.click(within(outline).getByRole("button", { name: /^a\.ts/ }));
+      fireEvent.click(within(outline).getByRole("button", { name: /^a\.ts/u }));
     };
     await selectFile();
     await waitFor(() => expect(callsTo(slot, "getPatches")).toHaveLength(1));
@@ -831,11 +829,8 @@ describe("open file", () => {
     expect(diff.dataset.prefixRenderer).toBe("false");
     expect(diff.dataset.metadataRenderer).toBe("false");
     expect(button.nextElementSibling?.textContent).toBe("+34-5Viewed");
-    expect(
-      Array.from(diff.querySelectorAll('button, input[type="checkbox"]'))
-        .slice(0, 4)
-        .map((control) => control.getAttribute("aria-label")),
-    ).toEqual([
+    const controls = diff.querySelectorAll('button, input[type="checkbox"]');
+    expect([0, 1, 2, 3].map((index) => controls.item(index)?.getAttribute("aria-label"))).toEqual([
       "Collapse src/a.ts",
       "Toggle diff for src/a.ts",
       "Open src/a.ts in file viewer",
@@ -1349,7 +1344,7 @@ describe("send feedback", () => {
 
     expect(await slot.findByText("Sent to agent")).toBeTruthy();
     expect((callsTo(slot, "sendFeedback")[0] as { text: string }).text).toMatch(
-      /Also run the tests\.$/,
+      /Also run the tests\.$/u,
     );
     expect(slot.queryByRole("article", { name: "Pending comment" })).toBeNull();
     expect(slot.getByRole("button", { name: "Send feedback (0)" })).toBeTruthy();
@@ -1662,7 +1657,7 @@ const rect = function rect(top: number, height: number): DOMRect {
 
 const row = function row(slot: Slot, name: string) {
   return outline(slot).getByRole("button", {
-    name: new RegExp(`^${name.replace(".", "\\.")}`),
+    name: new RegExp(`^${name.replace(".", "\\.")}`, "u"),
   });
 };
 
@@ -1692,12 +1687,12 @@ describe("file outline", () => {
     await addCommentIn(slot, "src/a.ts", "+ additions 2", "two");
 
     const files = outline(slot);
-    const rowA = files.getByRole("button", { name: /a\.ts/ });
+    const rowA = files.getByRole("button", { name: /a\.ts/u });
 
     expect(files.getByText("src")).toBeTruthy();
     expect(rowA.title).toBe("src/a.ts");
     expect(rowA.textContent).toBe("a.ts22 pending commentsModifiedM+12-3");
-    expect(files.getByRole("button", { name: /b\.ts/ }).textContent).toBe("b.tsModifiedM+2-0");
+    expect(files.getByRole("button", { name: /b\.ts/u }).textContent).toBe("b.tsModifiedM+2-0");
   });
 
   it.each([
@@ -1723,16 +1718,12 @@ describe("file outline", () => {
     const files = outline(slot);
 
     expect(
-      files
-        .getByRole("button", { name: /^a\.ts/ })
-        .querySelector("[data-icon]")
-        ?.getAttribute("data-icon"),
+      files.getByRole("button", { name: /^a\.ts/u }).querySelector<HTMLElement>("[data-icon]")
+        ?.dataset.icon,
     ).toBe("typescript");
     expect(
-      files
-        .getByRole("button", { name: /^notes\.xyz/ })
-        .querySelector("[data-icon]")
-        ?.getAttribute("data-icon"),
+      files.getByRole("button", { name: /^notes\.xyz/u }).querySelector<HTMLElement>("[data-icon]")
+        ?.dataset.icon,
     ).toBe("file");
   });
 
@@ -1750,7 +1741,7 @@ describe("file outline", () => {
     expect(within(lib).getByText("lib")).toBeTruthy();
     expect(
       requireFixtureValue(
-        files.getByRole("button", { name: /^a\.ts/ }).closest("li"),
+        files.getByRole("button", { name: /^a\.ts/u }).closest("li"),
       ).querySelectorAll("[data-indent-guide]"),
     ).toHaveLength(2);
   });
@@ -1766,14 +1757,14 @@ describe("file outline", () => {
     fireEvent.click(folder);
 
     expect(folder.getAttribute("aria-expanded")).toBe("false");
-    expect(files.queryByRole("button", { name: /^a\.ts/ })).toBeNull();
-    expect(files.getByRole("button", { name: /^README\.md/ })).toBeTruthy();
+    expect(files.queryByRole("button", { name: /^a\.ts/u })).toBeNull();
+    expect(files.getByRole("button", { name: /^README\.md/u })).toBeTruthy();
     expect(slot.getAllByRole("region")).toHaveLength(3);
 
     fireEvent.click(folder);
 
     expect(folder.getAttribute("aria-expanded")).toBe("true");
-    expect(files.getByRole("button", { name: /^a\.ts/ })).toBeTruthy();
+    expect(files.getByRole("button", { name: /^a\.ts/u })).toBeTruthy();
   });
 
   it("opens all folders again when the diff target changes", async () => {
@@ -1793,7 +1784,9 @@ describe("file outline", () => {
       target: { value: "uncommitted" },
     });
 
-    await waitFor(() => expect(outline(slot).getByRole("button", { name: /^b\.ts/ })).toBeTruthy());
+    await waitFor(() =>
+      expect(outline(slot).getByRole("button", { name: /^b\.ts/u })).toBeTruthy(),
+    );
     expect(outline(slot).getByRole("button", { name: "src" }).getAttribute("aria-expanded")).toBe(
       "true",
     );
@@ -1818,7 +1811,7 @@ describe("file outline", () => {
     await waitFor(() =>
       expect(
         outline(slot)
-          .getByRole("button", { name: /^a\.ts/ })
+          .getByRole("button", { name: /^a\.ts/u })
           .getAttribute("aria-current"),
       ).toBe("true"),
     );
@@ -1849,7 +1842,7 @@ describe("file outline", () => {
       Element.prototype.setPointerCapture = vi.fn();
       vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
         function getBoundingClientRect(this: HTMLElement) {
-          const width = parseFloat(this.style.width) || 0;
+          const width = Number(this.style.width.replace(/px$/u, "")) || 0;
           return {
             bottom: 0,
             height: 0,
@@ -2018,9 +2011,9 @@ describe("file outline", () => {
           }
           if (area !== null && this.matches("section[data-path]")) {
             let top = AREA_TOP - area.scrollTop;
-            for (const section of Array.from(
-              area.querySelectorAll<HTMLElement>("section[data-path]"),
-            )) {
+            const sections = area.querySelectorAll<HTMLElement>("section[data-path]");
+            for (let index = 0; index < sections.length; index += 1) {
+              const section = sections.item(index);
               if (section === this) {
                 break;
               }
@@ -2033,9 +2026,12 @@ describe("file outline", () => {
             return rect(0, NAV_HEIGHT);
           }
           if (nav !== null && this.tagName === "BUTTON") {
-            const index = Array.from(nav.querySelectorAll("li")).indexOf(
-              requireFixtureValue(this.closest("li")),
-            );
+            const items = nav.querySelectorAll("li");
+            const item = requireFixtureValue(this.closest("li"));
+            let index = 0;
+            while (index < items.length && items.item(index) !== item) {
+              index += 1;
+            }
             return rect(index * ROW_HEIGHT - nav.scrollTop, ROW_HEIGHT);
           }
           return rect(0, 0);
@@ -2085,7 +2081,7 @@ describe("file outline", () => {
       expect(area.scrollTop).toBe(500);
       const files = within(slot.getByRole("navigation", { name: "Files" }));
       await waitFor(() =>
-        expect(files.getByRole("button", { name: /z\.ts/ }).getAttribute("aria-current")).toBe(
+        expect(files.getByRole("button", { name: /z\.ts/u }).getAttribute("aria-current")).toBe(
           "true",
         ),
       );
@@ -2365,7 +2361,7 @@ describe("Changes text context", () => {
       await waitFor(() =>
         expect(slot.getByLabelText("After contents").textContent).toBe("prefix\nnew\nsuffix\n"),
       );
-      expect(slot.getByTestId("file-diff").getAttribute("data-partial")).toBe("false");
+      expect(slot.getByTestId("file-diff").dataset.partial).toBe("false");
       await act(async () => {
         const { promise, resolve } = Promise.withResolvers<void>();
         requestAnimationFrame(() => resolve());

@@ -3,10 +3,10 @@ import { execFileSync } from "node:child_process";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import nodePath from "node:path";
 import { chromium, expect } from "@playwright/test";
 import { readWorkspaceVideo } from "../../core/workspace-video";
-
+const { join, resolve } = nodePath;
 const require = createRequire(import.meta.url);
 const evidence = resolve(
   process.env.VIDEO_BROWSER_EVIDENCE ??
@@ -49,16 +49,16 @@ try {
         audioCodec,
         join(root, name),
       ],
-      { timeout: 30_000 },
+      { timeout: 30000 },
     );
   }
   const built = await Bun.build({
-    entrypoints: [new URL("./fixture.tsx", import.meta.url).pathname],
+    entrypoints: [new URL("fixture.tsx", import.meta.url).pathname],
     plugins: [
       {
         name: "fixture-react",
         setup(build) {
-          build.onResolve({ filter: /^(react|react-dom)(\/.*)?$/ }, ({ path }) => ({
+          build.onResolve({ filter: /^(?:react|react-dom)(?:\/.*)?$/u }, ({ path }) => ({
             path: require.resolve(path),
           }));
         },
@@ -66,7 +66,7 @@ try {
     ],
     target: "browser",
   });
-  assert(built.success, built.logs.map(String).join("\n"));
+  assert.ok(built.success, built.logs.map(String).join("\n"));
   const bundle = await built.outputs[0].text();
   server = Bun.serve({
     async fetch(request) {
@@ -76,14 +76,16 @@ try {
       }
       if (url.pathname === "/content") {
         const side = url.searchParams.get("side");
-        assert(side === "before" || side === "after");
+        assert.ok(side === "before" || side === "after");
         reads.push(side);
-        const path =
-          side === "before"
-            ? "before.mp4"
-            : url.searchParams.get("codec") === "vp8"
-              ? "vp8.webm"
-              : "after.webm";
+        let path;
+        if (side === "before") {
+          path = "before.mp4";
+        } else if (url.searchParams.get("codec") === "vp8") {
+          path = "vp8.webm";
+        } else {
+          path = "after.webm";
+        }
         return Response.json(
           await readWorkspaceVideo(
             { path, revision: { kind: "working-tree" }, root },
@@ -129,7 +131,7 @@ try {
       const errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
       await context.route("**/*", async (route) => {
-        assert(route.request().url().startsWith(origin), "No external fixture requests");
+        assert.ok(route.request().url().startsWith(origin), "No external fixture requests");
         await route.continue();
       });
       try {
@@ -143,7 +145,7 @@ try {
         await expect(videos).toHaveCount(2);
         async function samplePlayback(index) {
           const video = videos.nth(index);
-          assert(
+          assert.ok(
             await video.evaluate(
               (node) => node.controls && !node.autoplay && node.paused && node.preload === "none",
             ),
@@ -156,17 +158,17 @@ try {
             const canvas = document.createElement("canvas");
             canvas.width = 1;
             canvas.height = 1;
-            const context = canvas.getContext("2d");
-            context.drawImage(node, 0, 0, 1, 1);
-            return [...context.getImageData(0, 0, 1, 1).data];
+            const drawing = canvas.getContext("2d");
+            drawing.drawImage(node, 0, 0, 1, 1);
+            return [...drawing.getImageData(0, 0, 1, 1).data];
           });
           await video.press("Space");
           return color;
         }
         const colors = [await samplePlayback(0), await samplePlayback(1)];
-        assert(colors[0][0] > 200 && colors[0][2] < 30, "Before revision decodes red");
-        assert(colors[1][2] > 200 && colors[1][0] < 30, "After revision decodes blue");
-        assert(
+        assert.ok(colors[0][0] > 200 && colors[0][2] < 30, "Before revision decodes red");
+        assert.ok(colors[1][2] > 200 && colors[1][0] < 30, "After revision decodes blue");
+        assert.ok(
           await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
           "No horizontal overflow",
         );
@@ -177,7 +179,7 @@ try {
           })),
         );
         if (width === 960) {
-          assert(boxes[1].x > boxes[0].x, "Wide preview sides share a row");
+          assert.ok(boxes[1].x > boxes[0].x, "Wide preview sides share a row");
         }
         if (width === 320) {
           assert.equal(boxes[0].x, boxes[1].x, "Narrow preview sides stack");

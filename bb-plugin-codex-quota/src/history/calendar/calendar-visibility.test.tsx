@@ -25,13 +25,14 @@ it("marks each tiny positive day once without changing model, category, or fallb
   expect(data.rows[16].modelFacts).toEqual({ m0: 0, m1: 0, unknown: 1 });
   expect(data.rows[16].height).toBe(1e-9);
   const page = render(<CalendarValues view={view} metric="tokens" />);
-  const markers = page.container.querySelectorAll(".calendar-positive-usage");
-  expect(
-    Array.from(markers, (node) => node.getAttribute("data-ts-key")?.replace("positive:", "")),
-  ).toEqual([view.days[15].date, view.days[16].date]);
-  for (const marker of Array.from(markers)) {
+  const markers = page.container.querySelectorAll<SVGElement>(".calendar-positive-usage");
+  expect(Array.from(markers, (node) => node.dataset.tsKey?.replace("positive:", ""))).toEqual([
+    view.days[15].date,
+    view.days[16].date,
+  ]);
+  markers.forEach((marker) => {
     expect(marker.getAttribute("height")).toBe("2");
-  }
+  });
   const rows = screen
     .getByRole("table", { name: "Daily recorded usage" })
     .querySelectorAll("tbody tr");
@@ -94,8 +95,10 @@ it("marks an original positive cost even when its drawing ratio underflows", () 
   expect(data.rows[15].height).toBe(0);
   expect(data.rows[15].value).toBe(5e-324);
   const page = render(<CalendarValues view={view} metric="cost" />);
-  const marker = requireFixtureValue(page.container.querySelector(".calendar-positive-usage"));
-  expect(marker.getAttribute("data-ts-key")).toBe(`positive:${view.days[15].date}`);
+  const marker = requireFixtureValue(
+    page.container.querySelector<SVGElement>(".calendar-positive-usage"),
+  );
+  expect(marker.dataset.tsKey).toBe(`positive:${view.days[15].date}`);
   expect(marker.getAttribute("width")).toBe("6");
   expect(marker.getAttribute("height")).toBe("2");
   expect(marker.getAttribute("aria-hidden")).toBe("true");

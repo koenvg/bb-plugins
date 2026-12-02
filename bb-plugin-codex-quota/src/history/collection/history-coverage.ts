@@ -1,6 +1,5 @@
 import { z } from "zod";
 import type { HistoryDatabase } from "../storage/history-storage.js";
-
 import { readImportCoverage } from "../import/import-coverage.js";
 
 const kinds = [
@@ -20,7 +19,7 @@ export const canonicalInterval = function canonicalInterval(
 ) {
   const first = Date.parse(utcInstant.parse(start));
   const last = Date.parse(utcInstant.parse(end));
-  if (last <= first || (maximumDays !== undefined && last - first > maximumDays * 86400000)) {
+  if (last <= first || (maximumDays !== undefined && last - first > maximumDays * 86_400_000)) {
     throw new Error("History range unavailable");
   }
   return { end: new Date(last).toISOString(), start: new Date(first).toISOString() };
@@ -28,14 +27,14 @@ export const canonicalInterval = function canonicalInterval(
 export const coverageEvidenceSchema = z
   .object({
     end: utcInstant,
-    id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
+    id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/u),
     kind: z.enum(kinds),
     start: utcInstant,
     threadId: z
       .string()
-      .regex(/^thr_[A-Za-z0-9_-]{1,124}$/)
+      .regex(/^thr_[A-Za-z0-9_-]{1,124}$/u)
       .nullable(),
-    workspace: z.string().min(1).max(16384).nullable(),
+    workspace: z.string().min(1).max(16_384).nullable(),
   })
   .strict()
   .refine((value) => Date.parse(value.start) < Date.parse(value.end));
@@ -56,11 +55,19 @@ export const recordCoverage = function recordCoverage(
     value.kind,
   );
 };
-
 export type HistoryScope =
-  | { kind: "host" }
-  | { kind: "workspace"; workspace: string }
-  | { kind: "thread"; verifiedThread: string; workspace?: string };
+  | {
+      kind: "host";
+    }
+  | {
+      kind: "workspace";
+      workspace: string;
+    }
+  | {
+      kind: "thread";
+      verifiedThread: string;
+      workspace?: string;
+    };
 export interface CoverageQuery {
   start: string;
   end: string;
@@ -113,7 +120,6 @@ export const recordSourceUncertainty = function recordSourceUncertainty(
   }
   recordCoverage(db, { end, id, kind: "uncertain", start, threadId: null, workspace: null });
 };
-
 const evidenceScope = function evidenceScope(scope: HistoryScope) {
   if (scope.kind === "host") {
     return { sql: "1=1", values: [] as string[] };
@@ -142,15 +148,11 @@ const positiveApplies = function positiveApplies(row: EvidenceRow, scope: Histor
   }
   return row.thread_id === scope.verifiedThread;
 };
-/** Single coverage authority: evidence, source progress, pauses and recovery are read together. */
-export const readCoverage = function readCoverage(db: HistoryDatabase, query: CoverageQuery) {
-  const { start, end } = canonicalInterval(query.start, query.end, 32);
-  const scope = historyScope(query);
-  const filter = evidenceScope(scope);
-  const rows = db
-    .prepare(`SELECT workspace,thread_id,started,ended,kind FROM history_coverage
-    WHERE (${filter.sql}) AND started<? AND ended>? ORDER BY started,id LIMIT 1001`)
-    .all(...filter.values, end, start) as EvidenceRow[];
+const persistedCoverageSignals = function persistedCoverageSignals(
+  db: HistoryDatabase,
+  start: string,
+  end: string,
+) {
   const pauses = db
     .prepare(
       "SELECT id FROM collector_pauses WHERE started<? AND (ended IS NULL OR ended>?) LIMIT 1001",
@@ -161,14 +163,21 @@ export const readCoverage = function readCoverage(db: HistoryDatabase, query: Co
     .get(end, start);
   const retention = db
     .prepare("SELECT backfill_done,compact_cutoff FROM history_retention WHERE id=1")
-    .get() as { backfill_done: number; compact_cutoff: string };
+    .get() as {
+    backfill_done: number;
+    compact_cutoff: string;
+  };
   const reconciliation = !!db
     .prepare(
       "SELECT id FROM history_reconciliation WHERE pending=1 AND started<? AND ended>? LIMIT 1",
     )
     .get(end, start);
   const nativeLayout =
-    (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version >= 5;
+    (
+      db.prepare("PRAGMA user_version").get() as {
+        user_version: number;
+      }
+    ).user_version >= 5;
   const nativePending =
     nativeLayout &&
     (!!db.prepare("SELECT id FROM native_discovery WHERE pending=1 LIMIT 1").get() ||
@@ -190,35 +199,32 @@ export const readCoverage = function readCoverage(db: HistoryDatabase, query: Co
   const sourceUncertain = !!db
     .prepare("SELECT name FROM collector_sources WHERE invalid>0 LIMIT 1")
     .get();
-  const expired = start < retention.compact_cutoff;
-  const imported = readImportCoverage(db, start, end, scope);
   const legacyPending = !!db
     .prepare("SELECT id FROM history_legacy_pending WHERE pending=1 LIMIT 1")
     .get();
-  const backlog =
-    nativePending ||
-    imported.pending ||
-    legacyPending ||
-    !retention.backfill_done ||
-    reconciliation ||
-    sourcePending ||
-    rows.some((row) => row.kind === "backlog");
-  const truncated = imported.truncated || rows.length > 1000 || pauses.length > 1000;
-  const incomplete =
-    nativeUncertain ||
-    imported.uncertain ||
-    recovery ||
-    pauses.length > 0 ||
-    rows.some((row) => negativeKinds.has(row.kind)) ||
-    backlog ||
-    sourceUncertain ||
-    truncated;
-  const eventFilter =
-    scope.kind === "host"
-      ? { sql: "1=1", values: [] as string[] }
-      : scope.kind === "workspace"
-        ? { sql: "workspace=?", values: [scope.workspace] }
-        : { sql: "verified_thread=?", values: [scope.verifiedThread] };
+  return {
+    compactCutoff: retention.compact_cutoff,
+    pauses,
+    persistedBacklog:
+      nativePending || legacyPending || !retention.backfill_done || reconciliation || sourcePending,
+    recovery,
+    sourceUncertain: nativeUncertain || sourceUncertain,
+  };
+};
+const eventCoverage = function eventCoverage(
+  db: HistoryDatabase,
+  scope: HistoryScope,
+  start: string,
+  end: string,
+) {
+  let eventFilter;
+  if (scope.kind === "host") {
+    eventFilter = { sql: "1=1", values: [] as string[] };
+  } else if (scope.kind === "workspace") {
+    eventFilter = { sql: "workspace=?", values: [scope.workspace] };
+  } else {
+    eventFilter = { sql: "verified_thread=?", values: [scope.verifiedThread] };
+  }
   const hasEvents = !!db
     .prepare(`SELECT event_id FROM usage_compact WHERE ${eventFilter.sql}
     AND occurred_at>=? AND occurred_at<? LIMIT 1`)
@@ -229,7 +235,61 @@ export const readCoverage = function readCoverage(db: HistoryDatabase, query: Co
       .prepare(`SELECT event_id FROM usage_compact WHERE ${eventFilter.sql}
     AND provenance='observed' AND occurred_at>=? AND occurred_at<? LIMIT 1`)
       .get(...eventFilter.values, start, end);
-  const covers = (kind: string) => {
+  return { hasEvents, hasObserved };
+};
+const coverageState = function coverageState(
+  expired: boolean,
+  incomplete: boolean,
+  inactivity: boolean,
+  hasImportEvidence: () => boolean,
+  hasEvents: boolean,
+) {
+  let state:
+    | "unavailable"
+    | "incomplete"
+    | "observed-inactivity"
+    | "imported"
+    | "observed"
+    | "uncovered";
+  if (expired) {
+    state = "unavailable";
+  } else if (incomplete) {
+    state = "incomplete";
+  } else if (inactivity) {
+    state = "observed-inactivity";
+  } else if (hasImportEvidence()) {
+    state = "imported";
+  } else {
+    state = hasEvents ? "observed" : "uncovered";
+  }
+  return state;
+};
+/** Single coverage authority: evidence, source progress, pauses and recovery are read together. */
+export const readCoverage = function readCoverage(db: HistoryDatabase, query: CoverageQuery) {
+  const { start, end } = canonicalInterval(query.start, query.end, 32);
+  const scope = historyScope(query);
+  const filter = evidenceScope(scope);
+  const rows = db
+    .prepare(`SELECT workspace,thread_id,started,ended,kind FROM history_coverage
+    WHERE (${filter.sql}) AND started<? AND ended>? ORDER BY started,id LIMIT 1001`)
+    .all(...filter.values, end, start) as EvidenceRow[];
+  const { pauses, recovery, compactCutoff, persistedBacklog, sourceUncertain } =
+    persistedCoverageSignals(db, start, end);
+  const expired = start < compactCutoff;
+  const imported = readImportCoverage(db, start, end, scope);
+  const backlog =
+    persistedBacklog || imported.pending || rows.some((row) => row.kind === "backlog");
+  const truncated = imported.truncated || rows.length > 1000 || pauses.length > 1000;
+  const incomplete =
+    imported.uncertain ||
+    recovery ||
+    pauses.length > 0 ||
+    rows.some((row) => negativeKinds.has(row.kind)) ||
+    backlog ||
+    sourceUncertain ||
+    truncated;
+  const { hasEvents, hasObserved } = eventCoverage(db, scope, start, end);
+  const covers = function covers(kind: string): boolean {
     let cursor = start;
     for (const row of rows) {
       if (row.kind !== kind || !positiveApplies(row, scope)) {
@@ -248,25 +308,21 @@ export const readCoverage = function readCoverage(db: HistoryDatabase, query: Co
     return false;
   };
   const inactivity = !hasEvents && !incomplete && covers("observed-inactivity");
+  const state = coverageState(
+    expired,
+    incomplete,
+    inactivity,
+    () => imported.imported || covers("imported") || (hasEvents && !hasObserved),
+    hasEvents,
+  );
   return {
     backlog,
     omissions: imported.omissions + rows.filter((row) => row.kind === "omission").length,
     pauses: Math.min(pauses.length, 1000),
     recoveryGap: recovery,
-    state: expired
-      ? ("unavailable" as const)
-      : incomplete
-        ? ("incomplete" as const)
-        : inactivity
-          ? ("observed-inactivity" as const)
-          : imported.imported || covers("imported") || (hasEvents && !hasObserved)
-            ? ("imported" as const)
-            : hasEvents
-              ? ("observed" as const)
-              : ("uncovered" as const),
+    state,
     truncated,
     uncertain:
-      nativeUncertain ||
       imported.uncertain ||
       sourceUncertain ||
       rows.some((row) => row.kind === "uncertain") ||

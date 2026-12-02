@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, copyFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { pathToFileURL } from "node:url";
-
+const { join } = nodePath;
 // Owned synthetic package proof. No installed source, real capture, account or transcript access.
 const root = mkdtempSync(join(tmpdir(), "bbp21-money-bundle-"));
 const oldAgent = process.env.PI_CODING_AGENT_DIR;
@@ -57,7 +57,7 @@ try {
   const artifact = join(root, "host.mjs");
   copyFileSync(new URL("../dist/host.js", import.meta.url), artifact);
   let bundled = await import(pathToFileURL(artifact).href);
-  const signal = new AbortController().signal;
+  const { signal } = new AbortController();
   const dataDir = join(root, "data");
   mkdirSync(dataDir);
   const context = {
@@ -70,12 +70,12 @@ try {
   const path = join(historyDir, "usage-v1.sqlite");
   writeFileSync(
     join(historyDir, "events-v1.jsonl"),
-    [
-      ...Array.from({ length: 12060 }, (_, n) => event(n + 1, (n + 1) % 60 === 59 ? null : 1e9)),
-      event(20001, Number.MIN_VALUE, "2026-08-05T12:00:00.000Z", "/tiny-original"),
+    `${[
+      ...Array.from({ length: 12_060 }, (_, n) => event(n + 1, (n + 1) % 60 === 59 ? null : 1e9)),
+      event(20_001, Number.MIN_VALUE, "2026-08-05T12:00:00.000Z", "/tiny-original"),
     ]
       .map((value) => JSON.stringify(value))
-      .join("\n") + "\n",
+      .join("\n")}\n`,
   );
   async function readUntilReady(remaining) {
     const result = await bundled.default.handlers.historyReadiness(null, context);
@@ -86,14 +86,14 @@ try {
   const bytes = readFileSync(path);
   const control = readFileSync(join(historyDir, "collector-control-v1.json"));
   const report = await bundled.default.handlers.calendarReport(query, context);
-  assert.equal(report.summary.totalTokens, 120600);
+  assert.equal(report.summary.totalTokens, 120_600);
   assert.equal(report.summary.activeEntities, 60);
   assert.deepEqual(report.summary.money, {
-    capturedCost: 11859000000000,
+    capturedCost: 11_859_000_000_000,
     pricedEntities: 59,
-    pricedRecords: 11859,
+    pricedRecords: 11_859,
     reason: "missing-prices",
-    records: 12060,
+    records: 12_060,
     state: "partial",
   });
   assert.deepEqual(report.days[14].money, report.summary.money);
@@ -128,7 +128,7 @@ try {
     state: "available",
   });
   assert.deepEqual(tiny.days[3].classes, { state: "unavailable" });
-  bundled = await import(pathToFileURL(artifact).href + "?reopen=1");
+  bundled = await import(`${pathToFileURL(artifact).href}?reopen=1`);
   const report2 = await bundled.default.handlers.calendarReport(tinyQuery, context);
   assert.equal(report2.summary.money.capturedCost, Number.MIN_VALUE);
   clock = NativeDate.parse("2026-11-15T12:00:00Z");
@@ -153,21 +153,28 @@ try {
   );
   assert.equal(report3.reason, "selection-changed");
   clock = NativeDate.parse("2026-10-01T12:00:00Z");
-
   // Original import prices, including invalid/zero prices, enter the canonical index through real packaged handlers.
   const importedDir = join(root, "import-only");
   const source = join(root, "ordinary-source");
   const bbRoot = join(root, "bb-source");
-  [importedDir, source, bbRoot].forEach((path) => mkdirSync(path));
+  for (const directory of [importedDir, source, bbRoot]) {
+    mkdirSync(directory);
+  }
   const prices = [4, 6, 0, -1, "invalid", null];
   const workspaces = prices.map((_, n) => join(root, `owned-workspace-${n}`));
-  workspaces.forEach((path) => mkdirSync(path));
+  for (const directoryValue of workspaces) {
+    mkdirSync(directoryValue);
+  }
   const importedContext = {
     ...context,
     experimental_paths: { dataDir: importedDir, tempDir: join(root, "import-temp") },
     experimental_retainWorker: () => ({ dispose: () => Promise.resolve() }),
   };
-  const command = (command) => ({ command, hostId: "host_synthetic", knownWorkspaces: workspaces });
+  const command = (inputValue) => ({
+    command: inputValue,
+    hostId: "host_synthetic",
+    knownWorkspaces: workspaces,
+  });
   const importResult = await bundled.default.handlers.historicalImport(
     command({
       action: "configure",
@@ -180,10 +187,10 @@ try {
     { identities: { generation: 1, hostId: "host_synthetic", offset: 0, rows: [], total: 0 } },
     importedContext,
   );
-  prices.forEach((cost, n) =>
+  for (const [n, cost] of prices.entries()) {
     writeFileSync(
       join(source, `owned-${n}.jsonl`),
-      [
+      `${[
         { cwd: workspaces[n], id: `owned-session-${n}`, type: "session", version: 3 },
         {
           id: `entry-${n}`,
@@ -207,9 +214,9 @@ try {
         },
       ]
         .map((value) => JSON.stringify(value))
-        .join("\n") + "\n",
-    ),
-  );
+        .join("\n")}\n`,
+    );
+  }
   let imported = await bundled.default.handlers.historicalImport(
     command({ action: "start" }),
     importedContext,

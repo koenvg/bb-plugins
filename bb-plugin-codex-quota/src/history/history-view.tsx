@@ -18,7 +18,11 @@ interface Selection {
   generation: number;
 }
 interface Props {
-  importCall?: (input: HistoryRequest & { command: ImportCommand }) => Promise<unknown>;
+  importCall?: (
+    input: HistoryRequest & {
+      command: ImportCommand;
+    },
+  ) => Promise<unknown>;
   onOpenThread?: (threadId: string) => void;
   selection: Selection;
   selectionPending?: boolean;
@@ -54,17 +58,43 @@ const collectorText = {
   missing: "missing",
   unchecked: "not checked",
 };
-
-export const HistoryReadinessPanel = ({
+const collectorActionLabels = {
+  install: "Install collector",
+  pause: "Pause capture",
+  repair: "Repair collector",
+  resume: "Resume capture",
+};
+const readinessStatus = function readinessStatus(
+  selectionPending: boolean,
+  hostId: string | null,
+  current: HistoryReadiness | null,
+): string {
+  let readiness = reasonText["no-selection"];
+  if (selectionPending) {
+    readiness = "Changing selected host. History readiness is pending.";
+  } else if (hostId) {
+    readiness = "Checking selected-host history readiness…";
+    if (current) {
+      readiness =
+        current.reason === "ok" && current.writer === "observed"
+          ? "History storage and collector asset are compatible. Coverage is partial."
+          : reasonText[current.reason];
+    }
+  }
+  return readiness;
+};
+type ReadinessInputs = Omit<Props, "importCall" | "onOpenThread"> & {
+  selectionPending: boolean;
+  selectionRevision: number;
+};
+const useReadiness = function useReadiness({
   selection,
   read,
   control,
-  importCall,
-  onOpenThread,
-  selectionPending = false,
-  selectionRevision = 0,
+  selectionPending,
+  selectionRevision,
   isActive,
-}: Props) => {
+}: ReadinessInputs) {
   const key = `${selection.hostId ?? ""}:${selection.generation}:${selectionRevision}:${selectionPending}`;
   const [attempt, setAttempt] = useState(0);
   const [observation, setObservation] = useState<{
@@ -169,6 +199,216 @@ export const HistoryReadinessPanel = ({
   const confirmationScope = `${scope}:${retirement?.token ?? ""}`;
   const retirementDisabled =
     loading || controlling === key || current?.collection?.enabled !== false;
+  const readiness = readinessStatus(selectionPending, selection.hostId, current);
+  return {
+    acknowledgment,
+    activate,
+    confirmationScope,
+    controlling,
+    current,
+    key,
+    loading,
+    readiness,
+    retirement,
+    retirementDisabled,
+    setAcknowledgment,
+    setAttempt,
+  };
+};
+type Health = NonNullable<HistoryReadiness["health"]>;
+const retirementInProgress = function retirementInProgress(
+  retirement: Health["legacyRetirement"],
+): boolean {
+  return (
+    retirement?.phase === "ingesting" ||
+    retirement?.phase === "retaining" ||
+    retirement?.phase === "complete"
+  );
+};
+const StorageHealth = ({
+  health,
+  retirement,
+  controllable,
+  retirementDisabled,
+  acknowledgment,
+  setAcknowledgment,
+  confirmationScope,
+  activate,
+}: {
+  health: Health;
+  retirement: Health["legacyRetirement"];
+  controllable: boolean;
+  retirementDisabled: boolean;
+  acknowledgment: string | null;
+  setAcknowledgment: (key: string | null) => void;
+  confirmationScope: string;
+  activate: (action: CollectorAction, confirmation?: LegacyConfirmation) => void;
+}) => (
+  <details className="mt-3 min-w-0 text-muted-foreground">
+    <summary className="cursor-pointer focus-visible:outline-2 focus-visible:outline-ring">
+      Storage health and retention
+    </summary>
+    <p className="mt-2">Storage health: {health.state}. Quota is independent of history storage.</p>
+    <p className="mt-2 break-words">
+      Detailed records from {health.detailFrom}. Compact tokens and captured costs from{" "}
+      {health.compactFrom}. Older token classes are unavailable, not zero.
+    </p>
+    <p className="mt-2">
+      {health.pending
+        ? "Bounded retention or backfill work remains. Check readiness to continue."
+        : "No pending database retention work."}
+    </p>
+    {(health.legacyLogsPending || retirement) && (
+      <div className="mt-3 min-w-0">
+        <p>
+          Legacy retirement: {retirement?.phase ?? "required"}. Capture must be paused before
+          preparing the stop proof.
+        </p>
+        <p className="mt-2">
+          Fence old writers, then confirm that every legacy process exited or loaded the new writer.
+          Quiet files, repair and one new event are not stop proof. No session restarts
+          automatically.
+        </p>
+        {retirement?.reason && (
+          <p className="mt-2">
+            Retirement work is incomplete: {retirement.reason}. No missing data is treated as zero.
+          </p>
+        )}
+        {retirement?.expiresAt && (
+          <p className="mt-2 break-words">Stop confirmation expires at {retirement.expiresAt}.</p>
+        )}
+        {controllable && (
+          <div className="mt-3 flex flex-col items-start gap-2">
+            <button
+              type="button"
+              className="rounded-md border border-border px-3 py-2 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+              disabled={retirementDisabled || retirementInProgress(retirement)}
+              onClick={() => activate("prepare-legacy")}
+            >
+              Prepare legacy stop proof
+            </button>
+            {retirement?.phase === "awaiting-confirmation" && (
+              <>
+                <label className="flex min-w-0 items-start gap-2">
+                  <input
+                    type="checkbox"
+                    className="mt-1 shrink-0"
+                    disabled={retirementDisabled}
+                    checked={acknowledgment === confirmationScope}
+                    onChange={(event) =>
+                      setAcknowledgment(event.target.checked ? confirmationScope : null)
+                    }
+                  />
+                  <span>
+                    Every legacy process has exited or loaded the new writer. I confirm that no
+                    legacy writer can still append.
+                  </span>
+                </label>
+                <button
+                  type="button"
+                  className="rounded-md border border-border px-3 py-2 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+                  disabled={
+                    retirementDisabled || acknowledgment !== confirmationScope || !retirement.token
+                  }
+                  onClick={() =>
+                    retirement.token &&
+                    activate("retire-legacy", {
+                      legacyWritersStopped: true,
+                      token: retirement.token,
+                    })
+                  }
+                >
+                  Retire stopped legacy logs
+                </button>
+              </>
+            )}
+            <p>
+              Only expired records in fixed plugin-owned legacy logs are removed. Retained event
+              bodies and confirmations stay available. Check readiness to continue bounded work.
+            </p>
+          </div>
+        )}
+      </div>
+    )}
+    {health.recoveryGaps.map((gap) => (
+      <p key={gap.start} className="mt-2 break-words">
+        Recovery gap: {gap.start} to {gap.end}. Retained sources cannot prove complete
+        reconstruction. Missing history is not zero usage.
+      </p>
+    ))}
+    <p className="mt-2">
+      Only confirmed corruption moves this plugin&apos;s database and sidecars into quarantine.
+      Newer schemas and unrelated storage stay unchanged. No transcript scan runs.
+    </p>
+  </details>
+);
+const WorkspaceCollection = ({
+  collection,
+  onOpenThread,
+}: {
+  collection: NonNullable<HistoryReadiness["collection"]>;
+  onOpenThread: Props["onOpenThread"];
+}) => (
+  <div className="mt-3 min-w-0">
+    <h3 className="font-semibold">Selected-host workspace totals</h3>
+    <p className="mt-2">
+      Capture {collection.enabled ? "enabled" : "paused"}. First observation boundary:{" "}
+      {collection.firstObservedAt}.
+    </p>
+    <p className="mt-2 text-muted-foreground">
+      Partial coverage. Other sessions may not have loaded the writer. {collection.pauseCount} pause
+      intervals. {collection.invalidRecords} invalid records. {collection.conflictingEntries}{" "}
+      conflicting entries excluded from totals. {collection.unconfirmedEvents} events lack entry
+      confirmation.{" "}
+      {collection.backlog
+        ? "Reconciliation backlog remains. Check readiness to continue."
+        : "No current reconciliation backlog."}
+    </p>
+    <p className="mt-2 text-muted-foreground">
+      Shared workspace paths count once. These are not per-thread totals or complete account
+      history.
+    </p>
+    {!collection.workspaces.length && (
+      <p className="mt-2">No captured usage yet. Unknown coverage is not zero usage.</p>
+    )}
+    <ul className="mt-2 space-y-2">
+      {collection.workspaces.map((row) => (
+        <li key={row.workspace} className="break-words">
+          <span className="[overflow-wrap:anywhere]">{row.workspace}</span>:{" "}
+          {row.totalTokens.toLocaleString()} recorded tokens, {row.events} events
+        </li>
+      ))}
+    </ul>
+    {collection.truncated && <p>Only the first 50 workspace rows are shown.</p>}
+    {collection.attribution && (
+      <IdentityTotals view={collection.attribution} onOpenThread={onOpenThread} />
+    )}
+  </div>
+);
+export const HistoryReadinessPanel = ({
+  selection,
+  read,
+  control,
+  importCall,
+  onOpenThread,
+  selectionPending = false,
+  selectionRevision = 0,
+  isActive,
+}: Props) => {
+  const {
+    key,
+    loading,
+    readiness,
+    current,
+    retirement,
+    retirementDisabled,
+    controlling,
+    acknowledgment,
+    setAcknowledgment,
+    confirmationScope,
+    activate,
+    setAttempt,
+  } = useReadiness({ control, isActive, read, selection, selectionPending, selectionRevision });
   return (
     <section
       className="mt-4 min-w-0 border-t border-border pt-4 text-sm"
@@ -177,15 +417,7 @@ export const HistoryReadinessPanel = ({
     >
       <h2 className="font-semibold">History readiness</h2>
       <p className="mt-2 text-muted-foreground" aria-live="polite">
-        {selectionPending
-          ? "Changing selected host. History readiness is pending."
-          : !selection.hostId
-            ? reasonText["no-selection"]
-            : !current
-              ? "Checking selected-host history readiness…"
-              : current.reason === "ok" && current.writer === "observed"
-                ? "History storage and collector asset are compatible. Coverage is partial."
-                : reasonText[current.reason]}
+        {readiness}
       </p>
       {current && (
         <div className="mt-3 text-muted-foreground">
@@ -199,153 +431,19 @@ export const HistoryReadinessPanel = ({
         </div>
       )}
       {current?.health && (
-        <details className="mt-3 min-w-0 text-muted-foreground">
-          <summary className="cursor-pointer focus-visible:outline-2 focus-visible:outline-ring">
-            Storage health and retention
-          </summary>
-          <p className="mt-2">
-            Storage health: {current.health.state}. Quota is independent of history storage.
-          </p>
-          <p className="mt-2 break-words">
-            Detailed records from {current.health.detailFrom}. Compact tokens and captured costs
-            from {current.health.compactFrom}. Older token classes are unavailable, not zero.
-          </p>
-          <p className="mt-2">
-            {current.health.pending
-              ? "Bounded retention or backfill work remains. Check readiness to continue."
-              : "No pending database retention work."}
-          </p>
-          {(current.health.legacyLogsPending || retirement) && (
-            <div className="mt-3 min-w-0">
-              <p>
-                Legacy retirement: {retirement?.phase ?? "required"}. Capture must be paused before
-                preparing the stop proof.
-              </p>
-              <p className="mt-2">
-                Fence old writers, then confirm that every legacy process exited or loaded the new
-                writer. Quiet files, repair and one new event are not stop proof. No session
-                restarts automatically.
-              </p>
-              {retirement?.reason && (
-                <p className="mt-2">
-                  Retirement work is incomplete: {retirement.reason}. No missing data is treated as
-                  zero.
-                </p>
-              )}
-              {retirement?.expiresAt && (
-                <p className="mt-2 break-words">
-                  Stop confirmation expires at {retirement.expiresAt}.
-                </p>
-              )}
-              {control && (
-                <div className="mt-3 flex flex-col items-start gap-2">
-                  <button
-                    type="button"
-                    className="rounded-md border border-border px-3 py-2 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
-                    disabled={
-                      retirementDisabled ||
-                      retirement?.phase === "ingesting" ||
-                      retirement?.phase === "retaining" ||
-                      retirement?.phase === "complete"
-                    }
-                    onClick={() => activate("prepare-legacy")}
-                  >
-                    Prepare legacy stop proof
-                  </button>
-                  {retirement?.phase === "awaiting-confirmation" && (
-                    <>
-                      <label className="flex min-w-0 items-start gap-2">
-                        <input
-                          type="checkbox"
-                          className="mt-1 shrink-0"
-                          disabled={retirementDisabled}
-                          checked={acknowledgment === confirmationScope}
-                          onChange={(event) =>
-                            setAcknowledgment(event.target.checked ? confirmationScope : null)
-                          }
-                        />
-                        <span>
-                          Every legacy process has exited or loaded the new writer. I confirm that
-                          no legacy writer can still append.
-                        </span>
-                      </label>
-                      <button
-                        type="button"
-                        className="rounded-md border border-border px-3 py-2 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
-                        disabled={
-                          retirementDisabled ||
-                          acknowledgment !== confirmationScope ||
-                          !retirement.token
-                        }
-                        onClick={() =>
-                          retirement.token &&
-                          activate("retire-legacy", {
-                            legacyWritersStopped: true,
-                            token: retirement.token,
-                          })
-                        }
-                      >
-                        Retire stopped legacy logs
-                      </button>
-                    </>
-                  )}
-                  <p>
-                    Only expired records in fixed plugin-owned legacy logs are removed. Retained
-                    event bodies and confirmations stay available. Check readiness to continue
-                    bounded work.
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
-          {current.health.recoveryGaps.map((gap) => (
-            <p key={gap.start} className="mt-2 break-words">
-              Recovery gap: {gap.start} to {gap.end}. Retained sources cannot prove complete
-              reconstruction. Missing history is not zero usage.
-            </p>
-          ))}
-          <p className="mt-2">
-            Only confirmed corruption moves this plugin&apos;s database and sidecars into
-            quarantine. Newer schemas and unrelated storage stay unchanged. No transcript scan runs.
-          </p>
-        </details>
+        <StorageHealth
+          health={current.health}
+          retirement={retirement}
+          controllable={!!control}
+          retirementDisabled={retirementDisabled}
+          acknowledgment={acknowledgment}
+          setAcknowledgment={setAcknowledgment}
+          confirmationScope={confirmationScope}
+          activate={activate}
+        />
       )}
       {current?.collection && (
-        <div className="mt-3 min-w-0">
-          <h3 className="font-semibold">Selected-host workspace totals</h3>
-          <p className="mt-2">
-            Capture {current.collection.enabled ? "enabled" : "paused"}. First observation boundary:{" "}
-            {current.collection.firstObservedAt}.
-          </p>
-          <p className="mt-2 text-muted-foreground">
-            Partial coverage. Other sessions may not have loaded the writer.{" "}
-            {current.collection.pauseCount} pause intervals. {current.collection.invalidRecords}{" "}
-            invalid records. {current.collection.conflictingEntries} conflicting entries excluded
-            from totals. {current.collection.unconfirmedEvents} events lack entry confirmation.{" "}
-            {current.collection.backlog
-              ? "Reconciliation backlog remains. Check readiness to continue."
-              : "No current reconciliation backlog."}
-          </p>
-          <p className="mt-2 text-muted-foreground">
-            Shared workspace paths count once. These are not per-thread totals or complete account
-            history.
-          </p>
-          {!current.collection.workspaces.length && (
-            <p className="mt-2">No captured usage yet. Unknown coverage is not zero usage.</p>
-          )}
-          <ul className="mt-2 space-y-2">
-            {current.collection.workspaces.map((row) => (
-              <li key={row.workspace} className="break-words">
-                <span className="[overflow-wrap:anywhere]">{row.workspace}</span>:{" "}
-                {row.totalTokens.toLocaleString()} recorded tokens, {row.events} events
-              </li>
-            ))}
-          </ul>
-          {current.collection.truncated && <p>Only the first 50 workspace rows are shown.</p>}
-          {current.collection.attribution && (
-            <IdentityTotals view={current.collection.attribution} onOpenThread={onOpenThread} />
-          )}
-        </div>
+        <WorkspaceCollection collection={current.collection} onOpenThread={onOpenThread} />
       )}
       <button
         type="button"
@@ -394,13 +492,7 @@ export const HistoryReadinessPanel = ({
                 }
                 onClick={() => activate(action)}
               >
-                {action === "install"
-                  ? "Install collector"
-                  : action === "repair"
-                    ? "Repair collector"
-                    : action === "pause"
-                      ? "Pause capture"
-                      : "Resume capture"}
+                {collectorActionLabels[action]}
               </button>
             ))}
           </div>
@@ -424,7 +516,6 @@ export const HistoryReadinessPanel = ({
     </section>
   );
 };
-
 export const HistoryReadinessSection = ({
   selection,
   selectionPending,
@@ -440,8 +531,11 @@ export const HistoryReadinessSection = ({
   const history = useMemo(
     () => ({
       control: (input: CollectorRequest) => rpcRef.current.call("collectorControl", input),
-      importCall: (input: HistoryRequest & { command: ImportCommand }) =>
-        rpcRef.current.call("historicalImport", input),
+      importCall: (
+        input: HistoryRequest & {
+          command: ImportCommand;
+        },
+      ) => rpcRef.current.call("historicalImport", input),
       read: (input: HistoryRequest) => rpcRef.current.call("historyReadiness", input),
     }),
     [],

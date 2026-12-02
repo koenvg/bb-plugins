@@ -1,12 +1,14 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { openHistoryDatabase } from "../storage/history-storage.js";
 import type { HistoryDatabase } from "../storage/history-storage.js";
 import { initializeHistory, recordPause } from "../storage/history-projection.js";
 import { recordCoverage, readCoverage } from "./history-coverage.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
+
+const { join } = nodePath;
 
 const fixtures: { root: string; db: HistoryDatabase }[] = [];
 afterEach(async () => {

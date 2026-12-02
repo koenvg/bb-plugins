@@ -135,7 +135,12 @@ describe("PillSync submission lifecycle", () => {
       update(ids, isSubmitting);
       act(() => view.lifecycle.rerender(<PillSync hiddenPins={hiddenPins} />));
     };
-    const submitted = () => act(() => listeners.forEach((listener) => listener()));
+    const submitted = () =>
+      act(() => {
+        for (const listener of listeners) {
+          listener();
+        }
+      });
 
     observe([], true);
     observe(["b"], true);

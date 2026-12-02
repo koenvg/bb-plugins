@@ -1,10 +1,12 @@
 import { execFileSync } from "node:child_process";
 import { mkdtemp, rm, symlink, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { readWorkspaceVideo } from "./workspace-video";
 import { MAX_VIDEO_BYTES } from "./video-content";
+
+const { join } = nodePath;
 
 const roots: string[] = [];
 const bytes = Buffer.from("000000186674797069736f6d0000000069736f6d6d703432", "hex");
@@ -21,7 +23,7 @@ describe("bounded workspace video host reader", () => {
   it("reads immutable commits and first parents without live workspace bytes", async () => {
     const path = await root();
     const git = (...args: string[]) =>
-      execFileSync("git", ["-C", path, ...args], { encoding: "utf8" }).trim();
+      execFileSync("git", ["-C", path, ...args], { encoding: "utf-8" }).trim();
     git("init", "-q");
     await writeFile(join(path, "old.mp4"), bytes);
     git("add", ".");

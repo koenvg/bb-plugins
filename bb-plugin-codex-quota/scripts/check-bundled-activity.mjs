@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { createBundleFixture } from "./bundle-fixture.mjs";
 import { experimental_createHostEntryHarness } from "@get-bb/plugin-sdk/testing/host";
-
+const { join } = nodePath;
 // Actual self-contained host artifact, synthetic isolated Pi auth only. All network is stubbed.
 const agentDir = createBundleFixture("codex-activity-");
 const previousDir = process.env.PI_CODING_AGENT_DIR;
@@ -17,7 +17,7 @@ const writeAuth = (token) =>
     JSON.stringify({
       "openai-codex": {
         access: token,
-        expires: now + 3_600_000,
+        expires: now + 3600000,
         refresh: "synthetic-refresh",
         type: "oauth",
       },
@@ -41,7 +41,7 @@ try {
       assert.equal(init.method, "GET");
       if (url === "https://chatgpt.com/backend-api/wham/usage") {
         return Promise.resolve(
-          new Response(JSON.stringify({ rate_limit: { primary_window: { used_percent: 20 } } })),
+          Response.json({ rate_limit: { primary_window: { used_percent: 20 } } }),
         );
       }
       assert.equal(url, "https://chatgpt.com/backend-api/wham/profiles/me");
@@ -53,16 +53,14 @@ try {
       return Promise.resolve(
         fail
           ? new Response("synthetic-private-error", { status: 500 })
-          : new Response(
-              JSON.stringify({
-                email: "synthetic-private@example.invalid",
-                stats: {
-                  daily_usage_buckets: [{ start_date: "2026-04-20", tokens: 12 }],
-                  lifetime_tokens: 123,
-                  peak_daily_tokens: 42,
-                },
-              }),
-            ),
+          : Response.json({
+              email: "synthetic-private@example.invalid",
+              stats: {
+                daily_usage_buckets: [{ start_date: "2026-04-20", tokens: 12 }],
+                lifetime_tokens: 123,
+                peak_daily_tokens: 42,
+              },
+            }),
       );
     } catch (error) {
       return Promise.reject(error);
@@ -74,11 +72,11 @@ try {
   assert.equal(activity.state, "fresh");
   assert.equal(activity.snapshot.summary.lifetimeTokens, 123);
   assert.equal(activity.snapshot.summary.currentStreakDays, null);
-  assert(!JSON.stringify(activity).includes("synthetic-private"));
-  const observedAt = activity.snapshot.observedAt;
+  assert.ok(!JSON.stringify(activity).includes("synthetic-private"));
+  const { observedAt } = activity.snapshot;
   await harness.experimental_call("activity", {});
   assert.equal(calls, 1);
-  now += 300_000;
+  now += 300000;
   fail = true;
   const stale = await harness.experimental_call("activity", { refresh: true });
   assert.equal(stale.state, "stale");
@@ -93,7 +91,7 @@ try {
   assert.equal(changed.snapshot, null);
   assert.equal(changed.reason, "identity-changed");
   await harness.experimental_dispose();
-  await assert.rejects(harness.experimental_call("activity", {}), /disposed/i);
+  await assert.rejects(harness.experimental_call("activity", {}), /disposed/iu);
   console.log(
     "Bundled activity normalization/cache/account-race/disposal + quota failure isolation passed, synthetic only.",
   );

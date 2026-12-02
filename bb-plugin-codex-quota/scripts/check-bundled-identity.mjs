@@ -8,9 +8,10 @@ import {
   rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { pathToFileURL } from "node:url";
 
+const { join } = nodePath;
 assert.ok(Number(process.versions.node.split(".")[0]) >= 22);
 const root = mkdtempSync(join(tmpdir(), "bbp19-bundle-"));
 const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
@@ -27,7 +28,6 @@ const batch = (generation, rows, offset = 0, total = rows.length) => ({
   rows,
   total,
 });
-
 try {
   globalThis.Date = class extends RealDate {
     constructor(...args) {
@@ -49,7 +49,7 @@ try {
   const artifact = join(root, "host.mjs");
   copyFileSync(new URL("../dist/host.js", import.meta.url), artifact);
   const bundled = await import(pathToFileURL(artifact).href);
-  const signal = new AbortController().signal;
+  const { signal } = new AbortController();
   const context = {
     experimental_paths: { dataDir, tempDir: join(root, "temp") },
     lifecycle: { signal },
@@ -60,6 +60,7 @@ try {
     context,
   );
   assert.equal(controlResult.state, "available");
+  // Preserve the v1 wire order for the byte-for-byte stored payload assertion below.
   const event = (n, key, claim = null) =>
     Object.fromEntries([
       ["version", 1],
@@ -87,7 +88,7 @@ try {
   ];
   writeFileSync(
     join(dataDir, "history/events-v1.jsonl"),
-    records.map((r) => JSON.stringify(r)).join("\n") + "\n",
+    `${records.map((r) => JSON.stringify(r)).join("\n")}\n`,
   );
   const rows = [
     {
@@ -134,7 +135,7 @@ try {
   view = await bundled.default.handlers.historyReadiness({ identities: batch(2, []) }, context);
   assert.equal(view.collection.attribution.threads[0].label, "Unavailable thread thr_a");
   assert.equal(view.collection.attribution.threads[0].totalTokens, 6);
-  const reopened = await import(pathToFileURL(artifact).href + "?reload=1");
+  const reopened = await import(`${pathToFileURL(artifact).href}?reload=1`);
   view = await reopened.default.handlers.historyReadiness({ identities: batch(2, []) }, context);
   assert.equal(view.collection.attribution.threads[0].totalTokens, 6);
   const db = await reopened.openHistoryDatabase(databasePath, true);
@@ -161,7 +162,7 @@ try {
   const cohort = Array.from({ length: 1000 }, (_, n) => event(n + 4, "provider-c.jsonl"));
   appendFileSync(
     join(dataDir, "history/events-v1.jsonl"),
-    cohort.map((r) => JSON.stringify(r)).join("\n") + "\n",
+    `${cohort.map((r) => JSON.stringify(r)).join("\n")}\n`,
   );
   const stable = [
     { ...rows[0], threadId: "thr_b" },

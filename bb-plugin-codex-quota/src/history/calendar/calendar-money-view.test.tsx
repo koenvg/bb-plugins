@@ -27,7 +27,7 @@ it.each([
   [0.009, "<$0.01"],
   [0.0000001, "<$0.01"],
   [Number.MIN_VALUE, "<$0.01"],
-  [1234567.89, "$1,234,567.89"],
+  [1_234_567.89, "$1,234,567.89"],
 ] as const)("formats captured USD %s consistently as %s", (value, expected) => {
   expect(capturedEstimate(value)).toBe(expected);
   expect(compactEstimate(value)).toBe(expected);
@@ -64,7 +64,7 @@ it("distills model prices while keeping exact captured facts and pricing coverag
     "$266.31 · 7662 of 7674 records priced · pricing partial; captured USD 266.3113204",
   ]);
   expect(models.querySelector("p")).toBeNull();
-  expect(tooltip.textContent).not.toMatch(/records priced|pricing available|323\.726|55\.753/);
+  expect(tooltip.textContent).not.toMatch(/records priced|pricing available|323\.726|55\.753/u);
 });
 
 it.each([
@@ -72,7 +72,7 @@ it.each([
   [Number.MIN_VALUE, "<$0.01"],
   [null, "Unsafe sum"],
 ] as const)("keeps zero, tiny prices and unsafe sums distinct for %s", (cost, expected) => {
-  const day = calendarModelCostSnapshot(query).days[14];
+  const { 14: day } = calendarModelCostSnapshot(query).days;
   const money = {
     capturedCost: cost,
     pricedRecords: 1,
@@ -104,7 +104,7 @@ it("rounds visible cost ledger dollars without dropping partial-pricing details"
   expect(
     screen.getByText("Estimate per priced active entity: $323.73 / 3 = $107.91.").textContent,
   ).toBe("Estimate per priced active entity: $323.73 / 3 = $107.91.");
-  expect(screen.getByText(/8053 of 8072 accepted records priced/).textContent).toContain(
+  expect(screen.getByText(/8053 of 8072 accepted records priced/u).textContent).toContain(
     "Pricing partial. 19 records have no eligible captured price.",
   );
 });

@@ -35,15 +35,13 @@ export const PromptContent = ({
             }
             if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
               event.preventDefault();
-              changeTab(
-                event.key === "Home"
-                  ? "edit"
-                  : event.key === "End"
-                    ? "preview"
-                    : mode === "edit"
-                      ? "preview"
-                      : "edit",
-              );
+              if (event.key === "Home") {
+                changeTab("edit");
+              } else if (event.key === "End") {
+                changeTab("preview");
+              } else {
+                changeTab(mode === "edit" ? "preview" : "edit");
+              }
             }
           }}
         >

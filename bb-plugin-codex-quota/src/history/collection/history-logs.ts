@@ -1,8 +1,9 @@
 import { lstat, unlink } from "node:fs/promises";
-import { join } from "node:path";
+import nodePath from "node:path";
 import type { HistoryDatabase } from "../storage/history-storage.js";
 
-const DAY = 86400000;
+const { join } = nodePath;
+const DAY = 86_400_000;
 const day = (at: number) => new Date(at).toISOString().slice(0, 10);
 const names = (date: string) => [`events-v1-${date}.jsonl`, `confirmations-v1-${date}.jsonl`];
 const absent = (e: unknown) => !!e && typeof e === "object" && "code" in e && e.code === "ENOENT";
@@ -11,7 +12,9 @@ const absent = (e: unknown) => !!e && typeof e === "object" && "code" in e && e.
 const DISCOVERY = "@collector-discovery-v1";
 export const collectorDiscoveryProgress = function collectorDiscoveryProgress(db: HistoryDatabase) {
   const saved = db.prepare("SELECT stamp FROM collector_sources WHERE name=?").get(DISCOVERY) as
-    | { stamp: string }
+    | {
+        stamp: string;
+      }
     | undefined;
   if (saved) {
     return saved.stamp;
@@ -23,7 +26,7 @@ export const collectorDiscoveryProgress = function collectorDiscoveryProgress(db
   ).first_observed.slice(0, 10);
 };
 const olderDates = function olderDates(db: HistoryDatabase, now: number) {
-  const start = Date.parse(collectorDiscoveryProgress(db) + "T00:00:00Z");
+  const start = Date.parse(`${collectorDiscoveryProgress(db)}T00:00:00Z`);
   const cutoff = day(now - 45 * DAY);
   return Array.from({ length: 14 }, (_, n) => day(start + n * DAY)).filter((date) => date < cutoff);
 };
@@ -52,7 +55,9 @@ const retentionCursor = function retentionCursor(db: HistoryDatabase) {
     meta.first_observed.slice(0, 10),
   );
   return (
-    db.prepare("SELECT date FROM collector_log_retention WHERE id=1").get() as { date: string }
+    db.prepare("SELECT date FROM collector_log_retention WHERE id=1").get() as {
+      date: string;
+    }
   ).date;
 };
 /** Deterministic daily names bound discovery without a directory or transcript scan. */

@@ -4,14 +4,14 @@ import { describe, expect, it } from "vitest";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 
 const root = new URL("./", import.meta.url);
-const manifest = JSON.parse(readFileSync(new URL("package.json", root), "utf8"));
+const manifest = JSON.parse(readFileSync(new URL("package.json", root), "utf-8"));
 const approvedHash = "8734cbf072ba6444de26b368690ec27cd7f17ad562f9500d228f9cbf009eb266";
 
 describe("Koen Theme package", () => {
   it.each(["README.md", "PLUGIN_OVERVIEW.md"])(
     "%s states the manifest's BB and SDK compatibility bounds",
     (file) => {
-      const documentation = readFileSync(new URL(file, root), "utf8");
+      const documentation = readFileSync(new URL(file, root), "utf-8");
       expect(documentation).toContain(
         `BB \`${manifest.engines.bb}\` and Plugin SDK \`${manifest.engines.bbPluginSdk}\``,
       );
@@ -43,18 +43,18 @@ describe("Koen Theme package", () => {
   });
 
   it("documents the approved stylesheet checksum in the README", () => {
-    const readme = readFileSync(new URL("README.md", root), "utf8");
+    const readme = readFileSync(new URL("README.md", root), "utf-8");
     expect(readme).toContain(`SHA256 \`${approvedHash}\``);
   });
 
   it("gives enabled buttons a separated keyboard-only focus outline", () => {
-    const css = readFileSync(new URL(manifest.bb.themes[0].css, root), "utf8");
+    const css = readFileSync(new URL(manifest.bb.themes[0].css, root), "utf-8");
     expect(css).toContain(
       ':is(button, [role="button"]):focus-visible:not(:disabled):not([aria-disabled="true"]) {',
     );
     expect(css).toContain("outline: 3px solid var(--ring);");
     expect(css).toContain("outline-offset: 3px;");
-    expect(css).not.toMatch(/:focus(?!-visible)/);
+    expect(css).not.toMatch(/:focus(?!-visible)/u);
     expect(css).not.toContain("!important");
   });
 

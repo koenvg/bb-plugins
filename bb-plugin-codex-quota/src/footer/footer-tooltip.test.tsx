@@ -22,7 +22,6 @@ afterEach(() => {
   document.body.replaceChildren();
   vi.restoreAllMocks();
 });
-
 // Matches BB's native SidebarMenuButton tooltip composition, not a mocked trigger.
 const nativeFooter = function nativeFooter(open: boolean) {
   return (
@@ -40,14 +39,13 @@ const nativeFooter = function nativeFooter(open: boolean) {
     </Tooltip.Provider>
   );
 };
-
 it("keeps quota details described through native tooltip open/close and removes only its own reference on disposal", async () => {
   const { sidebar, item } = footerFixture();
   const view = render(nativeFooter(false), { container: item });
   const button = within(item).getByRole("button", { name: "Quota" });
   const adapter = mountFooterAdapter(document, "codex-quota");
-  dispose = adapter.dispose;
-  const target = adapter.getSnapshot()[0];
+  ({ dispose } = adapter);
+  const { 0: target } = adapter.getSnapshot();
   const status = "My Mac; 7 days; fresh; 72% remaining; observed 30 September 2026";
   // The portal renderer supplies this description; only its DOM contract matters here.
   target.container.append(
@@ -57,26 +55,23 @@ it("keeps quota details described through native tooltip open/close and removes 
     }),
   );
   const references = () =>
-    (button.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean);
+    (button.getAttribute("aria-describedby") ?? "").split(/\s+/u).filter(Boolean);
   const expectQuotaDescription = () =>
     expect(
       within(item).getByRole("button", {
-        description: /My Mac; 7 days; fresh; 72% remaining; observed/,
+        description: /My Mac; 7 days; fresh; 72% remaining; observed/u,
         name: "Quota",
       }),
     ).toBe(button);
   expectQuotaDescription();
-
   view.rerender(nativeFooter(true));
   const byRole = await within(document.body).findByRole("tooltip");
   const tooltipId = byRole.id;
   await waitFor(() => expect(references()).toEqual([tooltipId, target.descriptionId]));
   expectQuotaDescription();
-
   view.rerender(nativeFooter(false));
   await waitFor(() => expect(references()).toEqual([target.descriptionId]));
   expectQuotaDescription();
-
   // Do not resurrect a removed tooltip ID or lose another host-owned reference.
   button.setAttribute("aria-describedby", "host-current-description");
   await waitFor(() =>
@@ -91,14 +86,13 @@ it("keeps quota details described through native tooltip open/close and removes 
   );
   expect(writes.mock.calls.filter(([name]) => name === "aria-describedby")).toEqual([]);
   writes.mockRestore();
-
   // Dispose while the tooltip is open so cleanup must preserve its live ID.
   view.rerender(nativeFooter(true));
   await waitFor(() => expect(references()).toEqual([tooltipId, target.descriptionId]));
   adapter.dispose();
   expect(references()).toEqual([tooltipId]);
   expect(within(document.body).getByRole("tooltip").id).toBe(tooltipId);
-  expect(document.getElementById(target.descriptionId)).toBeNull();
+  expect(document.querySelector(`[id="${target.descriptionId}"]`)).toBeNull();
   await act(
     fixtureReply(() => {
       view.rerender(nativeFooter(false));

@@ -82,21 +82,30 @@ const partition = function partition(day: CostDay): DayModelCosts {
   return { named: [], other: empty(), unknown };
 };
 const sum = function sum(values: readonly CapturedSubtotal[]): CapturedSubtotal {
-  const records = values.reduce((n, value) => checkedCount(n + value.records), 0);
-  const priced = values.reduce((n, value) => checkedCount(n + value.pricedRecords), 0);
-  const cost = values.some((value) => value.reason === "unsafe-sum")
-    ? null
-    : safeCapturedSum(values.reduce((n, value) => n + (value.capturedCost ?? 0), 0));
+  let records = 0;
+  let priced = 0;
+  let capturedCost = 0;
+  let unsafe = false;
+  for (const value of values) {
+    records = checkedCount(records + value.records);
+    priced = checkedCount(priced + value.pricedRecords);
+    capturedCost += value.capturedCost ?? 0;
+    unsafe ||= value.reason === "unsafe-sum";
+  }
+  const cost = unsafe ? null : safeCapturedSum(capturedCost);
   return capturedSubtotal(cost, records, priced);
 };
 const ranked = function ranked(rows: DayModelCosts["named"]) {
   return rows.sort((a, b) => {
     const left = a.money.capturedCost;
     const right = b.money.capturedCost;
-    return (
-      (left === null ? (right === null ? 0 : 1) : right === null ? -1 : right - left) ||
-      compareId(a.model, b.model)
-    );
+    if (left === null && right !== null) {
+      return 1;
+    }
+    if (left !== null && right === null) {
+      return -1;
+    }
+    return (right ?? 0) - (left ?? 0) || compareId(a.model, b.model);
   });
 };
 export const validModelCosts = function validModelCosts(day: CostDay): boolean {
@@ -164,7 +173,14 @@ export interface CostSeries {
   label: string;
   color: string;
   model?: string;
-  bucket: { kind: "named"; model: string } | { kind: "other" | "unknown" };
+  bucket:
+    | {
+        kind: "named";
+        model: string;
+      }
+    | {
+        kind: "other" | "unknown";
+      };
 }
 export const projectCostModels = function projectCostModels(days: readonly CostDay[]) {
   const partitions = days.map(partition);

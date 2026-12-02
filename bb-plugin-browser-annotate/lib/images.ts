@@ -1,7 +1,9 @@
 import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
-import { dirname, join, resolve, sep } from "node:path";
+import nodePath from "node:path";
 
-const SEGMENT = /^[A-Za-z0-9_-]{1,128}$/;
+const { dirname, join, resolve, sep } = nodePath;
+
+const SEGMENT = /^[A-Za-z0-9_-]{1,128}$/u;
 
 export const createImageStore = function createImageStore(root: string) {
   const absoluteRoot = resolve(root);

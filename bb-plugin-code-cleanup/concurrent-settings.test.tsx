@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { PluginSettingsSectionProps } from "@get-bb/plugin-sdk/app";
-import "./dialog-test-support";
+import { lastPromptCall } from "./dialog-test-support";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { act, cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -108,7 +108,6 @@ const setupHost = async function setupHost() {
   };
   return { handlers, host };
 };
-
 describe("Settings invalidation and conflict recovery", () => {
   it("keeps two clients current after UI and CLI writes, without replacing a dirty baseline", async () => {
     const { host, handlers } = await setupHost();
@@ -123,7 +122,7 @@ describe("Settings invalidation and conflict recovery", () => {
     await select(a);
     const signal = requireFixtureValue(host.harness.inspection.realtimeSignals.at(-1));
     await b.behavior.emitRealtime(signal.channel, signal.payload);
-    await uiB.findByText(/Saved settings changed/);
+    await uiB.findByText(/Saved settings changed/u);
     expect(draftB.value).toBe("Client B\n");
     await host.harness.behavior.runCli(["enable", "--project", "proj_a"]);
     await b.behavior.emitRealtime("settings.changed", { kind: "project", projectId: "proj_a" });
@@ -133,8 +132,8 @@ describe("Settings invalidation and conflict recovery", () => {
         .getAttribute("aria-checked"),
     ).toBe("true");
     await userEvent.click(uiB.getByRole("button", { name: "Save" }));
-    await uiB.findByText(/Prompt conflict/);
-    expect(b.inspection.rpcCalls.filter((c) => c.method === "setPrompt").at(-1)?.input).toEqual({
+    await uiB.findByText(/Prompt conflict/u);
+    expect(lastPromptCall(b.inspection.rpcCalls)?.input).toEqual({
       expectedPrompt: null,
       projectId: "proj_a",
       prompt: "Client B\n",
@@ -152,7 +151,7 @@ describe("Settings invalidation and conflict recovery", () => {
     await act(async () => {});
     expect(draftB.value).toBe("Client A\n");
     expect(document.activeElement).toBe(uiB.getByRole("button", { name: "Reload saved settings" }));
-    expect(uiB.queryByText(/Prompt conflict/)).toBeNull();
+    expect(uiB.queryByText(/Prompt conflict/u)).toBeNull();
     expect(b.inspection.rpcCalls.filter((c) => c.method === "setPrompt")).toHaveLength(1);
     await host.harness.behavior.runCli(["prompt", "set", "--project", "proj_a", "--text", "CLI\n"]);
     const cliSignal = requireFixtureValue(host.harness.inspection.realtimeSignals.at(-1));
@@ -161,7 +160,6 @@ describe("Settings invalidation and conflict recovery", () => {
     expect((uiA.getByRole("textbox") as HTMLTextAreaElement).value).toBe("CLI\n");
     expect(draftB.value).toBe("CLI\n");
   });
-
   it("a stale confirmed Reset keeps even a clean draft and needs explicit Reload", async () => {
     const { host, handlers } = await setupHost();
     await host.harness.behavior.runCli([
@@ -177,7 +175,7 @@ describe("Settings invalidation and conflict recovery", () => {
     await userEvent.click(ui.getByRole("button", { name: "Reset to plugin default" }));
     await host.harness.behavior.runCli(["prompt", "set", "--project", "proj_a", "--text", "Newer"]);
     await userEvent.click(ui.getByRole("button", { name: "Confirm reset" }));
-    await ui.findByText(/Prompt conflict/);
+    await ui.findByText(/Prompt conflict/u);
     expect((ui.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Original");
     await view.behavior.emitRealtime("settings.changed", { kind: "project", projectId: "proj_a" });
     expect((ui.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Original");
@@ -188,7 +186,6 @@ describe("Settings invalidation and conflict recovery", () => {
       await host.harness.behavior.callRpc("getProject", { projectId: "proj_a" }),
     ).toMatchObject({ prompt: "Newer" });
   });
-
   it("reconnect recovers missed prompt and project/default choices in clean and dirty views", async () => {
     const { host, handlers } = await setupHost();
     const view = await mount(handlers);
@@ -221,10 +218,9 @@ describe("Settings invalidation and conflict recovery", () => {
         .getByRole("switch", { name: "Enable Code Cleanup for Alpha" })
         .getAttribute("aria-checked"),
     ).toBe("false");
-    await ui.findByText(/Saved settings changed/);
+    await ui.findByText(/Saved settings changed/u);
     expect(editor.value).toBe("Offline draft");
   });
-
   it("ignores other-project notifications and late same-project read generations", async () => {
     const late = deferred<ProjectState>();
     let reads = 0;
@@ -243,7 +239,6 @@ describe("Settings invalidation and conflict recovery", () => {
     await act(fixtureReply(() => late.resolve(state("proj_a", "Late stale read"))));
     expect((ui.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Read 3");
   });
-
   it("does not replace edits typed during a pending refresh or adopt its prompt precondition", async () => {
     const late = deferred<ProjectState>();
     let reads = 0;
@@ -254,7 +249,7 @@ describe("Settings invalidation and conflict recovery", () => {
     await view.behavior.emitRealtime("settings.changed", { kind: "project", projectId: "proj_a" });
     await edit(ui, "Typed during refresh");
     await act(fixtureReply(() => late.resolve(state("proj_a", "New saved text"))));
-    await ui.findByText(/Saved settings changed/);
+    await ui.findByText(/Saved settings changed/u);
     expect((ui.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Typed during refresh");
     await userEvent.click(ui.getByRole("button", { name: "Save" }));
     expect(view.inspection.rpcCalls.find((c) => c.method === "setPrompt")?.input).toEqual({
@@ -263,7 +258,6 @@ describe("Settings invalidation and conflict recovery", () => {
       prompt: "Typed during refresh",
     });
   });
-
   it("invalidates a read started before a write and handles notifications during delayed Save", async () => {
     const oldRead = deferred<ProjectState>();
     const saved = deferred<PromptResult>();
@@ -292,7 +286,6 @@ describe("Settings invalidation and conflict recovery", () => {
     expect((ui.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Newest");
     expect(view.inspection.rpcCalls.filter((c) => c.method === "setPrompt")).toHaveLength(1);
   });
-
   it("keeps a dirty draft on refresh/reload failures and makes retries explicit", async () => {
     let fail = false;
     const view = await mount({
@@ -307,11 +300,11 @@ describe("Settings invalidation and conflict recovery", () => {
     const editor = await edit(ui, "Keep on failure");
     fail = true;
     await view.behavior.emitRealtime("settings.changed", { kind: "project", projectId: "proj_a" });
-    await ui.findByText(/Could not refresh project settings: offline/);
+    await ui.findByText(/Could not refresh project settings: offline/u);
     expect(editor.value).toBe("Keep on failure");
     await userEvent.click(ui.getByRole("button", { name: "Reload saved settings" }));
     await userEvent.click(ui.getByRole("button", { name: "Discard and reload" }));
-    await ui.findByText(/Could not refresh project settings: offline/);
+    await ui.findByText(/Could not refresh project settings: offline/u);
     expect(editor.value).toBe("Keep on failure");
     expect(editor.disabled).toBe(false);
     fail = false;
@@ -322,7 +315,6 @@ describe("Settings invalidation and conflict recovery", () => {
     await act(async () => {});
     expect(editor.value).toBe("Saved value");
   });
-
   it("ignores a late refresh after project selection and old save results after unmount", async () => {
     const late = deferred<ProjectState>();
     let reads = 0;
@@ -352,7 +344,6 @@ describe("Settings invalidation and conflict recovery", () => {
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Loaded\n");
     expect(screen.queryByText("Saved prompt for Alpha.")).toBeNull();
   });
-
   it("freezes the Reset precondition while its confirmation is open", async () => {
     const { host, handlers } = await setupHost();
     await host.harness.behavior.runCli([
@@ -376,7 +367,7 @@ describe("Settings invalidation and conflict recovery", () => {
     ]);
     await view.behavior.emitRealtime("settings.changed", { kind: "project", projectId: "proj_a" });
     await userEvent.click(ui.getByRole("button", { name: "Confirm reset" }));
-    await ui.findByText(/Prompt conflict/);
+    await ui.findByText(/Prompt conflict/u);
     expect(view.inspection.rpcCalls.find((c) => c.method === "setPrompt")?.input).toEqual({
       expectedPrompt: "Before dialog",
       projectId: "proj_a",
@@ -386,7 +377,6 @@ describe("Settings invalidation and conflict recovery", () => {
       await host.harness.behavior.callRpc("getProject", { projectId: "proj_a" }),
     ).toMatchObject({ prompt: "After dialog" });
   });
-
   it("a failed Save retries with the same loaded precondition, not a newer refresh value", async () => {
     const late = deferred<PromptResult>();
     let reads = 0;
@@ -406,18 +396,21 @@ describe("Settings invalidation and conflict recovery", () => {
     await userEvent.click(ui.getByRole("button", { name: "Save" }));
     await view.behavior.emitRealtime("settings.changed", { kind: "project", projectId: "proj_a" });
     await act(fixtureReply(() => late.reject(new Error("lost response"))));
-    await ui.findByText(/Could not save: lost response/);
-    await ui.findByText(/Saved settings changed/);
+    await ui.findByText(/Could not save: lost response/u);
+    await ui.findByText(/Saved settings changed/u);
     expect(editor.value).toBe("Retry draft");
     await userEvent.click(ui.getByRole("button", { name: "Save" }));
-    await ui.findByText(/Prompt conflict/);
+    await ui.findByText(/Prompt conflict/u);
     expect(
       view.inspection.rpcCalls.filter((c) => c.method === "setPrompt").map((c) => c.input),
     ).toEqual(
-      Array(2).fill({ expectedPrompt: "Loaded\n", projectId: "proj_a", prompt: "Retry draft" }),
+      Array.from({ length: 2 }, () => ({
+        expectedPrompt: "Loaded\n",
+        projectId: "proj_a",
+        prompt: "Retry draft",
+      })),
     );
   });
-
   it("rejects mismatched read and save targets without replacing the editor", async () => {
     let mismatch = true;
     const view = await mount({
@@ -425,7 +418,7 @@ describe("Settings invalidation and conflict recovery", () => {
       setPrompt: () => ({ state: state("proj_b", "Wrong project"), status: "saved" }),
     });
     await userEvent.click(await screen.findByRole("button", { name: "Edit prompt for Alpha" }));
-    await screen.findByText(/Project response did not match the selection/);
+    await screen.findByText(/Project response did not match the selection/u);
     expect(screen.queryByRole("textbox")).toBeNull();
     mismatch = false;
     await userEvent.click(screen.getByRole("button", { name: "Retry project" }));
@@ -433,11 +426,10 @@ describe("Settings invalidation and conflict recovery", () => {
     await ui.findByRole("textbox");
     const editor = await edit(ui, "Correct project draft");
     await userEvent.click(ui.getByRole("button", { name: "Save" }));
-    await ui.findByText(/Project response did not match the save target/);
+    await ui.findByText(/Project response did not match the save target/u);
     expect(editor.value).toBe("Correct project draft");
     expect(ui.queryByText("Saved prompt for Alpha.")).toBeNull();
   });
-
   it("explicit Reload recovers a missed change in a clean editor without a discard dialog", async () => {
     const { host, handlers } = await setupHost();
     const view = await mount(handlers);
@@ -457,7 +449,6 @@ describe("Settings invalidation and conflict recovery", () => {
     expect(ui.queryByRole("button", { name: "Discard and reload" })).toBeNull();
     expect(view.inspection.rpcCalls.filter((c) => c.method.startsWith("set"))).toEqual([]);
   });
-
   it.each(["failed", "saved"] as const)(
     "successful Reload clears old %s write feedback, but failed Reload keeps it",
     async (outcome) => {
@@ -485,7 +476,7 @@ describe("Settings invalidation and conflict recovery", () => {
         await userEvent.click(ui.getByRole("button", { name: "Confirm reset" }));
       }
       const feedback =
-        outcome === "failed" ? /Could not save: Save offline/ : /Reset prompt for Alpha/;
+        outcome === "failed" ? /Could not save: Save offline/u : /Reset prompt for Alpha/u;
       await ui.findByText(feedback);
       const reload = async function reload() {
         await userEvent.click(ui.getByRole("button", { name: "Reload saved settings" }));
@@ -495,7 +486,7 @@ describe("Settings invalidation and conflict recovery", () => {
       };
       failRead = true;
       await reload();
-      await ui.findByText(/Could not refresh project settings: Reload offline/);
+      await ui.findByText(/Could not refresh project settings: Reload offline/u);
       expect(editor.value).toBe(outcome === "failed" ? "Written draft" : "Factory");
       expect(ui.getByText(feedback)).toBeTruthy();
       failRead = false;

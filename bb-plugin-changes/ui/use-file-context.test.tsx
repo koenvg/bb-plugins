@@ -55,6 +55,12 @@ const deferred = function deferred() {
 const Harness = ({ source, wait }: { source: Snapshot | null; wait?: () => never }) => {
   const context = useFileContext(source);
   wait?.();
+  let status: string = context.state.kind;
+  if (context.state.kind === "ready") {
+    status = context.state.diff.additionLines.join("");
+  } else if (context.state.kind === "failed") {
+    status = context.state.error.message;
+  }
   return (
     <>
       <button
@@ -66,13 +72,7 @@ const Harness = ({ source, wait }: { source: Snapshot | null; wait?: () => never
       >
         Load context
       </button>
-      <output>
-        {context.state.kind === "ready"
-          ? context.state.diff.additionLines.join("")
-          : context.state.kind === "failed"
-            ? context.state.error.message
-            : context.state.kind}
-      </output>
+      <output>{status}</output>
     </>
   );
 };
@@ -218,12 +218,16 @@ describe("per-file lazy context", () => {
       '<div role="button" data-expand-button data-expand-down></div><div role="button" data-expand-button data-expand-up></div><output></output>';
     const above = requireFixtureValue(root.querySelector<HTMLElement>("[data-expand-down]"));
     const below = requireFixtureValue(root.querySelector<HTMLElement>("[data-expand-up]"));
-    above.onclick = () => {
+    const revealed: string[] = [];
+    above.addEventListener("click", () => {
+      revealed.push("prefix");
       requireFixtureValue(root.querySelector("output")).textContent = "prefix revealed";
-    };
-    below.onclick = () => {
+    });
+    below.addEventListener("click", () => {
+      revealed.push("suffix");
       requireFixtureValue(root.querySelector("output")).textContent = "suffix revealed";
-    };
+    });
+    prepareContextControls(node);
     prepareContextControls(node);
     expect([
       above.tabIndex,
@@ -236,6 +240,7 @@ describe("per-file lazy context", () => {
     below.focus();
     fireEvent.keyDown(below, { key: " " });
     expect(requireFixtureValue(root.querySelector("output")).textContent).toBe("suffix revealed");
+    expect(revealed).toEqual(["prefix", "suffix"]);
     node.remove();
   });
 });

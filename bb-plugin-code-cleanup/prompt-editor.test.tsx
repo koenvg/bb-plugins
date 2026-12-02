@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
 import type { PluginSettingsSectionProps } from "@get-bb/plugin-sdk/app";
-import "./dialog-test-support";
+import { lastPromptCall } from "./dialog-test-support";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, screen, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import type { PluginRpcTestHandlers } from "@get-bb/plugin-sdk/testing/app";
 import type { ProjectState, SettingsContract } from "./rpc";
-
 afterEach(cleanup);
 const choices = [
   { id: "proj_a", name: "Alpha" },
@@ -65,7 +64,6 @@ const edit = async function edit(text: string) {
   await userEvent.paste(text);
   return editor as HTMLTextAreaElement;
 };
-
 describe("Markdown prompt editor in its dialog", () => {
   it("keeps named Edit/Preview tooltips and keyboard tabs and the task help disclosure", async () => {
     await mount();
@@ -95,7 +93,6 @@ describe("Markdown prompt editor in its dialog", () => {
     await userEvent.keyboard("{End}");
     expect(document.activeElement).toBe(previewTab);
   });
-
   it("retains exact Markdown, literal shell text and inert HTML across Preview, saving while Off", async () => {
     const view = await mount();
     await select();
@@ -112,7 +109,7 @@ describe("Markdown prompt editor in its dialog", () => {
     expect(screen.getByText(`${draft.length} / 4096 characters`)).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(view.inspection.rpcCalls.filter((call) => call.method === "setPrompt").at(-1)).toEqual({
+    expect(lastPromptCall(view.inspection.rpcCalls)).toEqual({
       input: { expectedPrompt: source, projectId: "proj_a", prompt: draft },
       method: "setPrompt",
     });
@@ -122,22 +119,20 @@ describe("Markdown prompt editor in its dialog", () => {
         .getAttribute("aria-checked"),
     ).toBe("false");
   });
-
   it("accepts exactly 4096 JS characters, including surrogate pairs, without trimming", async () => {
     const view = await mount();
     await select();
-    const text = " ".repeat(2) + "😀".repeat(2046) + "\n ";
+    const text = `${" ".repeat(2) + "😀".repeat(2046)}\n `;
     expect(text.length).toBe(4096);
     await edit(text);
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(view.inspection.rpcCalls.filter((c) => c.method === "setPrompt").at(-1)?.input).toEqual({
+    expect(lastPromptCall(view.inspection.rpcCalls)?.input).toEqual({
       expectedPrompt: source,
       projectId: "proj_a",
       prompt: text,
     });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
-
   it("cancelled/failed Reset keeps exact draft and enablement, with manual retry", async () => {
     let fail = true;
     const view = await mount({

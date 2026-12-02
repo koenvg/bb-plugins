@@ -8,12 +8,12 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import nodePath from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 import { afterEach, beforeEach, expect, it } from "vitest";
-
+const { dirname, join } = nodePath;
 const pluginRoot = fileURLToPath(new URL("../", import.meta.url));
 const script = join(pluginRoot, "scripts/check-installed-globs.mjs");
 const piRequire = createRequire(
@@ -30,21 +30,18 @@ const balancedSource = dirname(
 );
 let fixture: string;
 let braceDir: string;
-
 const json = function json(path: string, value: unknown) {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, JSON.stringify(value));
 };
-
 const run = function run(cwd: string) {
   return spawnSync("bun", [script], {
     cwd,
-    encoding: "utf8",
+    encoding: "utf-8",
     maxBuffer: 64 * 1024,
-    timeout: 10_000,
+    timeout: 10000,
   });
 };
-
 beforeEach(() => {
   fixture = realpathSync(mkdtempSync(join(tmpdir(), "quota-installed-globs-")));
   json(join(fixture, "package.json"), { name: "synthetic-quota", type: "module" });
@@ -55,7 +52,6 @@ beforeEach(() => {
     type: "module",
   });
   writeFileSync(join(piDir, "index.js"), 'throw new Error("The guard must not load Pi");');
-
   // Small offline fixture. Reuse real glob code, but synthesize package versions
   // and nested placement. A separate clean-install probe verifies actual 5.0.9.
   const minimatchDir = join(piDir, "node_modules/minimatch");
@@ -88,30 +84,26 @@ beforeEach(() => {
     },
   });
 });
-
 afterEach(() => {
   rmSync(fixture, { force: true, recursive: true });
 });
-
 it("passes the accepted installed production graph and ordinary glob behavior", () => {
   const result = run(pluginRoot);
   expect(result.error).toBeUndefined();
   expect(result.status, result.stderr).toBe(0);
   expect(result.stdout).toContain("Installed glob guard passed");
 });
-
 it("follows Pi's nested minimatch copy rather than either fixed root decoy", () => {
   const result = run(fixture);
   expect(result.error).toBeUndefined();
   expect(result.status, result.stderr).toBe(0);
   expect(result.stdout).toContain(pathToFileURL(braceDir).href);
 });
-
 it.each(["5.0.9", "5.0.10", "5.0.11", "5.0.12-rc.1", "unknown"])(
   "rejects installed %s even when the parent lockfile claims 5.0.12",
   (version) => {
     const path = join(braceDir, "package.json");
-    json(path, { ...JSON.parse(readFileSync(path, "utf8")), version });
+    json(path, { ...JSON.parse(readFileSync(path, "utf-8")), version });
     const result = run(fixture);
     expect(result.error).toBeUndefined();
     expect(result.status).toBe(1);
@@ -119,10 +111,9 @@ it.each(["5.0.9", "5.0.10", "5.0.11", "5.0.12-rc.1", "unknown"])(
     expect(result.stderr).toContain("requires stable >=5.0.12");
     expect(result.stderr).toContain("Parent lockfile edits or audit output are not proof");
     expect(result.stdout).toBe("");
-    expect(readFileSync(join(fixture, "package-lock.json"), "utf8")).toContain("5.0.12");
+    expect(readFileSync(join(fixture, "package-lock.json"), "utf-8")).toContain("5.0.12");
   },
 );
-
 it("fails when the installed Pi package is missing, with a retry command", () => {
   rmSync(join(fixture, "node_modules/@earendil-works/pi-coding-agent"), {
     recursive: true,
@@ -134,7 +125,6 @@ it("fails when the installed Pi package is missing, with a retry command", () =>
   expect(result.stderr).toContain("bun install --frozen-lockfile");
   expect(result.stderr).toContain("bun run check:installed-globs");
 });
-
 it("fails when a fixed-version package breaks ordinary brace expansion", () => {
   writeFileSync(join(braceDir, "dist/esm/index.js"), "export const expand = () => [];");
   const result = run(fixture);

@@ -80,7 +80,7 @@ test("coarse-pointer controls have 44px touch targets", async ({ page }) => {
     },
   );
   await expect(page.getByText("Inspect a date", { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^Inspect / })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Inspect /u })).toHaveCount(0);
   await page.getByRole("button", { name: "Refresh" }).tap();
   await expect
     .poll(() =>

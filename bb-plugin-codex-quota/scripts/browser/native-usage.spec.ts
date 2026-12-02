@@ -14,7 +14,9 @@ const recorded = async function recorded(page: Page, expected: string) {
   });
   await expect(row.locator("td").first()).toHaveText(expected);
   await expect(page.getByRole("group", { name: "Recorded tokens by speed" })).toHaveCount(0);
-  await expect(page.getByRole("main")).not.toContainText(/Fast|Ultrafast|Missing or unknown speed/);
+  await expect(page.getByRole("main")).not.toContainText(
+    /Fast|Ultrafast|Missing or unknown speed/u,
+  );
   await noOverflow(page);
 };
 const unobserved = async function unobserved(page: Page, coverage: string) {
@@ -22,10 +24,17 @@ const unobserved = async function unobserved(page: Page, coverage: string) {
     .getByRole("table", { exact: true, name: "Daily recorded usage" })
     .locator("tbody tr");
   await expect(days).toHaveCount(30);
-  await expect(days.locator("td:first-of-type")).toHaveText(Array(30).fill("Unavailable"));
-  await expect(days.locator("td:nth-of-type(2)")).toHaveText(Array(30).fill(coverage));
+  await expect(days.locator("td:first-of-type")).toHaveText(
+    Array.from({ length: 30 }, () => "Unavailable"),
+  );
+  await expect(days.locator("td:nth-of-type(2)")).toHaveText(
+    Array.from({ length: 30 }, () => coverage),
+  );
   await expect(days.locator("td:nth-of-type(4)")).toHaveText(
-    Array(30).fill("0 of 0 accepted records priced; 0 priced active entities; pricing unavailable"),
+    Array.from(
+      { length: 30 },
+      () => "0 of 0 accepted records priced; 0 priced active entities; pricing unavailable",
+    ),
   );
   await expect(
     page.getByRole("group", { exact: true, name: "Models" }).getByRole("button"),
@@ -127,7 +136,7 @@ for (const width of sizes) {
     await viewport(page, width);
     await page.goto("/native-usage.html?state=offline");
     await recorded(page, "900");
-    await expect(page.getByText(/Last-known summaries retained for Host B/)).toBeVisible();
+    await expect(page.getByText(/Last-known summaries retained for Host B/u)).toBeVisible();
     await capture(page, info, `native-offline-${width}`);
   });
 }

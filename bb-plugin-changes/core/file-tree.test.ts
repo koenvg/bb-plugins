@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import type { ChangedFile } from "./changes";
-import { compareFilePaths } from "./file-order";
 import { buildFileTree, visibleRows } from "./file-tree";
 import type { FileTreeRow } from "./file-tree";
 
@@ -62,7 +61,7 @@ describe("buildFileTree", () => {
     expect(labels(buildFileTree(files))).toEqual(["0:foo/", "1:bar.ts", "0:foo"]);
     expect(
       buildFileTree(files).flatMap((row) => (row.kind === "file" ? [row.file.path] : [])),
-    ).toEqual(files.map((f) => f.path).sort(compareFilePaths));
+    ).toEqual(["foo/bar.ts", "foo"]);
   });
 
   it("shows a renamed file at its new path", () => {

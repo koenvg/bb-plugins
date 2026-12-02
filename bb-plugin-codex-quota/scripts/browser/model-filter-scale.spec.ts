@@ -1,17 +1,15 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
 import { chart, rows } from "./calendar-driver.js";
-
 const bars = (page: Page) =>
   page.locator(".ts-chart__bar rect").evaluateAll((nodes) =>
     nodes
       .filter((node) => Number(node.getAttribute("height")) > 0)
       .map((node) => ({
         height: Number(node.getAttribute("height")),
-        key: node.getAttribute("data-ts-key"),
+        key: node.dataset.tsKey,
       })),
   );
-
 for (const scenario of [
   {
     filteredTicks: ["0", "25", "50", "75", "100"],
@@ -55,7 +53,6 @@ for (const scenario of [
     await expect(subtotal).toHaveText(scenario.total);
     const initial = await bars(page);
     expect(initial).toHaveLength(2);
-
     const model = page
       .getByRole("group", { exact: true, name: "Models" })
       .getByRole("button", { exact: true, name: scenario.hide });
@@ -69,12 +66,11 @@ for (const scenario of [
       })
       .toBe(1);
     const result = await bars(page);
-    const remaining = result[0];
+    const [remaining] = result;
     expect(remaining.key).toBe(initial[0].key);
     expect(remaining.height / initial[0].height).toBeCloseTo(scenario.growth, 2);
     expect(await rows(page)).toEqual(daily);
     await expect(subtotal).toHaveText(scenario.total);
-
     await page.getByRole("button", { exact: true, name: "Restore all series" }).click();
     await expect(model).toHaveAttribute("aria-pressed", "true");
     await expect(ticks).toHaveText(scenario.fullTicks);

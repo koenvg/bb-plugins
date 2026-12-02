@@ -24,23 +24,7 @@ export const PromptDialog = ({
 }) => {
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const settings = useProjectSettings(project.id, writeLock, confirmation === "reset");
-  const {
-    state,
-    draft,
-    dirty,
-    changed,
-    conflict,
-    reading,
-    reloading,
-    readError,
-    pending,
-    writeError,
-    saved,
-    connection,
-    refresh,
-    edit,
-    invalidPrompt,
-  } = settings;
+  const { state, draft, dirty, conflict, reloading, pending, refresh, invalidPrompt } = settings;
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const safeAction = useRef<HTMLButtonElement>(null);
@@ -68,7 +52,7 @@ export const PromptDialog = ({
         if (trigger.isConnected && !trigger.disabled) {
           trigger.focus();
         } else {
-          document.getElementById("cleanup-overview-title")?.focus();
+          document.querySelector<HTMLElement>("#cleanup-overview-title")?.focus();
         }
       });
     };
@@ -172,6 +156,16 @@ export const PromptDialog = ({
     }
   };
 
+  const confirmationText = {
+    reset: `Reset saves immediately for ${project.name}. It removes custom guidance and any draft, keeps this dialog open on the plugin default, and leaves enablement unchanged. Later Cancel will not undo this reset.`,
+    reload: `Discard the unsaved prompt for ${project.name} and reload saved guidance? Copy your draft first if you need it.`,
+    discard: `Discard the unsaved prompt for ${project.name}? Saved guidance will not change.`,
+  };
+  const confirmationAction = {
+    reset: "Confirm reset",
+    reload: "Discard and reload",
+    discard: "Discard changes",
+  };
   return (
     <dialog
       ref={dialog}
@@ -186,18 +180,8 @@ export const PromptDialog = ({
         // Native modality makes the page inert; keep Tab at the dialog boundaries,
         // rather than letting Chromium move focus to its browser toolbar.
         if (event.key === "Tab") {
-          const controls = Array.from(
-            event.currentTarget.querySelectorAll<HTMLElement>(
-              'button:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]',
-            ),
-          ).filter(
-            (control) =>
-              control.tabIndex >= 0 &&
-              !control.matches(":disabled") &&
-              !control.closest("[hidden]") &&
-              control.getClientRects().length > 0,
-          );
-          const first = controls[0];
+          const controls = focusableControls(event.currentTarget);
+          const { 0: first } = controls;
           const last = controls.at(-1);
           const active = document.activeElement;
           if (!first || !last) {
@@ -250,82 +234,30 @@ export const PromptDialog = ({
                 ? "Reset prompt to plugin default?"
                 : "Discard unsaved prompt?"}
             </h3>
-            <p>
-              {confirmation === "reset"
-                ? `Reset saves immediately for ${project.name}. It removes custom guidance and any draft, keeps this dialog open on the plugin default, and leaves enablement unchanged. Later Cancel will not undo this reset.`
-                : confirmation === "reload"
-                  ? `Discard the unsaved prompt for ${project.name} and reload saved guidance? Copy your draft first if you need it.`
-                  : `Discard the unsaved prompt for ${project.name}? Saved guidance will not change.`}
-            </p>
+            <p>{confirmationText[confirmation]}</p>
             <div className="cleanup-actions">
               <button type="button" ref={safeAction} onClick={() => setConfirmation(null)}>
                 {confirmation === "discard" ? "Keep editing" : "Cancel"}
               </button>
               <button type="button" onClick={confirm}>
-                {confirmation === "reset"
-                  ? "Confirm reset"
-                  : confirmation === "reload"
-                    ? "Discard and reload"
-                    : "Discard changes"}
+                {confirmationAction[confirmation]}
               </button>
             </div>
           </section>
         )}
         <div hidden={confirmation !== null}>
-          {connection !== "connected" && (
-            <output className="block">
-              Settings updates are not connected. Use Reload saved settings to check for missed
-              changes.
-            </output>
-          )}
-          {changed && (
-            <p role={conflict ? "alert" : "status"}>
-              {conflict
-                ? "Prompt conflict. Save or Reset did not change the saved prompt."
-                : "Saved settings changed."}{" "}
-              Your draft is kept. Copy it before Reload if you need it.
-            </p>
-          )}
-          {state && (
-            <div className="cleanup-recovery">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  if (dirty) {
-                    ask("reload");
-                  } else {
-                    refresh(true);
-                  }
-                }}
-              >
-                Reload saved settings
-              </button>
-              {reading && <output className="block">Refreshing saved settings…</output>}
-            </div>
-          )}
-          {!state && !readError && <output className="block">Loading project settings…</output>}
-          {readError && (
-            <div>
-              <p role="alert">
-                Could not {state ? "refresh" : "load"} project settings: {readError}{" "}
-                {state
-                  ? "Last saved guidance is shown. The draft is kept."
-                  : "Guidance is unknown."}
-              </p>
-              <button type="button" disabled={busy} onClick={() => refresh()}>
-                Retry project
-              </button>
-            </div>
-          )}
-          {state && <PromptContent draft={draft} disabled={busy} dirty={dirty} onChange={edit} />}
-          {pending && <output className="block">Saving for {project.name}…</output>}
-          {saved && <output className="block">{saved}</output>}
-          {writeError && (
-            <p role="alert">
-              Could not save: {writeError} The saved state and any draft are kept. Try again.
-            </p>
-          )}
+          <Editor
+            settings={settings}
+            busy={busy}
+            projectName={project.name}
+            onReload={() => {
+              if (dirty) {
+                ask("reload");
+              } else {
+                refresh(true);
+              }
+            }}
+          />
         </div>
       </div>
       <footer className="cleanup-dialog-footer">
@@ -357,4 +289,96 @@ export const PromptDialog = ({
       </footer>
     </dialog>
   );
+};
+
+const Editor = ({
+  settings,
+  busy,
+  projectName,
+  onReload,
+}: {
+  settings: ReturnType<typeof useProjectSettings>;
+  busy: boolean;
+  projectName: string;
+  onReload: () => void;
+}) => {
+  const {
+    state,
+    draft,
+    dirty,
+    changed,
+    conflict,
+    reading,
+    readError,
+    pending,
+    writeError,
+    saved,
+    connection,
+    refresh,
+    edit,
+  } = settings;
+  return (
+    <>
+      {connection !== "connected" && (
+        <output className="block">
+          Settings updates are not connected. Use Reload saved settings to check for missed changes.
+        </output>
+      )}
+      {changed && (
+        <p role={conflict ? "alert" : "status"}>
+          {conflict
+            ? "Prompt conflict. Save or Reset did not change the saved prompt."
+            : "Saved settings changed."}{" "}
+          Your draft is kept. Copy it before Reload if you need it.
+        </p>
+      )}
+      {state && (
+        <div className="cleanup-recovery">
+          <button type="button" disabled={busy} onClick={onReload}>
+            Reload saved settings
+          </button>
+          {reading && <output className="block">Refreshing saved settings…</output>}
+        </div>
+      )}
+      {!state && !readError && <output className="block">Loading project settings…</output>}
+      {readError && (
+        <div>
+          <p role="alert">
+            Could not {state ? "refresh" : "load"} project settings: {readError}{" "}
+            {state ? "Last saved guidance is shown. The draft is kept." : "Guidance is unknown."}
+          </p>
+          <button type="button" disabled={busy} onClick={() => refresh()}>
+            Retry project
+          </button>
+        </div>
+      )}
+      {state && <PromptContent draft={draft} disabled={busy} dirty={dirty} onChange={edit} />}
+      {pending && <output className="block">Saving for {projectName}…</output>}
+      {saved && <output className="block">{saved}</output>}
+      {writeError && (
+        <p role="alert">
+          Could not save: {writeError} The saved state and any draft are kept. Try again.
+        </p>
+      )}
+    </>
+  );
+};
+
+const focusableControls = function focusableControls(dialog: HTMLDialogElement): HTMLElement[] {
+  const controls: HTMLElement[] = [];
+  dialog
+    .querySelectorAll<HTMLElement>(
+      'button:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]',
+    )
+    .forEach((control) => {
+      if (
+        control.tabIndex >= 0 &&
+        !control.matches(":disabled") &&
+        !control.closest("[hidden]") &&
+        control.getClientRects().length > 0
+      ) {
+        controls.push(control);
+      }
+    });
+  return controls;
 };

@@ -1,6 +1,6 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { openHistoryDatabase } from "./history-storage.js";
 import type { HistoryDatabase } from "./history-storage.js";
@@ -8,6 +8,8 @@ import { recordHistoryExecutions, explainHistoryExecution } from "../history-sql
 import { initializeHistory, projectCompactRecord, collectionView } from "./history-projection.js";
 import { parseCompact } from "../collection/usage-record.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
+
+const { join } = nodePath;
 
 const fixtures: { root: string; db: HistoryDatabase }[] = [];
 afterEach(async () => {
@@ -109,13 +111,13 @@ it("bounds ranking with a persistent index and no grouping or detailed-event sca
     workspace: "/workspace-54",
   });
   const rankings = capture.executed.filter((execution) =>
-    /\bFROM workspace_totals\b/i.test(execution.sql),
+    /\bFROM workspace_totals\b/iu.test(execution.sql),
   );
   expect(rankings).toHaveLength(1);
   expect(rankings[0].method).toBe("all");
-  expect(rankings[0].sql).toMatch(/\bORDER BY total_tokens DESC,\s*workspace\s+LIMIT 51\b/i);
+  expect(rankings[0].sql).toMatch(/\bORDER BY total_tokens DESC,\s*workspace\s+LIMIT 51\b/iu);
   const plan = explainHistoryExecution(db, rankings[0]).join("\n");
-  expect(plan).toMatch(/\bUSING (?:COVERING )?INDEX workspace_ranking\b/);
+  expect(plan).toMatch(/\bUSING (?:COVERING )?INDEX workspace_ranking\b/u);
   expect(plan).not.toContain("TEMP B-TREE");
-  expect(plan).not.toMatch(/\b(?:usage_events|usage_compact)\b/);
+  expect(plan).not.toMatch(/\b(?:usage_events|usage_compact)\b/u);
 });

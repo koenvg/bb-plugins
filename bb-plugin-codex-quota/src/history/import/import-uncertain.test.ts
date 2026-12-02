@@ -1,6 +1,6 @@
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { openHistoryDatabase } from "../storage/history-storage.js";
 import { initializeHistory, projectCompactRecord } from "../storage/history-projection.js";
@@ -12,6 +12,8 @@ import { calendarQuerySchema, calendarReportSchema } from "../calendar/calendar-
 import { importCommandSchema } from "./import-contract.js";
 import type { ImportCommand } from "./import-contract.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
+
+const { join } = nodePath;
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -90,7 +92,7 @@ const fixture = async function fixture() {
   ) => {
     await writeFile(
       join(sources, `provider-${provider}.jsonl`),
-      [
+      `${[
         {
           cwd,
           id: session,
@@ -101,7 +103,7 @@ const fixture = async function fixture() {
         ...entries,
       ]
         .map((row) => JSON.stringify(row))
-        .join("\n") + "\n",
+        .join("\n")}\n`,
     );
   };
   await call({

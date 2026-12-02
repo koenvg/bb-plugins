@@ -23,14 +23,12 @@ describe("bounded profile endpoint", () => {
         const headers = init.headers as Record<string, string>;
         expect(headers.Authorization).toBe(`Bearer ${token}`);
         expect(headers["ChatGPT-Account-Id"]).toBe("private-id");
-        return new Response(
-          JSON.stringify({ email: "private@example.invalid", stats: { lifetime_tokens: 12 } }),
-        );
+        return Response.json({ email: "private@example.invalid", stats: { lifetime_tokens: 12 } });
       }),
     );
     const result = await fetchNormalizedActivity(token, signal(), read, () => time);
     expect(result.status).toBe("ok");
-    expect(JSON.stringify(result)).not.toMatch(/private|signature|Authorization/);
+    expect(JSON.stringify(result)).not.toMatch(/private|signature|Authorization/u);
     expect(result.snapshot?.observedAt).toBe(new Date(time).toISOString());
     expect(read).toHaveBeenCalledTimes(1);
   });
@@ -51,7 +49,7 @@ describe("bounded profile endpoint", () => {
       expect(response.body?.locked).toBe(false);
     },
   );
-  it.each(["not-json", JSON.stringify({ stats: {} }), "x".repeat(65537)])(
+  it.each(["not-json", JSON.stringify({ stats: {} }), "x".repeat(65_537)])(
     "rejects malformed/oversize data",
     async (body) => {
       expect(
@@ -71,7 +69,7 @@ describe("bounded profile endpoint", () => {
       cancel,
       pull(controller) {
         pulls += 1;
-        controller.enqueue(new Uint8Array(16384));
+        controller.enqueue(new Uint8Array(16_384));
       },
     });
     expect(

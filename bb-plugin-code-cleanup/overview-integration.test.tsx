@@ -246,7 +246,7 @@ describe("registered-host overview integration", () => {
     server.setUnavailable(true);
     await server.host.harness.behavior.setSettings({ enableByDefault: true });
     await notify(client, server);
-    await client.ui.findByText(/Last saved values are shown/);
+    await client.ui.findByText(/Last saved values are shown/u);
     expect(client.toggle("Beta").getAttribute("aria-checked")).toBe("false");
     expect(client.toggle("Alpha").disabled).toBe(true);
     await userEvent.click(client.toggle("Alpha"));
@@ -269,7 +269,7 @@ describe("registered-host overview integration", () => {
     const before = server.stored();
     server.setUnavailable(true);
     await userEvent.click(client.toggle("Alpha"));
-    await client.ui.findByText(/Could not save settings for Alpha/);
+    await client.ui.findByText(/Could not save settings for Alpha/u);
     expect(client.toggle("Alpha").getAttribute("aria-checked")).toBe("true");
     expect(client.row("Alpha").getByText("Custom")).toBeTruthy();
     expect(server.stored()).toEqual(before);
@@ -339,7 +339,7 @@ describe("registered-host overview integration", () => {
         ),
       );
       expect(client.toggle("Alpha").getAttribute("aria-checked")).toBe("false");
-      expect(client.ui.queryByText(/Last saved values are shown/)).toBeNull();
+      expect(client.ui.queryByText(/Last saved values are shown/u)).toBeNull();
       expect(await server.call("getProject", { projectId: "proj_a" })).toMatchObject({
         enabled: false,
         prompt: exact,
@@ -404,7 +404,7 @@ describe("registered-host overview integration", () => {
         }),
       );
       await client.ui.findByText(
-        outcome === "conflicting Save" ? /Prompt conflict/ : /write transport failed/,
+        outcome === "conflicting Save" ? /Prompt conflict/u : /write transport failed/u,
       );
       await client.row("Beta").findByText("Custom");
       expect(summaryCalls).toBe(3);

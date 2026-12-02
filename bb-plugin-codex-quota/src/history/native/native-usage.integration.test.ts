@@ -12,7 +12,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { renameSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { createHostHistory } from "../history-host.js";
 import type { HostHistory } from "../history-host.js";
@@ -25,7 +25,7 @@ import type { HistoryReadContext } from "../history-maintenance.js";
 import type { CalendarQuery } from "../calendar/calendar-contract.js";
 import { createHash } from "node:crypto";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
-
+const { join } = nodePath;
 const roots: string[] = [];
 const histories: HostHistory[] = [];
 afterEach(async () => {
@@ -82,7 +82,7 @@ const snapshot = {
   },
   type: "event_msg",
 };
-const text = (rows: unknown[]) => rows.map((row) => JSON.stringify(row)).join("\n") + "\n";
+const text = (rows: unknown[]) => `${rows.map((row) => JSON.stringify(row)).join("\n")}\n`;
 const pi = function pi(n = 1, total = 20) {
   return {
     cacheReadTokens: 0,
@@ -106,7 +106,10 @@ const pi = function pi(n = 1, total = 20) {
 };
 const fixture = async function fixture(
   rows: unknown[],
-  options: { lines?: number; read?: () => void } = {},
+  options: {
+    lines?: number;
+    read?: () => void;
+  } = {},
 ) {
   const root = await realpath(await mkdtemp(join(tmpdir(), "native-usage-")));
   roots.push(root);
@@ -118,7 +121,9 @@ const fixture = async function fixture(
   await mkdir(join(home, "archived_sessions"));
   const file = join(sessions, "rollout.jsonl");
   await writeFile(file, text(rows));
-  const context: HistoryReadContext & { identities: IdentityBatch } = {
+  const context: HistoryReadContext & {
+    identities: IdentityBatch;
+  } = {
     dataDir,
     identities: { generation: 1, hostId: "host_fixture", offset: 0, rows: [], total: 0 },
     signal: new AbortController().signal,
@@ -162,7 +167,6 @@ const fixture = async function fixture(
   };
   return { context, dataDir, file, history, home, make, path, prepare, report, root, sessions };
 };
-
 it("feeds public prepare/report with mixed legacy Pi and native usage, preserving prices and subset classes", async () => {
   const small = usage("unknown", 10);
   small.payload.usage = {
@@ -237,13 +241,14 @@ it("feeds public prepare/report with mixed legacy Pi and native usage, preservin
   ).toEqual({ n: 5 });
   checked.close();
 });
-
 it("preserves historical metadata and native proof bytes while stripping legacy resumed context tier", async () => {
   const f = await fixture([header(), turn(), usage("proof")]);
   await f.prepare();
   const db = requireFixtureValue(await openHistoryDatabase(f.path));
   expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: 5 });
-  const row = db.prepare("SELECT * FROM usage_metadata").get() as { event_id: string };
+  const row = db.prepare("SELECT * FROM usage_metadata").get() as {
+    event_id: string;
+  };
   expect(row).toMatchObject({
     classes_available: 1,
     origin: "",
@@ -273,7 +278,9 @@ it("preserves historical metadata and native proof bytes while stripping legacy 
   );
   db.prepare("UPDATE usage_metadata SET speed='fast',origin='response',speed_conflict=1").run();
   const historic = db.prepare("SELECT * FROM usage_metadata").all();
-  const source = db.prepare("SELECT context FROM native_sources").get() as { context: string };
+  const source = db.prepare("SELECT context FROM native_sources").get() as {
+    context: string;
+  };
   db.prepare("UPDATE native_sources SET context=?").run(
     JSON.stringify({ ...JSON.parse(source.context), tier: "ultrafast" }),
   );
@@ -371,7 +378,7 @@ it("ignores obsolete legacy tier fields and attributes models only to matching t
     named: [{ model: "synthetic", totalTokens: 360 }],
     otherTokens: 0,
   });
-  expect(JSON.stringify(view)).not.toMatch(/speedTokens|serviceTier/);
+  expect(JSON.stringify(view)).not.toMatch(/speedTokens|serviceTier/u);
 });
 it("separates obsolete legacy tier disagreement from token ownership, and quarantines contradictory native counts", async () => {
   const f = await fixture([
@@ -451,7 +458,7 @@ it("does not acknowledge partial lines, handles replacement/truncation, and neve
   expect(pending).toMatchObject({ ingestionPending: true, state: "available" });
   const result = await f.report();
   expect(result.summary.totalTokens).toBe(0);
-  await appendFile(f.file, full.slice(80) + "\n");
+  await appendFile(f.file, `${full.slice(80)}\n`);
   await f.prepare();
   const result2 = await f.report();
   expect(result2.summary.totalTokens).toBe(120);
@@ -489,7 +496,7 @@ it("rejects symlink escapes and oversized lines with visible incomplete work", a
   await symlink(join(f.root, "outside.jsonl"), join(f.sessions, "escape.jsonl"));
   await writeFile(
     join(f.sessions, "oversize.jsonl"),
-    text([header(), turn()]) + "x".repeat(1024 * 1024 + 1) + "\n",
+    `${text([header(), turn()]) + "x".repeat(1024 * 1024 + 1)}\n`,
   );
   const result = await requireFixtureValue(f.history.prepare)(f.context);
   expect(result).toMatchObject({ ingestionPending: true, state: "available" });
@@ -518,7 +525,6 @@ it("bounds discovery and resumes it before ingesting usage from a deferred direc
   const result2 = await f.report();
   expect(result2.summary.totalTokens).toBe(136 * 120);
 });
-
 it("bounds lines, revisits pending files, and gives native identity only to the matching provider and host", async () => {
   const f = await fixture([header(), turn(), usage("base")], { lines: 12 });
   await Array.from({ length: 4 }).reduce(async (previous, _, i) => {
@@ -612,7 +618,6 @@ it("compact usage survives detail expiry, physical expiry removes numbers, and e
   expect(db.prepare("SELECT * FROM usage_response_owners").all()).toEqual(replayOwners);
   db.close();
 });
-
 it("drains existing Pi logs even while native oversized work stays pending", async () => {
   const f = await fixture([header(), turn(), usage()]);
   await f.prepare();
@@ -628,7 +633,7 @@ it("drains existing Pi logs even while native oversized work stays pending", asy
     }),
   );
   await writeFile(join(f.dataDir, "history", "events-v1-2026-10-01.jsonl"), text([pi()]));
-  await writeFile(join(f.sessions, "oversize.jsonl"), "x".repeat(1024 * 1024 + 1) + "\n");
+  await writeFile(join(f.sessions, "oversize.jsonl"), `${"x".repeat(1024 * 1024 + 1)}\n`);
   const pending = await requireFixtureValue(f.history.prepare)(f.context);
   expect(pending).toMatchObject({ ingestionPending: true, state: "available" });
   const result = await f.report();
@@ -636,7 +641,6 @@ it("drains existing Pi logs even while native oversized work stays pending", asy
     totalTokens: 140,
   });
 });
-
 it("rejects a symlinked native root without admitting outside records", async () => {
   const f = await fixture([header(), turn(), usage()]);
   const outside = join(f.root, "outside-sessions");
@@ -649,7 +653,6 @@ it("rejects a symlinked native root without admitting outside records", async ()
   expect(report.summary.totalTokens).toBe(0);
   expect(report.days[14].coverage.state).toBe("incomplete");
 });
-
 it("does not acknowledge or admit a source replaced after its descriptor opens", async () => {
   let replace = true;
   const f = await fixture([header(), turn(), usage()], {
@@ -672,7 +675,6 @@ it("does not acknowledge or admit a source replaced after its descriptor opens",
   const result2 = await f.report();
   expect(result2.summary.totalTokens).toBe(120);
 });
-
 it("rolls back schema-4 migration, facts and controls when version publication fails", async () => {
   const f = await fixture([header(), turn()]);
   await f.prepare();
@@ -713,7 +715,6 @@ it("rolls back schema-4 migration, facts and controls when version publication f
   expect(result.summary.totalTokens).toBe(20);
   expect(await readdir(join(f.dataDir, "history"))).toEqual(["usage-v1.sqlite"]);
 });
-
 it("drains the 80-token Pi backlog when native descriptor replacement fails and keeps manual retry replay-safe", async () => {
   let replace = false;
   const f = await fixture([header(), turn(), usage()], {
@@ -756,16 +757,15 @@ it("drains the 80-token Pi backlog when native descriptor replacement fails and 
   const result3 = await f.report();
   expect(result3.summary.totalTokens).toBe(320);
 });
-
 for (const field of ["id", "cwd"]) {
   it.each([0, 10, 31, 127])(
-    "rejects native owning " + field + " with control code %s while retaining valid usage",
+    `rejects native owning ${field} with control code %s while retaining valid usage`,
     async (code) => {
       const f = await fixture([header(), turn(), usage()]);
       const invalid =
         field === "id"
-          ? `native-${String.fromCharCode(code)}-bad`
-          : `/fixture/${String.fromCharCode(code)}bad`;
+          ? `native-${String.fromCodePoint(code)}-bad`
+          : `/fixture/${String.fromCodePoint(code)}bad`;
       await writeFile(
         join(f.sessions, "invalid-owner.jsonl"),
         text([

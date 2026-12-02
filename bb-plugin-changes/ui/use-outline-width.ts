@@ -10,7 +10,7 @@ const clamp = function clamp(width: number): number {
 const readWidth = function readWidth(): number {
   try {
     const stored = localStorage.getItem(OUTLINE_WIDTH_KEY)?.trim();
-    const parsed = stored ? Number(stored) : NaN;
+    const parsed = stored ? Number(stored) : Number.NaN;
     return Number.isFinite(parsed) ? clamp(parsed) : OUTLINE_WIDTH.default;
   } catch {
     return OUTLINE_WIDTH.default;

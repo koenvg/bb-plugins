@@ -2,7 +2,6 @@ import type { CalendarSnapshot } from "./calendar-contract.js";
 import { projectTokenModels } from "./calendar-models.js";
 import { projectCostModels } from "./calendar-model-costs.js";
 import type { ComparisonMetric } from "./calendar-comparison.js";
-
 export type TokenMetric = ComparisonMetric;
 export type CalendarDay = CalendarSnapshot["days"][number];
 // Graphite palette: neutral cache reads with restrained category accents.
@@ -30,7 +29,7 @@ export const tokenCategories = [
   },
 ] as const;
 export const tokenBreakdown = function tokenBreakdown(day: CalendarDay) {
-  const classes = day.classes;
+  const { classes } = day;
   const unavailable = { state: "unavailable" as const, unclassified: day.totalTokens };
   if (classes.state !== "available") {
     return unavailable;
@@ -44,17 +43,22 @@ export const tokenBreakdown = function tokenBreakdown(day: CalendarDay) {
 };
 export const coverageLabel = function coverageLabel(day: { coverage: CalendarDay["coverage"] }) {
   const c = day.coverage;
-  return c.zero
-    ? "Observed inactivity"
-    : c.state === "unavailable"
-      ? "Unavailable"
-      : c.state === "uncovered"
-        ? "Unknown, uncovered gap"
-        : c.state === "imported"
-          ? "Partial, imported records"
-          : c.state === "incomplete"
-            ? "Partial, coverage gaps"
-            : "Partial, recorded usage";
+  if (c.zero) {
+    return "Observed inactivity";
+  }
+  if (c.state === "unavailable") {
+    return "Unavailable";
+  }
+  if (c.state === "uncovered") {
+    return "Unknown, uncovered gap";
+  }
+  if (c.state === "imported") {
+    return "Partial, imported records";
+  }
+  if (c.state === "incomplete") {
+    return "Partial, coverage gaps";
+  }
+  return "Partial, recorded usage";
 };
 export const recordedValue = function recordedValue(
   day: CalendarDay,
@@ -79,13 +83,16 @@ export const recordedValue = function recordedValue(
   if (day.coverage.zero) {
     return metric === "per-entity" ? null : 0;
   }
-  return metric === "tokens"
-    ? day.totalTokens
-    : metric === "entities"
-      ? day.activeEntities
-      : day.activeEntities
-        ? day.totalTokens / day.activeEntities
-        : null;
+  if (metric === "tokens") {
+    return day.totalTokens;
+  }
+  if (metric === "entities") {
+    return day.activeEntities;
+  }
+  if (day.activeEntities) {
+    return day.totalTokens / day.activeEntities;
+  }
+  return null;
 };
 export const chartData = function chartData(days: CalendarDay[], metric: TokenMetric) {
   const values = days.map((day) => recordedValue(day, metric));
@@ -107,44 +114,44 @@ export const chartData = function chartData(days: CalendarDay[], metric: TokenMe
   );
   // Scale only the drawing coordinates. Facts and tooltip values stay unchanged.
   // A unit domain also avoids unsafe tick arithmetic for subnormal captured prices.
+  const scale = (count: number) => (maximum ? count / maximum : 0);
   return {
     maximum,
     models,
-    rows: days.map((day, index) => ({
-      costFacts: costs.facts[index],
-      date: day.date,
-      day,
-      height:
-        values[index] === null
-          ? metric === "tokens" && (day.uncertain?.totalTokens ?? 0) > 0
-            ? 0
-            : null
-          : maximum
-            ? values[index] / maximum
-            : 0,
-      modelFacts: facts[index],
-      modelHeights: Object.fromEntries(
-        Object.entries(facts[index]).map(([key, value]) => [
-          key,
-          (metric === "cost" && day.money.capturedCost === null) ||
-          (value === null && !(metric === "tokens" && day.uncertain?.totalTokens))
-            ? null
-            : maximum
-              ? (value ?? 0) / maximum
-              : 0,
-        ]),
-      ),
-      uncertainHeight:
-        metric === "tokens" && maximum ? (day.uncertain?.totalTokens ?? 0) / maximum : 0,
-      value: values[index],
-    })),
+    rows: days.map((day, index) => {
+      const value = values[index];
+      const uncertainTokens = metric === "tokens" ? (day.uncertain?.totalTokens ?? 0) : 0;
+      let height: number | null = scale(value ?? 0);
+      if (value === null && (metric !== "tokens" || uncertainTokens <= 0)) {
+        height = null;
+      }
+      return {
+        costFacts: costs.facts[index],
+        date: day.date,
+        day,
+        height,
+        modelFacts: facts[index],
+        modelHeights: Object.fromEntries(
+          Object.entries(facts[index]).map(([key, fact]) => {
+            if (
+              (metric === "cost" && day.money.capturedCost === null) ||
+              (fact === null && !uncertainTokens)
+            ) {
+              return [key, null];
+            }
+            return [key, scale(fact ?? 0)];
+          }),
+        ),
+        uncertainHeight: scale(uncertainTokens),
+        value,
+      };
+    }),
   };
 };
 export const dateTick = (date: string) =>
   new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", timeZone: "UTC" }).format(
     new Date(`${date}T12:00:00Z`),
   );
-
 export const weekdayTick = (date: string) =>
   new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short" }).format(
     new Date(`${date}T12:00:00Z`),
@@ -168,11 +175,15 @@ export const axisValue = function axisValue(value: number, metric: TokenMetric) 
     ...(money ? { currency: "USD", style: "currency" } : {}),
   }).format(value);
 };
-export const metricName = (metric: TokenMetric) =>
-  metric === "cost" || metric === "cost-per-entity"
-    ? "USD estimate"
-    : metric === "entities"
-      ? "Active entities"
-      : metric === "per-entity"
-        ? "Tokens per entity"
-        : "Tokens";
+export const metricName = (metric: TokenMetric) => {
+  if (metric === "cost" || metric === "cost-per-entity") {
+    return "USD estimate";
+  }
+  if (metric === "entities") {
+    return "Active entities";
+  }
+  if (metric === "per-entity") {
+    return "Tokens per entity";
+  }
+  return "Tokens";
+};

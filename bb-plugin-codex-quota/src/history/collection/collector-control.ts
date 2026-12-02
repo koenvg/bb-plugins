@@ -1,6 +1,6 @@
 import { constants } from "node:fs";
 import { lstat, mkdir, open, rename, unlink } from "node:fs/promises";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { randomUUID } from "node:crypto";
 import {
   inspectCollectorAsset,
@@ -11,7 +11,7 @@ import {
 import type { CollectorAction } from "../history-contract.js";
 import type { HistoryDatabase } from "../storage/history-storage.js";
 import { recordPause } from "../storage/history-projection.js";
-
+const { join } = nodePath;
 export const safeDirectory = async function safeDirectory(path: string) {
   await mkdir(path, { mode: 0o700, recursive: true });
   const stat = await lstat(path);
@@ -20,8 +20,15 @@ export const safeDirectory = async function safeDirectory(path: string) {
   }
 };
 export type CollectorControl =
-  | { protocol: 1; enabled: boolean }
-  | { protocol: 2; enabled: boolean; revision: string };
+  | {
+      protocol: 1;
+      enabled: boolean;
+    }
+  | {
+      protocol: 2;
+      enabled: boolean;
+      revision: string;
+    };
 export const readControlRecord = async function readControlRecord(
   directory: string,
 ): Promise<CollectorControl | null> {
@@ -46,13 +53,13 @@ export const readControlRecord = async function readControlRecord(
     }
     const bytes = Buffer.alloc(1025);
     const { bytesRead } = await file.read(bytes, 0, bytes.length, 0);
-    const value = JSON.parse(bytes.subarray(0, bytesRead).toString("utf8"));
+    const value = JSON.parse(bytes.subarray(0, bytesRead).toString("utf-8"));
     const legacy = value?.protocol === 1 && Object.keys(value).length === 2;
     const fenced =
       value?.protocol === 2 &&
       Object.keys(value).length === 3 &&
       typeof value.revision === "string" &&
-      /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(value.revision);
+      /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/u.test(value.revision);
     if (bytesRead > 1024 || typeof value?.enabled !== "boolean" || (!legacy && !fenced)) {
       throw new Error("Collector control unavailable");
     }
@@ -114,7 +121,6 @@ export const atomicWrite = async function atomicWrite(
     await unlink(temporary).catch(() => undefined);
   }
 };
-
 export const publishControl = async function publishControl(
   directory: string,
   enabled: boolean,
@@ -154,7 +160,14 @@ export const controlCollector = async function controlCollector(
     await safeDirectory(extension);
     await atomicWrite(join(extension, "index.js"), packagedCollectorAsset(dataDir), signal);
   }
-  const enabled = action === "pause" ? false : action === "resume" ? true : (current ?? true);
+  let enabled;
+  if (action === "pause") {
+    enabled = false;
+  } else if (action === "resume") {
+    enabled = true;
+  } else {
+    enabled = current ?? true;
+  }
   // Record the pause before publishing control. Interrupted transitions are conservative coverage gaps.
   if (!enabled && current !== false) {
     recordPause(db, now);
@@ -164,7 +177,6 @@ export const controlCollector = async function controlCollector(
     db.prepare("UPDATE collector_pauses SET ended=? WHERE ended IS NULL").run(now);
   }
 };
-
 export const replaceExistingCollector = async function replaceExistingCollector(
   dataDir: string,
   agentDir: string,

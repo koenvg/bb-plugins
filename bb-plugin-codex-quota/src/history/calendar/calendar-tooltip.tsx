@@ -15,11 +15,13 @@ import type { CalendarDay, TokenMetric } from "./calendar-chart-data.js";
 const exact = (value: number) => value.toLocaleString("en-US", { maximumFractionDigits: 0 });
 export const displayValue = function displayValue(day: CalendarDay, metric: TokenMetric) {
   const value = recordedValue(day, metric);
-  return value === null
-    ? "Unavailable"
-    : metric === "cost" || metric === "cost-per-entity"
-      ? capturedEstimate(value)
-      : exact(value);
+  if (value === null) {
+    return "Unavailable";
+  }
+  if (metric === "cost" || metric === "cost-per-entity") {
+    return capturedEstimate(value);
+  }
+  return exact(value);
 };
 export const subtotalText = function subtotalText(money: CapturedSubtotal): string {
   return `${money.capturedCost === null ? "Unavailable" : capturedEstimate(money.capturedCost)} · ${money.pricedRecords} of ${money.records} records priced · pricing ${money.state}${money.reason === "unsafe-sum" ? ", unsafe monetary sum" : ""}`;
@@ -48,7 +50,6 @@ export const UsageTooltip = ({
       element.focus({ preventScroll: true });
     }
   }, [pinned]);
-  const recorded = recordedValue(day, metric);
   const fallback = () => {
     const projection = chartData([day], metric);
     return {
@@ -64,13 +65,6 @@ export const UsageTooltip = ({
   } = modelView ?? fallback();
   const costFacts = projectedCosts ?? (metric === "cost" ? fallback().costFacts : {});
   const positiveModels = modelSeries.filter((series) => (modelValues[series.key] ?? 0) > 0);
-  const tokens = metric === "tokens" && recorded !== null ? tokenCountText(recorded) : null;
-  const value = tokens?.readable ?? displayValue(day, metric);
-  const classes = tokenBreakdown(day);
-  const unclassified = tokenCountText(classes.unclassified);
-  const uncertain = tokenCountText(day.uncertain?.totalTokens ?? 0);
-  const excluded = tokenCountText(day.excludedTokens);
-  const hasUncertain = metric === "tokens" && (day.uncertain?.totalTokens ?? 0) > 0;
   const row = "flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1";
   return (
     <div
@@ -83,49 +77,7 @@ export const UsageTooltip = ({
       <p className="font-medium">
         <time dateTime={day.date}>{dateLabel(day.date)}</time>
       </p>
-      <dl className="mt-2 space-y-2">
-        <div className={row}>
-          <dt className="text-muted-foreground">
-            {metric === "tokens" ? "Recorded tokens" : metricName(metric)}
-          </dt>
-          <dd
-            className="text-sm font-semibold tabular-nums"
-            title={
-              tokens
-                ? `${tokens.exact} tokens`
-                : (metric === "cost" || metric === "cost-per-entity") && recorded !== null
-                  ? `USD ${recorded}`
-                  : undefined
-            }
-          >
-            {value}
-          </dd>
-        </div>
-        {metric === "tokens" && classes.unclassified > 0 && (
-          <div className={row}>
-            <dt className="text-muted-foreground">Unclassified tokens</dt>
-            <dd className="tabular-nums" title={`${unclassified.exact} tokens`}>
-              {unclassified.readable}
-            </dd>
-          </div>
-        )}
-        {hasUncertain && (
-          <div className={row}>
-            <dt className="text-muted-foreground">Uncertain estimate</dt>
-            <dd className="tabular-nums" title={`${uncertain.exact} tokens`}>
-              {uncertain.readable} tokens
-            </dd>
-          </div>
-        )}
-        {!!day.excludedTokens && (
-          <div className={row}>
-            <dt className="text-muted-foreground">Excluded tokens</dt>
-            <dd className="tabular-nums" title={`${excluded.exact} tokens`}>
-              {excluded.readable}
-            </dd>
-          </div>
-        )}
-      </dl>
+      <UsageFacts day={day} metric={metric} row={row} />
       {metric === "tokens" &&
         positiveModels.some((series) => series.model || series.key === "other") && (
           <div className="mt-3 border-t border-border pt-2" aria-label="Tokens by model">
@@ -153,40 +105,123 @@ export const UsageTooltip = ({
           </div>
         )}
       {metric === "cost" && modelSeries.length > 0 && (
-        <ul className="mt-3 space-y-2" aria-label="Captured cost by model">
-          {modelSeries
-            .filter((series) => costFacts[series.key].records > 0)
-            .map((series) => {
-              const money = costFacts[series.key];
-              return (
-                <li
-                  key={series.key}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4"
-                  title={`${subtotalText(money)}${money.capturedCost === null ? "" : `; captured USD ${money.capturedCost}`}`}
-                >
-                  <span className="inline-flex min-w-0 items-center gap-2 text-muted-foreground">
-                    <span
-                      aria-hidden="true"
-                      className="size-2.5 shrink-0 rounded-sm"
-                      style={{ backgroundColor: series.color }}
-                    />
-                    {series.label}
-                  </span>
-                  <span className="inline-flex items-baseline justify-end gap-2 text-right tabular-nums">
-                    {money.state === "partial" && (
-                      <span className="text-[10px] text-muted-foreground">Partial</span>
-                    )}
-                    {money.capturedCost !== null
-                      ? capturedEstimate(money.capturedCost)
-                      : money.reason === "unsafe-sum"
-                        ? "Unsafe sum"
-                        : "No price"}
-                  </span>
-                </li>
-              );
-            })}
-        </ul>
+        <CapturedCostModels series={modelSeries} facts={costFacts} />
       )}
     </div>
+  );
+};
+const valueTitle = function valueTitle(
+  metric: TokenMetric,
+  recorded: number | null,
+  tokens: ReturnType<typeof tokenCountText> | null,
+): string | undefined {
+  if (tokens) {
+    return `${tokens.exact} tokens`;
+  }
+  if ((metric === "cost" || metric === "cost-per-entity") && recorded !== null) {
+    return `USD ${recorded}`;
+  }
+  return undefined;
+};
+const modelCostLabel = function modelCostLabel(money: CapturedSubtotal): string {
+  if (money.capturedCost === null) {
+    return money.reason === "unsafe-sum" ? "Unsafe sum" : "No price";
+  }
+  return capturedEstimate(money.capturedCost);
+};
+const CapturedCostModels = ({
+  series,
+  facts,
+}: {
+  series: (ModelSeries | CostSeries)[];
+  facts: Record<string, CapturedSubtotal>;
+}) => {
+  return (
+    <ul className="mt-3 space-y-2" aria-label="Captured cost by model">
+      {series
+        .filter((series) => facts[series.key].records > 0)
+        .map((series) => {
+          const money = facts[series.key];
+          return (
+            <li
+              key={series.key}
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4"
+              title={`${subtotalText(money)}${money.capturedCost === null ? "" : `; captured USD ${money.capturedCost}`}`}
+            >
+              <span className="inline-flex min-w-0 items-center gap-2 text-muted-foreground">
+                <span
+                  aria-hidden="true"
+                  className="size-2.5 shrink-0 rounded-sm"
+                  style={{ backgroundColor: series.color }}
+                />
+                {series.label}
+              </span>
+              <span className="inline-flex items-baseline justify-end gap-2 text-right tabular-nums">
+                {money.state === "partial" && (
+                  <span className="text-[10px] text-muted-foreground">Partial</span>
+                )}
+                {modelCostLabel(money)}
+              </span>
+            </li>
+          );
+        })}
+    </ul>
+  );
+};
+const UsageFacts = ({
+  day,
+  metric,
+  row,
+}: {
+  day: CalendarDay;
+  metric: TokenMetric;
+  row: string;
+}) => {
+  const recorded = recordedValue(day, metric);
+  const tokens = metric === "tokens" && recorded !== null ? tokenCountText(recorded) : null;
+  const value = tokens?.readable ?? displayValue(day, metric);
+  const classes = tokenBreakdown(day);
+  const unclassified = tokenCountText(classes.unclassified);
+  const uncertain = tokenCountText(day.uncertain?.totalTokens ?? 0);
+  const excluded = tokenCountText(day.excludedTokens);
+  const hasUncertain = metric === "tokens" && (day.uncertain?.totalTokens ?? 0) > 0;
+  return (
+    <dl className="mt-2 space-y-2">
+      <div className={row}>
+        <dt className="text-muted-foreground">
+          {metric === "tokens" ? "Recorded tokens" : metricName(metric)}
+        </dt>
+        <dd
+          className="text-sm font-semibold tabular-nums"
+          title={valueTitle(metric, recorded, tokens)}
+        >
+          {value}
+        </dd>
+      </div>
+      {metric === "tokens" && classes.unclassified > 0 && (
+        <div className={row}>
+          <dt className="text-muted-foreground">Unclassified tokens</dt>
+          <dd className="tabular-nums" title={`${unclassified.exact} tokens`}>
+            {unclassified.readable}
+          </dd>
+        </div>
+      )}
+      {hasUncertain && (
+        <div className={row}>
+          <dt className="text-muted-foreground">Uncertain estimate</dt>
+          <dd className="tabular-nums" title={`${uncertain.exact} tokens`}>
+            {uncertain.readable} tokens
+          </dd>
+        </div>
+      )}
+      {!!day.excludedTokens && (
+        <div className={row}>
+          <dt className="text-muted-foreground">Excluded tokens</dt>
+          <dd className="tabular-nums" title={`${excluded.exact} tokens`}>
+            {excluded.readable}
+          </dd>
+        </div>
+      )}
+    </dl>
   );
 };

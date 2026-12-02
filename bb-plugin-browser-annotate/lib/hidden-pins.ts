@@ -1,7 +1,11 @@
 export const createHiddenPins = function createHiddenPins() {
   const hidden = new Set<string>();
   const listeners = new Set<() => void>();
-  const notify = () => listeners.forEach((listener) => listener());
+  const notify = () => {
+    for (const listener of listeners) {
+      listener();
+    }
+  };
 
   return {
     has(id: string) {

@@ -1,15 +1,18 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const css = readFileSync(new URL("./themes/codex-inspired.css", import.meta.url), "utf8");
+const css = readFileSync(new URL("themes/codex-inspired.css", import.meta.url), "utf-8");
 const readingScopes =
   ":is([data-message-column] [data-markdown-preview], .markdown-reader .mr-prose, .pi-subagents .pi-subagents-prose)";
 const inlineCodeScopes =
   ":is([data-timeline-row-list] [data-message-column] [data-markdown-preview], [data-message-column] [data-markdown-preview], .markdown-reader .mr-prose, .pi-subagents .pi-subagents-prose)";
 
 const declaration = function declaration(selector: string): string {
-  const normalized = css.replace(/\s+/g, " ").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")");
-  const start = normalized.indexOf(selector.replace(/\s+/g, " "));
+  const normalized = css
+    .replaceAll(/\s+/gu, " ")
+    .replaceAll(/\(\s+/gu, "(")
+    .replaceAll(/\s+\)/gu, ")");
+  const start = normalized.indexOf(selector.replaceAll(/\s+/gu, " "));
   expect(start, selector).toBeGreaterThanOrEqual(0);
   return normalized.slice(start, normalized.indexOf("}", start) + 1);
 };
@@ -18,10 +21,10 @@ describe("Georgia reading typography and inline code", () => {
   it("uses system fonts with no embedded faces, downloads, or Libron leftovers", () => {
     expect(css).not.toContain("@font-face");
     expect(css).not.toContain("data:font/");
-    expect(css).not.toMatch(/url\(["']?https?:/);
+    expect(css).not.toMatch(/url\(["']?https?:/u);
     expect(css).not.toContain("Libron");
-    expect(css.length).toBeLessThanOrEqual(256_000);
-    expect(existsSync(new URL("./themes/libron", import.meta.url))).toBe(false);
+    expect(css.length).toBeLessThanOrEqual(256000);
+    expect(existsSync(new URL("themes/libron", import.meta.url))).toBe(false);
   });
 
   it("scopes Georgia to chat Markdown, Markdown Reader prose, and subagent prose", () => {

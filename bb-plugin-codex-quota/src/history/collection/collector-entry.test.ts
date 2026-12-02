@@ -1,11 +1,12 @@
 import { mkdtemp, mkdir, readFile, writeFile, rm, symlink, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { COLLECTOR_ENTRY } from "./collector-entry.js";
 import { usageRecordSchema, confirmationSchema } from "./usage-record.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
 
+const { join } = nodePath;
 const roots: string[] = [];
 afterEach(async () => {
   vi.restoreAllMocks();
@@ -16,7 +17,7 @@ const assistantMessage = (cost?: number) => ({
   model: "gpt-5",
   provider: "openai-codex",
   role: "assistant",
-  timestamp: 1234567890000,
+  timestamp: 1_234_567_890_000,
   toolArgs: "tool-credential-secret",
   usage: {
     cacheRead: 2,
@@ -28,9 +29,8 @@ const assistantMessage = (cost?: number) => ({
     ...(cost === undefined ? {} : { cost: { total: cost } }),
   },
 });
-
 const fixture = async function fixture() {
-  vi.spyOn(Date, "now").mockReturnValue(1234567890000);
+  vi.spyOn(Date, "now").mockReturnValue(1_234_567_890_000);
   const root = await realpath(await mkdtemp(join(tmpdir(), "bbp18-writer-")));
   roots.push(root);
   await mkdir(join(root, "history"));
@@ -87,13 +87,17 @@ it.each(["gpt-6.1-terra", "gpt-6.2-astra", "gpt-6.2-sol"])(
       await requireFixtureValue(f.handlers.get("message_end"))({ message }, f.ctx);
     }, Promise.resolve());
     await requireFixtureValue(f.handlers.get("session_shutdown"))({}, f.ctx);
-    const contents = await readFile(f.log, "utf8");
+    const contents = await readFile(f.log, "utf-8");
     const records = contents
       .trim()
       .split("\n")
       .map((line) => usageRecordSchema.parse(JSON.parse(line)));
     expect(
-      records.map(({ model, totalTokens, capturedCost }) => ({ capturedCost, model, totalTokens })),
+      records.map(({ model: modelId, totalTokens, capturedCost }) => ({
+        capturedCost,
+        model: modelId,
+        totalTokens,
+      })),
     ).toEqual([
       { capturedCost: 0.125, model, totalTokens: 10 },
       { capturedCost: null, model, totalTokens: 10 },
@@ -118,7 +122,7 @@ it("serializes actual compact writes, validates metadata, preserves original pri
       process.env.BB_THREAD_ID = prior;
     }
   }
-  const text = await readFile(f.log, "utf8");
+  const text = await readFile(f.log, "utf-8");
   const records = text
     .trim()
     .split("\n")
@@ -136,7 +140,7 @@ it("serializes actual compact writes, validates metadata, preserves original pri
   });
   const contents = await readFile(
     join(f.root, "history/confirmations-v1-2009-02-13.jsonl"),
-    "utf8",
+    "utf-8",
   );
   const confirmations = contents
     .trim()
@@ -152,7 +156,7 @@ it("ignores non-Codex and invalid fields, paused or incompatible controls; no ra
   await [
     { ...f.message(), provider: "anthropic" },
     { ...f.message(), model: "" },
-    { ...f.message(), timestamp: NaN },
+    { ...f.message(), timestamp: Number.NaN },
     { ...f.message(), usage: { ...f.message().usage, input: -1 } },
   ].reduce(async (previous, message) => {
     await previous;
@@ -190,10 +194,9 @@ it("bounds confirmation traversal, does not match equal message values, and reso
   await expect(
     readFile(join(f.root, "history/confirmations-v1-2009-02-13.jsonl")),
   ).rejects.toThrow();
-  const contents = await readFile(f.log, "utf8");
+  const contents = await readFile(f.log, "utf-8");
   expect(JSON.parse(contents.trim()).workspace).toBe(join(f.root, "workspace"));
 });
-
 it("captures assistant response IDs without subscribing to obsolete legacy tier events", async () => {
   const f = await fixture();
   expect(f.handlers.has("provider_stream_event")).toBe(false);
@@ -210,7 +213,7 @@ it("captures assistant response IDs without subscribing to obsolete legacy tier 
     f.ctx,
   );
   await requireFixtureValue(f.handlers.get("session_shutdown"))({}, f.ctx);
-  const body = await readFile(f.log, "utf8");
+  const body = await readFile(f.log, "utf-8");
   const records = body
     .trim()
     .split("\n")
@@ -221,7 +224,7 @@ it("captures assistant response IDs without subscribing to obsolete legacy tier 
     version: 2,
   });
   expect(records[0].metadata).toEqual({ responseId: "resp_match" });
-  expect(body).not.toMatch(/serviceTier|service_tier/);
+  expect(body).not.toMatch(/serviceTier|service_tier/u);
   expect(records[1].metadata).toEqual({ responseId: "resp_missing" });
   expect(body).not.toContain("secret");
 });

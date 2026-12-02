@@ -7,9 +7,10 @@ export const modelIdSchema = z
   .min(1)
   .max(128)
   .refine((model) =>
-    [...model].every(
-      (character) => character.charCodeAt(0) >= 32 && character.charCodeAt(0) !== 127,
-    ),
+    [...model].every((character) => {
+      const point = character.codePointAt(0) ?? 0;
+      return point >= 32 && point !== 127;
+    }),
   );
 const modelRow = z.object({ model: modelIdSchema, totalTokens: count.positive() }).strict();
 export const modelTotal = function modelTotal(value: {
@@ -85,11 +86,12 @@ const palette = [
   "light-dark(#c044a8, #e879cf)",
 ];
 const modelHash = function modelHash(model: string): number {
-  let hash = 2166136261;
+  let hash = 2_166_136_261;
   for (const byte of new TextEncoder().encode(model)) {
-    hash = Math.imul(hash ^ byte, 16777619);
+    hash = Math.imul(hash ^ byte, 16_777_619);
   }
-  return (hash ^ (hash >>> 16)) >>> 0;
+  const mixed = hash ^ (hash >>> 16);
+  return mixed < 0 ? mixed + 2 ** 32 : mixed;
 };
 export const modelColor = function modelColor(model: string): string {
   return palette[modelHash(model) % palette.length];
@@ -141,7 +143,12 @@ export const projectTokenModels = function projectTokenModels(days: readonly Mod
     }
   }
   const selected = [...totals]
-    .sort((a, b) => (a[1] === b[1] ? compareId(a[0], b[0]) : a[1] > b[1] ? -1 : 1))
+    .sort((a, b) => {
+      if (a[1] === b[1]) {
+        return compareId(a[0], b[0]);
+      }
+      return a[1] > b[1] ? -1 : 1;
+    })
     .slice(0, MODEL_LIMIT)
     .map(([model]) => model)
     .sort(compareId);

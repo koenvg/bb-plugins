@@ -1,6 +1,6 @@
 import { mkdtemp, rm, writeFile, readFile, access, symlink, chmod } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { createHostHistory } from "../history-host.js";
 import { openHistoryDatabase } from "../storage/history-storage.js";
@@ -11,7 +11,7 @@ import type { HistoryReadiness } from "../history-contract.js";
 import { COLLECTOR_ENTRY as LEGACY_ENTRY } from "../../../fixtures/legacy-collector-v1.fixture.js";
 import { writeFileSync } from "node:fs";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
-
+const { join } = nodePath;
 const roots: string[] = [];
 afterEach(async () => {
   await roots.splice(0).reduce(async (previous, root) => {
@@ -45,7 +45,11 @@ interface Status {
   reason?: string;
 }
 const status = (view: HistoryReadiness) =>
-  (view.health as unknown as { legacyRetirement: Status })?.legacyRetirement;
+  (
+    view.health as unknown as {
+      legacyRetirement: Status;
+    }
+  )?.legacyRetirement;
 const fixture = async function fixture(hook?: (step: string) => void) {
   const root = await mkdtemp(join(tmpdir(), "bbp23-legacy-"));
   roots.push(root);
@@ -68,19 +72,19 @@ const fixture = async function fixture(hook?: (step: string) => void) {
   const events = [record(1, "2026-08-01T00:00:00.000Z"), record(2)];
   await writeFile(
     join(directory, "events-v1.jsonl"),
-    events.map((v) => JSON.stringify(v) + "\n").join(""),
+    events.map((v) => `${JSON.stringify(v)}\n`).join(""),
   );
   await writeFile(
     join(directory, "confirmations-v1.jsonl"),
     events
       .map(
         (v, n) =>
-          JSON.stringify({
+          `${JSON.stringify({
             entryId: `entry-${n}`,
             eventId: v.eventId,
             sessionId: "session",
             version: 1,
-          }) + "\n",
+          })}\n`,
       )
       .join(""),
   );
@@ -136,7 +140,7 @@ it("requires paused capture and a fresh explicit stopped-writer confirmation, ne
   expect(result.reason).toBe("retirement-incomplete");
   expect(await readFile(path)).toEqual(before);
   const token = await f.prepare();
-  expect(JSON.parse(await readFile(path, "utf8"))).toMatchObject({ enabled: false, protocol: 2 });
+  expect(JSON.parse(await readFile(path, "utf-8"))).toMatchObject({ enabled: false, protocol: 2 });
   await Array.from({ length: 4 }).reduce(async (previous) => {
     await previous;
     expect(status(await f.read())?.phase).toBe("awaiting-confirmation");
@@ -145,7 +149,9 @@ it("requires paused capture and a fresh explicit stopped-writer confirmation, ne
   expect(result2.reason).toBe("retirement-incomplete");
   const result3 = await f.confirm("00000000-0000-4000-8000-000000000099");
   expect(result3.reason).toBe("retirement-incomplete");
-  expect(await readFile(join(f.directory, "events-v1.jsonl"), "utf8")).toContain(record(1).eventId);
+  expect(await readFile(join(f.directory, "events-v1.jsonl"), "utf-8")).toContain(
+    record(1).eventId,
+  );
   const storedValue = await f.read();
   expect(storedValue.collection?.enabled).toBe(false);
 });
@@ -163,8 +169,8 @@ it("reconciles the final tail and retains original in-window bodies, prices, own
   expect(view.health?.legacyLogsPending).toBe(false);
   await expect(access(join(f.directory, "events-v1.jsonl"))).rejects.toThrow();
   await expect(access(join(f.directory, "confirmations-v1.jsonl"))).rejects.toThrow();
-  expect(await readFile(join(f.directory, "events-legacy-retained-v1.jsonl"), "utf8")).toBe(
-    JSON.stringify(record(2)) + "\n",
+  expect(await readFile(join(f.directory, "events-legacy-retained-v1.jsonl"), "utf-8")).toBe(
+    `${JSON.stringify(record(2))}\n`,
   );
   const db = requireFixtureValue(await openHistoryDatabase(join(f.directory, "usage-v1.sqlite")));
   try {
@@ -196,19 +202,19 @@ it.each(["append", "replace", "control", "expired"])(
     const f = await fixture();
     const token = await f.prepare();
     if (kind === "append") {
-      await writeFile(join(f.directory, "events-v1.jsonl"), JSON.stringify(record(3)) + "\n", {
+      await writeFile(join(f.directory, "events-v1.jsonl"), `${JSON.stringify(record(3))}\n`, {
         flag: "a",
       });
     }
     if (kind === "replace") {
-      await writeFile(join(f.directory, "events-v1.jsonl"), JSON.stringify(record(3)) + "\n");
+      await writeFile(join(f.directory, "events-v1.jsonl"), `${JSON.stringify(record(3))}\n`);
     }
     if (kind === "control") {
       await f.control("resume");
       await f.pause();
     }
     if (kind === "expired") {
-      f.setNow(initial + 16 * 60000);
+      f.setNow(initial + 16 * 60_000);
     }
     const result = await f.confirm(token);
     expect(result.reason).toBe("retirement-incomplete");
@@ -245,8 +251,8 @@ it.each(["output-written", "published", "source-removed"])(
     expect(view.collection?.workspaces).toEqual([
       { events: 2, totalTokens: 10, workspace: "/original" },
     ]);
-    expect(await readFile(join(f.directory, "events-legacy-retained-v1.jsonl"), "utf8")).toBe(
-      JSON.stringify(record(2)) + "\n",
+    expect(await readFile(join(f.directory, "events-legacy-retained-v1.jsonl"), "utf-8")).toBe(
+      `${JSON.stringify(record(2))}\n`,
     );
   },
 );
@@ -280,7 +286,7 @@ it("retains invalid-source uncertainty after retirement and expires sealed bodie
   await f.control("resume");
   f.setNow(Date.parse("2026-11-17T12:00:00.000Z"));
   await f.finish();
-  expect(await readFile(join(f.directory, "events-legacy-retained-v1.jsonl"), "utf8")).toBe("");
+  expect(await readFile(join(f.directory, "events-legacy-retained-v1.jsonl"), "utf-8")).toBe("");
   db = requireFixtureValue(await openHistoryDatabase(join(f.directory, "usage-v1.sqlite")));
   try {
     expect(
@@ -300,7 +306,7 @@ it("fails closed on symlinks and partial final records, without retiring unrelat
   await symlink(foreign, join(f.directory, "events-v1.jsonl"));
   const result = await f.control("prepare-legacy");
   expect(result.reason).toBe("retirement-incomplete");
-  expect(await readFile(foreign, "utf8")).toBe("unrelated");
+  expect(await readFile(foreign, "utf-8")).toBe("unrelated");
   await rm(join(f.directory, "events-v1.jsonl"));
   await writeFile(join(f.directory, "events-v1.jsonl"), "partial");
   const token = await f.prepare();
@@ -317,7 +323,7 @@ it("fails closed on symlinks and partial final records, without retiring unrelat
   };
   await readUntilRetirementBlocked(10);
   expect(view.reason).toBe("retirement-incomplete");
-  expect(await readFile(join(f.directory, "events-v1.jsonl"), "utf8")).toBe("partial");
+  expect(await readFile(join(f.directory, "events-v1.jsonl"), "utf-8")).toBe("partial");
 });
 const message = () => ({
   model: "gpt-5",
@@ -333,7 +339,6 @@ const message = () => ({
     totalTokens: 5,
   },
 });
-
 it("fences actual obsolete writer handlers before retirement and after explicit resume/reinstall", async () => {
   const f = await fixture();
   await writeFile(
@@ -361,13 +366,13 @@ it("fences actual obsolete writer handlers before retirement and after explicit 
   const old = await oldWriter();
   await requireFixtureValue(old.get("message_end"))({ message: message() }, context);
   await requireFixtureValue(old.get("session_shutdown"))({}, context);
-  const before = await readFile(join(f.directory, "events-v1.jsonl"), "utf8");
+  const before = await readFile(join(f.directory, "events-v1.jsonl"), "utf-8");
   expect(before.split("\n").filter(Boolean)).toHaveLength(3);
   const token = await f.prepare();
   const fenced = await oldWriter();
   await requireFixtureValue(fenced.get("message_end"))({ message: message() }, context);
   await requireFixtureValue(fenced.get("session_shutdown"))({}, context);
-  expect(await readFile(join(f.directory, "events-v1.jsonl"), "utf8")).toBe(before);
+  expect(await readFile(join(f.directory, "events-v1.jsonl"), "utf-8")).toBe(before);
   await f.confirm(token);
   await f.finish();
   await f.control("resume");
@@ -382,7 +387,7 @@ it("requires fresh consent for a changed source and merges already retained bodi
   const token = await f.prepare();
   await f.confirm(token);
   await f.finish();
-  await writeFile(join(f.directory, "events-v1.jsonl"), JSON.stringify(record(3)) + "\n");
+  await writeFile(join(f.directory, "events-v1.jsonl"), `${JSON.stringify(record(3))}\n`);
   const storedValue = await f.read();
   expect(storedValue.reason).toBe("retirement-incomplete");
   const next = await f.prepare();
@@ -392,8 +397,8 @@ it("requires fresh consent for a changed source and merges already retained bodi
   expect(view.collection?.workspaces).toEqual([
     { events: 3, totalTokens: 15, workspace: "/original" },
   ]);
-  expect(await readFile(join(f.directory, "events-legacy-retained-v1.jsonl"), "utf8")).toBe(
-    JSON.stringify(record(2)) + "\n" + JSON.stringify(record(3)) + "\n",
+  expect(await readFile(join(f.directory, "events-legacy-retained-v1.jsonl"), "utf-8")).toBe(
+    `${JSON.stringify(record(2))}\n${JSON.stringify(record(3))}\n`,
   );
 });
 it("rebuilds retained legacy detail after corruption without enabling capture or guessing older compact history", async () => {
@@ -430,7 +435,7 @@ it("reconciles retained sources before resuming a copy after mid-retirement corr
     workspaces: [{ events: 1, totalTokens: 5, workspace: "/original" }],
   });
   expect(
-    await readFile(join(f.directory, "confirmations-legacy-retained-v1.jsonl"), "utf8"),
+    await readFile(join(f.directory, "confirmations-legacy-retained-v1.jsonl"), "utf-8"),
   ).toContain(record(2).eventId);
 });
 it("does not mutate source or control for an already-cancelled retirement dispatch", async () => {
@@ -452,7 +457,7 @@ it("preserves unrelated source backlog during legacy-only tail reconciliation", 
   const view = await f.finish();
   expect(view.collection?.backlog).toBe(true);
   expect(view.health?.legacyLogsPending).toBe(false);
-  expect(await readFile(join(f.directory, "events-v1-2026-10-01.jsonl"), "utf8")).toBe(
+  expect(await readFile(join(f.directory, "events-v1-2026-10-01.jsonl"), "utf-8")).toBe(
     "partial-daily-record",
   );
 });
@@ -472,10 +477,10 @@ it("blocks publication when control changes during a bounded copy and reports it
       );
     }
   });
-  directory = f.directory;
+  ({ directory } = f);
   const token = await f.prepare();
   const view = await f.confirm(token);
-  expect(view.reason).toBe("retirement-incomplete");
+  expect(view).toMatchObject({ reason: "retirement-incomplete", state: "unavailable" });
   expect(status(view)).toMatchObject({ phase: "blocked", reason: "control-changed" });
   expect(view.collection?.enabled).toBe(true);
   await access(join(directory, "events-v1.jsonl"));
@@ -488,14 +493,14 @@ it("does not adopt an unowned spool or a symlink operation lock", async () => {
   await f.control("pause");
   const result = await f.control("prepare-legacy");
   expect(result.reason).toBe("retirement-incomplete");
-  expect(await readFile(spool, "utf8")).toBe("unrelated-owned-fixture");
+  expect(await readFile(spool, "utf-8")).toBe("unrelated-owned-fixture");
   await rm(spool);
   const target = join(f.dataDir, "unrelated-lock-target");
   await writeFile(target, "unrelated-owned-fixture");
   await symlink(target, join(f.directory, "legacy-retirement-v1.lock"));
   const result2 = await f.control("prepare-legacy");
   expect(result2.reason).toBe("retirement-incomplete");
-  expect(await readFile(target, "utf8")).toBe("unrelated-owned-fixture");
+  expect(await readFile(target, "utf-8")).toBe("unrelated-owned-fixture");
 });
 it("rejects sealed source metadata changes even when modification time and size stay unchanged", async () => {
   const f = await fixture();

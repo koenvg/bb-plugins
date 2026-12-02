@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { isAbsolute, basename, normalize } from "node:path";
+import nodePath from "node:path";
+
+const { isAbsolute, basename, normalize } = nodePath;
 
 const scalar = (max: number) =>
   z
@@ -7,7 +9,7 @@ const scalar = (max: number) =>
     .min(1)
     .max(max)
     // oxlint-disable-next-line no-control-regex -- Reject control characters in untrusted input.
-    .regex(/^[^\u0000-\u001f\u007f]+$/u);
+    .regex(/^[^\u0000-\u001F\u007F]+$/u);
 const token = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 // Legacy UUID proofs hash the parsed record, so the schema must retain its wire order.
 const usageRecordFields = [
@@ -27,7 +29,7 @@ const usageRecordFields = [
     "claimedThreadId",
     z
       .string()
-      .regex(/^thr_[A-Za-z0-9_-]{1,124}$/)
+      .regex(/^thr_[A-Za-z0-9_-]{1,124}$/u)
       .nullable(),
   ],
   ["provider", z.enum(["openai-codex", "antigravity"])],
