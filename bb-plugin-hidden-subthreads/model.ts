@@ -1,5 +1,4 @@
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
-import type { PluginComposerThreadRowStatus } from "@get-bb/plugin-sdk/app";
 import type {
   HiddenChildStatus,
   HiddenSubthreadEntry,
@@ -11,19 +10,19 @@ export type HiddenChildBucket = "in-flight" | "error";
 
 export type ServerThread = Awaited<ReturnType<BbPluginApi["sdk"]["threads"]["list"]>>[number];
 
-export interface ThreadRecord {
-  readonly id: string;
-  readonly projectId: string;
-  readonly parentThreadId: string | null;
-  readonly title: string | null;
-  readonly titleFallback: string | null;
-  readonly providerId: string;
-  readonly status: string;
-  readonly runtimeStatus: string;
-  readonly isHidden: boolean;
-  readonly isArchived: boolean;
-  readonly createdAt: number;
-}
+export type RollupThread = Pick<
+  ServerThread,
+  | "createdAt"
+  | "id"
+  | "parentThreadId"
+  | "projectId"
+  | "providerId"
+  | "runtime"
+  | "status"
+  | "title"
+  | "titleFallback"
+  | "visibility"
+>;
 
 interface HiddenStatusDomain {
   readonly bucket: HiddenChildBucket;
@@ -38,24 +37,7 @@ const HIDDEN_STATUS_DOMAIN: Readonly<Record<HiddenChildStatus, HiddenStatusDomai
   stopping: { bucket: "in-flight", sortRank: 2 },
 };
 
-const isHiddenChildStatus = (value: string): value is HiddenChildStatus =>
-  Object.hasOwn(HIDDEN_STATUS_DOMAIN, value);
-
-export const fromServerThread = (thread: ServerThread): ThreadRecord => ({
-  createdAt: thread.createdAt,
-  id: thread.id,
-  isArchived: thread.archivedAt !== null,
-  isHidden: thread.visibility === "hidden",
-  parentThreadId: thread.parentThreadId,
-  projectId: thread.projectId,
-  providerId: thread.providerId,
-  runtimeStatus: thread.runtime?.displayStatus ?? thread.status,
-  status: thread.status,
-  title: thread.title,
-  titleFallback: thread.titleFallback,
-});
-
-const resolveDisplayTitle = (thread: ThreadRecord): string => {
+const resolveDisplayTitle = (thread: RollupThread): string => {
   const title = thread.title?.trim();
   if (title) {
     return title;
@@ -67,22 +49,22 @@ const resolveDisplayTitle = (thread: ThreadRecord): string => {
   return thread.id;
 };
 
-export const classifyHiddenChild = (thread: ThreadRecord): HiddenChildStatus | null => {
-  if (!thread.isHidden || thread.isArchived) {
+export const classifyHiddenChild = (thread: RollupThread): HiddenChildStatus | null => {
+  if (thread.visibility !== "hidden") {
     return null;
   }
-  if (isHiddenChildStatus(thread.status)) {
+  if (thread.status !== "idle") {
     return thread.status;
   }
-  if (thread.status === "idle" && thread.runtimeStatus === "provisioning") {
+  if (thread.runtime.displayStatus === "provisioning") {
     return "starting";
   }
   return null;
 };
 
 const resolveVisibleAncestorId = (
-  thread: ThreadRecord,
-  byId: ReadonlyMap<string, ThreadRecord>,
+  thread: RollupThread,
+  byId: ReadonlyMap<string, RollupThread>,
 ): string | null => {
   let cursorId = thread.parentThreadId;
   const visited = new Set<string>([thread.id]);
@@ -96,7 +78,7 @@ const resolveVisibleAncestorId = (
     if (!candidate) {
       return null;
     }
-    if (!candidate.isHidden && !candidate.isArchived) {
+    if (candidate.visibility !== "hidden") {
       return candidate.id;
     }
     cursorId = candidate.parentThreadId;
@@ -140,7 +122,7 @@ const formatSidebarRowStatus = (inFlightCount: number): RunningSidebarRowStatus 
 
 interface ClassifiedHiddenThread {
   readonly status: HiddenChildStatus;
-  readonly thread: ThreadRecord;
+  readonly thread: RollupThread;
 }
 
 const compareClassified = (left: ClassifiedHiddenThread, right: ClassifiedHiddenThread): number => {
@@ -162,9 +144,9 @@ const compareClassified = (left: ClassifiedHiddenThread, right: ClassifiedHidden
 };
 
 export const resolveHiddenSubthreadsByParent = (
-  threads: readonly ThreadRecord[],
+  threads: readonly RollupThread[],
 ): Record<string, ParentHiddenRollup> => {
-  const byId = new Map<string, ThreadRecord>();
+  const byId = new Map<string, RollupThread>();
   for (const thread of threads) {
     byId.set(thread.id, thread);
   }
@@ -189,11 +171,11 @@ export const resolveHiddenSubthreadsByParent = (
 
   const byParent: Record<string, ParentHiddenRollup> = {};
   for (const [parentId, items] of grouped) {
-    items.sort(compareClassified);
+    const sorted = items.toSorted(compareClassified);
 
     let inFlightCount = 0;
     let errorCount = 0;
-    const entries: HiddenSubthreadEntry[] = items.map(({ status, thread }) => {
+    const entries: HiddenSubthreadEntry[] = sorted.map(({ status, thread }) => {
       if (HIDDEN_STATUS_DOMAIN[status].bucket === "in-flight") {
         inFlightCount += 1;
       } else {
@@ -216,16 +198,4 @@ export const resolveHiddenSubthreadsByParent = (
   }
 
   return byParent;
-};
-
-export const extractParentSidebarRowStatuses = (
-  byParent: Readonly<Record<string, ParentHiddenRollup>>,
-): ReadonlyMap<string, PluginComposerThreadRowStatus> => {
-  const statuses = new Map<string, PluginComposerThreadRowStatus>();
-  for (const [parentId, rollup] of Object.entries(byParent)) {
-    if (rollup.sidebarRowStatus !== null) {
-      statuses.set(parentId, rollup.sidebarRowStatus);
-    }
-  }
-  return statuses;
 };

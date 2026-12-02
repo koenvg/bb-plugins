@@ -3,26 +3,14 @@ import {
   experimental_Icon as Icon,
   experimental_ProviderIcon as ProviderIcon,
   experimental_useProviders,
-  experimental_useRpcQuery,
   type PluginComposerThreadRowStatus,
   useBbNavigate,
   useComposer,
 } from "@get-bb/plugin-sdk/app";
 import type { MouseEvent } from "react";
 import { useMemo } from "react";
-import { type HiddenChildStatus, type ParentHiddenRollup, rpcContract } from "./contract";
-
-const EMPTY_BY_PARENT: Readonly<Record<string, ParentHiddenRollup>> = {};
-const EMPTY_INPUT = {};
-
-export const useHiddenSubthreadsByParent = (): Readonly<Record<string, ParentHiddenRollup>> => {
-  const { data } = experimental_useRpcQuery({
-    contract: rpcContract,
-    input: EMPTY_INPUT,
-    method: "listHiddenSubthreads",
-  });
-  return data?.byParent ?? EMPTY_BY_PARENT;
-};
+import type { HiddenChildStatus } from "./contract";
+import { useHiddenSubthreadsByParent } from "./use-hidden-subthreads";
 
 interface StatusView {
   readonly badgeClassName: string;

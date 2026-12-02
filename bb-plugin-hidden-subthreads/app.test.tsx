@@ -1,3 +1,4 @@
+import type { PluginProvidersState } from "@get-bb/plugin-sdk/app";
 import {
   loadPluginApp,
   mountPluginContentScripts,
@@ -7,8 +8,33 @@ import {
 import { cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { HIDDEN_SUBTHREADS_TAG, type HiddenSubthreadsSnapshot } from "./contract";
-import { resolveHiddenSubthreadsByParent } from "./model";
-import { makeProvider, makeThreadRecord } from "./test-fixtures";
+
+type ProviderInfo = PluginProvidersState["providers"][number];
+
+const makeProvider = (overrides: Partial<ProviderInfo> = {}): ProviderInfo => ({
+  available: true,
+  capabilities: {
+    modelCatalogScope: "host",
+    permissionModes: ["auto", "full", "accept-edits"],
+    supportsFork: true,
+    supportsNativeUserQuestion: true,
+    supportsServiceTier: false,
+    supportsSessionRewind: false,
+    supportsThreadArchive: true,
+    supportsThreadRename: true,
+  },
+  completedTurnDisplay: "collapse",
+  composerActions: [],
+  displayName: "Claude Code",
+  family: "claude-code",
+  id: "claude-code",
+  logoUrl: null,
+  maintenance: { health: false, installation: false, usage: false },
+  pluginId: "provider-claude-code",
+  reasoningLevels: [],
+  serviceTiers: [],
+  ...overrides,
+});
 
 const activeSlots: RenderedSlot[] = [];
 
@@ -37,75 +63,47 @@ describe("hidden-subthreads composer banner", () => {
     expect(customization.scopes).toEqual(["thread"]);
     expect(banner.chrome).toBe("bare");
 
-    const parent = makeThreadRecord({ id: "thr_parent01", isHidden: false, status: "idle" });
-    const activeWorkerA = makeThreadRecord({
-      createdAt: 10,
-      id: "thr_work000111",
-      isHidden: true,
-      parentThreadId: parent.id,
-      providerId: "claude-code",
-      status: "active",
-      title: "Check module",
-    });
-    const startingWorkerB = makeThreadRecord({
-      createdAt: 20,
-      id: "thr_work000222",
-      isHidden: true,
-      parentThreadId: parent.id,
-      providerId: "codex",
-      runtimeStatus: "provisioning",
-      status: "idle",
-      title: "Check module",
-    });
-    const errorChild = makeThreadRecord({
-      createdAt: 30,
-      id: "thr_fail000333",
-      isHidden: true,
-      parentThreadId: parent.id,
-      providerId: "claude-code",
-      status: "error",
-      title: "Verify build",
-    });
-    const idleHidden = makeThreadRecord({
-      id: "thr_done000444",
-      isHidden: true,
-      parentThreadId: parent.id,
-      status: "idle",
-      title: "Done helper",
-    });
-    const archivedHidden = makeThreadRecord({
-      id: "thr_arch000555",
-      isArchived: true,
-      isHidden: true,
-      parentThreadId: parent.id,
-      status: "active",
-      title: "Archived helper",
-    });
-    const visibleChild = makeThreadRecord({
-      id: "thr_vis0000666",
-      isHidden: false,
-      parentThreadId: parent.id,
-      status: "active",
-      title: "Visible child",
-    });
-
     const snapshot: HiddenSubthreadsSnapshot = {
-      byParent: resolveHiddenSubthreadsByParent([
-        parent,
-        activeWorkerA,
-        startingWorkerB,
-        errorChild,
-        idleHidden,
-        archivedHidden,
-        visibleChild,
-      ]),
+      byParent: {
+        thr_parent01: {
+          cardTitle: "2 hidden subthreads running · 1 failed",
+          entries: [
+            {
+              displayTitle: "Check module",
+              href: "/projects/proj_1/threads/thr_work000111",
+              id: "thr_work000111",
+              providerId: "claude-code",
+              status: "active",
+            },
+            {
+              displayTitle: "Check module",
+              href: "/projects/proj_1/threads/thr_work000222",
+              id: "thr_work000222",
+              providerId: "codex",
+              status: "starting",
+            },
+            {
+              displayTitle: "Verify build",
+              href: "/projects/proj_1/threads/thr_fail000333",
+              id: "thr_fail000333",
+              providerId: "claude-code",
+              status: "error",
+            },
+          ],
+          sidebarRowStatus: {
+            icon: "Bot",
+            label: "2 hidden subthreads running",
+            tone: "running",
+          },
+        },
+      },
     };
 
     const slot = renderSlot(
       banner,
       {},
       {
-        composer: { scope: { kind: "thread", threadId: parent.id } },
+        composer: { scope: { kind: "thread", threadId: "thr_parent01" } },
         providers: {
           providers: [
             makeProvider({ displayName: "Claude Code", id: "claude-code" }),
@@ -149,10 +147,6 @@ describe("hidden-subthreads composer banner", () => {
     expect(links[2]?.textContent).toContain("thr_fail000333");
     expect(links[2]?.textContent).toContain("Error");
 
-    expect(card.textContent).not.toContain("Done helper");
-    expect(card.textContent).not.toContain("Archived helper");
-    expect(card.textContent).not.toContain("Visible child");
-
     const firstLink = links[0];
     if (!firstLink) {
       throw new Error("Expected first hidden subthread link");
@@ -175,26 +169,32 @@ describe("hidden-subthreads composer banner", () => {
     ]);
   });
 
-  it("renders inactive card when only error hidden children remain and hides once all settle to idle", async () => {
+  it("renders inactive card when only error hidden children remain and hides once all settle", async () => {
     const { banner } = await getBannerRegistration();
-    const parent = makeThreadRecord({ id: "thr_parent01" });
-    const errorChild = makeThreadRecord({
-      id: "thr_fail0001",
-      isHidden: true,
-      parentThreadId: parent.id,
-      status: "error",
-      title: "Broken task",
-    });
 
     let currentSnapshot: HiddenSubthreadsSnapshot = {
-      byParent: resolveHiddenSubthreadsByParent([parent, errorChild]),
+      byParent: {
+        thr_parent01: {
+          cardTitle: "1 hidden subthread failed",
+          entries: [
+            {
+              displayTitle: "Broken task",
+              href: "/projects/proj_1/threads/thr_fail0001",
+              id: "thr_fail0001",
+              providerId: "claude-code",
+              status: "error",
+            },
+          ],
+          sidebarRowStatus: null,
+        },
+      },
     };
 
     const slot = renderSlot(
       banner,
       {},
       {
-        composer: { scope: { kind: "thread", threadId: parent.id } },
+        composer: { scope: { kind: "thread", threadId: "thr_parent01" } },
         rpc: {
           listHiddenSubthreads: () => currentSnapshot,
         },
@@ -208,9 +208,7 @@ describe("hidden-subthreads composer banner", () => {
       "1 hidden subthread failed",
     );
 
-    currentSnapshot = {
-      byParent: resolveHiddenSubthreadsByParent([parent, { ...errorChild, status: "idle" }]),
-    };
+    currentSnapshot = { byParent: {} };
     await slot.behavior.experimental_invalidateRpc([HIDDEN_SUBTHREADS_TAG]);
 
     await waitFor(() => {
@@ -220,13 +218,6 @@ describe("hidden-subthreads composer banner", () => {
 
   it("renders nothing in non-thread composer scopes", async () => {
     const { banner } = await getBannerRegistration();
-    const parent = makeThreadRecord({ id: "thr_parent01" });
-    const activeChild = makeThreadRecord({
-      id: "thr_child001",
-      isHidden: true,
-      parentThreadId: parent.id,
-      status: "active",
-    });
 
     const slot = renderSlot(
       banner,
@@ -235,7 +226,25 @@ describe("hidden-subthreads composer banner", () => {
         composer: { scope: { kind: "new-thread", projectId: "proj_1" } },
         rpc: {
           listHiddenSubthreads: () => ({
-            byParent: resolveHiddenSubthreadsByParent([parent, activeChild]),
+            byParent: {
+              thr_parent01: {
+                cardTitle: "1 hidden subthread running · Worker",
+                entries: [
+                  {
+                    displayTitle: "Worker",
+                    href: "/projects/proj_1/threads/thr_child001",
+                    id: "thr_child001",
+                    providerId: "claude-code",
+                    status: "active",
+                  },
+                ],
+                sidebarRowStatus: {
+                  icon: "Bot",
+                  label: "1 hidden subthread running",
+                  tone: "running",
+                },
+              },
+            },
           }),
         },
       },
@@ -258,17 +267,29 @@ describe("hidden-subthreads sidebar row status integration", () => {
       pluginId: "bb-plugin-hidden-subthreads",
     });
 
-    const parent = makeThreadRecord({ id: "thr_parent01", status: "idle" });
-    const child = makeThreadRecord({
-      id: "thr_child001",
-      isHidden: true,
-      parentThreadId: parent.id,
-      status: "active",
-    });
-
-    let currentSnapshot: HiddenSubthreadsSnapshot = {
-      byParent: resolveHiddenSubthreadsByParent([parent, child]),
+    const runningSnapshot: HiddenSubthreadsSnapshot = {
+      byParent: {
+        thr_parent01: {
+          cardTitle: "1 hidden subthread running · Worker",
+          entries: [
+            {
+              displayTitle: "Worker",
+              href: "/projects/proj_1/threads/thr_child001",
+              id: "thr_child001",
+              providerId: "claude-code",
+              status: "active",
+            },
+          ],
+          sidebarRowStatus: {
+            icon: "Bot",
+            label: "1 hidden subthread running",
+            tone: "running",
+          },
+        },
+      },
     };
+
+    let currentSnapshot: HiddenSubthreadsSnapshot = runningSnapshot;
 
     const slot = renderSlot(
       overlay,
@@ -283,39 +304,35 @@ describe("hidden-subthreads sidebar row status integration", () => {
     activeSlots.push(slot);
 
     await waitFor(() => {
-      expect(mounted.inspection.getThreadRowStatus(parent.id)).toEqual({
+      expect(mounted.inspection.getThreadRowStatus("thr_parent01")).toEqual({
         icon: "Bot",
         label: "1 hidden subthread running",
         tone: "running",
       });
     });
 
-    currentSnapshot = {
-      byParent: resolveHiddenSubthreadsByParent([parent, { ...child, status: "idle" }]),
-    };
+    currentSnapshot = { byParent: {} };
     await slot.behavior.experimental_invalidateRpc(
       [HIDDEN_SUBTHREADS_TAG],
       "bb-plugin-hidden-subthreads",
     );
 
     await waitFor(() => {
-      expect(mounted.inspection.getThreadRowStatus(parent.id)).toBeNull();
+      expect(mounted.inspection.getThreadRowStatus("thr_parent01")).toBeNull();
     });
     expect(mounted.inspection.threadRowStatusCalls.at(-1)).toEqual({
       status: null,
-      threadId: parent.id,
+      threadId: "thr_parent01",
     });
 
-    currentSnapshot = {
-      byParent: resolveHiddenSubthreadsByParent([parent, { ...child, status: "starting" }]),
-    };
+    currentSnapshot = runningSnapshot;
     await slot.behavior.experimental_invalidateRpc(
       [HIDDEN_SUBTHREADS_TAG],
       "bb-plugin-hidden-subthreads",
     );
 
     await waitFor(() => {
-      expect(mounted.inspection.getThreadRowStatus(parent.id)).toEqual({
+      expect(mounted.inspection.getThreadRowStatus("thr_parent01")).toEqual({
         icon: "Bot",
         label: "1 hidden subthread running",
         tone: "running",
@@ -325,17 +342,15 @@ describe("hidden-subthreads sidebar row status integration", () => {
     const callsBeforeDispose = mounted.inspection.threadRowStatusCalls.length;
     await mounted.lifecycle.dispose();
     expect(mounted.inspection.disposed).toBe(true);
-    expect(mounted.inspection.getThreadRowStatus(parent.id)).toBeNull();
+    expect(mounted.inspection.getThreadRowStatus("thr_parent01")).toBeNull();
 
-    currentSnapshot = {
-      byParent: resolveHiddenSubthreadsByParent([parent, { ...child, status: "active" }]),
-    };
+    currentSnapshot = runningSnapshot;
     await slot.behavior.experimental_invalidateRpc(
       [HIDDEN_SUBTHREADS_TAG],
       "bb-plugin-hidden-subthreads",
     );
     expect(mounted.inspection.threadRowStatusCalls.length).toBe(callsBeforeDispose);
-    expect(mounted.inspection.getThreadRowStatus(parent.id)).toBeNull();
+    expect(mounted.inspection.getThreadRowStatus("thr_parent01")).toBeNull();
   });
 
   it("mounts cleanly on hosts without experimental_setThreadRowStatus", async () => {

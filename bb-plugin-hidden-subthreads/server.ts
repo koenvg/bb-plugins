@@ -1,8 +1,37 @@
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { HIDDEN_SUBTHREADS_TAG, rpcContract } from "./contract";
-import { fromServerThread, resolveHiddenSubthreadsByParent } from "./model";
+import { resolveHiddenSubthreadsByParent, type ServerThread } from "./model";
 
 export type { rpcContract } from "./contract";
+
+const PAGE_SIZE = 100;
+
+const listActiveThreadsWithHidden = async (
+  threads: BbPluginApi["sdk"]["threads"],
+): Promise<ServerThread[]> => {
+  const byId = new Map<string, ServerThread>();
+  const pages = async function* pages() {
+    for (let offset = 0; ; offset += PAGE_SIZE) {
+      yield threads.list({
+        archived: false,
+        includeHidden: true,
+        limit: PAGE_SIZE,
+        offset,
+      });
+    }
+  };
+  for await (const page of pages()) {
+    for (const thread of page) {
+      if (thread.archivedAt === null) {
+        byId.set(thread.id, thread);
+      }
+    }
+    if (page.length < PAGE_SIZE) {
+      break;
+    }
+  }
+  return [...byId.values()];
+};
 
 export default function hiddenSubthreads(bb: BbPluginApi): void {
   const invalidate = (): void => {
@@ -11,9 +40,9 @@ export default function hiddenSubthreads(bb: BbPluginApi): void {
 
   bb.rpc.register(rpcContract, {
     async listHiddenSubthreads() {
-      const threads = await bb.sdk.threads.list({ archived: false, includeHidden: true });
+      const threads = await listActiveThreadsWithHidden(bb.sdk.threads);
       return {
-        byParent: resolveHiddenSubthreadsByParent(threads.map(fromServerThread)),
+        byParent: resolveHiddenSubthreadsByParent(threads),
       };
     },
   });
