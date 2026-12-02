@@ -23,6 +23,10 @@ const contrast = function contrast(foreground, background) {
   return (values[0] + 0.05) / (values[1] + 0.05);
 };
 
+// Read the number before a computed style's unit; missing numbers stay NaN.
+const readDecimalPrefix = (value) =>
+  Number(value.match(/^\s*[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/u)?.[0]);
+
 export const runChecks = function runChecks() {
   if (document.title !== "Compose Chat fixture" || !window.fixture?.ready) {
     throw new Error("Expected the isolated Compose Chat fixture");
@@ -101,15 +105,7 @@ export const runChecks = function runChecks() {
     check("running again restores the inline lattice", lattice().content === '""');
     check(
       "lattice uses the native 20px icon/text column",
-      Number(
-        lattice().width.match(/^\s*[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/u)?.[0],
-      ) +
-        Number(
-          lattice().marginInlineEnd.match(
-            /^\s*[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/u,
-          )?.[0],
-        ) ===
-        20,
+      readDecimalPrefix(lattice().width) + readDecimalPrefix(lattice().marginInlineEnd) === 20,
     );
     const bundle = document.querySelector('[data-timeline-row-list="bundle"]');
     const childIcon = bundle.querySelector('[data-timeline-row-id="fixture:tool:2"] button svg');
@@ -121,11 +117,7 @@ export const runChecks = function runChecks() {
     const titleTextX = titleText.getBoundingClientRect().x;
     check(
       "bundle children have one logical indentation level",
-      Number(
-        getComputedStyle(bundle).paddingInlineStart.match(
-          /^\s*[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/u,
-        )?.[0],
-      ) === 20,
+      readDecimalPrefix(getComputedStyle(bundle).paddingInlineStart) === 20,
     );
     check(
       "child icon aligns beneath the heading text",
@@ -202,17 +194,8 @@ export const runChecks = function runChecks() {
     }
     check(
       "theme-derived composer geometry",
-      Number(
-        getComputedStyle(frame).borderTopLeftRadius.match(
-          /^\s*[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/u,
-        )?.[0],
-      ) ===
-        Number(
-          getComputedStyle(root)
-            .getPropertyValue("--radius")
-            .match(/^\s*[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/u)?.[0],
-        ) +
-          6,
+      readDecimalPrefix(getComputedStyle(frame).borderTopLeftRadius) ===
+        readDecimalPrefix(getComputedStyle(root).getPropertyValue("--radius")) + 6,
     );
     if (nativeHidden) {
       check("native hidden footer stays hidden", getComputedStyle(footer).opacity === "0");
@@ -318,11 +301,7 @@ export const runChecks = function runChecks() {
     submit.focus();
     check(
       "keyboard focus outline remains visible",
-      Number(
-        getComputedStyle(submit).outlineWidth.match(
-          /^\s*[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/u,
-        )?.[0],
-      ) >= 2,
+      readDecimalPrefix(getComputedStyle(submit).outlineWidth) >= 2,
     );
   }
 

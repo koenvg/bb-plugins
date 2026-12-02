@@ -110,7 +110,7 @@ const readImage = async function readImage(
     // O_NONBLOCK: opening a named pipe must not wait for a writer.
     const handle = await open(
       cwd === null ? path : resolve(cwd, path),
-      constants.O_RDONLY + constants.O_NONBLOCK,
+      constants.O_RDONLY + (constants.O_NONBLOCK ?? 0),
     );
     try {
       const stat = await handle.stat();

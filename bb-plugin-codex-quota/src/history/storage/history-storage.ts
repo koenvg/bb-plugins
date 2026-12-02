@@ -25,7 +25,7 @@ const readHistoryHeader = async function readHistoryHeader(
 ): Promise<{ version: number; rollback: boolean } | null> {
   const { open } = await import("node:fs/promises");
   const { constants } = await import("node:fs");
-  const file = await open(path, constants.O_RDONLY + constants.O_NOFOLLOW);
+  const file = await open(path, constants.O_RDONLY + (constants.O_NOFOLLOW ?? 0));
   try {
     const bytes = Buffer.alloc(100);
     const { bytesRead } = await file.read(bytes, 0, 100, 0);

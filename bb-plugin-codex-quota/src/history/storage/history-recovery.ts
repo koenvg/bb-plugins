@@ -31,7 +31,7 @@ const absent = (e: unknown) => !!e && typeof e === "object" && "code" in e && e.
 const readJson = async function readJson(path: string) {
   let file;
   try {
-    file = await open(path, constants.O_RDONLY + constants.O_NOFOLLOW);
+    file = await open(path, constants.O_RDONLY + (constants.O_NOFOLLOW ?? 0));
   } catch (error) {
     if (absent(error)) {
       return null;
