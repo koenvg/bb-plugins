@@ -18,6 +18,7 @@ import type { HostHistory } from "../history-host.js";
 import { openHistoryDatabase } from "../storage/history-storage.js";
 import { projectCompactRecord } from "../storage/history-projection.js";
 import { parseCompact } from "../collection/usage-record.js";
+import { usageDigest, usageEvidence } from "../collection/usage-evidence.js";
 import type { IdentityBatch } from "../identity/identity-contract.js";
 import type { HistoryReadContext } from "../history-maintenance.js";
 import type { CalendarQuery } from "../calendar/calendar-contract.js";
@@ -208,7 +209,14 @@ it("ingests Antigravity transcripts, skips non-model lines, sums separate cacheR
 
   expect(view.summary).toMatchObject({
     activeEntities: 2,
-    money: { capturedCost: null, pricedRecords: 0, records: 3, state: "unavailable" },
+    money: {
+      capturedCost: expect.closeTo(0.0433851, 12),
+      pricedEntities: 2,
+      pricedRecords: 3,
+      reason: "ok",
+      records: 3,
+      state: "available",
+    },
     totalTokens: 27_805,
   });
   const dec2 = requireFixtureValue(view.days.find((day) => day.date === "2026-12-02"));
@@ -227,6 +235,54 @@ it("ingests Antigravity transcripts, skips non-model lines, sums separate cacheR
       { model: "gemini-4-carbon-medium", totalTokens: 500 },
     ],
     otherTokens: 0,
+  });
+  expect(dec2.modelCosts).toEqual({
+    named: [
+      {
+        model: "gemini-4-neon-high",
+        money: {
+          capturedCost: expect.closeTo(0.0374601, 12),
+          pricedRecords: 1,
+          reason: "ok",
+          records: 1,
+          state: "available",
+        },
+      },
+      {
+        model: "gemini-4-carbon-medium",
+        money: {
+          capturedCost: 0.0036,
+          pricedRecords: 1,
+          reason: "ok",
+          records: 1,
+          state: "available",
+        },
+      },
+      {
+        model: "gemini-4-hydrogen-high",
+        money: {
+          capturedCost: 0.002325,
+          pricedRecords: 1,
+          reason: "ok",
+          records: 1,
+          state: "available",
+        },
+      },
+    ],
+    other: {
+      capturedCost: null,
+      pricedRecords: 0,
+      reason: "missing-prices",
+      records: 0,
+      state: "unavailable",
+    },
+    unknown: {
+      capturedCost: null,
+      pricedRecords: 0,
+      reason: "missing-prices",
+      records: 0,
+      state: "unavailable",
+    },
   });
 
   const scoped = await f.report({
@@ -554,7 +610,7 @@ it("coexists with Codex native and Pi records in one schema-5 database and surfa
 
   expect(report.summary).toMatchObject({
     activeEntities: 1,
-    money: { capturedCost: 0.05, pricedRecords: 1, records: 3, state: "partial" },
+    money: { capturedCost: 0.05249, pricedRecords: 2, records: 3, state: "partial" },
     totalTokens: 1650,
   });
   const dec2 = requireFixtureValue(report.days.find((day) => day.date === "2026-12-02"));
@@ -784,4 +840,308 @@ it("ingests PLANNER_RESPONSE events when cache_read_tokens or thinking_tokens is
     reasoning: 0,
     state: "available",
   });
+});
+
+it("leaves unknown and missing Gemini models unpriced and reports partial pricing alongside priced models", async () => {
+  const f = await setup();
+  await writeTranscript(
+    f.antigravityHome,
+    "conv-mixed-pricing",
+    ndjson([
+      plannerResponse(1, {
+        cache_read_tokens: 0,
+        input_tokens: 1000,
+        model: "gemini-4-neon-high",
+        output_tokens: 100,
+      }),
+      plannerResponse(2, {
+        cache_read_tokens: 0,
+        input_tokens: 1000,
+        model: "gemini-future-unknown",
+        output_tokens: 100,
+      }),
+      plannerResponse(3, {
+        cache_read_tokens: 0,
+        input_tokens: 500,
+        model: undefined,
+        output_tokens: 50,
+      }),
+    ]),
+  );
+
+  await f.prepare();
+  const report = await f.report();
+
+  expect(report.summary.money).toEqual({
+    capturedCost: 0.0045,
+    pricedEntities: 1,
+    pricedRecords: 1,
+    reason: "missing-prices",
+    records: 3,
+    state: "partial",
+  });
+  const dec2 = requireFixtureValue(report.days.find((day) => day.date === "2026-12-02"));
+  expect(dec2.modelCosts).toEqual({
+    named: [
+      {
+        model: "gemini-4-neon-high",
+        money: {
+          capturedCost: 0.0045,
+          pricedRecords: 1,
+          reason: "ok",
+          records: 1,
+          state: "available",
+        },
+      },
+      {
+        model: "gemini-future-unknown",
+        money: {
+          capturedCost: null,
+          pricedRecords: 0,
+          reason: "missing-prices",
+          records: 1,
+          state: "unavailable",
+        },
+      },
+    ],
+    other: {
+      capturedCost: null,
+      pricedRecords: 0,
+      reason: "missing-prices",
+      records: 0,
+      state: "unavailable",
+    },
+    unknown: {
+      capturedCost: null,
+      pricedRecords: 0,
+      reason: "missing-prices",
+      records: 1,
+      state: "unavailable",
+    },
+  });
+});
+
+it("backfills legacy unpriced Antigravity rows without repricing existing costs, touching Codex rows, or quarantining re-read transcripts", async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), "antigravity-backfill-")));
+  roots.push(root);
+  const codexHome = join(root, "codex");
+  const antigravityHome = join(root, "antigravity");
+  const dataDir = join(root, "data");
+  await mkdir(join(codexHome, "sessions"), { recursive: true });
+  await mkdir(join(codexHome, "archived_sessions"), { recursive: true });
+  await mkdir(join(antigravityHome, "brain"), { recursive: true });
+  await mkdir(dataDir, { recursive: true });
+
+  await writeFile(
+    join(codexHome, "sessions", "rollout.jsonl"),
+    ndjson([
+      {
+        payload: { cwd: "/shared-workspace", id: "codex-backfill-1", session_id: "root-bf" },
+        type: "session_meta",
+      },
+      { payload: { model: "gpt-5.3-codex", turn_id: "t1" }, type: "turn_context" },
+      {
+        payload: {
+          response_id: "resp_codex_bf",
+          session_id: "root-bf",
+          thread_id: "codex-backfill-1",
+          turn_id: "t1",
+          usage: {
+            cache_write_input_tokens: 0,
+            cached_input_tokens: 0,
+            input_tokens: 400,
+            output_tokens: 50,
+            reasoning_output_tokens: 0,
+            total_tokens: 450,
+          },
+        },
+        timestamp: "2026-12-02T08:00:00Z",
+        type: "token_usage_record",
+      },
+    ]),
+  );
+
+  await writeTranscript(
+    antigravityHome,
+    "conv-legacy",
+    ndjson([
+      plannerResponse(1, {
+        cache_read_tokens: 2000,
+        input_tokens: 1000,
+        model: "gemini-4-neon-high",
+        output_tokens: 100,
+      }),
+      plannerResponse(2, {
+        cache_read_tokens: 0,
+        input_tokens: 500,
+        model: "gemini-unknown-legacy",
+        output_tokens: 50,
+      }),
+      plannerResponse(3, {
+        cache_read_tokens: 0,
+        input_tokens: 400,
+        model: "gemini-4-carbon-medium",
+        output_tokens: 100,
+      }),
+    ]),
+  );
+
+  const makeHistory = () => {
+    const h = createHostHistory({
+      antigravityHome: () => antigravityHome,
+      codexHome: () => codexHome,
+      now: () => now,
+    });
+    histories.push(h);
+    return h;
+  };
+  const context: HistoryReadContext & { identities: IdentityBatch } = {
+    dataDir,
+    identities: { generation: 1, hostId: "host_backfill", offset: 0, rows: [], total: 0 },
+    signal: new AbortController().signal,
+  };
+  const settle = async (h: HostHistory) => {
+    for (let i = 0; i < 100; i += 1) {
+      const res = await requireFixtureValue(h.prepare)(context);
+      if (res.state !== "available") {
+        throw new Error(res.reason);
+      }
+      if (!res.ingestionPending && !res.attribution.backlog) {
+        return res;
+      }
+    }
+    throw new Error("Backfill fixture did not settle");
+  };
+
+  await settle(makeHistory());
+
+  const dbPath = join(dataDir, "history", "usage-v1.sqlite");
+  const db = requireFixtureValue(await openHistoryDatabase(dbPath));
+  try {
+    const rows = db
+      .prepare("SELECT event_id, payload FROM usage_events ORDER BY event_id")
+      .all() as { event_id: string; payload: string }[];
+    for (const row of rows) {
+      const record = JSON.parse(row.payload) as Record<string, unknown>;
+      if (record.model === "gemini-4-neon-high") {
+        const legacyPayload = JSON.stringify({ ...record, capturedCost: null });
+        db.prepare("UPDATE usage_events SET payload=? WHERE event_id=?").run(
+          legacyPayload,
+          row.event_id,
+        );
+        db.prepare(
+          "UPDATE usage_compact SET captured_cost=NULL, digest=?, evidence=? WHERE event_id=?",
+        ).run(usageDigest(legacyPayload), usageEvidence(legacyPayload), row.event_id);
+      }
+      if (record.model === "gemini-4-carbon-medium") {
+        const customPayload = JSON.stringify({ ...record, capturedCost: 0.123 });
+        db.prepare("UPDATE usage_events SET payload=? WHERE event_id=?").run(
+          customPayload,
+          row.event_id,
+        );
+        db.prepare(
+          "UPDATE usage_compact SET captured_cost=0.123, digest=?, evidence=? WHERE event_id=?",
+        ).run(usageDigest(customPayload), usageEvidence(customPayload), row.event_id);
+      }
+    }
+  } finally {
+    db.close();
+  }
+
+  const backfilled = makeHistory();
+  await settle(backfilled);
+
+  const report = await backfilled.report(query, context);
+  expect(report.state).not.toBe("unavailable");
+  if (report.state === "unavailable") {
+    throw new Error(report.reason);
+  }
+  expect(report.summary.money).toEqual({
+    capturedCost: 0.1278,
+    pricedEntities: 1,
+    pricedRecords: 2,
+    reason: "missing-prices",
+    records: 4,
+    state: "partial",
+  });
+
+  const inspected = requireFixtureValue(await openHistoryDatabase(dbPath));
+  try {
+    const byModel = inspected
+      .prepare(
+        `SELECT json_extract(e.payload,'$.model') AS model, m.source, c.captured_cost AS cost,
+                json_extract(e.payload,'$.capturedCost') AS payloadCost, c.accepted
+         FROM usage_compact c
+         JOIN usage_events e ON e.event_id = c.event_id
+         JOIN usage_metadata m ON m.event_id = c.event_id
+         ORDER BY model`,
+      )
+      .all();
+    expect(byModel).toEqual([
+      {
+        accepted: 1,
+        cost: 0.123,
+        model: "gemini-4-carbon-medium",
+        payloadCost: 0.123,
+        source: "antigravity-native",
+      },
+      {
+        accepted: 1,
+        cost: 0.0048,
+        model: "gemini-4-neon-high",
+        payloadCost: 0.0048,
+        source: "antigravity-native",
+      },
+      {
+        accepted: 1,
+        cost: null,
+        model: "gemini-unknown-legacy",
+        payloadCost: null,
+        source: "antigravity-native",
+      },
+      {
+        accepted: 1,
+        cost: null,
+        model: "gpt-5.3-codex",
+        payloadCost: null,
+        source: "codex-native",
+      },
+    ]);
+
+    inspected
+      .prepare(
+        "UPDATE native_sources SET offset=0,identity='',context='{}' WHERE name='antigravity/conv-legacy/transcript.jsonl'",
+      )
+      .run();
+  } finally {
+    inspected.close();
+  }
+
+  const reread = makeHistory();
+  await settle(reread);
+
+  const afterReread = await reread.report(query, context);
+  expect(afterReread.state).not.toBe("unavailable");
+  if (afterReread.state === "unavailable") {
+    throw new Error(afterReread.reason);
+  }
+  expect(afterReread.summary.money).toEqual({
+    capturedCost: 0.1278,
+    pricedEntities: 1,
+    pricedRecords: 2,
+    reason: "missing-prices",
+    records: 4,
+    state: "partial",
+  });
+
+  const verified = requireFixtureValue(await openHistoryDatabase(dbPath, true));
+  try {
+    expect(
+      verified
+        .prepare("SELECT count(*) AS n FROM usage_response_owners WHERE native_conflicted=1")
+        .get(),
+    ).toEqual({ n: 0 });
+  } finally {
+    verified.close();
+  }
 });
