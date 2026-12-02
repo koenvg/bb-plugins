@@ -60,9 +60,9 @@ const delay = (ms: number) =>
     }
     return promise;
   })();
-const panel = requireFixture(document.getElementById("panel"), 'document.getElementById("panel")');
+const panel = requireFixture(document.querySelector("#panel"), 'document.getElementById("panel")');
 const evidence = requireFixture(
-  document.getElementById("evidence"),
+  document.querySelector("#evidence"),
   'document.getElementById("evidence")',
 );
 if (isTablePreview) {
@@ -206,7 +206,7 @@ const slot = renderSlot(
 );
 panel.replaceChildren(slot.container);
 const control = function control(id: string, action: () => void) {
-  requireFixture(document.getElementById(id), "document.getElementById(id)").addEventListener(
+  requireFixture(document.querySelector(`#${id}`), "document.getElementById(id)").addEventListener(
     "click",
     action,
   );

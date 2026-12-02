@@ -180,7 +180,7 @@ describe("task delegation", () => {
         store.tasks
           .listTaskThreads(task.id)
           .map((link) => link.threadId)
-          .sort(),
+          .toSorted(),
       ).toEqual(["thr_context", "thr_prior_sentinel"]);
       expect(policy).not.toBe("");
       expect.soft(wordCount(authoredPolicy), "authored policy budget").toBeLessThanOrEqual(120);
@@ -744,7 +744,7 @@ describe("task thread detach", () => {
     const linked = tasksRpcContract.getTasksForThread.output.parse(
       await harness.behavior.callRpc("getTasksForThread", { threadId: "thr_dead" }),
     );
-    expect(linked.tasks.map((task) => task.id)).toEqual([otherTask.id]);
+    expect(linked.tasks.map((candidateTask) => candidateTask.id)).toEqual([otherTask.id]);
 
     expect(store.tasks.listTaskThreads(task.id).map((thread) => thread.threadId)).toEqual([
       "thr_live",
@@ -846,7 +846,7 @@ describe("delegation seed prompt", () => {
       key: "TASK-1",
       number: 1,
       parentTaskId: null,
-      position: 1_024,
+      position: 1024,
       priority: "high",
       projectId: project.id,
       status: "todo",

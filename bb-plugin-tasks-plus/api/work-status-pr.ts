@@ -50,15 +50,63 @@ interface LifecycleEvidence {
   time: number;
 }
 const lifecycle = function lifecycle(evidence: readonly LifecycleEvidence[]): WorkPr["state"] {
-  const newest = evidence.reduce(
-    (max, e) => (Number.isFinite(e.time) ? Math.max(max, e.time) : max),
-    -Infinity,
-  );
+  let newest = -Infinity;
+  for (const { time } of evidence) {
+    if (Number.isFinite(time)) {
+      newest = Math.max(newest, time);
+    }
+  }
   // Complete per-URL evidence grouping preserves the slice-3 malformed-time fix.
   // Dated evidence supersedes only older dated evidence, never unorderable evidence.
   const current = evidence.filter((e) => !Number.isFinite(e.time) || e.time === newest);
   const states = new Set(current.map((e) => e.state));
   return states.size === 1 ? (current[0]?.state ?? "unknown") : "unknown";
+};
+
+interface PullRequestGroup {
+  threadIds: string[];
+  hosts: HostPr[];
+  lifecycle: LifecycleEvidence[];
+  rich: RichObservation[];
+  association: "verified" | "uncertain";
+  identity: { url: string; number: number };
+}
+
+const addPrEvidence = function addPrEvidence(
+  group: PullRequestGroup,
+  threadId: string,
+  hostPr: HostPr | undefined,
+  observation: RichObservation | undefined,
+) {
+  let rich = observation;
+  group.threadIds.push(threadId);
+  if (!hostPr) {
+    group.association = "uncertain";
+  }
+  if (hostPr) {
+    group.hosts.push(hostPr);
+    group.lifecycle.push({
+      state: hostPr.state,
+      time: Date.parse(hostPr.updatedAt),
+    });
+  }
+  if (rich?.identity && rich.identity.url !== group.identity.url) {
+    rich = { reason: "identity_mismatch" };
+  }
+  if (rich) {
+    group.rich.push(rich);
+    if (
+      rich.identity &&
+      rich.rich &&
+      rich.reason !== "refresh_error" &&
+      rich.reason !== "invalid_metadata"
+    ) {
+      group.lifecycle.push({
+        state: rich.identity.state,
+        time: rich.time ?? Number.NaN,
+      });
+    }
+  }
 };
 
 /** Reconcile all evidence before choosing labels; an attachment order never chooses a winner. */
@@ -68,17 +116,7 @@ export const taskPullRequests = function taskPullRequests(
   metadata: ReadonlyMap<string, RichObservation> = new Map(),
   now = Date.now(),
 ): TaskWorkStatus["pullRequests"] {
-  const byUrl = new Map<
-    string,
-    {
-      threadIds: string[];
-      hosts: HostPr[];
-      lifecycle: LifecycleEvidence[];
-      rich: RichObservation[];
-      association: "verified" | "uncertain";
-      identity: { url: string; number: number };
-    }
-  >();
+  const byUrl = new Map<string, PullRequestGroup>();
   const unavailableThreadIds: string[] = [];
   for (const threadId of new Set(threadIds)) {
     const host = observations.get(threadId);
@@ -106,40 +144,13 @@ export const taskPullRequests = function taskPullRequests(
       rich: [],
       threadIds: [],
     };
-    group.threadIds.push(threadId);
-    if (!hostPr) {
-      group.association = "uncertain";
-    }
-    if (hostPr) {
-      group.hosts.push(hostPr);
-      group.lifecycle.push({
-        state: hostPr.state,
-        time: Date.parse(hostPr.updatedAt),
-      });
-    }
-    if (rich?.identity && rich.identity.url !== identity.url) {
-      rich = { reason: "identity_mismatch" };
-    }
-    if (rich) {
-      group.rich.push(rich);
-      if (
-        rich.identity &&
-        rich.rich &&
-        rich.reason !== "refresh_error" &&
-        rich.reason !== "invalid_metadata"
-      ) {
-        group.lifecycle.push({
-          state: rich.identity.state,
-          time: rich.time ?? NaN,
-        });
-      }
-    }
+    addPrEvidence(group, threadId, hostPr, rich);
     byUrl.set(identity.url, group);
   }
   const items = [...byUrl.values()].map((group): WorkPr => {
-    const representative = [...group.hosts].sort(
+    const [representative] = [...group.hosts].toSorted(
       (a, b) => (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0),
-    )[0];
+    );
     const pr: WorkPr = {
       ...group.identity,
       details: "unavailable",
@@ -150,12 +161,12 @@ export const taskPullRequests = function taskPullRequests(
     };
     return richDetails(pr, group.rich, now, group.association);
   });
+  let availability: TaskWorkStatus["pullRequests"]["availability"] = "available";
+  if (unavailableThreadIds.length > 0) {
+    availability = items.length > 0 ? "partial" : "unavailable";
+  }
   return {
-    availability: unavailableThreadIds.length
-      ? items.length
-        ? "partial"
-        : "unavailable"
-      : "available",
+    availability,
     items,
     unavailableThreadIds,
   };

@@ -34,9 +34,9 @@ it("restores final output and original capture time after refresh, missing artif
       generation: 2,
     },
   ]);
+  const savedHistory = JSON.stringify([after, before]);
   const restored =
-    restoreViewHistory(JSON.parse(JSON.stringify([after, before]))) ??
-    missingValue("Expected a non-null value");
+    restoreViewHistory(JSON.parse(savedHistory)) ?? missingValue("Expected a non-null value");
   expect((restored.rows[0] ?? missingValue("Expected restored.rows[0]")).capture).toMatchObject({
     attemptedAt: 20,
     capturedAt: 1,
@@ -304,7 +304,7 @@ it("preserves row metadata and useful excerpts within the publication budget aft
     restoreViewHistory([current], previous) ?? missingValue("Expected a non-null value");
   expect(retained.rows).toHaveLength(64);
   expect(retained.omitted).toBe(0);
-  expect(Buffer.byteLength(JSON.stringify(retained))).toBeLessThanOrEqual(65536);
+  expect(Buffer.byteLength(JSON.stringify(retained))).toBeLessThanOrEqual(65_536);
   expect((retained.rows[0] ?? missingValue("Expected retained.rows[0]")).capture).toMatchObject({
     finalOutput: "o".repeat(512),
     task: "t".repeat(128),

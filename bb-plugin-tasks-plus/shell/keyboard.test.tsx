@@ -102,7 +102,7 @@ describe("panel shortcuts", () => {
 
   it("returns focus to the previous element when the help dialog closes", async () => {
     const slot = open("all");
-    const newTask = await slot.findByRole("button", { name: /new task/i });
+    const newTask = await slot.findByRole("button", { name: /new task/iu });
     newTask.focus();
     fireEvent.keyDown(newTask, { key: "?" });
     const dialog = await slot.findByRole("dialog", {

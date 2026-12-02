@@ -1,6 +1,6 @@
 import { fail as missingValue } from "node:assert/strict";
 import { stat } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import path from "node:path";
 import { createFakePluginHost, makeThreadResponse } from "@get-bb/plugin-sdk/testing";
 import { describe, expect, it, vi } from "vitest";
 import { registerAttachments } from "../attachments";
@@ -8,6 +8,8 @@ import { attachmentDownloadUrl } from "../shared/attachments";
 import { tasksRpcContract } from "../shared/contract";
 import { createStore, registerTasksApi } from ".";
 import { mockPrStatusRpc } from "../test-fixtures.js";
+
+const { dirname, join } = path;
 
 const makePullRequest = function makePullRequest(
   overrides: Partial<{
@@ -535,7 +537,7 @@ describe("Tasks RPC domain API", () => {
         `/attachments/upload?taskId=${task.id}&fileName=project.txt&mime=text%2Fplain`,
         { body: "project blob", headers: { "content-type": "text/plain" } },
       );
-      const attachmentId = ((await upload.json()) as { attachmentId: string }).attachmentId;
+      const { attachmentId } = (await upload.json()) as { attachmentId: string };
       const attachment = store.tasks.getAttachment(attachmentId);
       if (!attachment) {
         throw new Error("attachment row was not created");
@@ -576,7 +578,7 @@ describe("Tasks RPC domain API", () => {
         prefix: "PLUG",
       }),
     );
-    const project = projectResult.project;
+    const { project } = projectResult;
     const labelResult = tasksRpcContract.createLabel.output.parse(
       await harness.callRpc("createLabel", {
         color: "green",
@@ -978,7 +980,7 @@ describe("Tasks RPC domain API", () => {
     expect(
       result.pullRequests.map((pullRequest) => ({
         ...pullRequest,
-        threadIds: [...pullRequest.threadIds].sort(),
+        threadIds: [...pullRequest.threadIds].toSorted(),
       })),
     ).toEqual([
       {
@@ -1003,7 +1005,7 @@ describe("Tasks RPC domain API", () => {
       harness.sdk
         .callsTo("plugins.callRpc")
         .map(([args]) => (args as { input: { keys: string[] } }).input.keys[0])
-        .sort(),
+        .toSorted(),
     ).toEqual(["env_merged", "env_no_pr", "env_shared"]);
 
     await harness.dispose();
@@ -1035,11 +1037,12 @@ describe("Tasks RPC domain API", () => {
               ({ threadId }: { threadId: string }) =>
                 makeThreadResponse({
                   environmentId:
-                    threadId === "thr_absent000"
-                      ? "env_absent"
-                      : threadId === "thr_crash0000"
-                        ? "env_crash"
-                        : "env_no_auth",
+                    (
+                      { thr_absent000: "env_absent", thr_crash0000: "env_crash" } as Record<
+                        string,
+                        string | undefined
+                      >
+                    )[threadId] ?? "env_no_auth",
                   id: threadId,
                 }),
               input,
@@ -1072,7 +1075,7 @@ describe("Tasks RPC domain API", () => {
       await harness.callRpc("listTaskPullRequests", { taskId: task.id }),
     );
     expect(result.pullRequests).toEqual([]);
-    expect([...result.unavailableThreadIds].sort()).toEqual([
+    expect([...result.unavailableThreadIds].toSorted()).toEqual([
       "thr_crash0000",
       "thr_no_auth00",
       "thr_no_auth01",
@@ -1137,7 +1140,7 @@ describe("Tasks RPC domain API", () => {
       taskId: task.id,
     });
     await vi.waitFor(() => {
-      expect([...resolvers.keys()].sort()).toEqual(["env_a", "env_b"]);
+      expect([...resolvers.keys()].toSorted()).toEqual(["env_a", "env_b"]);
     });
     expect(harness.sdk.callsTo("plugins.callRpc")).toHaveLength(2);
 
@@ -1158,7 +1161,7 @@ describe("Tasks RPC domain API", () => {
     expect(
       [
         ...(result.pullRequests[0] ?? missingValue("Expected result.pullRequests[0]")).threadIds,
-      ].sort(),
+      ].toSorted(),
     ).toEqual(["thr_alpha0000", "thr_alpha0001"]);
     expect(harness.sdk.callsTo("plugins.callRpc")).toHaveLength(2);
 
@@ -1240,7 +1243,7 @@ describe("Tasks RPC domain API", () => {
     expect(
       result.pullRequests.map((pullRequest) => ({
         ...pullRequest,
-        threadIds: [...pullRequest.threadIds].sort(),
+        threadIds: [...pullRequest.threadIds].toSorted(),
       })),
     ).toEqual([
       {

@@ -1,11 +1,11 @@
 import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
 import * as fs from "node:fs/promises";
-import { resolve, dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import path2 from "node:path";
 import { runLocalHarness } from "./local-lifecycle.mjs";
 
-const here = dirname(fileURLToPath(import.meta.url));
+const { resolve, join } = path2;
+const here = import.meta.dirname;
 const require = createRequire(join(here, "../../package.json"));
 const { chromium } = require("@playwright/test");
 const output = resolve(process.argv[2]);
@@ -36,21 +36,21 @@ await runLocalHarness({
     let cdp;
     try {
       const origin = await (() => {
-        const { promise, resolve, reject } = Promise.withResolvers();
+        const { promise, resolve: resolvePromise, reject } = Promise.withResolvers();
         try {
           const timer = setTimeout(
-            () => reject(new Error("No owned origin handoff: " + log)),
-            30000,
+            () => reject(new Error(`No owned origin handoff: ${log}`)),
+            30_000,
           );
           server.on("exit", (code) => {
             clearTimeout(timer);
-            reject(new Error("Server exit " + code + " " + log));
+            reject(new Error(`Server exit ${code} ${log}`));
           });
           server.stdout.on("data", () => {
-            const match = log.match(/BB_FIXTURE_READY (.+)/);
+            const match = log.match(/BB_FIXTURE_READY (?<readyPayload>.+)/u);
             if (match) {
               clearTimeout(timer);
-              resolve(JSON.parse(match[1]).origin);
+              resolvePromise(JSON.parse(match[1]).origin);
             }
           });
         } catch (setupError) {
@@ -134,11 +134,9 @@ await runLocalHarness({
             const row = document.querySelector(`[data-task-key="${s.key}"]`);
             const matches =
               s.kind === "switch"
-                ? row?.getAttribute("data-selected") === "true"
-                : row
-                    ?.closest("section")
-                    ?.querySelector("[data-status-group-header]")
-                    ?.getAttribute("data-status-group-header") === s.status;
+                ? row?.dataset.selected === "true"
+                : row?.closest("section")?.querySelector("[data-status-group-header]")?.dataset
+                    .statusGroupHeader === s.status;
             if (matches && !s.visual) {
               s.visual = performance.now();
             }
@@ -170,7 +168,7 @@ await runLocalHarness({
             } else {
               s.settledFrames = 0;
             }
-            if (performance.now() - s.start > 10000) {
+            if (performance.now() - s.start > 10_000) {
               s.error = "timeout";
               b.samples.push(s);
               b.active = null;
@@ -203,20 +201,20 @@ await runLocalHarness({
       await page.waitForFunction(() => window.lab.read().rendered);
       const idle = await page.evaluate(() =>
         (() => {
-          const { promise, resolve, reject } = Promise.withResolvers();
+          const { promise, resolve: resolvePromise, reject } = Promise.withResolvers();
           try {
             const start = window.bench.frames.length;
-            setTimeout(() => resolve(window.bench.frames.slice(start)), 2500);
+            setTimeout(() => resolvePromise(window.bench.frames.slice(start)), 2500);
           } catch (setupError) {
             reject(setupError);
           }
           return promise;
         })(),
       );
-      await fs.writeFile(output + "/idle.json", JSON.stringify(idle));
+      await fs.writeFile(`${output}/idle.json`, JSON.stringify(idle));
       if (
         idle.length < 100 ||
-        [...idle].sort((a, b) => a - b)[Math.floor(idle.length * 0.95)] > 20
+        [...idle].toSorted((a, b) => a - b)[Math.floor(idle.length * 0.95)] > 20
       ) {
         throw new Error(
           `Invalid idle cadence. ${idle.length} frames in 2500ms. See ${output}/idle.json`,
@@ -260,9 +258,9 @@ await runLocalHarness({
                 throw new Error("Interaction timeout");
               }
               if (
-                !(await page.evaluate((key) => {
+                !(await page.evaluate((candidateKey) => {
                   const state = window.lab.read();
-                  return state.rendered && state.detailKey === key;
+                  return state.rendered && state.detailKey === candidateKey;
                 }, key))
               ) {
                 throw new Error("Full selected ticket mismatch");
@@ -306,7 +304,7 @@ await runLocalHarness({
             viewport: [innerWidth, innerHeight],
             visibility: document.visibilityState,
           }));
-          await fs.writeFile(output + `/control-${run + 1}.json`, JSON.stringify(raw, null, 2));
+          await fs.writeFile(`${output}/control-${run + 1}.json`, JSON.stringify(raw, null, 2));
           console.log({
             errors: raw.errors,
             measured: raw.samples.filter((s) => !s.warmup).length,
@@ -316,18 +314,21 @@ await runLocalHarness({
         },
       );
       console.log(
-        await page.evaluate(() => ({
-          rows: document.querySelectorAll("[data-task-key]").length,
-          selected: document.querySelector('[data-selected="true"]')?.getAttribute("data-task-key"),
-        })),
+        await page.evaluate(() => {
+          const selectedRow = document.querySelector('[data-selected="true"]');
+          return {
+            rows: document.querySelectorAll("[data-task-key]").length,
+            selected: selectedRow ? (selectedRow.dataset.taskKey ?? null) : undefined,
+          };
+        }),
       );
       if (profile) {
         const result = await cdp.send("Profiler.stop");
         await fs.writeFile(join(output, "cpu-profile.json"), JSON.stringify(result.profile));
         const done = (() => {
-          const { promise, resolve, reject } = Promise.withResolvers();
+          const { promise, resolve: resolvePromise, reject } = Promise.withResolvers();
           try {
-            cdp.once("Tracing.tracingComplete", resolve);
+            cdp.once("Tracing.tracingComplete", resolvePromise);
           } catch (setupError) {
             reject(setupError);
           }

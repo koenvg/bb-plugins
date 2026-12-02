@@ -1,10 +1,12 @@
 import { mkdtempSync, readFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import path from "node:path";
 import { expect, it, vi } from "vitest";
 import { PI_BRIDGE_ARGS_ENV, PI_BRIDGE_COMMAND_ENV } from "./rpc-child.js";
 import { PiRpcSession } from "./rpc-session.js";
+
+const { join } = path;
 
 it("auto-cancels extension dialogs in a helper session without a UI handler", async () => {
   const dir = mkdtempSync(join(tmpdir(), "bb-pi-helper-ui-"));
@@ -44,12 +46,12 @@ it("auto-cancels extension dialogs in a helper session without a UI handler", as
       sessionFilePath: join(dir, "session.jsonl"),
     },
     () => Promise.resolve({ content: "", isError: true }),
-    () => undefined,
-    () => undefined,
+    () => {},
+    () => {},
   );
   try {
     await session.start();
-    expect(JSON.parse(readFileSync(log, "utf8"))).toEqual({
+    expect(JSON.parse(readFileSync(log, "utf-8"))).toEqual({
       cancelled: true,
       id: "ui-helper",
       type: "extension_ui_response",

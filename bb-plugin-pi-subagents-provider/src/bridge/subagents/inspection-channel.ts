@@ -47,10 +47,10 @@ export const createInspectionChannel = function createInspectionChannel(options:
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
         if (
-          !/^[A-Za-z0-9_-]{1,64}$/.test(requestId) ||
-          !/^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,159}$/.test(target.asyncId) ||
+          !/^[A-Za-z0-9_-]{1,64}$/u.test(requestId) ||
+          !/^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,159}$/u.test(target.asyncId) ||
           (target.childId !== undefined &&
-            !/^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,159}$/.test(target.childId))
+            !/^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,159}$/u.test(target.childId))
         ) {
           throw new Error("Invalid inspection identity");
         }
@@ -73,7 +73,7 @@ export const createInspectionChannel = function createInspectionChannel(options:
         })();
         void reply.catch(() => undefined);
         const response = await options.command(
-          `/subagents-inspect-rpc ${requestId} ${target.asyncId}${target.childId ? " " + target.childId : ""} --lines 20`,
+          `/subagents-inspect-rpc ${requestId} ${target.asyncId}${target.childId ? ` ${target.childId}` : ""} --lines 20`,
         );
         if ((response as { disposition?: unknown })?.disposition !== "handled") {
           throw new Error("Inspection command was not confirmed handled");
@@ -105,7 +105,7 @@ export const createInspectionChannel = function createInspectionChannel(options:
         lines.length !== 1 ||
         typeof lines[0] !== "string" ||
         !lines[0].startsWith(INSPECTION_PREFIX) ||
-        Buffer.byteLength(lines[0], "utf8") > 64 * 1024 + INSPECTION_PREFIX.length
+        Buffer.byteLength(lines[0], "utf-8") > 64 * 1024 + INSPECTION_PREFIX.length
       ) {
         return true;
       }

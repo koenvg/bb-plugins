@@ -125,9 +125,9 @@ const isReviewedBookkeepingAppend = function isReviewedBookkeepingAppend(
   }
   const customType = getStringProperty(entry, "customType");
   const id = getStringProperty(entry, "id");
-  const parentId = entry["parentId"];
+  const { parentId } = entry;
   const timestamp = getStringProperty(entry, "timestamp");
-  const timestampMs = timestamp ? Date.parse(timestamp) : NaN;
+  const timestampMs = timestamp ? Date.parse(timestamp) : Number.NaN;
   return (
     customType !== undefined &&
     REVIEWED_BOOKKEEPING_CUSTOM_TYPES.has(customType) &&
@@ -160,10 +160,12 @@ const toPiSdkEventType = function toPiSdkEventType(type: string | undefined): Pi
     case "tool_execution_start":
     case "tool_execution_update":
     case "turn_end":
-    case "turn_start":
+    case "turn_start": {
       return type;
-    default:
+    }
+    default: {
       return "unknown";
+    }
   }
 };
 
@@ -175,10 +177,12 @@ const toPiMessageBoundaryRole = function toPiMessageBoundaryRole(
     case "custom":
     case "system":
     case "toolResult":
-    case "user":
+    case "user": {
       return role;
-    default:
+    }
+    default: {
       return "unknown";
+    }
   }
 };
 
@@ -194,10 +198,12 @@ const toPiAssistantEventType = function toPiAssistantEventType(
     case "thinking_start":
     case "toolcall_delta":
     case "toolcall_end":
-    case "toolcall_start":
+    case "toolcall_start": {
       return type;
-    default:
+    }
+    default: {
       return "unknown";
+    }
   }
 };
 
@@ -223,6 +229,69 @@ const hasPiThinkingStartContent = function hasPiThinkingStartContent(
     }
   }
   return false;
+};
+
+const parsePiSdkEvent = function parsePiSdkEvent(
+  event: JsonRpcMessage,
+  message: Record<string, unknown>,
+): PiRawEvent {
+  const sdkType = toPiSdkEventType(getStringProperty(message, "type"));
+  switch (sdkType) {
+    case "message_start":
+    case "message_end": {
+      const payload = getRecordProperty(message, "message");
+      return {
+        kind: "sdk/message-boundary",
+        role: toPiMessageBoundaryRole(payload ? getStringProperty(payload, "role") : undefined),
+        sdkType,
+      };
+    }
+
+    case "message_update": {
+      const assistantMessageEvent = getRecordProperty(message, "assistantMessageEvent");
+      return {
+        assistantEventType: toPiAssistantEventType(
+          assistantMessageEvent ? getStringProperty(assistantMessageEvent, "type") : undefined,
+        ),
+        content: assistantMessageEvent
+          ? getStringProperty(assistantMessageEvent, "content")
+          : undefined,
+        delta: assistantMessageEvent
+          ? getStringProperty(assistantMessageEvent, "delta")
+          : undefined,
+        hasThinkingStartContent: hasPiThinkingStartContent(event),
+        kind: "sdk/message_update",
+      };
+    }
+
+    case "tool_execution_start": {
+      return { kind: "sdk/tool_execution_start" };
+    }
+
+    case "agent_end":
+    case "agent_start":
+    case "auto_retry_end":
+    case "auto_retry_start":
+    case "compaction_end":
+    case "compaction_start":
+    case "tool_execution_end":
+    case "tool_execution_update":
+    case "turn_end":
+    case "turn_start": {
+      return {
+        kind: "sdk/simple",
+        sdkType,
+      };
+    }
+
+    case "unknown": {
+      return { kind: "sdk/unknown" };
+    }
+
+    default: {
+      return assertNever(sdkType);
+    }
+  }
 };
 
 const parsePiRawEvent = function parsePiRawEvent(event: JsonRpcMessage): PiRawEvent {
@@ -254,58 +323,77 @@ const parsePiRawEvent = function parsePiRawEvent(event: JsonRpcMessage): PiRawEv
     return { kind: "sdk/entry_appended:bookkeeping" };
   }
 
-  const sdkType = toPiSdkEventType(getStringProperty(message, "type"));
-  switch (sdkType) {
-    case "message_start":
-    case "message_end": {
-      const payload = getRecordProperty(message, "message");
-      return {
-        kind: "sdk/message-boundary",
-        role: toPiMessageBoundaryRole(payload ? getStringProperty(payload, "role") : undefined),
-        sdkType,
-      };
-    }
+  return parsePiSdkEvent(event, message);
+};
 
-    case "message_update": {
-      const assistantMessageEvent = getRecordProperty(message, "assistantMessageEvent");
-      return {
-        assistantEventType: toPiAssistantEventType(
-          assistantMessageEvent ? getStringProperty(assistantMessageEvent, "type") : undefined,
-        ),
-        content: assistantMessageEvent
-          ? getStringProperty(assistantMessageEvent, "content")
-          : undefined,
-        delta: assistantMessageEvent
-          ? getStringProperty(assistantMessageEvent, "delta")
-          : undefined,
-        hasThinkingStartContent: hasPiThinkingStartContent(event),
-        kind: "sdk/message_update",
-      };
-    }
-
-    case "tool_execution_start":
-      return { kind: "sdk/tool_execution_start" };
-
+const describeSimpleSdkEvent = function describeSimpleSdkEvent(
+  event: Extract<PiRawEvent, { kind: "sdk/simple" }>,
+): ProviderRawEventDescription {
+  switch (event.sdkType) {
     case "agent_end":
     case "agent_start":
-    case "auto_retry_end":
-    case "auto_retry_start":
     case "compaction_end":
     case "compaction_start":
     case "tool_execution_end":
-    case "tool_execution_update":
+    case "tool_execution_update": {
+      return { coverage: "normalized", kind: `sdk/${event.sdkType}` };
+    }
+    case "auto_retry_end":
+    case "auto_retry_start":
     case "turn_end":
-    case "turn_start":
+    case "turn_start": {
+      return { coverage: "noise", kind: `sdk/${event.sdkType}` };
+    }
+    default: {
+      return assertNever(event.sdkType);
+    }
+  }
+};
+
+const describeSdkMessageUpdate = function describeSdkMessageUpdate(
+  event: Extract<PiRawEvent, { kind: "sdk/message_update" }>,
+): ProviderRawEventDescription {
+  switch (event.assistantEventType) {
+    case "text_delta": {
       return {
-        kind: "sdk/simple",
-        sdkType,
+        coverage: "normalized",
+        kind: "sdk/message_update:text_delta",
       };
-
-    case "unknown":
-      return { kind: "sdk/unknown" };
-
-    default:
-      return assertNever(sdkType);
+    }
+    case "thinking_start": {
+      return {
+        coverage: event.hasThinkingStartContent ? "normalized" : "noise",
+        kind: "sdk/message_update:thinking_start",
+      };
+    }
+    case "thinking_delta": {
+      return {
+        coverage: event.delta && event.delta.length > 0 ? "normalized" : "noise",
+        kind: "sdk/message_update:thinking_delta",
+      };
+    }
+    case "thinking_end": {
+      return {
+        coverage: event.content && event.content.length > 0 ? "normalized" : "noise",
+        kind: "sdk/message_update:thinking_end",
+      };
+    }
+    case "text_end":
+    case "text_start":
+    case "toolcall_delta":
+    case "toolcall_end":
+    case "toolcall_start": {
+      return {
+        coverage: "noise",
+        kind: `sdk/message_update:${event.assistantEventType}`,
+      };
+    }
+    case "unknown": {
+      return { coverage: "unknown", kind: "sdk/message_update" };
+    }
+    default: {
+      return assertNever(event.assistantEventType);
+    }
   }
 };
 
@@ -313,44 +401,36 @@ const describeParsedPiRawEvent = function describeParsedPiRawEvent(
   event: PiRawEvent,
 ): ProviderRawEventDescription {
   switch (event.kind) {
-    case "thread/identity":
+    case "thread/identity": {
       return { coverage: "normalized", kind: "thread/identity" };
+    }
 
-    case "thread/contextWindowUsage/updated":
+    case "thread/contextWindowUsage/updated": {
       return {
         coverage: "normalized",
         kind: "thread/contextWindowUsage/updated",
       };
+    }
 
-    case "error":
+    case "error": {
       return { coverage: "normalized", kind: "error" };
+    }
 
-    case "non-sdk":
+    case "non-sdk": {
       return { coverage: "unknown", kind: event.method };
+    }
 
-    case "sdk/unknown":
+    case "sdk/unknown": {
       return { coverage: "unknown", kind: "sdk/unknown" };
+    }
 
-    case "sdk/entry_appended:bookkeeping":
+    case "sdk/entry_appended:bookkeeping": {
       return { coverage: "noise", kind: "sdk/entry_appended:bookkeeping" };
+    }
 
-    case "sdk/simple":
-      switch (event.sdkType) {
-        case "agent_end":
-        case "agent_start":
-        case "compaction_end":
-        case "compaction_start":
-        case "tool_execution_end":
-        case "tool_execution_update":
-          return { coverage: "normalized", kind: `sdk/${event.sdkType}` };
-        case "auto_retry_end":
-        case "auto_retry_start":
-        case "turn_end":
-        case "turn_start":
-          return { coverage: "noise", kind: `sdk/${event.sdkType}` };
-        default:
-          return assertNever(event);
-      }
+    case "sdk/simple": {
+      return describeSimpleSdkEvent(event);
+    }
 
     case "sdk/message-boundary": {
       const kind = `sdk/${event.sdkType}:${event.role === "unknown" ? "" : event.role}`.replace(
@@ -362,48 +442,17 @@ const describeParsedPiRawEvent = function describeParsedPiRawEvent(
         : { coverage: "noise", kind };
     }
 
-    case "sdk/message_update":
-      switch (event.assistantEventType) {
-        case "text_delta":
-          return {
-            coverage: "normalized",
-            kind: "sdk/message_update:text_delta",
-          };
-        case "thinking_start":
-          return {
-            coverage: event.hasThinkingStartContent ? "normalized" : "noise",
-            kind: "sdk/message_update:thinking_start",
-          };
-        case "thinking_delta":
-          return {
-            coverage: event.delta && event.delta.length > 0 ? "normalized" : "noise",
-            kind: "sdk/message_update:thinking_delta",
-          };
-        case "thinking_end":
-          return {
-            coverage: event.content && event.content.length > 0 ? "normalized" : "noise",
-            kind: "sdk/message_update:thinking_end",
-          };
-        case "text_end":
-        case "text_start":
-        case "toolcall_delta":
-        case "toolcall_end":
-        case "toolcall_start":
-          return {
-            coverage: "noise",
-            kind: `sdk/message_update:${event.assistantEventType}`,
-          };
-        case "unknown":
-          return { coverage: "unknown", kind: "sdk/message_update" };
-        default:
-          return assertNever(event.assistantEventType);
-      }
+    case "sdk/message_update": {
+      return describeSdkMessageUpdate(event);
+    }
 
-    case "sdk/tool_execution_start":
+    case "sdk/tool_execution_start": {
       return { coverage: "normalized", kind: "sdk/tool_execution_start" };
+    }
 
-    default:
+    default: {
       return assertNever(event);
+    }
   }
 };
 

@@ -1,12 +1,14 @@
 import { fail as missingValue } from "node:assert/strict";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { PI_BRIDGE_ARGS_ENV, PI_BRIDGE_COMMAND_ENV } from "./rpc-child.js";
 import type { PiRpcChild } from "./rpc-child.js";
 import type { PiRpcSessionOptions } from "./rpc-session.js";
 import { spawnPiSessionChild } from "./session-launch.js";
+
+const { join } = path;
 
 let dir: string;
 let options: PiRpcSessionOptions;
@@ -64,8 +66,8 @@ it.each([false, true])(
     child = spawnPiSessionChild(
       { ...options, noSession },
       {
-        onChannelMessage: () => undefined,
-        onEvent: () => undefined,
+        onChannelMessage: () => {},
+        onEvent: () => {},
         onExit,
       },
     );
@@ -116,9 +118,9 @@ it("removes launch files when child construction throws synchronously", () => {
   vi.stubEnv(PI_BRIDGE_ARGS_ENV, "not-json");
   expect(() =>
     spawnPiSessionChild(options, {
-      onChannelMessage: () => undefined,
-      onEvent: () => undefined,
-      onExit: () => undefined,
+      onChannelMessage: () => {},
+      onEvent: () => {},
+      onExit: () => {},
     }),
   ).toThrow();
   expect(readdirSync(options.scratchDir)).toEqual([]);

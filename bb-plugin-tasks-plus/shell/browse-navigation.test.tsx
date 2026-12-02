@@ -224,7 +224,7 @@ describe("inline Tasks navigation", () => {
               labels: [
                 {
                   color: "blue",
-                  id: input.projectId + "label",
+                  id: `${input.projectId}label`,
                   name: input.projectId === other.id ? "School" : "Engineering",
                   projectId: input.projectId,
                 },
@@ -261,8 +261,8 @@ describe("inline Tasks navigation", () => {
     await slot.findByRole("button", { name: "Project: ClassSpotter" });
     expect(slot.queryByText("Tenet work")).toBeNull();
     expect(slot.queryByRole("button", { name: "Label" })).toBeNull();
-    expect(slot.getByRole("button", { name: /Sort.*Due date/ })).toBeDefined();
-    expect(slot.getByRole("button", { name: /Status.*Todo/ })).toBeDefined();
+    expect(slot.getByRole("button", { name: /Sort.*Due date/u })).toBeDefined();
+    expect(slot.getByRole("button", { name: /Status.*Todo/u })).toBeDefined();
     act(() => release());
     await slot.findByText("ClassSpotter work");
     openMenu(await slot.findByRole("button", { name: "Label" }));
@@ -289,7 +289,7 @@ describe("inline Tasks navigation", () => {
     fireEvent.click(await slot.findByRole("menuitemradio", { name: "Tenet" }));
     slot.lifecycle.rerender(<Panel subPath={project.id} />);
     await slot.findByText("Tenet work");
-    expect(slot.getByRole("button", { name: /Sort.*Priority/ })).toBeDefined();
+    expect(slot.getByRole("button", { name: /Sort.*Priority/u })).toBeDefined();
     expect(slot.getByRole("button", { name: "Status" })).toBeDefined();
     openMenu(slot.getByRole("button", { name: "Project: Tenet" }));
     fireEvent.click(await slot.findByRole("menuitemradio", { name: "All projects" }));
@@ -416,7 +416,7 @@ describe("inline Tasks navigation", () => {
       );
       if (entry === "empty") {
         await slot.findByText("No projects yet");
-        expect(slot.queryByRole("button", { name: /^Project:/ })).toBeNull();
+        expect(slot.queryByRole("button", { name: /^Project:/u })).toBeNull();
         expect(slot.queryByRole("button", { name: "New task" })).toBeNull();
         fireEvent.click(
           within(slot.getByRole("banner")).getByRole("button", {
@@ -538,7 +538,7 @@ describe("inline Tasks navigation", () => {
       { subPath: "task/TEN-99" },
       { rpc: { ...rpc, getTaskByKey: () => ({ task: null }) } },
     );
-    await slot.findByText(/Task TEN-99 was not found/);
+    await slot.findByText(/Task TEN-99 was not found/u);
     openMenu(slot.getByRole("button", { name: "Tasks navigation" }));
     fireEvent.click(await slot.findByRole("menuitem", { name: "All projects" }));
     expect(slot.inspection.navigateCalls.at(-1)).toMatchObject({

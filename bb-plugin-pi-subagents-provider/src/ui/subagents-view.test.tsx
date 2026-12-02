@@ -41,7 +41,7 @@ const base = {
   generation: 1,
   incomplete: false,
   kind: "subagent",
-  observedAt: 10000,
+  observedAt: 10_000,
   sessionId: "pi",
   source: "background",
   state: "complete",
@@ -55,7 +55,7 @@ const state: ViewState = {
     {
       ...base,
       capture: { capturedAt: 1, finalOutput: "answer", status: "captured", task: "first\nsecond" },
-      durationMs: 42000,
+      durationMs: 42_000,
       id: "root",
       label: "Root",
       runId: "r",
@@ -131,7 +131,9 @@ it("keeps the reading anchor when an availability notice appears and clears", ()
   const task = disclosure(view.container, "task");
   const conversation = disclosure(view.container, "conversation");
   const tool = disclosure(view.container, "tool");
-  task.open = conversation.open = tool.open = true;
+  tool.open = true;
+  conversation.open = true;
+  task.open = true;
   const summary = byCss(tool, "summary");
   summary.focus();
   reader.scrollTop = 1772;
@@ -380,8 +382,8 @@ it("leads with the agent label and keeps actual model provenance in capture deta
 it.each([
   { purpose: "**Inspect** the panel", task: "  **Inspect**\n\tthe   panel  " },
   {
-    purpose: "Read a " + "long task ".repeat(100) + "to the end",
-    task: "Read a " + "long task ".repeat(100) + "to the end",
+    purpose: `Read a ${"long task ".repeat(100)}to the end`,
+    task: `Read a ${"long task ".repeat(100)}to the end`,
   },
   { purpose: "Foreground workflow · task unavailable", task: "" },
   { purpose: "Foreground workflow · task unavailable", task: " \n\t " },
@@ -428,14 +430,14 @@ it.each([
       "  Original  agent  ",
     ]);
     const taskSection = view.queryByRole("group", { name: "Captured task" });
-    if (task !== undefined) {
-      expect(within(required(taskSection)).getByTestId("bb-markdown").textContent).toBe(task);
-      expect(view.queryByText("Task attribution not captured.")).toBeNull();
-    } else {
+    if (task === undefined) {
       expect(taskSection).toBeNull();
       expect(view.getByText("Task attribution not captured.").textContent).toBe(
         "Task attribution not captured.",
       );
+    } else {
+      expect(within(required(taskSection)).getByTestId("bb-markdown").textContent).toBe(task);
+      expect(view.queryByText("Task attribution not captured.")).toBeNull();
     }
   },
 );
@@ -541,8 +543,8 @@ it("uses public SDK Markdown for task, prose and output, with ordered escaped to
     "answer",
   ]);
   const transcript = view.getByRole("region", { name: "Captured conversation" });
-  const content = Array.from(transcript.children).flatMap((node) =>
-    node.matches(".pi-subagents-conversation") ? Array.from(node.children).slice(1) : [node],
+  const content = [...transcript.children].flatMap((node) =>
+    node.matches(".pi-subagents-conversation") ? [...node.children].slice(1) : [node],
   );
   expect(content.map((n) => n.textContent)).toEqual([
     expect.stringContaining("first\nsecond"),
@@ -554,7 +556,7 @@ it("uses public SDK Markdown for task, prose and output, with ordered escaped to
     expect.stringContaining("Capture details"),
   ]);
   const tools = transcript.querySelectorAll<HTMLDetailsElement>(".pi-subagents-tool");
-  expect(Array.from(tools).every((t) => !t.open)).toBe(true);
+  expect([...tools].every((t) => !t.open)).toBe(true);
   required(tools[0]).open = true;
   expect(byCss(required(tools[0]), "pre").textContent).toBe("<script>unsafe</script>");
   expect(required(tools[0]).querySelector("script")).toBeNull();
@@ -574,7 +576,7 @@ it("exposes captured prose to host reading styles without including labels or to
   const detail = view.getByRole("article");
   expect(byCss(detail, ".pi-subagents-identity").closest(".pi-subagents-prose")).toBeNull();
   expect(
-    Array.from(detail.querySelectorAll(".pi-subagents-tool pre")).every(
+    [...detail.querySelectorAll(".pi-subagents-tool pre")].every(
       (node) => node.closest(".pi-subagents-prose") === null,
     ),
   ).toBe(true);
@@ -610,7 +612,8 @@ it("renders accepted legacy tool-result text as collapsed escaped output without
       },
     ],
   };
-  const restored = restoreViewHistory([JSON.parse(JSON.stringify(legacy))]);
+  const savedPayload = JSON.stringify(legacy);
+  const restored = restoreViewHistory([JSON.parse(savedPayload)]);
   expect(restored).toEqual(legacy);
   const view = render(<SubagentsView state={restored} />);
   openFirst(view);
@@ -624,14 +627,14 @@ it("renders accepted legacy tool-result text as collapsed escaped output without
   const transcript = view.getByRole("region", { name: "Captured conversation" });
   const tools = transcript.querySelectorAll<HTMLDetailsElement>(".pi-subagents-tool");
   expect(tools).toHaveLength(2);
-  expect(Array.from(tools).map((tool) => tool.open)).toEqual([false, false]);
-  expect(Array.from(tools).map((tool) => byCss(tool, "summary").textContent)).toEqual([
+  expect([...tools].map((tool) => tool.open)).toEqual([false, false]);
+  expect([...tools].map((tool) => byCss(tool, "summary").textContent)).toEqual([
     "Tool resultResult · toolResult",
     "readResult · toolResultError",
   ]);
   expect(byCss(required(tools[0]), "pre").textContent).toBe(text);
   expect(byCss(required(tools[1]), "pre").textContent).toBe("x".repeat(1000));
-  for (const tool of Array.from(tools)) {
+  for (const tool of tools) {
     expect(tool.querySelector(".pi-subagents-prose, script, img")).toBeNull();
     expect(tool.closest(".pi-subagents-prose")).toBeNull();
   }
@@ -642,13 +645,13 @@ it("renders accepted legacy tool-result text as collapsed escaped output without
   expect(
     transcript.querySelector(".pi-subagents-message[aria-label='toolResult message']"),
   ).toBeNull();
+  expect([...transcript.children].slice(0, 3).map((node) => node.className)).toEqual([
+    "pi-subagents-task",
+    "pi-subagents-conversation",
+    "pi-subagents-output",
+  ]);
   expect(
-    Array.from(transcript.children)
-      .slice(0, 3)
-      .map((node) => node.className),
-  ).toEqual(["pi-subagents-task", "pi-subagents-conversation", "pi-subagents-output"]);
-  expect(
-    Array.from(byCss(transcript, ".pi-subagents-conversation").children)
+    [...byCss(transcript, ".pi-subagents-conversation").children]
       .slice(1)
       .map((node) => node.className),
   ).toEqual([
@@ -733,13 +736,13 @@ it("keeps keyboard selection without execution controls and reveals observation-
     behavior: "instant",
     block: "nearest",
   });
-  expect(view.queryByRole("button", { name: /spawn|stop|retry|resume|steer/i })).toBeNull();
+  expect(view.queryByRole("button", { name: /spawn|stop|retry|resume|steer/iu })).toBeNull();
 });
 it("distinguishes loading, empty, unavailable and failed reads while retaining data", () => {
   const view = render(<SubagentsView loading />);
   expect(view.getByRole("status").textContent).toContain("Loading");
   view.rerender(<SubagentsView />);
-  expect(view.getByText(/No child work/)).toBeDefined();
+  expect(view.getByText(/No child work/u)).toBeDefined();
   view.rerender(<SubagentsView state={state} />);
   openFirst(view);
   view.rerender(<SubagentsView state={state} error="Read failed" />);
@@ -850,7 +853,7 @@ it("does not transfer open tool state to different bounded-tail records or runs"
   const other = { ...changedRow, id: "other", label: "Other" };
   view.rerender(<SubagentsView state={{ ...changed, rows: [changedRow, other] }} />);
   fireEvent.click(view.getByRole("tab", { name: "Agents" }));
-  fireEvent.click(view.getByRole("button", { name: /Other/ }));
+  fireEvent.click(view.getByRole("button", { name: /Other/u }));
   expect(disclosure(view.getByRole("article"), "tool").open).toBe(false);
 });
 it("shows unavailable models and durations for legacy/container captures with generic tool labels", () => {
@@ -880,7 +883,7 @@ it("shows unavailable models and durations for legacy/container captures with ge
   expect((view.getByRole("button", { name: "Final output" }) as HTMLButtonElement).disabled).toBe(
     true,
   );
-  expect(view.getByText(/Final output not captured/)).toBeDefined();
+  expect(view.getByText(/Final output not captured/u)).toBeDefined();
   expect(
     within(view.getByRole("article")).getByLabelText("Execution state: complete"),
   ).toBeDefined();

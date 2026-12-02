@@ -2,11 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import path from "node:path";
 import { createHash } from "node:crypto";
 import { createFixture, fixtureDigest, writeFixture, cleanupFixture } from "./fixture.mjs";
 import { createProbe } from "./probe.mjs";
 import { summarize } from "./report.mjs";
+
+const { join } = path;
 
 const owner = "bbp60-local-test";
 test("100 owned tasks, ten 2 KiB descriptions, without activity fixtures", () => {
@@ -20,10 +22,10 @@ test("100 owned tasks, ten 2 KiB descriptions, without activity fixtures", () =>
   assert.equal(new Set(f.tasks.map((t) => t.key)).size, 100);
   assert.equal(f.warmKeys.length, 10);
   for (const key of f.warmKeys) {
-    const t = f.tasks.find((t) => t.key === key);
+    const t = f.tasks.find((candidateTask) => candidateTask.key === key);
     assert.ok(Buffer.byteLength(t.description) >= 2000);
     assert.ok(Buffer.byteLength(t.description) < 2300);
-    assert.match(t.description, /\n- /);
+    assert.match(t.description, /\n- /u);
     assert.ok(t.labelIds.length && t.dueDate);
   }
   assert.ok(!Object.hasOwn(f, "activity"));
@@ -59,6 +61,7 @@ const harness = function harness(mode = "latency", PerformanceObserver) {
     visible: true,
   };
   const frames = [];
+  const marks = [];
   let listener;
   const win = {
     PerformanceObserver,
@@ -67,7 +70,7 @@ const harness = function harness(mode = "latency", PerformanceObserver) {
     },
     innerHeight: 900,
     innerWidth: 1440,
-    performance: { now: () => time },
+    performance: { mark: (name) => marks.push(name), now: () => time },
     removeEventListener() {},
     requestAnimationFrame: (onFrame) => {
       frames.push(onFrame);
@@ -91,6 +94,7 @@ const harness = function harness(mode = "latency", PerformanceObserver) {
         shiftKey: false,
         target: {},
       }),
+    marks,
     probe,
     state: (s) => {
       state = s;
@@ -115,6 +119,26 @@ const ready = {
   rowKey: "B",
   visible: true,
 };
+test("profile marks the presented movement without changing the page's Date formatter", () => {
+  const original = Date.prototype.toLocaleDateString;
+  const h = harness("profile");
+  try {
+    assert.equal(Date.prototype.toLocaleDateString, original);
+    arm(h);
+    h.key();
+    h.state(ready);
+    h.frame();
+    h.frame();
+    const result = h.probe.export();
+    assert.equal(result.mode, "profile");
+    assert.equal(result.samples[0].status, "presented");
+    assert.equal(result.dateWork, null);
+    assert.deepEqual(h.marks, ["bbp60-0-start", "bbp60-0-end"]);
+  } finally {
+    h.probe.dispose();
+  }
+  assert.equal(Date.prototype.toLocaleDateString, original);
+});
 test("ends only after a matching rendered description and a presentation opportunity", () => {
   const h = harness();
   arm(h);
@@ -163,12 +187,19 @@ test("profiling and final runs cannot be mixed; failed warm samples block accept
     rowKey: "B",
     status: "presented",
   };
-  assert.throws(() => summarize({ mode: "latency", samples: Array(29).fill(sample) }));
-  assert.throws(() => summarize({ mode: "profile", samples: Array(30).fill(sample) }));
+  assert.throws(() =>
+    summarize({ mode: "latency", samples: Array.from({ length: 29 }, () => ({ ...sample })) }),
+  );
+  assert.throws(() =>
+    summarize({ mode: "profile", samples: Array.from({ length: 30 }, () => ({ ...sample })) }),
+  );
   assert.throws(() =>
     summarize({
       mode: "latency",
-      samples: [...Array(30).fill(sample), { ...sample, status: "failed" }],
+      samples: [
+        ...Array.from({ length: 30 }, () => ({ ...sample })),
+        { ...sample, status: "failed" },
+      ],
     }),
   );
   const h = harness(
@@ -189,7 +220,7 @@ test("profiling and final runs cannot be mixed; failed warm samples block accept
   h.frame();
   h.probe.dispose();
   const evidence = h.probe.export();
-  assert.match(JSON.stringify(evidence), /^\{"mode":"latency","viewport":\[1440,900\],"samples":/);
+  assert.match(JSON.stringify(evidence), /^\{"mode":"latency","viewport":\[1440,900\],"samples":/u);
   const r = summarize({
     ...evidence,
     samples: [
@@ -205,7 +236,7 @@ test("profiling and final runs cannot be mixed; failed warm samples block accept
       '"arrow":"ArrowDown","startTime":0,"lastFrame":16,"readyAt":16,"blankMs":0,"status":"presented",' +
       '"reason":null,"rowKey":"B","detailKey":"B","latencyMs":32,"endTime":32}],"failed":[],"save-pending":[]},' +
       '"longTasks":null,"requests":[{"name":"/task/B","startTime":4,"duration":2}],' +
-      '"dateWork":"Measure in a separate profile run.",' +
+      '"dateWork":"Not instrumented. Inspect the CPU profile and timeline from a separate profile run.",' +
       '"acceptance":"Timing summary only. Source, enabled plugins, trace and manual safety checks are separate gates."}',
   );
 });
@@ -220,10 +251,10 @@ test("browser runner refuses missing approval or source evidence before touching
       },
     },
   );
-  await assert.rejects(runNavigation(page, { fixture: createFixture(owner) }), /approval/);
+  await assert.rejects(runNavigation(page, { fixture: createFixture(owner) }), /approval/u);
   await assert.rejects(
     runNavigation(page, { approvalReference: "test-only", fixture: createFixture(owner) }),
-    /source/,
+    /source/u,
   );
 });
 
@@ -232,7 +263,7 @@ test("bounded driver warms ten keys, records 36 paired movements, and removes on
   const fixture = createFixture(owner);
   const oldWindow = globalThis.window;
   const oldDocument = globalThis.document;
-  let current = fixture.tasks[0];
+  let [current] = fixture.tasks;
   let time = 0;
   let listener;
   const frames = [];
@@ -324,7 +355,7 @@ test("bounded driver warms ten keys, records 36 paired movements, and removes on
     try {
       await writeFixture(dir, owner);
       const bytes = await readFile(join(dir, "fixture.json"));
-      const ownership = JSON.parse(await readFile(join(dir, "ownership.json"), "utf8"));
+      const ownership = JSON.parse(await readFile(join(dir, "ownership.json"), "utf-8"));
       assert.equal(run.fixtureSha256, ownership.sha256);
       assert.equal(run.fixtureSha256, createHash("sha256").update(bytes).digest("hex"));
     } finally {
@@ -402,9 +433,9 @@ test("CDP configuration failure still detaches the created session", async () =>
   assert.equal(run.error, "Configuration failed.");
   assert.match(
     JSON.stringify(run),
-    /^\{"mode":"latency","error":"Configuration failed\.","identities":/,
+    /^\{"mode":"latency","error":"Configuration failed\.","identities":/u,
   );
-  assert.match(JSON.stringify(run), /"machine":\{"platform":"[^"]+","architecture":"[^"]+"\}\}$/);
+  assert.match(JSON.stringify(run), /"machine":\{"platform":"[^"]+","architecture":"[^"]+"\}\}$/u);
   assert.equal(detached, true);
 });
 test("probe disposal failure cannot skip CDP detachment", async () => {
@@ -458,7 +489,7 @@ test("probe disposal failure cannot skip CDP detachment", async () => {
           tasks: { bundle: "test", enabled: true, sourceCommit: "test" },
         },
       }),
-      /Disposal failed/,
+      /Disposal failed/u,
     );
     assert.equal(detached, true);
   } finally {

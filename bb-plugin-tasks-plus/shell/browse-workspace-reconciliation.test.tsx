@@ -51,13 +51,10 @@ const child = {
 const nested = [parent, child, tasks[2] ?? missingValue("Expected tasks[2]")];
 const nestedRpc = function nestedRpc(raw: unknown) {
   const input = rpcInput(raw);
+  if (input.parentTaskId) return { nextCursor: null, tasks: [] };
   return {
     nextCursor: null,
-    tasks: input.parentTaskId
-      ? []
-      : input.statuses
-        ? [child, tasks[2] ?? missingValue("Expected tasks[2]")]
-        : nested,
+    tasks: input.statuses ? [child, tasks[2] ?? missingValue("Expected tasks[2]")] : nested,
   };
 };
 
@@ -72,8 +69,9 @@ describe("ongoing browse selection", () => {
     expect(keys(slot)).toEqual(["TSK-3", "TSK-1", "TSK-2"]);
     expect(row(slot, 2).getAttribute("aria-current")).toBe("true");
     const parentRow =
-      row(slot, 1).closest("[data-task-key]") ?? missingValue("Expected a non-null value");
-    expect(parentRow.getAttribute("data-dimmed")).toBe("true");
+      row(slot, 1).closest<HTMLElement>("[data-task-key]") ??
+      missingValue("Expected a non-null value");
+    expect(parentRow.dataset.dimmed).toBe("true");
     expect(within(parentRow as HTMLElement).getByText("0/1")).toBeTruthy();
     const group =
       (
@@ -96,7 +94,7 @@ describe("ongoing browse selection", () => {
     });
     await slot.findByRole("textbox", { name: "Task title" });
     expect(row(slot, 1).getAttribute("aria-current")).toBe("true");
-    fireEvent.keyDown(slot.getByRole("button", { name: /Sort/ }), {
+    fireEvent.keyDown(slot.getByRole("button", { name: /Sort/u }), {
       key: "Enter",
     });
     fireEvent.click(await slot.findByRole("menuitemcheckbox", { name: "Due date" }));
@@ -121,7 +119,7 @@ describe("ongoing browse selection", () => {
     expect(row(slot, 1).getAttribute("aria-current")).toBe("true");
     expect(slot.inspection.navigateCalls).toEqual([]);
     await act(() =>
-      Promise.try(() => refresh.resolve({ nextCursor: null, tasks: [...tasks].reverse() })),
+      Promise.try(() => refresh.resolve({ nextCursor: null, tasks: [...tasks].toReversed() })),
     );
     expect(title(slot).textContent).toBe("Title 1");
     const failed = deferred<unknown>();
@@ -189,10 +187,10 @@ describe("ongoing browse selection", () => {
     let removed = false;
     let canSave = false;
     const slot = setup("all?task=TSK-1", {
-      listTasks: (raw) => ({
-        nextCursor: null,
-        tasks: rpcInput(raw).parentTaskId ? [] : removed ? tasks.slice(1) : tasks,
-      }),
+      listTasks: (raw) => {
+        if (rpcInput(raw).parentTaskId) return { nextCursor: null, tasks: [] };
+        return { nextCursor: null, tasks: removed ? tasks.slice(1) : tasks };
+      },
       updateTask: () =>
         canSave
           ? { ok: true, task: tasks[0] }
@@ -230,7 +228,7 @@ describe("ongoing browse selection", () => {
     await edit(slot, "Before status");
     row(slot, 1).focus();
     fireEvent.keyDown(window, { key: "s" });
-    fireEvent.click(await slot.findByRole("menuitem", { name: /Done/ }));
+    fireEvent.click(await slot.findByRole("menuitem", { name: /Done/u }));
     await slot.findByRole("alert");
     expect(writes).toHaveLength(1);
     expect(writes[0]).toMatchObject({ description: "Before status" });
@@ -250,14 +248,17 @@ describe("ongoing browse selection", () => {
     let current = tasks[0] ?? missingValue("Expected tasks[0]");
     const slot = setup("all?task=TSK-1", {
       getTaskByKey: () => ({ task: current }),
-      listTasks: (raw) => ({
-        nextCursor: null,
-        tasks: rpcInput(raw).parentTaskId
-          ? []
-          : rpcInput(raw).statuses && current.status !== "todo"
-            ? tasks.slice(1)
-            : [current, ...tasks.slice(1)],
-      }),
+      listTasks: (raw) => {
+        const input = rpcInput(raw);
+        if (input.parentTaskId) return { nextCursor: null, tasks: [] };
+        return {
+          nextCursor: null,
+          tasks:
+            input.statuses && current.status !== "todo"
+              ? tasks.slice(1)
+              : [current, ...tasks.slice(1)],
+        };
+      },
       updateTask: (raw) => {
         current = { ...current, ...rpcInput(raw) };
         return { ok: true, task: current };
@@ -266,7 +267,7 @@ describe("ongoing browse selection", () => {
     await slot.findByRole("textbox", { name: "Task title" });
     slot.getByRole("button", { name: "Open standalone ticket" }).focus();
     fireEvent.keyDown(window, { key: "s" });
-    fireEvent.click(await slot.findByRole("menuitem", { name: /Done/ }));
+    fireEvent.click(await slot.findByRole("menuitem", { name: /Done/u }));
     await waitFor(() => expect(current.status).toBe("done"));
     await slot.behavior.emitRealtime("tasks:changed", {});
     await cleared(slot);
@@ -290,18 +291,18 @@ describe("ongoing browse selection", () => {
   });
   it("rechecks detail absence when a slow save completes during a newer refresh", async () => {
     let removed = false;
-    let response: unknown;
+    let refreshing = false;
+    const refresh = deferred<unknown>();
     const saved = deferred<unknown>();
     const slot = setup("all?task=TSK-1", {
-      getTaskByKey: () => response ?? { task: removed ? null : tasks[0] },
+      getTaskByKey: () => (refreshing ? refresh.promise : { task: removed ? null : tasks[0] }),
       updateTask: () => saved.promise,
     });
     await slot.findByRole("textbox", { name: "Task title" });
     await edit(slot, "Retain while refresh is pending");
     removed = true;
     await slot.behavior.emitRealtime("tasks:changed", {});
-    const refresh = deferred<unknown>();
-    response = refresh.promise;
+    refreshing = true;
     await slot.behavior.emitRealtime("tasks:changed", {});
     await act(() => Promise.try(() => saved.resolve({ ok: true, task: tasks[0] })));
     expect(slot.inspection.navigateCalls).toEqual([]);
@@ -312,10 +313,10 @@ describe("ongoing browse selection", () => {
     let removed = false;
     const saved = deferred<unknown>();
     const slot = setup("all?task=TSK-1", {
-      listTasks: (raw) => ({
-        nextCursor: null,
-        tasks: rpcInput(raw).parentTaskId ? [] : removed ? tasks.slice(1) : tasks,
-      }),
+      listTasks: (raw) => {
+        if (rpcInput(raw).parentTaskId) return { nextCursor: null, tasks: [] };
+        return { nextCursor: null, tasks: removed ? tasks.slice(1) : tasks };
+      },
       updateTask: () => saved.promise,
     });
     await slot.findByRole("textbox", { name: "Task title" });

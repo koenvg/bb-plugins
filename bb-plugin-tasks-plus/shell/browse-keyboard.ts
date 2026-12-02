@@ -51,17 +51,19 @@ export const useBrowseFocus = function useBrowseFocus(
     if (!list || !detail) {
       return;
     }
-    const target =
-      intent.target === "row" && !list.hidden
-        ? [...list.querySelectorAll<HTMLElement>("[data-nav-item]")].find(
-            (row) => row.closest<HTMLElement>("[data-task-key]")?.dataset.taskKey === selectedKey,
-          )
-        : !detail.hidden &&
-            [...detail.querySelectorAll<HTMLElement>("[data-detail-key]")].some(
-              (node) => node.dataset.detailKey === selectedKey,
-            )
-          ? detail
-          : null;
+    let target: HTMLElement | undefined;
+    if (intent.target === "row" && !list.hidden) {
+      target = [...list.querySelectorAll<HTMLElement>("[data-nav-item]")].find(
+        (row) => row.closest<HTMLElement>("[data-task-key]")?.dataset.taskKey === selectedKey,
+      );
+    } else if (
+      !detail.hidden &&
+      [...detail.querySelectorAll<HTMLElement>("[data-detail-key]")].some(
+        (node) => node.dataset.detailKey === selectedKey,
+      )
+    ) {
+      target = detail;
+    }
     if (!target || target.closest("[hidden], [inert]")) {
       return;
     }

@@ -76,7 +76,7 @@ The minified production build records its esbuild graph. Gates require productio
 
 Latency excludes 18 observed warmups and retains 36 warm movements only when the destination is current before and after with no interval invalidation. Exact content is checked again at the second frame. Cold BENCH-80, failed cold BENCH-99/retry, invalidation, delayed title save, failed-save origin/draft/retry and long-description presentation remain separate. Cold click timings include driver polling; saves use wall-clock observation. Neither is a warm percentile.
 
-Profiling is a fresh separate phase with the same build/fixture/configuration. It retains CPU samples, timeline events and date work. Do not add nested trace durations or use profiled latency as the control percentile.
+Profiling is a fresh separate phase with the same build/fixture/configuration. It retains CPU samples and timeline events with movement marks. New profiles do not count individual date formatter calls; older evidence below used a different probe. Do not add nested trace durations or use profiled latency as the control percentile.
 
 ## Preserved evidence
 

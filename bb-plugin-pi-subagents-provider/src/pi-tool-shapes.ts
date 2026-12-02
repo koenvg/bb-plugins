@@ -1,14 +1,16 @@
 import { homedir } from "node:os";
-import { isAbsolute, join, resolve } from "node:path";
+import path2 from "node:path";
 import { z } from "zod";
 import { bashArgsSchema, toOptionalString } from "@get-bb/plugin-sdk-runtime/provider-bridge";
 import type { DeltaItemShape } from "@get-bb/plugin-sdk-runtime/provider-bridge";
 
+const { isAbsolute, join, resolve } = path2;
+
 export const PI_COMMAND_TOOL_NAMES = new Set(["bash"]);
 const PI_FILE_CHANGE_TOOL_NAMES = new Set(["edit", "write"]);
-const PI_IMAGE_READ_PATH_PATTERN = /\.(?:png|jpe?g|gif|webp|bmp)$/i;
-const PI_UNICODE_SPACE_PATTERN = /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g;
-const URL_SCHEME_PATTERN = /^[a-z][a-z\d+.-]*:\/\//i;
+const PI_IMAGE_READ_PATH_PATTERN = /\.(?:png|jpe?g|gif|webp|bmp)$/iu;
+const PI_UNICODE_SPACE_PATTERN = /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/gu;
+const URL_SCHEME_PATTERN = /^[A-Za-z][A-Za-z\d+.-]*:\/\//u;
 
 const piReadArgsSchema = z.object({
   path: z.string().refine((path) => path.trim().length > 0),
@@ -16,7 +18,7 @@ const piReadArgsSchema = z.object({
 
 const piImageContentBlockSchema = z.object({
   data: z.string().trim().min(1),
-  mimeType: z.string().regex(/^image\/[^\s/]+$/),
+  mimeType: z.string().regex(/^image\/[^\s/]+$/u),
   type: z.literal("image"),
 });
 
@@ -74,7 +76,7 @@ export const classifyPiToolUse = function classifyPiToolUse(
     if (!parsed.data.path) {
       return { args: parsed.data, tool: toolName, type: "tool" };
     }
-    const path = parsed.data.path;
+    const { path } = parsed.data;
     const parsedEdits = piFileEditBatchSchema.safeParse(parsed.data.edits);
     if (parsedEdits.success && parsedEdits.data.length > 0) {
       return {
@@ -127,11 +129,12 @@ export const resolvePiImageReadPath = function resolvePiImageReadPath(
   if (URL_SCHEME_PATTERN.test(path)) {
     return null;
   }
-  const absolutePath = isAbsolute(path)
-    ? resolve(path)
-    : sessionCwd !== undefined && isAbsolute(sessionCwd)
-      ? resolve(sessionCwd, path)
-      : null;
+  let absolutePath: string | null = null;
+  if (isAbsolute(path)) {
+    absolutePath = resolve(path);
+  } else if (sessionCwd !== undefined && isAbsolute(sessionCwd)) {
+    absolutePath = resolve(sessionCwd, path);
+  }
   return absolutePath !== null && PI_IMAGE_READ_PATH_PATTERN.test(absolutePath)
     ? absolutePath
     : null;

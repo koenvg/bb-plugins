@@ -1,13 +1,14 @@
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
 import { mkdir, readFile, writeFile, symlink } from "node:fs/promises";
-import { resolve, dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import path2 from "node:path";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { runLocalHarness } from "./local-lifecycle.mjs";
 
-const here = dirname(fileURLToPath(import.meta.url));
+const { resolve, join } = path2;
+
+const here = import.meta.dirname;
 const repo = resolve(here, "../../..");
 const tasks = join(repo, "bb-plugin-tasks-plus");
 const quota = join(repo, "bb-plugin-codex-quota");
@@ -71,7 +72,7 @@ await runLocalHarness({
         throw new Error("Not production React");
       }
       await write("build.json", graph.metafile);
-      const css = await compile(await readFile(join(tasks, "tests/preview.css"), "utf8"), {
+      const css = await compile(await readFile(join(tasks, "tests/preview.css"), "utf-8"), {
         base: join(tasks, "tests"),
         onDependency: () => undefined,
       });
@@ -87,8 +88,9 @@ await runLocalHarness({
       });
       await writeFile(
         join(output, "lab.css"),
-        css.build(scanner.scan()) +
-          `\n:root{--background:white;--foreground:#242424;--muted:#f2f2f2;--muted-foreground:#666;--border:#ddd;--border-hairline:#e5e5e5;--input:#bbb;--popover:white;--popover-foreground:#242424;--primary:#242424;--primary-foreground:white;--accent:#eee;--accent-foreground:#242424;--ring:#777;--radius:6px;--bb-sidebar-row-height:34px}*{box-sizing:border-box}body{margin:0;font:13px/1.43 system-ui}button,input{font:inherit}button[data-nav-item]{background:transparent;border:0}.lab-sidebar{display:none}.lab-ticket[hidden]{display:none!important}.lab-workspace{display:grid;grid-template-columns:60% 40%;height:100vh}.lab-list,.lab-ticket{height:100%;min-width:0;overflow:hidden}.lab-ticket{border-left:1px solid #ddd;display:flex;flex-direction:column}.lab-ticket>div{flex:1;min-height:0}`,
+        `${css.build(
+          scanner.scan(),
+        )}\n:root{--background:white;--foreground:#242424;--muted:#f2f2f2;--muted-foreground:#666;--border:#ddd;--border-hairline:#e5e5e5;--input:#bbb;--popover:white;--popover-foreground:#242424;--primary:#242424;--primary-foreground:white;--accent:#eee;--accent-foreground:#242424;--ring:#777;--radius:6px;--bb-sidebar-row-height:34px}*{box-sizing:border-box}body{margin:0;font:13px/1.43 system-ui}button,input{font:inherit}button[data-nav-item]{background:transparent;border:0}.lab-sidebar{display:none}.lab-ticket[hidden]{display:none!important}.lab-workspace{display:grid;grid-template-columns:60% 40%;height:100vh}.lab-list,.lab-ticket{height:100%;min-width:0;overflow:hidden}.lab-ticket{border-left:1px solid #ddd;display:flex;flex-direction:column}.lab-ticket>div{flex:1;min-height:0}`,
       );
       const hashes = {};
       await Array.fromAsync(["app.js", "app.css", "lab.css", "fixture.json"], async (name) => {
@@ -97,8 +99,8 @@ await runLocalHarness({
           .digest("hex");
       });
       await write("provenance.json", {
-        commit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).trim(),
-        dirty: execFileSync("git", ["status", "--short"], { cwd: repo, encoding: "utf8" }),
+        commit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf-8" }).trim(),
+        dirty: execFileSync("git", ["status", "--short"], { cwd: repo, encoding: "utf-8" }),
         hashes,
         node: process.version,
         production: true,
@@ -130,30 +132,25 @@ await runLocalHarness({
               .end(JSON.stringify(backend.calls));
           }
           const files = {
-            "/app.css": "app.css",
-            "/app.js": "app.js",
-            "/app.js.map": "app.js.map",
-            "/fixture.json": "fixture.json",
-            "/lab.css": "lab.css",
+            "/app.css": { contentType: "text/css", file: "app.css" },
+            "/app.js": { contentType: "text/javascript", file: "app.js" },
+            "/app.js.map": { contentType: "text/html", file: "app.js.map" },
+            "/fixture.json": { contentType: "application/json", file: "fixture.json" },
+            "/lab.css": { contentType: "text/css", file: "lab.css" },
           };
-          if (req.method !== "GET" || (path !== "/" && !files[path])) {
+          const asset = files[path];
+          if (req.method !== "GET" || (path !== "/" && !asset)) {
             return res.writeHead(403).end();
           }
           const bytes =
             path === "/"
               ? '<!doctype html><title>Owned Tasks HOME LIST 413</title><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/lab.css"><script type="module" src="/app.js"></script>'
-              : await readFile(join(output, files[path]));
+              : await readFile(join(output, asset.file));
           res
             .writeHead(200, {
               "Content-Security-Policy":
                 "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; font-src 'self'; object-src 'none'",
-              "Content-Type": path.endsWith(".js")
-                ? "text/javascript"
-                : path.endsWith(".css")
-                  ? "text/css"
-                  : path.endsWith(".json")
-                    ? "application/json"
-                    : "text/html",
+              "Content-Type": asset?.contentType ?? "text/html",
             })
             .end(bytes);
         } catch (error) {
@@ -164,9 +161,9 @@ await runLocalHarness({
       });
       resources.server = server;
       await (() => {
-        const { promise, resolve, reject } = Promise.withResolvers();
+        const { promise, resolve: resolvePromise, reject } = Promise.withResolvers();
         try {
-          server.listen(0, "127.0.0.1", resolve);
+          server.listen(0, "127.0.0.1", resolvePromise);
         } catch (setupError) {
           reject(setupError);
         }
@@ -181,10 +178,10 @@ await runLocalHarness({
       });
       console.log(`BB_FIXTURE_READY ${JSON.stringify({ origin })}`);
       await (() => {
-        const { promise, resolve, reject } = Promise.withResolvers();
+        const { promise, resolve: resolvePromise, reject } = Promise.withResolvers();
         try {
-          process.once("SIGINT", resolve);
-          process.once("SIGTERM", resolve);
+          process.once("SIGINT", resolvePromise);
+          process.once("SIGTERM", resolvePromise);
         } catch (setupError) {
           reject(setupError);
         }

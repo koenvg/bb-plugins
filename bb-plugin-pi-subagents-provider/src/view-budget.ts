@@ -2,7 +2,7 @@ import { boundedValue, VIEW_BYTES } from "./subagents-contract.js";
 import type { Capture, ViewState } from "./subagents-contract.js";
 
 const clip = function clip(text: string, limit: number, tail = false): string {
-  const points = Array.from(text);
+  const points = [...text];
   return (tail && limit > 0 ? points.slice(-limit) : points.slice(0, limit)).join("");
 };
 
@@ -28,13 +28,13 @@ const compact = function compact(
   if (capture.messages) {
     const selected = capture.messages
       .map((message, index) => ({ index, message }))
-      .sort(
+      .toSorted(
         (a, b) =>
           Number(b.message.isError === true) - Number(a.message.isError === true) ||
           b.index - a.index,
       )
       .slice(0, messages)
-      .sort((a, b) => a.index - b.index)
+      .toSorted((a, b) => a.index - b.index)
       .map(({ message }) => message);
     capture.truncated.messages += capture.messages.length - selected.length;
     capture.messages = selected.map((message) => {
@@ -42,7 +42,7 @@ const compact = function compact(
       return {
         ...message,
         text: value,
-        ...(value !== message.text ? { textTruncated: true } : {}),
+        ...(value === message.text ? {} : { textTruncated: true }),
       };
     });
   }

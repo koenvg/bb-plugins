@@ -56,11 +56,11 @@ test("live captures preserve the reading position and focus", async ({ page }) =
   await page.setViewportSize({ height: 520, width: 375 });
   await page.goto("/?scenario=reader");
   const agents = page.getByRole("tab", { exact: true, name: "Agents" });
-  await page.getByRole("button", { name: /Review alpha captured attribution.*Entry 4/ }).click();
+  await page.getByRole("button", { name: /Review alpha captured attribution.*Entry 4/u }).click();
   const alpha = page.getByRole("tab", { exact: true, name: label });
   const reader = page.getByRole("region", { name: "Captured conversation" });
   await reader.locator(".pi-subagents-conversation > summary").click();
-  const anchor = reader.locator("summary").filter({ hasText: /^Captured tool 9\s*Call/ });
+  const anchor = reader.locator("summary").filter({ hasText: /^Captured tool 9\s*Call/u });
   await anchor.evaluate((node) => {
     node.scrollIntoView({ block: "center" });
     (node as HTMLElement).focus({ preventScroll: true });
@@ -89,7 +89,7 @@ test("live captures preserve the reading position and focus", async ({ page }) =
   await anchor.focus();
   await page.evaluate(() => window.postMessage("evict alpha capture", location.origin));
   await expect(
-    page.getByText(/This agent is outside the available captured history/),
+    page.getByText(/This agent is outside the available captured history/u),
   ).toBeVisible();
   await expect(page.getByRole("tab", { name: "Unavailable agent" })).toBeFocused();
 });
@@ -98,7 +98,7 @@ for (const scenario of ["reader", "reader-layout"]) {
   test(`live captures preserve the unfocused midpoint in ${scenario}`, async ({ page }) => {
     await page.setViewportSize({ height: 520, width: 375 });
     await page.goto(`/?scenario=${scenario}`);
-    await page.getByRole("button", { name: /Review alpha captured attribution.*Entry 4/ }).click();
+    await page.getByRole("button", { name: /Review alpha captured attribution.*Entry 4/u }).click();
     const tab = page.getByRole("tab", { exact: true, name: label });
     const reader = page.getByRole("region", { name: "Captured conversation" });
     await reader.locator(".pi-subagents-conversation > summary").click();
@@ -154,10 +154,10 @@ for (const size of [
     const agents = page.getByRole("tab", { exact: true, name: "Agents" });
     const overview = page.getByRole("tabpanel", { exact: true, name: "Agents" });
     const betaRow = overview.getByRole("button", {
-      name: /Review beta captured attribution.*Entry 3/,
+      name: /Review beta captured attribution.*Entry 3/u,
     });
     const alphaRow = overview.getByRole("button", {
-      name: /Review alpha captured attribution.*Entry 4/,
+      name: /Review alpha captured attribution.*Entry 4/u,
     });
     await expect(agents).toHaveAttribute("aria-selected", "true");
     await expect(agents).toHaveAccessibleDescription(
@@ -343,15 +343,15 @@ for (const layout of ["wide", "panel"]) {
     const overview = page.getByRole("navigation", { name: "Observed children" });
     const observation = "Last observed activity: Needs attention · Reported tool: bash";
     const attention = overview.getByRole("button", {
-      name: /Review captured activity.*Entry 1 running Last observed activity: Needs attention/,
+      name: /Review captured activity.*Entry 1 running Last observed activity: Needs attention/u,
     });
     await expect(attention.locator(".pi-subagents-activity")).toHaveText(observation);
     await expect(attention.locator(".pi-subagents-activity")).toBeVisible();
     await expect(attention.getByLabel("Execution state: running")).toBeVisible();
-    const tool = overview.getByRole("button", { name: /Long-running verification/ });
-    const longTool =
-      'Last observed activity: "active_long_running" · Reported tool: synthetic_verification_tool_' +
-      "long_name_".repeat(12);
+    const tool = overview.getByRole("button", { name: /Long-running verification/u });
+    const longTool = `Last observed activity: "active_long_running" · Reported tool: synthetic_verification_tool_${"long_name_".repeat(
+      12,
+    )}`;
     await expect(tool.locator(".pi-subagents-activity")).toHaveText(longTool);
     await expect(tool.locator(".pi-subagents-activity")).toBeVisible();
     await expect(tool.locator(".pi-subagents-activity")).toHaveCSS("overflow-wrap", "anywhere");
@@ -362,22 +362,22 @@ for (const layout of ["wide", "panel"]) {
     ).toBe(true);
     await expect(
       overview
-        .getByRole("button", { name: /Package-paused review/ })
+        .getByRole("button", { name: /Package-paused review/u })
         .getByLabel("Execution state: paused"),
     ).toBeVisible();
     await expect(
       overview
-        .getByRole("button", { name: /Legacy activity record/ })
+        .getByRole("button", { name: /Legacy activity record/u })
         .locator(".pi-subagents-activity"),
     ).toHaveText("waiting");
     await expect(
       overview
-        .getByRole("button", { name: /Reported waiting token/ })
+        .getByRole("button", { name: /Reported waiting token/u })
         .locator(".pi-subagents-activity"),
     ).toHaveText('Last observed activity: "waiting" · Reported tool: bg_wait');
     await expect(
       overview
-        .getByRole("button", { name: /Review captured activity.*Entry 7/ })
+        .getByRole("button", { name: /Review captured activity.*Entry 7/u })
         .getByLabel("Execution state: running"),
     ).toBeVisible();
     await page.screenshot({ path: info.outputPath("activity-overview.png") });
@@ -388,7 +388,7 @@ for (const layout of ["wide", "panel"]) {
     await expect(detail.getByLabel("Execution state: running")).toBeVisible();
     await expect(detail.locator(".pi-subagents-capture .pi-subagents-activity")).toHaveCount(0);
     await page.getByRole("tab", { exact: true, name: "Agents" }).click();
-    await overview.getByRole("button", { name: /Completed review/ }).click();
+    await overview.getByRole("button", { name: /Completed review/u }).click();
     const terminal = page.getByRole("article", { name: "Child detail" });
     await expect(terminal.getByLabel("Execution state: complete")).toBeVisible();
     await expect(terminal.locator("header .pi-subagents-activity")).toHaveText(

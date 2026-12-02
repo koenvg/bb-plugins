@@ -47,8 +47,67 @@ const identity = z.object({
       z.object({ agent: z.string().max(160), index: z.number().int().nonnegative() }).passthrough(),
     )
     .max(64),
-  runId: z.string().regex(/^[A-Za-z0-9_.:/-]{1,160}$/),
+  runId: z.string().regex(/^[A-Za-z0-9_.:/-]{1,160}$/u),
 });
+const readAssistantModel = function readAssistantModel(m: Record<string, unknown>, now: number) {
+  if (
+    m.role === "assistant" &&
+    typeof m.provider === "string" &&
+    m.provider.length &&
+    m.provider.length <= 160 &&
+    typeof m.model === "string" &&
+    m.model.length &&
+    m.model.length <= 256
+  ) {
+    return { capturedAt: now, model: m.model, provider: m.provider };
+  }
+};
+
+const readCapturedMessages = function readCapturedMessages(raw: unknown, now: number) {
+  const messages: NonNullable<ViewRow["capture"]>["messages"] = [];
+  let resolvedModel: NonNullable<ViewRow["capture"]>["resolvedModel"];
+  const rawMessages = Array.isArray(raw) ? raw : [];
+  const name = (value: unknown) => text(value, 160) || undefined;
+  for (const message of rawMessages) {
+    const m = record(message);
+    resolvedModel = readAssistantModel(m, now) ?? resolvedModel;
+    const role = text(m.role, 80) ?? "unknown";
+    let parts: readonly unknown[] = [];
+    if (typeof m.content === "string") {
+      parts = [{ text: m.content, type: "text" }];
+    } else if (Array.isArray(m.content)) {
+      parts = m.content;
+    }
+    for (const part of parts) {
+      const p = record(part);
+      if (p.type === "toolCall") {
+        const input = p.arguments === undefined ? "" : JSON.stringify(p.arguments);
+        messages.push({
+          kind: "toolCall",
+          name: name(p.name),
+          role,
+          text: input.slice(0, 1000),
+          textTruncated: input.length > 1000,
+        });
+      } else if (p.type === "text" && typeof p.text === "string" && p.text.length) {
+        messages.push({
+          kind: m.role === "toolResult" ? "toolResult" : "text",
+          role,
+          text: p.text.slice(0, 1000),
+          textTruncated: p.text.length > 1000 || p.textTruncated === true,
+          ...(m.role === "toolResult"
+            ? {
+                name: name(m.toolName),
+                ...(typeof m.isError === "boolean" ? { isError: m.isError } : {}),
+              }
+            : {}),
+        });
+      }
+    }
+  }
+  return { messages, resolvedModel };
+};
+
 export const foregroundRows = function foregroundRows(
   owner: ViewOwner,
   details: unknown,
@@ -79,57 +138,7 @@ export const foregroundRows = function foregroundRows(
     const ownProgress = r.progress ?? rootProgress.find((p) => record(p).index === r.index);
     const progress = ownProgress ? record(ownProgress) : summary;
     const state = executionState(r, progress, final);
-    const messages: NonNullable<ViewRow["capture"]>["messages"] = [];
-    let resolvedModel: NonNullable<ViewRow["capture"]>["resolvedModel"];
-    const rawMessages = Array.isArray(r.messages) ? r.messages : [];
-    const name = (value: unknown) => text(value, 160) || undefined;
-    for (const message of rawMessages) {
-      const m = record(message);
-      if (
-        m.role === "assistant" &&
-        typeof m.provider === "string" &&
-        m.provider.length &&
-        m.provider.length <= 160 &&
-        typeof m.model === "string" &&
-        m.model.length &&
-        m.model.length <= 256
-      ) {
-        resolvedModel = { capturedAt: now, model: m.model, provider: m.provider };
-      }
-      const role = text(m.role, 80) ?? "unknown";
-      const parts =
-        typeof m.content === "string"
-          ? [{ text: m.content, type: "text" }]
-          : Array.isArray(m.content)
-            ? m.content
-            : [];
-      for (const part of parts) {
-        const p = record(part);
-        if (p.type === "toolCall") {
-          const input = p.arguments === undefined ? "" : JSON.stringify(p.arguments);
-          messages.push({
-            kind: "toolCall",
-            name: name(p.name),
-            role,
-            text: input.slice(0, 1000),
-            textTruncated: input.length > 1000,
-          });
-        } else if (p.type === "text" && typeof p.text === "string" && p.text.length) {
-          messages.push({
-            kind: m.role === "toolResult" ? "toolResult" : "text",
-            role,
-            text: p.text.slice(0, 1000),
-            textTruncated: p.text.length > 1000 || p.textTruncated === true,
-            ...(m.role === "toolResult"
-              ? {
-                  name: name(m.toolName),
-                  ...(typeof m.isError === "boolean" ? { isError: m.isError } : {}),
-                }
-              : {}),
-          });
-        }
-      }
-    }
+    const { messages, resolvedModel } = readCapturedMessages(r.messages, now);
     const output = text(r.finalOutput, 8000);
     const task = text(r.task, 2000);
     const recent = Array.isArray(progress.recentOutput)

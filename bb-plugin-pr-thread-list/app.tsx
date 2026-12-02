@@ -66,7 +66,10 @@ const ProviderGlyph = ({
   provider: Provider;
   quiet: boolean;
 }) => {
-  const dot = needsAttention(thread) ? "bg-destructive" : thread.isUnread ? "bg-primary" : null;
+  let dot = thread.isUnread ? "bg-primary" : null;
+  if (needsAttention(thread)) {
+    dot = "bg-destructive";
+  }
   return (
     <Tip
       text={provider.displayName ?? provider.id}
@@ -555,6 +558,142 @@ const samePlacements = function samePlacements(
   return true;
 };
 
+const useThreadListWindow = function useThreadListWindow(items: readonly ListItem[]) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState(600);
+  useEffect(() => {
+    const node = scroller.current;
+    if (!node) {
+      return;
+    }
+    const measure = () => setViewportHeight(node.clientHeight || 600);
+    measure();
+    if (typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  const offsets = useMemo(() => {
+    const tops = [0];
+    let top = 0;
+    for (const item of items) {
+      top += HEIGHTS[item.kind];
+      tops.push(top);
+    }
+    return tops;
+  }, [items]);
+  const indexAt = (y: number) => {
+    let low = 0;
+    let high = items.length;
+    while (low < high) {
+      const mid = low + Math.floor((high - low) / 2);
+      if ((offsets[mid + 1] ?? Infinity) <= y) {
+        low = mid + 1;
+      } else {
+        high = mid;
+      }
+    }
+    return Math.min(low, Math.max(0, items.length - 1));
+  };
+  const start = Math.max(0, indexAt(scrollTop) - OVERSCAN);
+  const end = Math.min(items.length, indexAt(scrollTop + viewportHeight) + 1 + OVERSCAN);
+  const windowItems = items.slice(start, end);
+  return { end, offsets, scroller, setScrollTop, start, windowItems };
+};
+
+const ThreadListNotices = ({
+  status,
+  archiveLoading,
+  archiveError,
+  empty,
+  emptyCopy,
+}: {
+  status: string;
+  archiveLoading: boolean;
+  archiveError: boolean;
+  empty: boolean;
+  emptyCopy: string;
+}) => {
+  return (
+    <>
+      {status === "loading" ? <output className="block">Loading threads…</output> : null}
+      {status === "error" ? <p role="alert">Threads are unavailable.</p> : null}
+      {archiveLoading ? (
+        <output className="block p-2 text-muted-foreground">Loading archived threads…</output>
+      ) : null}
+      {archiveError ? (
+        <p role="alert" className="p-2 text-destructive">
+          Archived threads are unavailable.
+        </p>
+      ) : null}
+      {status === "ready" && !archiveLoading && !archiveError && empty ? (
+        <p className="p-2 text-muted-foreground">{emptyCopy}</p>
+      ) : null}
+    </>
+  );
+};
+
+const ArchivePagination = ({
+  archived,
+  showArchive,
+  status,
+  archiveError,
+}: {
+  archived: ReturnType<typeof experimental_useSidebarThreads>["experimental_archived"];
+  showArchive: boolean;
+  status: string;
+  archiveError: boolean;
+}) => {
+  if (
+    !showArchive ||
+    !archived ||
+    (!archiveError && (status !== "ready" || !archived.hasNextPage))
+  ) {
+    return null;
+  }
+  let label = archived.isFetchingNextPage ? "Loading more…" : "Show more";
+  if (archived.isFetchNextPageError || archiveError) {
+    label = "Retry archive";
+  }
+  return (
+    <button
+      type="button"
+      disabled={archived.isFetchingNextPage}
+      className="mt-2 w-full rounded-md border border-border px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent disabled:opacity-50"
+      onClick={() => {
+        void archived.fetchNextPage().catch(() => undefined);
+      }}
+    >
+      {label}
+    </button>
+  );
+};
+
+const useHeldTree = function useHeldTree(
+  placements: ReadonlyMap<string, TreePlacement>,
+  activeThreadId: PluginThreadListProps["activeThreadId"],
+) {
+  const [previous, setPrevious] = useState<{
+    placements: ReadonlyMap<string, TreePlacement>;
+    heldTree: TreePlacement | undefined;
+  }>({ heldTree: undefined, placements: new Map() });
+  const selected = activeThreadId ? placements.get(activeThreadId) : undefined;
+  const priorPlacement = activeThreadId ? previous.placements.get(activeThreadId) : undefined;
+  let heldTree = selected;
+  if (selected && previous.heldTree?.rootId === selected.rootId) {
+    heldTree = previous.heldTree;
+  } else if (selected && priorPlacement?.rootId === selected.rootId) {
+    heldTree = priorPlacement;
+  }
+  if (!samePlacements(previous.placements, placements) || previous.heldTree !== heldTree) {
+    setPrevious({ heldTree, placements });
+  }
+  return heldTree;
+};
+
 const ThreadList = (props: PluginThreadListProps & { snoozeClient: SnoozeClient }) => {
   const [prefs, setPrefs] = useState(readPreferences);
   const [nameRequest, requestName] = useState<NameRequest | null>(null);
@@ -592,85 +731,30 @@ const ThreadList = (props: PluginThreadListProps & { snoozeClient: SnoozeClient 
     const forest = buildForest(threads);
     return threads
       .filter((row) => row.isPinned && !row.isHidden && !row.isArchived && !forest.parentOf(row))
-      .sort((a, b) =>
-        a.pinSortKey === b.pinSortKey
-          ? (b.pinnedAt ?? 0) - (a.pinnedAt ?? 0)
-          : a.pinSortKey === null
-            ? 1
-            : b.pinSortKey === null
-              ? -1
-              : a.pinSortKey.localeCompare(b.pinSortKey),
-      );
+      .toSorted((a, b) => {
+        if (a.pinSortKey === b.pinSortKey) {
+          return (b.pinnedAt ?? 0) - (a.pinnedAt ?? 0);
+        }
+        if (a.pinSortKey === null) {
+          return 1;
+        }
+        if (b.pinSortKey === null) {
+          return -1;
+        }
+        return a.pinSortKey.localeCompare(b.pinSortKey);
+      });
   }, [threads]);
   const snoozes = useSnoozeControls(props.snoozeClient);
   const placements = useMemo(
     () => naturalTreePlacements(activeThreads, pullRequests, snoozes.snoozed),
     [activeThreads, pullRequests, snoozes.snoozed],
   );
-  const [previous, setPrevious] = useState<{
-    placements: ReadonlyMap<string, TreePlacement>;
-    heldTree: TreePlacement | undefined;
-  }>({ heldTree: undefined, placements: new Map() });
-  const selected = props.activeThreadId ? placements.get(props.activeThreadId) : undefined;
-  const priorPlacement = props.activeThreadId
-    ? previous.placements.get(props.activeThreadId)
-    : undefined;
-  const heldTree = selected
-    ? previous.heldTree?.rootId === selected.rootId
-      ? previous.heldTree
-      : priorPlacement?.rootId === selected.rootId
-        ? priorPlacement
-        : selected
-    : undefined;
-  if (!samePlacements(previous.placements, placements) || previous.heldTree !== heldTree) {
-    setPrevious({ heldTree, placements });
-  }
+  const heldTree = useHeldTree(placements, props.activeThreadId);
   const items = useMemo(
     () => visibleItems(threads, projects, sections, prefs, pullRequests, snoozes.snoozed, heldTree),
     [threads, projects, sections, prefs, pullRequests, snoozes.snoozed, heldTree],
   );
-  const scroller = useRef<HTMLDivElement>(null);
-  const [scrollTop, setScrollTop] = useState(0);
-  const [viewportHeight, setViewportHeight] = useState(600);
-  useEffect(() => {
-    const node = scroller.current;
-    if (!node) {
-      return;
-    }
-    const measure = () => setViewportHeight(node.clientHeight || 600);
-    measure();
-    if (typeof ResizeObserver === "undefined") {
-      return;
-    }
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-  const offsets = useMemo(() => {
-    const tops = [0];
-    let top = 0;
-    for (const item of items) {
-      top += HEIGHTS[item.kind];
-      tops.push(top);
-    }
-    return tops;
-  }, [items]);
-  const indexAt = (y: number) => {
-    let low = 0;
-    let high = items.length;
-    while (low < high) {
-      const mid = (low + high) >> 1;
-      if ((offsets[mid + 1] ?? Infinity) <= y) {
-        low = mid + 1;
-      } else {
-        high = mid;
-      }
-    }
-    return Math.min(low, Math.max(0, items.length - 1));
-  };
-  const start = Math.max(0, indexAt(scrollTop) - OVERSCAN);
-  const end = Math.min(items.length, indexAt(scrollTop + viewportHeight) + 1 + OVERSCAN);
-  const windowItems = items.slice(start, end);
+  const { scroller, setScrollTop, offsets, start, end, windowItems } = useThreadListWindow(items);
   const tabCopy = TABS.find(({ value }) => value === prefs.tab) ?? TABS[0];
   useEffect(() => savePreferences(prefs), [prefs]);
   const update = (change: Partial<ListOptions>) =>
@@ -742,22 +826,17 @@ const ThreadList = (props: PluginThreadListProps & { snoozeClient: SnoozeClient 
         className="min-h-0 flex-1 overflow-y-auto"
         onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
       >
-        {status === "loading" ? <output className="block">Loading threads…</output> : null}
-        {status === "error" ? <p role="alert">Threads are unavailable.</p> : null}
-        {archiveLoading ? (
-          <output className="block p-2 text-muted-foreground">Loading archived threads…</output>
-        ) : null}
-        {archiveError ? (
-          <p role="alert" className="p-2 text-destructive">
-            Archived threads are unavailable.
-          </p>
-        ) : null}
-        {status === "ready" && !archiveLoading && !archiveError && items.length === 0 ? (
-          <p className="p-2 text-muted-foreground">{tabCopy.empty}</p>
-        ) : null}
-        {status === "ready" ? <div aria-hidden="true" style={{ height: offsets[start] }} /> : null}
-        {status === "ready"
-          ? windowItems.map((item) =>
+        <ThreadListNotices
+          status={status}
+          archiveLoading={archiveLoading}
+          archiveError={archiveError}
+          empty={items.length === 0}
+          emptyCopy={tabCopy.empty}
+        />
+        {status === "ready" ? (
+          <>
+            <div aria-hidden="true" style={{ height: offsets[start] }} />
+            {windowItems.map((item) =>
               item.kind === "group" ? (
                 <GroupHeader
                   key={item.id}
@@ -786,32 +865,19 @@ const ThreadList = (props: PluginThreadListProps & { snoozeClient: SnoozeClient 
                   requestName={requestName}
                 />
               ),
-            )
-          : null}
-        {status === "ready" ? (
-          <div
-            aria-hidden="true"
-            style={{ height: (offsets[items.length] ?? 0) - (offsets[end] ?? 0) }}
-          />
+            )}
+            <div
+              aria-hidden="true"
+              style={{ height: (offsets[items.length] ?? 0) - (offsets[end] ?? 0) }}
+            />
+          </>
         ) : null}
-        {showArchive &&
-        archived &&
-        (archiveError || (status === "ready" && archived.hasNextPage)) ? (
-          <button
-            type="button"
-            disabled={archived.isFetchingNextPage}
-            className="mt-2 w-full rounded-md border border-border px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent disabled:opacity-50"
-            onClick={() => {
-              void archived.fetchNextPage().catch(() => undefined);
-            }}
-          >
-            {archived.isFetchNextPageError || archiveError
-              ? "Retry archive"
-              : archived.isFetchingNextPage
-                ? "Loading more…"
-                : "Show more"}
-          </button>
-        ) : null}
+        <ArchivePagination
+          archived={archived}
+          showArchive={showArchive}
+          status={status}
+          archiveError={archiveError}
+        />
       </div>
       {nameRequest ? (
         <NameDialog request={nameRequest} onDismiss={() => requestName(null)} />

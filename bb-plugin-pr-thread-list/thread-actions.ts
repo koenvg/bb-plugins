@@ -21,7 +21,7 @@ export const threadMenuItems = function threadMenuItems(
   onNavigate: () => void,
   requestName: (request: NameRequest) => void,
 ): MenuItem[] {
-  const id = thread.id;
+  const { id } = thread;
   const index = pinned.findIndex((row) => row.id === id);
   const items: MenuItem[] = [
     {
@@ -67,7 +67,7 @@ export const threadMenuItems = function threadMenuItems(
     });
   }
   const after = pinned[index + 1];
-  if (index >= 0 && after) {
+  if (index !== -1 && after) {
     items.push({
       label: "Move down",
       run: () =>
@@ -107,8 +107,8 @@ export const threadMenuItems = function threadMenuItems(
     thread.isArchived
       ? { label: "Unarchive", run: () => sdk.threads.unarchive({ threadId: id }) }
       : { label: "Archive", run: () => actions.archive() },
+    { label: "Delete…", run: () => actions.requestDelete() },
   );
-  items.push({ label: "Delete…", run: () => actions.requestDelete() });
   return items;
 };
 

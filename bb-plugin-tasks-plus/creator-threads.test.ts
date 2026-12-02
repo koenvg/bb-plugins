@@ -73,7 +73,7 @@ describe("creator attribution without dependency policy", () => {
     expect(show.stdout).toContain("thr_creator");
     expect(await f.list("--blocked")).toEqual([]);
     const result = await f.list("--ready");
-    expect(result.map((task) => task.id).sort()).toEqual([agent.id, human.id].sort());
+    expect(result.map((task) => task.id).toSorted()).toEqual([agent.id, human.id].toSorted());
     expect(f.get).not.toHaveBeenCalled();
   });
 
@@ -132,7 +132,7 @@ describe("creator attribution without dependency policy", () => {
       { blocked: true, blockedBy: [{ id: blocker.id }], id: dependent.id, openBlockerCount: 1 },
     ]);
     const result = await f.list("--ready");
-    expect(result.map((task) => task.id).sort()).toEqual([ready.id, blocker.id].sort());
+    expect(result.map((task) => task.id).toSorted()).toEqual([ready.id, blocker.id].toSorted());
     const source =
       tasksRpcContract.getTask.output.parse(
         await f.harness.callRpc("getTask", { taskId: blocker.id }),
@@ -209,10 +209,10 @@ describe("creator attribution without dependency policy", () => {
           continue;
         }
       }
-      expect(tasks.map((task) => task.id).sort()).toEqual(
+      expect(tasks.map((task) => task.id).toSorted()).toEqual(
         (dependency === "ready" ? [blockedCache, clearCache, blocker] : dependents)
           .map((task) => task.id)
-          .sort(),
+          .toSorted(),
       );
       expect(tasks.map((task) => task.openBlockerCount)).toEqual(
         dependency === "ready" ? [0, 0, 0] : [1, 1],

@@ -1,10 +1,12 @@
-import { resolve } from "node:path";
+import path2 from "node:path";
 import { PluginCliError } from "@get-bb/plugin-sdk";
 import type { BbPluginApi, PluginCliContext } from "@get-bb/plugin-sdk";
 import { errorMessage } from "../shared/errors";
 import { CliError } from "./common";
 import type { TasksDomain } from "./common";
 import { resolveMachineId } from "./boundary";
+
+const { resolve } = path2;
 
 const resolveClientHostId = async function resolveClientHostId(
   bb: BbPluginApi,
@@ -30,7 +32,13 @@ const resolveClientHostId = async function resolveClientHostId(
 
 const isMissingClientFileError = function isMissingClientFileError(error: unknown): boolean {
   const message = errorMessage(error);
-  return /\bENOENT\b|does not exist|not found|is a directory/i.test(message);
+  if (/\b[Ee][Nn][Oo][Ee][Nn][Tt]\b/u.test(message)) {
+    return true;
+  }
+  const lowerMessage = message.toLowerCase();
+  return ["does not exist", "not found", "is a directory"].some((phrase) =>
+    lowerMessage.includes(phrase),
+  );
 };
 
 const readClientFile = async function readClientFile(
@@ -43,7 +51,7 @@ const readClientFile = async function readClientFile(
     path,
   });
   return {
-    bytes: Buffer.from(file.content, file.contentEncoding === "base64" ? "base64" : "utf8"),
+    bytes: Buffer.from(file.content, file.contentEncoding === "base64" ? "base64" : "utf-8"),
     text: file.contentEncoding === "utf8" ? file.content : null,
   };
 };
@@ -82,7 +90,7 @@ const writeClientFile = async function writeClientFile(
 };
 
 const attachmentFileName = function attachmentFileName(path: string): string {
-  return path.split(/[\\/]/).at(-1) || "attachment";
+  return path.split(/[\\/]/u).at(-1) || "attachment";
 };
 
 const readTextOption = async function readTextOption(
@@ -96,7 +104,7 @@ const readTextOption = async function readTextOption(
     return inline;
   }
   const path = resolve(ctx.cwd ?? process.cwd(), file);
-  if (/^\/(?:dev\/(?:stdin|fd\/0)|proc\/(?:self|thread-self|[0-9]+)\/fd\/0)$/.test(path)) {
+  if (/^\/(?:dev\/(?:stdin|fd\/0)|proc\/(?:self|thread-self|[0-9]+)\/fd\/0)$/u.test(path)) {
     throw new CliError(
       `could not read ${file}: stdin paths are not supported because the SDK host process does not read the invoking CLI's stdin. Use a regular UTF-8 file or --description.`,
     );
@@ -124,7 +132,7 @@ const readWebhookConfigFile = async function readWebhookConfigFile(
 ): Promise<string> {
   try {
     const path = resolve(ctx.cwd ?? process.cwd(), file);
-    if (/^\/(?:dev|proc)(?:\/|$)/.test(path)) {
+    if (/^\/(?:dev|proc)(?:\/|$)/u.test(path)) {
       throw new Error("Device and process files are not supported");
     }
     const hostId = await resolveClientHostId(bb, domain, machine, ctx);

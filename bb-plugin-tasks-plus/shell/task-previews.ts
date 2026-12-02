@@ -54,7 +54,9 @@ export const createTaskPreviews = function createTaskPreviews(
     retained.delete(key);
   };
   const notify = function notify(key: string) {
-    listeners.get(key)?.forEach((listener) => listener());
+    for (const listener of listeners.get(key) ?? []) {
+      listener();
+    }
   };
   const publish = function publish(key: string, snapshot: TaskPreviewSnapshot) {
     if (listeners.has(key)) {
@@ -137,8 +139,8 @@ export const createTaskPreviews = function createTaskPreviews(
       return empty;
     }
     synchronize();
-    key = normalizeTaskKey(key);
-    return active.get(key) ?? retained.get(key)?.snapshot ?? empty;
+    const normalizedKey = normalizeTaskKey(key);
+    return active.get(normalizedKey) ?? retained.get(normalizedKey)?.snapshot ?? empty;
   };
   const invalidate = function invalidate(key?: string, changeId?: string) {
     if (disposed) {
@@ -157,7 +159,8 @@ export const createTaskPreviews = function createTaskPreviews(
       // Revalidation can discover new links not present in the old snapshot.
       return (
         requests.has(key) ||
-        data == null ||
+        data === null ||
+        data === undefined ||
         data.id === taskId ||
         data.blockedBy?.some((task) => task.id === taskId) ||
         data.blocks?.some((task) => task.id === taskId)

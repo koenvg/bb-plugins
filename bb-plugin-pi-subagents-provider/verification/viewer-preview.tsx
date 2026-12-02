@@ -10,7 +10,7 @@ const base = {
   generation: 1,
   incomplete: false,
   kind: "subagent",
-  observedAt: 100000,
+  observedAt: 100_000,
   sessionId: "preview",
   source: "foreground",
   state: "complete",
@@ -31,7 +31,7 @@ const state: ViewState = {
     {
       ...base,
       capture: {
-        capturedAt: 100000,
+        capturedAt: 100_000,
         finalOutput: "Review complete. Capture limits and provenance remain visible.",
         messages: [
           {
@@ -59,11 +59,11 @@ const state: ViewState = {
             ),
           },
         ],
-        resolvedModel: { capturedAt: 99000, model: "gpt-5.4", provider: "openai" },
+        resolvedModel: { capturedAt: 99_000, model: "gpt-5.4", provider: "openai" },
         status: "captured",
         task: "Review the captured conversation viewer. Keep execution and capture availability separate.",
       },
-      durationMs: 102000,
+      durationMs: 102_000,
       id: "review",
       label: "Review viewer behavior",
       parentId: "empty-root",
@@ -72,7 +72,7 @@ const state: ViewState = {
     {
       ...base,
       capture: {
-        capturedAt: 100000,
+        capturedAt: 100_000,
         messages: [
           {
             kind: "text",
@@ -80,11 +80,11 @@ const state: ViewState = {
             text: "This run was running at observation. It is not a live feed.",
           },
         ],
-        resolvedModel: { capturedAt: 100000, model: "claude-sonnet-4-6", provider: "anthropic" },
+        resolvedModel: { capturedAt: 100_000, model: "claude-sonnet-4-6", provider: "anthropic" },
         status: "captured",
         task: "Check model and timing metadata without changing the provider.",
       },
-      durationMs: 38000,
+      durationMs: 38_000,
       id: "inspect",
       label: "Inspect capture metadata",
       runId: "inspect-run",
@@ -93,8 +93,8 @@ const state: ViewState = {
     {
       ...base,
       capture: {
-        attemptedAt: 100000,
-        capturedAt: 90000,
+        attemptedAt: 100_000,
+        capturedAt: 90_000,
         finalOutput: "Prior accepted output",
         messages: [
           {
@@ -108,7 +108,7 @@ const state: ViewState = {
         reason: "No reply; accepted content retained",
         status: "timeout",
       },
-      durationMs: 24000,
+      durationMs: 24_000,
       id: "failed",
       label: "Check viewer tests",
       runId: "failed-run",
@@ -116,7 +116,7 @@ const state: ViewState = {
     },
     {
       ...base,
-      capture: { capturedAt: 100000, status: "captured" },
+      capture: { capturedAt: 100_000, status: "captured" },
       id: "empty-nested",
       kind: "workflow",
       label: "Empty nested workflow",
@@ -126,7 +126,7 @@ const state: ViewState = {
     {
       ...base,
       capture: {
-        capturedAt: 100000,
+        capturedAt: 100_000,
         status: "captured",
         truncated: { finalOutput: false, messages: 4, task: false },
       },
@@ -138,10 +138,10 @@ const state: ViewState = {
       state: "complete",
     },
   ],
-  updatedAt: 100000,
+  updatedAt: 100_000,
   version: 1,
 };
-const container = document.getElementById("root");
+const container = document.querySelector("#root");
 if (!container) throw new Error("Missing viewer preview root");
 const root = createRoot(container);
 const render = function render(next: ViewState | undefined, loading = false, error?: string) {

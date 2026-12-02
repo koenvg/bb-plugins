@@ -48,11 +48,11 @@ it.each([
 it.each([
   [
     "needs_attention",
-    "Last observed activity: Needs attention · Reported tool: " + "界".repeat(160),
+    `Last observed activity: Needs attention · Reported tool: ${"界".repeat(160)}`,
   ],
   [
     "x".repeat(200),
-    'Last observed activity: "' + "x".repeat(160) + '" · Reported tool: ' + "界".repeat(160),
+    `Last observed activity: "${"x".repeat(160)}" · Reported tool: ${"界".repeat(160)}`,
   ],
 ])("bounds foreground state and tool independently for %s", (activityState, expected) => {
   const row =
@@ -247,7 +247,7 @@ it("bounds entries after expansion, retains clipping, and never infers missing m
   const expanded = capture([
     {
       content: Array.from({ length: 25 }, (_, i) => ({
-        text: `${i}:` + "x".repeat(1001),
+        text: `${i}:${"x".repeat(1001)}`,
         type: "text",
       })),
       role: "assistant",
@@ -259,7 +259,7 @@ it("bounds entries after expansion, retains clipping, and never infers missing m
       (expanded.messages ?? missingValue("Expected expanded.messages"))[0] ??
       missingValue("Expected a non-null value")
     ).text,
-  ).toMatch(/^5:/);
+  ).toMatch(/^5:/u);
   expect(
     (expanded.messages ?? missingValue("Expected expanded.messages")).every(
       (m) => m.text.length === 1000 && m.textTruncated,

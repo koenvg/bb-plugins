@@ -104,7 +104,7 @@ describe("tree-wide tab priority", () => {
   ]);
 
   it.each([
-    ["snoozed", {}, new Map([["excluded", 9_000]])],
+    ["snoozed", {}, new Map([["excluded", 9000]])],
     ["archived", { archivedAt: 1, isArchived: true }, new Map<string, number>()],
     ["hidden", { isHidden: true }, new Map<string, number>()],
   ] as const)("ignores %s work when an awake child has conflicts", (_, changes, snoozed) => {
@@ -117,7 +117,7 @@ describe("tree-wide tab priority", () => {
   });
 
   it.each([
-    ["snoozed", {}, new Map([["top", 9_000]])],
+    ["snoozed", {}, new Map([["top", 9000]])],
     ["archived", { archivedAt: 1, isArchived: true }, new Map<string, number>()],
   ] as const)("ignores a working %s ancestor rendered only as context", (_, changes, snoozed) => {
     const threads = rows({ top: { status: "active", ...changes } });
@@ -165,8 +165,16 @@ describe("held tree placement", () => {
       const threads = rows(tab === "attention" ? { top: { status: "active" } } : {});
       const hold: TreePlacement = { rootId: "top", tab };
       const other = tab === "attention" ? "inflight" : "attention";
-      const list = (tab: ListOptions["tab"], heldTree?: TreePlacement) =>
-        visibleItems(threads, [project], [], { ...options, tab }, prs, new Map(), heldTree);
+      const list = (selectedTab: ListOptions["tab"], heldTree?: TreePlacement) =>
+        visibleItems(
+          threads,
+          [project],
+          [],
+          { ...options, tab: selectedTab },
+          prs,
+          new Map(),
+          heldTree,
+        );
       expect(
         list(tab, hold)
           .filter((item) => item.kind === "thread")
@@ -196,7 +204,7 @@ describe("held tree placement", () => {
 
   it("resolves eligible selections through hidden parents and loaded context ancestors", () => {
     const threads = rows({ mid: { status: "active" }, top: { isArchived: true } });
-    const placements = naturalTreePlacements(threads, prs, new Map([["leaf", 9_000]]));
+    const placements = naturalTreePlacements(threads, prs, new Map([["leaf", 9000]]));
     expect([...placements.keys()]).toEqual(["mid", "problem"]);
     expect(placements.get("mid")).toEqual({ rootId: "top", tab: "inflight" });
     const hidden = naturalTreePlacements(rows({ top: { isHidden: true } }), prs, new Map());

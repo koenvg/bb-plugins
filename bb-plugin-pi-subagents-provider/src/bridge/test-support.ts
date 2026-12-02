@@ -3,7 +3,7 @@ import { channel } from "node:diagnostics_channel";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { vi } from "vitest";
 import { z } from "zod";
@@ -17,7 +17,9 @@ import { experimental_closeAllForTests, handleLine } from "./bridge.js";
 import { PI_BRIDGE_ARGS_ENV, PI_BRIDGE_COMMAND_ENV } from "./rpc-child.js";
 import { PI_BRIDGE_SESSION_DIR_ENV } from "./session-paths.js";
 
-export const fakePiPath = fileURLToPath(new URL("./fake-pi-rpc.mjs", import.meta.url));
+const { join } = path;
+
+export const fakePiPath = fileURLToPath(new URL("fake-pi-rpc.mjs", import.meta.url));
 
 export const FULL_PERMISSION_OPTIONS = {
   approvalReviewer: null,
@@ -114,7 +116,7 @@ export const startFakePiBridge = async function startFakePiBridge(
     messages: harness.messages,
     readProcessLog() {
       const lines = existsSync(processLogPath)
-        ? readFileSync(processLogPath, "utf8").split("\n").filter(Boolean)
+        ? readFileSync(processLogPath, "utf-8").split("\n").filter(Boolean)
         : [];
       const spawned: number[] = [];
       const exited: number[] = [];

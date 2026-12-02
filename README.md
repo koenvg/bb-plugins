@@ -109,6 +109,8 @@ bun run lint:fix
 
 `bun run lint` and `bun run format:check` check files without changing them. To check one plugin, run these commands in its directory after installing the root tools. You can also pass a path from the root, for example `bun run lint review-ui`.
 
+`bun run check` also runs `bun run lint:api-contracts`. That check uses types to distinguish SDK file wire values from encoding arguments, BroadcastChannel from Window messaging, and Playwright locators from DOM nodes. Only the five file/rule pairs in `scripts/lint-api-contracts.mjs` use these replacements.
+
 The root `package.json` declares Bun workspaces for `bb-plugin-*`, `packages/*`, and `review-ui`. Each package keeps its dependency declarations and scripts. One root `bun.lock` records their resolved versions and dependency overrides. `bunfig.toml` selects isolated linking so packages resolve their declared dependencies without relying on hoisting. Do not add package-local lockfiles. Bun automatically finds the workspace root when invoked inside a workspace.
 
 The shared [lint config](oxlint.config.ts) extends Ultracite's core and React presets. Ultracite 8.1.0 supports the pinned Oxlint 1.86.0 and Oxfmt 0.71.0. The migration retains correctness errors and existing file-specific warnings. Rules with existing violations are explicitly deferred for progressive adoption, as described in the [migration guide](https://www.ultracite.ai/docs/migrate). Remove those overrides in focused follow-up changes rather than running a repository-wide fix.

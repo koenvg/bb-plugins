@@ -1,11 +1,13 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import path2 from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BB_PI_EXTENSION_SOURCE } from "./bb-pi-extension.js";
 import { closeAllPiCatalogs, getPiCatalog } from "./catalog.js";
 import { PI_BRIDGE_ARGS_ENV, PI_BRIDGE_COMMAND_ENV } from "./rpc-child.js";
 import { fakePiPath } from "./test-support.js";
+
+const { join } = path2;
 
 const originalEnv = { ...process.env };
 const tempDirs: string[] = [];
@@ -39,13 +41,13 @@ describe("pi catalog child generations", () => {
     expect(first.models.map((model) => model.id)).toEqual(["fake-provider/fake-model"]);
 
     await vi.waitFor(() => {
-      expect(readFileSync(processLogPath, "utf8")).toContain("exit:");
+      expect(readFileSync(processLogPath, "utf-8")).toContain("exit:");
     });
 
     const second = await catalog.listModels();
     expect(second.models.map((model) => model.id)).toEqual(["fake-provider/fake-mini"]);
     expect(second.models[0]?.isDefault).toBe(true);
-    expect(readFileSync(spawnCounterPath, "utf8")).toBe("2");
+    expect(readFileSync(spawnCounterPath, "utf-8")).toBe("2");
   }, 60_000);
 });
 
@@ -99,7 +101,7 @@ const setUpFakeCatalog = function setUpFakeCatalog(env: Record<string, string>):
 };
 
 const readLogLines = function readLogLines(path: string): string[] {
-  return existsSync(path) ? readFileSync(path, "utf8").split("\n").filter(Boolean) : [];
+  return existsSync(path) ? readFileSync(path, "utf-8").split("\n").filter(Boolean) : [];
 };
 
 const processIds = function processIds(path: string, step: "spawn" | "exit"): string[] {
@@ -138,7 +140,7 @@ describe("pi catalog freshness", () => {
       "fake-provider/fake-model",
       "added-provider/added-model",
     ]);
-    expect(readFileSync(paths.spawnCounterPath, "utf8")).toBe("1");
+    expect(readFileSync(paths.spawnCounterPath, "utf-8")).toBe("1");
     expect(readLogLines(paths.refreshLogPath)).toEqual([JSON.stringify({ allowNetwork: false })]);
   }, 60_000);
 
@@ -154,7 +156,7 @@ describe("pi catalog freshness", () => {
     expect(modelIds(listed)).toContain("added-provider/added-model");
     expect(raw.map((model) => model.id)).toContain("added-model");
     expect(readLogLines(paths.refreshLogPath)).toHaveLength(1);
-    expect(readFileSync(paths.spawnCounterPath, "utf8")).toBe("1");
+    expect(readFileSync(paths.spawnCounterPath, "utf-8")).toBe("1");
   }, 60_000);
 
   it("falls back to a new child when Pi exposes no model registry", async () => {
@@ -169,7 +171,7 @@ describe("pi catalog freshness", () => {
       "fake-provider/fake-model",
       "added-provider/added-model",
     ]);
-    expect(readFileSync(paths.spawnCounterPath, "utf8")).toBe("2");
+    expect(readFileSync(paths.spawnCounterPath, "utf-8")).toBe("2");
     expect(readLogLines(paths.refreshLogPath)).toEqual([]);
   }, 60_000);
 
@@ -192,7 +194,7 @@ describe("pi catalog freshness", () => {
           await expect
             .poll(() => readLogLines(paths.refreshLogPath), { timeout: 15_000 })
             .toHaveLength(1);
-          await vi.advanceTimersByTimeAsync(5_000);
+          await vi.advanceTimersByTimeAsync(5000);
         }
         expect(modelIds(await listing)).toEqual([
           "fake-provider/fake-model",

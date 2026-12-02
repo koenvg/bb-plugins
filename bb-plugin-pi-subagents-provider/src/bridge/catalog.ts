@@ -1,11 +1,13 @@
 import type { AvailableModel } from "@get-bb/plugin-sdk/provider-bridge";
-import { resolve } from "node:path";
+import path from "node:path";
 import { createPiModelContextWindowResolverFrom } from "../delta-translation.js";
 import type { PiModelContextWindowResolver } from "../delta-translation.js";
 import { buildPiAvailableModels } from "../model-list.js";
 import type { PiCatalogModel } from "../model-list.js";
 import { PiRpcChild, PiRpcChildExitedError, buildPiChildEnv } from "./rpc-child.js";
 import { PiSessionChannel } from "./session-channel.js";
+
+const { resolve } = path;
 
 const EXTENDED_THINKING_LEVELS = [
   "off",
@@ -128,13 +130,13 @@ const spawnCatalog = async function spawnCatalog(
           settleModelScopeRequest = undefined;
         }
       },
-      onEvent: () => undefined,
+      onEvent: () => null,
       onExit: () => channel.dispose(new Error("Pi catalog child exited")),
       recordThreadId: null,
     });
     const ready = (async (): Promise<Record<string, unknown>> => {
       const data = await child.requestOk({ type: "get_state" });
-      await channel.awaitReady(2_000);
+      await channel.awaitReady(2000);
       await (() => {
         const {
           promise: pendingPromise,
@@ -142,7 +144,7 @@ const spawnCatalog = async function spawnCatalog(
           reject: fail,
         } = Promise.withResolvers<void>();
         try {
-          const timeout = setTimeout(resolveScope, 2_000);
+          const timeout = setTimeout(resolveScope, 2000);
           timeout.unref?.();
           settleModelScopeRequest = () => {
             clearTimeout(timeout);
@@ -178,7 +180,7 @@ const spawnCatalog = async function spawnCatalog(
   const refreshModels = async (active: CatalogChildGeneration): Promise<void> => {
     let reason: string;
     try {
-      const reply = (await active.channel.request({ method: "refresh-models" }, 5_000)) as {
+      const reply = (await active.channel.request({ method: "refresh-models" }, 5000)) as {
         refreshed?: unknown;
         reason?: unknown;
       } | null;
@@ -249,7 +251,7 @@ const spawnCatalog = async function spawnCatalog(
       let speedModels: Record<string, { tiers?: AvailableModel["supportedServiceTiers"] }> = {};
       const modelIds = raw
         .filter((model) => model.provider === "openai-codex")
-        .map((model) => model.provider + "/" + model.id);
+        .map((model) => `${model.provider}/${model.id}`);
       if (modelIds.length > 0) {
         try {
           const response = (await active.channel.request(
@@ -270,7 +272,7 @@ const spawnCatalog = async function spawnCatalog(
         const catalogModel = toCatalogModel(model);
         if (catalogModel) {
           catalogModel.supportedServiceTiers =
-            speedModels[model.provider + "/" + model.id]?.tiers ?? [];
+            speedModels[`${model.provider}/${model.id}`]?.tiers ?? [];
           models.push(catalogModel);
         } else {
           process.stderr.write(
@@ -305,7 +307,7 @@ const touchCatalog = function touchCatalog(key: string): void {
     catalogIdleTimers.delete(key);
     const catalog = catalogsByCwd.get(key);
     catalogsByCwd.delete(key);
-    void catalog?.then((entry) => entry.close()).catch(() => undefined);
+    void catalog?.then((entry) => entry.close()).catch(() => null);
   }, catalogIdleMs());
   timer.unref?.();
   catalogIdleTimers.set(key, timer);
@@ -344,7 +346,7 @@ export const closeAllPiCatalogs = async function closeAllPiCatalogs(): Promise<v
   const catalogs = [...catalogsByCwd.values()];
   catalogsByCwd.clear();
   await Promise.all(
-    catalogs.map((catalog) => catalog.then((entry) => entry.close()).catch(() => undefined)),
+    catalogs.map((catalog) => catalog.then((entry) => entry.close()).catch(() => null)),
   );
 };
 

@@ -52,8 +52,8 @@ type PluginDatabase = ReturnType<BbPluginApi["storage"]["database"]>;
 type SqlParameter = string | number;
 
 const ULID_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-const POSITION_STEP = 1_024;
-const MIN_POSITION_GAP = 0.000_001;
+const POSITION_STEP = 1024;
+const MIN_POSITION_GAP = 0.000001;
 
 interface FolderRow {
   id: string;
@@ -207,9 +207,25 @@ const isOpenStatus = function isOpenStatus(status: Task["status"]): boolean {
 const normalizedFilterValues = function normalizedFilterValues(
   values: readonly string[] | undefined,
 ) {
-  return values === undefined ? null : [...new Set(values)].sort();
+  return values === undefined ? null : [...new Set(values)].toSorted();
 };
 
+const manualOrder = [
+  ["cursor_project_id", "@cursorProjectId"],
+  ["cursor_status", "@cursorStatus"],
+  ["cursor_position", "@cursorPosition"],
+  ["cursor_id", "@cursorId"],
+] as const;
+const priorityColumn = ["cursor_priority", "@cursorPriority"] as const;
+const dueDateColumn = [
+  ["cursor_due_null", "@cursorDueNull"],
+  ["cursor_due_date", "@cursorDueDate"],
+] as const;
+const cursorColumns = {
+  due: [...dueDateColumn, priorityColumn, ...manualOrder],
+  manual: manualOrder,
+  priority: [priorityColumn, ...dueDateColumn, ...manualOrder],
+} satisfies Record<TaskSort, readonly (readonly [string, string])[]>;
 const taskQueryFingerprint = function taskQueryFingerprint(
   filters: ListTasksFilters,
   sort: TaskSort,
@@ -238,7 +254,7 @@ const taskQueryFingerprint = function taskQueryFingerprint(
 
 const decodeTaskCursor = function decodeTaskCursor(value: string): TaskCursor {
   try {
-    const decoded = Buffer.from(value, "base64url").toString("utf8");
+    const decoded = Buffer.from(value, "base64url").toString("utf-8");
     const parsed: unknown = JSON.parse(decoded);
     const result = taskCursorSchema.safeParse(parsed);
     if (result.success) {
@@ -254,30 +270,47 @@ const decodeTaskCursor = function decodeTaskCursor(value: string): TaskCursor {
 };
 
 const encodeTaskCursor = function encodeTaskCursor(cursor: TaskCursor): string {
-  return Buffer.from(JSON.stringify(cursor), "utf8").toString("base64url");
+  return Buffer.from(JSON.stringify(cursor), "utf-8").toString("base64url");
 };
 
 let lastUlidMs = -1;
 let lastUlidRandom = 0n;
+
+const ULID_RANDOM_RANGE = 2n ** 80n;
+
+const combineUlidParts = function combineUlidParts(ms: bigint, random: bigint): bigint {
+  // Only 26 base-32 digits are emitted, leaving 50 bits above the random field.
+  let time = BigInt.asUintN(50, ms);
+  if (random < ULID_RANDOM_RANGE) {
+    return time * ULID_RANDOM_RANGE + random;
+  }
+  let carry = random / ULID_RANDOM_RANGE;
+  // Same-millisecond increments can spill into timestamp bits. Merge only the bits not set there.
+  for (let place = 1n; carry > 0n; place *= 2n) {
+    if (carry % 2n === 1n && (time / place) % 2n === 0n) {
+      time += place;
+    }
+    carry /= 2n;
+  }
+  return time * ULID_RANDOM_RANGE + (random % ULID_RANDOM_RANGE);
+};
 
 const createUlid = function createUlid(now = Date.now()): string {
   let random: bigint;
   if (now === lastUlidMs) {
     random = lastUlidRandom + 1n;
   } else {
-    random = 0n;
-    for (const byte of randomBytes(10)) {
-      random = (random << 8n) | BigInt(byte);
-    }
+    random = BigInt(`0x${randomBytes(10).toString("hex")}`);
   }
   lastUlidMs = now;
   lastUlidRandom = random;
-  let value = (BigInt(now) << 80n) | random;
+  let value = combineUlidParts(BigInt(now), random);
 
   let id = "";
   for (let index = 0; index < 26; index += 1) {
-    id = ULID_ALPHABET[Number(value & 31n)] + id;
-    value >>= 5n;
+    const digit = value % 32n;
+    id = ULID_ALPHABET[Number(digit)] + id;
+    value /= 32n;
   }
   return id;
 };
@@ -348,11 +381,11 @@ function validateThreadId(id: string | null): string | null {
 
 const validateBlobPath = function validateBlobPath(blobPath: string): string {
   const path = requireNonEmpty(blobPath, "Attachment blobPath");
-  const segments = path.split(/[\\/]/);
+  const segments = path.split(/[\\/]/u);
   if (
     path.startsWith("/") ||
     path.startsWith("\\") ||
-    /^[A-Za-z]:[\\/]/.test(path) ||
+    /^[A-Za-z]:[\\/]/u.test(path) ||
     segments.includes("..")
   ) {
     throw new Error("Attachment blobPath must be relative to the plugin data directory");
@@ -484,6 +517,96 @@ const validatePresetEnvironment = function validatePresetEnvironment(input: {
 
 export const escapeLike = function escapeLike(value: string): string {
   return value.replaceAll("\\", "\\\\").replaceAll("%", "\\%").replaceAll("_", "\\_");
+};
+
+const taskPageFilters = function taskPageFilters(filters: ListTasksFilters) {
+  const clauses: string[] = [];
+  const parameters: Record<string, SqlParameter> = {};
+
+  if (filters.projectId !== undefined) {
+    clauses.push("t.project_id = @projectId");
+    parameters.projectId = filters.projectId;
+  }
+  if (filters.statuses !== undefined) {
+    if (filters.statuses.length === 0) {
+      clauses.push("0 = 1");
+    } else {
+      const names = filters.statuses.map((status, index) => {
+        const name = `status${index}`;
+        parameters[name] = status;
+        return `@${name}`;
+      });
+      clauses.push(`t.status IN (${names.join(", ")})`);
+    }
+  }
+  if (filters.priorities !== undefined) {
+    if (filters.priorities.length === 0) {
+      clauses.push("0 = 1");
+    } else {
+      const names = filters.priorities.map((priority, index) => {
+        const name = `priority${index}`;
+        parameters[name] = priority;
+        return `@${name}`;
+      });
+      clauses.push(`t.priority IN (${names.join(", ")})`);
+    }
+  }
+  if (filters.labelIds !== undefined) {
+    if (filters.labelIds.length === 0) {
+      clauses.push("0 = 1");
+    } else {
+      const names = filters.labelIds.map((labelId, index) => {
+        const name = `label${index}`;
+        parameters[name] = labelId;
+        return `@${name}`;
+      });
+      clauses.push(`EXISTS (
+        SELECT 1 FROM task_labels tl
+        WHERE tl.task_id = t.id AND tl.label_id IN (${names.join(", ")})
+      )`);
+    }
+  }
+  if (filters.activeOnly === true) {
+    clauses.push(`EXISTS (
+      SELECT 1 FROM task_threads tt
+      WHERE tt.task_id = t.id AND tt.live_status IN ('starting', 'working')
+    )`);
+  }
+  if (filters.parentTaskId !== undefined) {
+    if (filters.parentTaskId === null) {
+      clauses.push("t.parent_task_id IS NULL");
+    } else {
+      clauses.push("t.parent_task_id = @parentTaskId");
+      parameters.parentTaskId = filters.parentTaskId;
+    }
+  }
+  const search = filters.search?.trim();
+  if (search) {
+    clauses.push(
+      search
+        .split(/\s+/u)
+        .map((term, index) => {
+          const name = `search${index}`;
+          parameters[name] = `%${escapeLike(term)}%`;
+          return `(
+            t.title LIKE @${name} ESCAPE '\\'
+            OR t.description LIKE @${name} ESCAPE '\\'
+            OR (p.prefix || '-' || t.number) LIKE @${name} ESCAPE '\\'
+          )`;
+        })
+        .join(" AND "),
+    );
+  }
+
+  if (filters.dependency !== undefined) {
+    const openBlocker = `EXISTS (
+      SELECT 1 FROM task_dependencies d
+      JOIN tasks b ON b.id = d.blocker_task_id
+      WHERE d.blocked_task_id = t.id AND b.status ${OPEN_STATUS_SQL}
+    )`;
+    clauses.push(filters.dependency === "blocked" ? openBlocker : `NOT ${openBlocker}`);
+  }
+  return { clauses, parameters };
 };
 
 export interface TasksStoreOptions {
@@ -755,8 +878,8 @@ export const createTasksStore = function createTasksStore(
       for (const row of rows) {
         let task = tasks.get(row.id);
         if (!task) {
-          const { id, key, title, projectId, priority, status } = row;
-          task = { id, key, priority, projectId, status, title, transitions: [] };
+          const { id, key, title, projectId: taskProjectId, priority, status } = row;
+          task = { id, key, priority, projectId: taskProjectId, status, title, transitions: [] };
           tasks.set(id, task);
         }
         if (row.transitionId !== null) {
@@ -778,7 +901,7 @@ export const createTasksStore = function createTasksStore(
   );
 
   const getTaskByKey = function getTaskByKey(key: string): Task | undefined {
-    const match = /^([A-Za-z][A-Za-z0-9]{0,9})-(\d+)$/.exec(key.trim());
+    const match = /^(?<prefix>[A-Za-z][A-Za-z0-9]{0,9})-(?<number>\d+)$/u.exec(key.trim());
     if (!match) {
       return undefined;
     }
@@ -909,92 +1032,7 @@ export const createTasksStore = function createTasksStore(
   };
 
   const listTasksPage = function listTasksPage(filters: ListTasksFilters = {}): ListTasksPage {
-    const clauses: string[] = [];
-    const parameters: Record<string, SqlParameter> = {};
-
-    if (filters.projectId !== undefined) {
-      clauses.push("t.project_id = @projectId");
-      parameters.projectId = filters.projectId;
-    }
-    if (filters.statuses !== undefined) {
-      if (filters.statuses.length === 0) {
-        clauses.push("0 = 1");
-      } else {
-        const names = filters.statuses.map((status, index) => {
-          const name = `status${index}`;
-          parameters[name] = status;
-          return `@${name}`;
-        });
-        clauses.push(`t.status IN (${names.join(", ")})`);
-      }
-    }
-    if (filters.priorities !== undefined) {
-      if (filters.priorities.length === 0) {
-        clauses.push("0 = 1");
-      } else {
-        const names = filters.priorities.map((priority, index) => {
-          const name = `priority${index}`;
-          parameters[name] = priority;
-          return `@${name}`;
-        });
-        clauses.push(`t.priority IN (${names.join(", ")})`);
-      }
-    }
-    if (filters.labelIds !== undefined) {
-      if (filters.labelIds.length === 0) {
-        clauses.push("0 = 1");
-      } else {
-        const names = filters.labelIds.map((labelId, index) => {
-          const name = `label${index}`;
-          parameters[name] = labelId;
-          return `@${name}`;
-        });
-        clauses.push(`EXISTS (
-          SELECT 1 FROM task_labels tl
-          WHERE tl.task_id = t.id AND tl.label_id IN (${names.join(", ")})
-        )`);
-      }
-    }
-    if (filters.activeOnly === true) {
-      clauses.push(`EXISTS (
-        SELECT 1 FROM task_threads tt
-        WHERE tt.task_id = t.id AND tt.live_status IN ('starting', 'working')
-      )`);
-    }
-    if (filters.parentTaskId !== undefined) {
-      if (filters.parentTaskId === null) {
-        clauses.push("t.parent_task_id IS NULL");
-      } else {
-        clauses.push("t.parent_task_id = @parentTaskId");
-        parameters.parentTaskId = filters.parentTaskId;
-      }
-    }
-    const search = filters.search?.trim();
-    if (search) {
-      clauses.push(
-        search
-          .split(/\s+/)
-          .map((term, index) => {
-            const name = `search${index}`;
-            parameters[name] = `%${escapeLike(term)}%`;
-            return `(
-              t.title LIKE @${name} ESCAPE '\\'
-              OR t.description LIKE @${name} ESCAPE '\\'
-              OR (p.prefix || '-' || t.number) LIKE @${name} ESCAPE '\\'
-            )`;
-          })
-          .join(" AND "),
-      );
-    }
-
-    if (filters.dependency !== undefined) {
-      const openBlocker = `EXISTS (
-        SELECT 1 FROM task_dependencies d
-        JOIN tasks b ON b.id = d.blocker_task_id
-        WHERE d.blocked_task_id = t.id AND b.status ${OPEN_STATUS_SQL}
-      )`;
-      clauses.push(filters.dependency === "blocked" ? openBlocker : `NOT ${openBlocker}`);
-    }
+    const { clauses, parameters } = taskPageFilters(filters);
 
     const limit = filters.limit ?? TASKS_PAGE_DEFAULT_LIMIT;
     if (!Number.isInteger(limit) || limit < 1 || limit > TASKS_PAGE_MAX_LIMIT) {
@@ -1016,20 +1054,13 @@ export const createTasksStore = function createTasksStore(
       );
     }
 
-    const orderBy =
-      sort === "manual"
-        ? "cursor_project_id, cursor_status, cursor_position, cursor_id"
-        : sort === "priority"
-          ? "cursor_priority, cursor_due_null, cursor_due_date, cursor_project_id, cursor_status, cursor_position, cursor_id"
-          : "cursor_due_null, cursor_due_date, cursor_priority, cursor_project_id, cursor_status, cursor_position, cursor_id";
+    const order =
+      sort === "manual" || sort === "priority" ? cursorColumns[sort] : cursorColumns.due;
+    const orderBy = order.map(([column]) => column).join(", ");
     const cursorWhere =
       cursor === null
         ? ""
-        : sort === "manual"
-          ? "WHERE (cursor_project_id, cursor_status, cursor_position, cursor_id) > (@cursorProjectId, @cursorStatus, @cursorPosition, @cursorId)"
-          : sort === "priority"
-            ? "WHERE (cursor_priority, cursor_due_null, cursor_due_date, cursor_project_id, cursor_status, cursor_position, cursor_id) > (@cursorPriority, @cursorDueNull, @cursorDueDate, @cursorProjectId, @cursorStatus, @cursorPosition, @cursorId)"
-            : "WHERE (cursor_due_null, cursor_due_date, cursor_priority, cursor_project_id, cursor_status, cursor_position, cursor_id) > (@cursorDueNull, @cursorDueDate, @cursorPriority, @cursorProjectId, @cursorStatus, @cursorPosition, @cursorId)";
+        : `WHERE (${orderBy}) > (${order.map(([, parameter]) => parameter).join(", ")})`;
     if (cursor !== null) {
       parameters.cursorPriority = cursor.key.priority;
       parameters.cursorDueNull = cursor.key.dueNull;
@@ -1182,7 +1213,7 @@ export const createTasksStore = function createTasksStore(
       input.parentTaskId === undefined ? current.parentTaskId : input.parentTaskId;
     validateTaskParent(current.projectId, parentTaskId, id);
 
-    let position = current.position;
+    let { position } = current;
     if (status !== current.status) {
       position =
         db
@@ -1249,7 +1280,9 @@ export const createTasksStore = function createTasksStore(
       )
       .all(projectId, status, excludedTaskId);
     const update = db.prepare<[number, string]>("UPDATE tasks SET position = ? WHERE id = ?");
-    rows.forEach((row, index) => update.run((index + 1) * POSITION_STEP, row.id));
+    for (const [index, row] of rows.entries()) {
+      update.run((index + 1) * POSITION_STEP, row.id);
+    }
   };
 
   const updatePositionTransaction = db.transaction(
@@ -1260,8 +1293,8 @@ export const createTasksStore = function createTasksStore(
       }
 
       const readNeighbor = (neighborId: string | null | undefined): Task | undefined => {
-        if (neighborId == null) {
-          return undefined;
+        if (neighborId === null || neighborId === undefined) {
+          return;
         }
         const neighbor = requireTask(neighborId);
         if (neighbor.projectId !== task.projectId || neighbor.status !== input.status) {
@@ -1277,11 +1310,7 @@ export const createTasksStore = function createTasksStore(
       }
 
       const gapIsExhausted =
-        before && after
-          ? after.position - before.position <= MIN_POSITION_GAP
-          : !before && after
-            ? after.position <= MIN_POSITION_GAP
-            : false;
+        after !== undefined && after.position - (before?.position ?? 0) <= MIN_POSITION_GAP;
       if (gapIsExhausted) {
         renormalizeColumn(task.projectId, input.status, id);
         before = readNeighbor(input.beforeTaskId);
@@ -1634,14 +1663,14 @@ export const createTasksStore = function createTasksStore(
   function listTaskAttachments(taskId: string, options: { includeBlobPath: true }): Attachment[];
   function listTaskAttachments(
     taskId: string,
-    options?: { includeBlobPath: true },
+    attachmentOptions?: { includeBlobPath: true },
   ): AttachmentMetadata[] | Attachment[] {
     const sql = `
       SELECT id, task_id, file_name, mime, size_bytes, is_image, created_at
-        ${options?.includeBlobPath ? ", blob_path" : ""}
+        ${attachmentOptions?.includeBlobPath ? ", blob_path" : ""}
       FROM attachments WHERE task_id = ? ORDER BY created_at, id
     `;
-    if (options?.includeBlobPath) {
+    if (attachmentOptions?.includeBlobPath) {
       return db.prepare<[string], AttachmentRow>(sql).all(taskId).map(attachmentFromRow);
     }
     return db

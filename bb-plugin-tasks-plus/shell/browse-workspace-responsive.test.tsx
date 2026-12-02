@@ -95,8 +95,8 @@ describe("host-controlled Ticket presentation", () => {
     scroll.scrollTop = 215;
     fireEvent.scroll(scroll);
     const filterState = () => [
-      within(list).getByRole("button", { name: /^Status/ }).textContent,
-      within(list).getByRole("button", { name: /^Sort/ }).textContent,
+      within(list).getByRole("button", { name: /^Status/u }).textContent,
+      within(list).getByRole("button", { name: /^Sort/u }).textContent,
     ];
     const filters = filterState();
     await select(slot, 3);
@@ -114,7 +114,7 @@ describe("host-controlled Ticket presentation", () => {
     ).toBe("true");
     expect(filterState()).toEqual(filters);
     expect(
-      [...list.querySelectorAll("[data-task-key]")].map((el) => el.getAttribute("data-task-key")),
+      [...list.querySelectorAll<HTMLElement>("[data-task-key]")].map((el) => el.dataset.taskKey),
     ).toEqual(["TSK-1", "TSK-3", "TSK-2"]);
     expect(browsePreference().load()).toEqual({
       kind: "project",

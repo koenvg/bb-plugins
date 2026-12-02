@@ -1,5 +1,7 @@
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import path from "node:path";
+
+const { join, resolve } = path;
 
 export const PI_BRIDGE_SESSION_DIR_ENV = "BB_PI_SUBAGENTS_BRIDGE_SESSION_DIR";
 
@@ -23,7 +25,7 @@ export const resolvePiBridgeSessionDir = function resolvePiBridgeSessionDir(
 };
 
 const sanitizeSessionKey = function sanitizeSessionKey(threadId: string): string {
-  return threadId.replace(/[^A-Za-z0-9._-]/g, "_");
+  return threadId.replaceAll(/[^A-Za-z0-9._-]/gu, (character) => "_".repeat(character.length));
 };
 
 export const resolvePiSessionFilePath = function resolvePiSessionFilePath(

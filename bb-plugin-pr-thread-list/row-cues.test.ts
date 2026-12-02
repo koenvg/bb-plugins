@@ -25,7 +25,7 @@ describe("thread indicator", () => {
   it("formats elapsed time in the largest whole unit", () => {
     const now = 10 * 365 * 86_400_000;
     expect(relativeTime(now - 20_000, now)).toBe("now");
-    expect(relativeTime(now + 5_000, now)).toBe("now");
+    expect(relativeTime(now + 5000, now)).toBe("now");
     expect(relativeTime(now - 25 * 60_000, now)).toBe("25m");
     expect(relativeTime(now - 3 * 3_600_000, now)).toBe("3h");
     expect(relativeTime(now - 6 * 86_400_000, now)).toBe("6d");

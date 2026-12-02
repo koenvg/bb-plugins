@@ -1,14 +1,14 @@
 // The generated fixture uses only headings, plain paragraphs, lists and one link.
-export const normalizeText = (text) => text.replace(/\s+/g, " ").trim();
+export const normalizeText = (text) => text.replaceAll(/\s+/gu, " ").trim();
 export const descriptionText = function descriptionText(markdown) {
   return normalizeText(
     markdown
       .split("\n")
       .map((line) =>
         line
-          .replace(/^#{1,6} /, "")
-          .replace(/^- /, "")
-          .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1"),
+          .replace(/^#{1,6} /u, "")
+          .replace(/^- /u, "")
+          .replaceAll(/\[(?<label>[^\]]+)\]\([^)]+\)/gu, "$1"),
       )
       .join(" "),
   );

@@ -13,13 +13,13 @@ const state: ViewState = {
   reason: "",
   rows: [
     {
-      capture: { capturedAt: 100000, status: "captured", task: "Coordinate captured reviews." },
+      capture: { capturedAt: 100_000, status: "captured", task: "Coordinate captured reviews." },
       generation: 1,
       id: "workflow",
       incomplete: false,
       kind: "workflow",
       label: "Review workflow",
-      observedAt: 100000,
+      observedAt: 100_000,
       runId: "workflow-run",
       sessionId: "synthetic-session",
       source: "foreground",
@@ -31,7 +31,7 @@ const state: ViewState = {
       incomplete: false,
       kind: "step",
       label: "Check captured review structure",
-      observedAt: 100000,
+      observedAt: 100_000,
       parentId: "workflow",
       runId: "workflow-child-run",
       sessionId: "synthetic-session",
@@ -40,7 +40,7 @@ const state: ViewState = {
     },
     {
       capture: {
-        capturedAt: 99000,
+        capturedAt: 99_000,
         finalOutput: "BETA final-output sentinel. Only the beta review is complete.",
         messages: [
           {
@@ -59,7 +59,7 @@ const state: ViewState = {
       kind: "subagent",
       label:
         "delegate reviewing captured conversation attribution and repeated labels across narrow Subagents panels without changing the original source text",
-      observedAt: 100000,
+      observedAt: 100_000,
       runId: "captured-beta-run",
       sessionId: "synthetic-session",
       source: "background",
@@ -67,7 +67,7 @@ const state: ViewState = {
     },
     {
       capture: {
-        capturedAt: 98000,
+        capturedAt: 98_000,
         finalOutput: "ALPHA final-output sentinel. Only the alpha review is complete.",
         messages: [
           {
@@ -86,14 +86,14 @@ const state: ViewState = {
       kind: "subagent",
       label:
         "delegate reviewing captured conversation attribution and repeated labels across narrow Subagents panels without changing the original source text",
-      observedAt: 100000,
+      observedAt: 100_000,
       runId: "captured-alpha-run",
       sessionId: "synthetic-session",
       source: "background",
       state: "complete",
     },
   ],
-  updatedAt: 100000,
+  updatedAt: 100_000,
   version: 1,
 };
 const scenario = new URLSearchParams(location.search).get("scenario");
@@ -106,7 +106,7 @@ if (scenario === "activity") {
     {
       activity: describeObservedActivity({ activityState: "needs_attention", currentTool: "bash" }),
       capture: {
-        capturedAt: 100000,
+        capturedAt: 100_000,
         status: "captured",
         task: "Synthetic attention observation with reported bash tool. No live session is represented.",
       },
@@ -118,7 +118,7 @@ if (scenario === "activity") {
     {
       activity: describeObservedActivity({
         activityState: "active_long_running",
-        currentTool: "synthetic_verification_tool_" + "long_name_".repeat(12),
+        currentTool: `synthetic_verification_tool_${"long_name_".repeat(12)}`,
       }),
       id: "tool",
       incomplete: false,
@@ -149,7 +149,7 @@ if (scenario === "activity") {
     {
       activity: describeObservedActivity({ activityState: "needs_attention", currentTool: "read" }),
       capture: {
-        capturedAt: 100000,
+        capturedAt: 100_000,
         finalOutput: "SYNTHETIC retained final answer. Attention does not erase this result.",
         status: "captured",
         task: "Synthetic completed root with a retained running descendant and historical attention.",
@@ -171,7 +171,7 @@ if (scenario === "activity") {
   state.rows = scenarios.map((row) => ({
     generation: 1,
     kind: "subagent",
-    observedAt: 100000,
+    observedAt: 100_000,
     runId: row.id,
     sessionId: "synthetic-activity-session",
     source: "background",
@@ -194,7 +194,7 @@ if (readingFixture) {
 }
 installTestPluginRuntime();
 
-const root = document.getElementById("root");
+const root = document.querySelector<HTMLElement>("#root");
 if (!root) {
   throw new Error("Missing preview root");
 }

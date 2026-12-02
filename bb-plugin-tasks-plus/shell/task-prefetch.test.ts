@@ -71,7 +71,9 @@ describe("adjacent preview queue", () => {
     const shared = previews.load("tsk-2");
     expect(previews.load("TSK-2")).toBe(shared);
     expect(fetch.mock.calls).toEqual([["TSK-1"], ["TSK-2"]]);
-    pending.forEach(({ key, resolve }) => resolve(task(key)));
+    for (const { key, resolve } of pending) {
+      resolve(task(key));
+    }
     await Promise.all([selected, shared]);
     previews.warm(["TSK-1", "TSK-2"]);
     await flush();
@@ -87,7 +89,9 @@ describe("adjacent preview queue", () => {
     await flush();
     previews.warm(["TSK-3", "TSK-4"]);
     previews.warm([]);
-    pending.forEach(({ key, resolve }) => resolve(task(key)));
+    for (const { key, resolve } of pending) {
+      resolve(task(key));
+    }
     await flush();
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(listener).not.toHaveBeenCalled();
@@ -144,7 +148,9 @@ describe("adjacent preview queue", () => {
     await flush();
     next.warm(["TSK-3", "TSK-4"]);
     next.invalidate();
-    wire.pending.forEach(({ resolve }) => resolve(null));
+    for (const { resolve } of wire.pending) {
+      resolve(null);
+    }
     await flush();
     expect(wire.fetch).toHaveBeenCalledTimes(2);
     next.warm(["TSK-5", "TSK-6"]);
@@ -153,7 +159,9 @@ describe("adjacent preview queue", () => {
     const listener = vi.fn();
     next.subscribe("TSK-5", listener);
     next.dispose();
-    wire.pending.slice(2).forEach(({ key, resolve }) => resolve(task(key)));
+    for (const { key, resolve } of wire.pending.slice(2)) {
+      resolve(task(key));
+    }
     await flush();
     next.warm(["TSK-9"]);
     await next.load("TSK-10");

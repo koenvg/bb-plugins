@@ -79,7 +79,7 @@ export const normalizeRichMetadata = function normalizeRichMetadata(
   }
   const value = parsed.data;
   const { reason: conditionReason, ...normalized } = normalizeConditions(fields, value);
-  const reason: RichReason | undefined = value.error !== null ? "refresh_error" : conditionReason;
+  const reason: RichReason | undefined = value.error === null ? conditionReason : "refresh_error";
   return {
     ...evidence,
     queueEvidence: value.mergeQueue,
@@ -106,27 +106,23 @@ const fingerprintQueueEvidence = function fingerprintQueueEvidence(
   });
 };
 
-export const richDetails = function richDetails(
+const selectRichObservation = function selectRichObservation(
   pr: WorkPr,
   observations: readonly RichObservation[],
-  now: number,
-  association: "verified" | "uncertain",
-): WorkPr {
-  const unavailable = (reason: RichReason): WorkPr => ({
-    ...pr,
-    details: "unavailable",
-    detailsReason: reason,
-  });
+): { ok: true; candidate: RichObservation } | { ok: false; reason: RichReason } {
   if (pr.state === "unknown") {
-    return unavailable("conflict");
+    return { ok: false, reason: "conflict" };
   }
   const matching = observations.filter((o) => o.identity?.url === pr.url);
   if (!matching.length) {
-    return unavailable(observations[0]?.reason ?? "metadata_absent");
+    return { ok: false, reason: observations[0]?.reason ?? "metadata_absent" };
   }
   const undated = matching.find((o) => o.time === undefined);
   if (undated) {
-    return unavailable(matching.length > 1 ? "conflict" : (undated.reason ?? "invalid_metadata"));
+    return {
+      ok: false,
+      reason: matching.length > 1 ? "conflict" : (undated.reason ?? "invalid_metadata"),
+    };
   }
   const newest = Math.max(...matching.map((o) => o.time ?? -Infinity));
   const current = matching.filter((o) => o.time === newest);
@@ -144,12 +140,31 @@ export const richDetails = function richDetails(
     ),
   );
   if (fingerprints.size !== 1) {
-    return unavailable("conflict");
+    return { ok: false, reason: "conflict" };
   }
   const [candidate] = current;
   if (!candidate) {
-    return unavailable("conflict");
+    return { ok: false, reason: "conflict" };
   }
+  return { candidate, ok: true };
+};
+
+export const richDetails = function richDetails(
+  pr: WorkPr,
+  observations: readonly RichObservation[],
+  now: number,
+  association: "verified" | "uncertain",
+): WorkPr {
+  const unavailable = (reason: RichReason): WorkPr => ({
+    ...pr,
+    details: "unavailable",
+    detailsReason: reason,
+  });
+  const selected = selectRichObservation(pr, observations);
+  if (!selected.ok) {
+    return unavailable(selected.reason);
+  }
+  const { candidate } = selected;
   if (!candidate.rich) {
     return unavailable(candidate.reason ?? "invalid_metadata");
   }
@@ -164,8 +179,12 @@ export const richDetails = function richDetails(
   const associationReason =
     pr.state === "open" && association === "uncertain" ? "association_unavailable" : undefined;
   const reason = candidate.reason ?? partialRead?.reason ?? associationReason;
-  const details =
-    candidate.reason === "refresh_error" ? "unavailable" : reason ? "incomplete" : "available";
+  let details: "available" | "incomplete" | "unavailable" = "available";
+  if (candidate.reason === "refresh_error") {
+    details = "unavailable";
+  } else if (reason) {
+    details = "incomplete";
+  }
   return ageRichDetails(
     {
       ...pr,

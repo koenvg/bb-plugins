@@ -47,31 +47,27 @@ describe("embedded detail actions and links", () => {
       getTaskByKey: (raw) => ({
         task: records.find((t) => t.key === rpcInput(raw).taskKey),
       }),
-      listTasks: (raw) => ({
-        nextCursor: null,
-        tasks:
-          rpcInput(raw).parentTaskId === parent.id
-            ? [child]
-            : rpcInput(raw).parentTaskId
-              ? []
-              : records.slice(0, 3),
-      }),
+      listTasks: (raw) => {
+        const { parentTaskId } = rpcInput(raw);
+        if (parentTaskId === parent.id) return { nextCursor: null, tasks: [child] };
+        return { nextCursor: null, tasks: parentTaskId ? [] : records.slice(0, 3) };
+      },
     });
     fireEvent.click(await slot.findByRole("button", { name: "Expand subtasks of TSK-1" }));
     await select(slot, 1);
     let detail = within(slot.getByRole("region", { name: "Selected ticket" }));
-    fireEvent.click(await detail.findByRole("button", { name: /TSK-3.*Title 3/ }));
+    fireEvent.click(await detail.findByRole("button", { name: /TSK-3.*Title 3/u }));
     await acceptNavigation(slot);
     expect(row(slot, 3).getAttribute("aria-current")).toBe("true");
     expect(slot.getByRole("textbox", { name: "Task title" })).toHaveProperty("value", "Title 3");
     detail = within(slot.getByRole("region", { name: "Selected ticket" }));
-    fireEvent.click(await detail.findByRole("button", { name: /Sub-task of.*TSK-1/ }));
+    fireEvent.click(await detail.findByRole("button", { name: /Sub-task of.*TSK-1/u }));
     await acceptNavigation(slot);
-    fireEvent.click(detail.getByRole("button", { name: /TSK-2.*Title 2/ }));
+    fireEvent.click(detail.getByRole("button", { name: /TSK-2.*Title 2/u }));
     await acceptNavigation(slot);
     expect(row(slot, 2).getAttribute("aria-current")).toBe("true");
     await select(slot, 1);
-    fireEvent.click(detail.getByRole("button", { name: /CS-1.*Title 2/ }));
+    fireEvent.click(detail.getByRole("button", { name: /CS-1.*Title 2/u }));
     expect(slot.inspection.navigateCalls.at(-1)).toMatchObject({
       options: { subPath: "task/CS-1" },
     });
@@ -90,20 +86,17 @@ describe("embedded detail actions and links", () => {
       parentTaskId: (tasks[0] ?? missingValue("Expected tasks[0]")).id,
     };
     const slot = setup(`${project.id}?view=list&task=TSK-1`, {
-      listTasks: (raw) => ({
-        nextCursor: null,
-        tasks:
-          rpcInput(raw).parentTaskId === (tasks[0] ?? missingValue("Expected tasks[0]")).id
-            ? [child]
-            : rpcInput(raw).parentTaskId
-              ? []
-              : [tasks[0], tasks[1], child],
-      }),
+      listTasks: (raw) => {
+        const { parentTaskId } = rpcInput(raw);
+        if (parentTaskId === (tasks[0] ?? missingValue("Expected tasks[0]")).id)
+          return { nextCursor: null, tasks: [child] };
+        return { nextCursor: null, tasks: parentTaskId ? [] : [tasks[0], tasks[1], child] };
+      },
     });
     await slot.findByRole("textbox", { name: "Task title" });
     expect(slot.queryByRole("button", { name: "Open TSK-3: Title 3" })).toBeNull();
     const detail = within(slot.getByRole("region", { name: "Selected ticket" }));
-    fireEvent.click(await detail.findByRole("button", { name: /TSK-3.*Title 3/ }));
+    fireEvent.click(await detail.findByRole("button", { name: /TSK-3.*Title 3/u }));
     expect(slot.inspection.navigateCalls.at(-1)).toMatchObject({
       options: { subPath: "task/TSK-3" },
     });
@@ -174,7 +167,7 @@ describe("embedded detail actions and links", () => {
     const detail = within(slot.getByRole("region", { name: "Selected ticket" }));
     detail.getByRole("button", { name: "Open standalone ticket" }).focus();
     fireEvent.keyDown(window, { key: "p" });
-    fireEvent.click(await slot.findByRole("menuitem", { name: /High/ }));
+    fireEvent.click(await slot.findByRole("menuitem", { name: /High/u }));
     await waitFor(() => expect(writes.some((w) => w.priority === "high")).toBe(true));
     expect(writes.some((w) => w.description === "Edited description")).toBe(true);
     fireEvent.click(detail.getByRole("button", { name: "Add sub-task" }));
@@ -193,7 +186,7 @@ describe("embedded detail actions and links", () => {
     );
     expect(detail.getByRole("button", { name: "Add blocker" })).toBeTruthy();
     fireEvent.click(detail.getByRole("button", { name: "Add blocked task" }));
-    fireEvent.click(await slot.findByRole("option", { name: /TSK-2.*Title 2/ }));
+    fireEvent.click(await slot.findByRole("option", { name: /TSK-2.*Title 2/u }));
     await waitFor(() =>
       expect(
         slot.inspection.rpcCalls.some(
@@ -229,9 +222,7 @@ describe("embedded detail actions and links", () => {
   it("keeps a failed originating file upload separate from the newly selected task", async () => {
     const uploaded = deferred<Response>();
     const fetch = vi.fn((url: string) =>
-      url.endsWith("/token")
-        ? Promise.resolve(new Response(JSON.stringify({ token: "test" })))
-        : uploaded.promise,
+      url.endsWith("/token") ? Promise.resolve(new Response('{"token":"test"}')) : uploaded.promise,
     );
     vi.stubGlobal("fetch", fetch);
     const slot = setup("all?task=TSK-1", {
@@ -258,9 +249,7 @@ describe("embedded detail actions and links", () => {
     await select(slot, 2);
     await edit(slot, "Keep B");
     await act(() =>
-      Promise.try(() =>
-        uploaded.resolve(new Response(JSON.stringify({ error: "Offline" }), { status: 500 })),
-      ),
+      Promise.try(() => uploaded.resolve(new Response('{"error":"Offline"}', { status: 500 }))),
     );
     expect(slot.container.querySelector(".tiptap")?.textContent).toBe("Keep B");
     expect(

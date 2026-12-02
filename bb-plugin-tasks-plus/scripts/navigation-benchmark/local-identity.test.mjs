@@ -6,7 +6,7 @@ import { descriptionText, qualifiesContent, readFullTicket } from "./local-ident
 
 const require = createRequire(new URL("../../package.json", import.meta.url));
 const { JSDOM } = require("jsdom");
-const task = createFixture("bbp60-navigation-lab").tasks[0];
+const [task] = createFixture("bbp60-navigation-lab").tasks;
 const good = {
   descriptionText: descriptionText(task.description),
   detailKey: task.key,

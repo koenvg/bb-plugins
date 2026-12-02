@@ -22,19 +22,23 @@ describe("retained preview safety", () => {
   it("keeps local title and description edits over a newer background response", async () => {
     let refreshed = false;
     const slot = setup("all?task=TSK-1", {
-      getTaskByKey: (raw) => ({
-        task:
-          rpcInput(raw).taskKey !== "TSK-1"
-            ? tasks.find((task) => task.key === rpcInput(raw).taskKey)
-            : refreshed
-              ? {
-                  ...(tasks[0] ?? missingValue("Expected tasks[0]")),
-                  description: "Remote description",
-                  title: "Remote title",
-                  updatedAt: "2026-12-01T00:00:00Z",
-                }
-              : tasks[0],
-      }),
+      getTaskByKey: (raw) => {
+        const { taskKey } = rpcInput(raw);
+        if (taskKey !== "TSK-1") {
+          return { task: tasks.find((task) => task.key === taskKey) };
+        }
+        if (!refreshed) {
+          return { task: tasks[0] };
+        }
+        return {
+          task: {
+            ...(tasks[0] ?? missingValue("Expected tasks[0]")),
+            description: "Remote description",
+            title: "Remote title",
+            updatedAt: "2026-12-01T00:00:00Z",
+          },
+        };
+      },
       updateTask: () => ({ error: { message: "Keep draft" }, ok: false }),
     });
     const title = await slot.findByRole("textbox", { name: "Task title" });

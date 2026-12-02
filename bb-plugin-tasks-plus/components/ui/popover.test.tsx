@@ -34,13 +34,13 @@ const Fixture = ({
     <>
       <button type="button">Other control</button>
       <Popover open={open} onOpenChange={setOpen}>
-        {!removeTrigger ? (
+        {removeTrigger ? null : (
           <PopoverTrigger asChild>
             <button type="button" ref={trigger}>
               Summary
             </button>
           </PopoverTrigger>
-        ) : null}
+        )}
         <PopoverContent
           mobileTitle="Summary details"
           aria-label="Summary details"

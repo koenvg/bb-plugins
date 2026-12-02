@@ -37,7 +37,9 @@ export const createSnoozeClient = function createSnoozeClient() {
   const listeners = new Set<() => void>();
   const publish = (next: SnoozeSnapshot) => {
     snapshot = next;
-    listeners.forEach((listener) => listener());
+    for (const listener of listeners) {
+      listener();
+    }
   };
   const active = (id: string) =>
     activeSnoozes(snapshot.threads, snapshot.snoozes, Date.now(), snapshot.groups).has(id);

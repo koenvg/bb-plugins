@@ -65,7 +65,9 @@ afterEach(() => {
   lifecycleViews.copyThreadsOnRead = false;
   lifecycleViews.splitStarts.length = 0;
   localStorage.clear();
-  receivers.splice(0).forEach((dispose) => dispose());
+  for (const dispose of receivers.splice(0)) {
+    dispose();
+  }
   cancelPrPanelRequest();
 });
 
@@ -110,7 +112,7 @@ const summaryLoads = (slot: ReturnType<typeof renderSlot>) =>
   slot.inspection.rpcCalls.filter((call) => call.method === "listSummaries");
 
 const tip = function tip(slot: ReturnType<typeof renderSlot>, text: string) {
-  return Array.from(slot.container.querySelectorAll("[data-tip]")).find(
+  return [...slot.container.querySelectorAll("[data-tip]")].find(
     (node) => node.textContent === text,
   );
 };
@@ -133,12 +135,12 @@ const mount = function mount(
     ...props,
   };
   const slot = {
-    component: (props: AppSdk.PluginThreadListProps) => {
+    component: (slotProps: AppSdk.PluginThreadListProps) => {
       observed = experimental_useSidebarThreads();
       return (
         <>
           <Owner />
-          <List {...props} />
+          <List {...slotProps} />
         </>
       );
     },
@@ -343,13 +345,15 @@ describe.each(heldTabs)("selected tree in %s", (tab, heldTab, naturalTab) => {
       const slot = mount(family(tab));
       showTab(slot, heldTab);
       slot.update({ activeThreadId: "child", threads: family(tab, true) });
-      const threads = family(tab, true).flatMap((row) =>
-        row.id !== "child"
-          ? [row]
-          : excluded === "removed"
-            ? []
-            : [{ ...row, isArchived: excluded === "archived", isHidden: excluded === "hidden" }],
-      );
+      const threads = family(tab, true).flatMap((row) => {
+        if (row.id !== "child") {
+          return [row];
+        }
+        if (excluded === "removed") {
+          return [];
+        }
+        return [{ ...row, isArchived: excluded === "archived", isHidden: excluded === "hidden" }];
+      });
       slot.update({ threads });
       expect(slot.queryByRole("link", { name: "Parent" })).toBeNull();
       showTab(slot, naturalTab);
@@ -450,11 +454,11 @@ describe("new attention in a selected In flight tree", () => {
       },
     );
     showTab(slot, "In flight");
-    await slot.findByRole("button", { name: /Open PR tab, PR #42: 1 check running/ });
+    await slot.findByRole("button", { name: /Open PR tab, PR #42: 1 check running/u });
     slot.update({ activeThreadId: "child" });
     summary = prSummary({ blockers: ["conflicts"] });
     await slot.behavior.emitRealtime("summaries.changed", {});
-    await slot.findByRole("button", { name: /Open PR tab, PR #42: merge conflicts/ });
+    await slot.findByRole("button", { name: /Open PR tab, PR #42: merge conflicts/u });
     slot.update({ threads: family("inflight", true) });
     expectFamily(slot, true);
     slot.update({ activeThreadId: "outside" });
@@ -580,7 +584,7 @@ describe("thread list slot", () => {
     expect(app.threadLists[0]?.title).toBe("Threads with PRs");
     expect(
       mount()
-        .getByRole("link", { name: /Prepare release/ })
+        .getByRole("link", { name: /Prepare release/u })
         .getAttribute("href"),
     ).toBe("/projects/p1/threads/t1");
   });
@@ -597,7 +601,7 @@ describe("thread list slot", () => {
       </>,
     );
     try {
-      const svgs = Array.from(view.container.querySelectorAll("svg"));
+      const svgs = [...view.container.querySelectorAll("svg")];
       expect(svgs).toHaveLength(2);
       expect(svgs[0]?.getAttribute("class")).toBe("size-4");
       expect(svgs[1]?.getAttribute("class")).toBeNull();
@@ -644,11 +648,11 @@ describe("thread list slot", () => {
     expect(optionChecked(second, "Both")).toBe(true);
     expect(optionChecked(second, "Title")).toBe(true);
     fireEvent.click(second.getByRole("button", { name: "Collapse Threads" }));
-    expect(second.queryByRole("link", { name: /Prepare release/ })).toBeNull();
+    expect(second.queryByRole("link", { name: /Prepare release/u })).toBeNull();
     second.lifecycle.unmount();
     mounted = undefined;
     const third = mount();
-    expect(third.queryByRole("link", { name: /Prepare release/ })).toBeNull();
+    expect(third.queryByRole("link", { name: /Prepare release/u })).toBeNull();
     fireEvent.click(third.getByRole("button", { name: "List options" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Reset list preferences" }));
     expect(optionChecked(third, "Project")).toBe(true);
@@ -667,7 +671,7 @@ describe("thread list slot", () => {
     };
     const first = mount([thread({ isArchived: true })], { experimental_archived: page });
     showLifecycle(first, "Archived");
-    expect(first.getByRole("link", { name: /Prepare release/ })).toBeTruthy();
+    expect(first.getByRole("link", { name: /Prepare release/u })).toBeTruthy();
     // The snooze owner starts loading the complete relationship graph.
     expect(fetchNextPage).toHaveBeenCalledOnce();
     fireEvent.click(first.getByRole("button", { name: "Show more" }));
@@ -702,7 +706,7 @@ describe("thread list slot", () => {
     expect(empty.queryByRole("button", { name: "Show more" })).toBeNull();
   });
   it("windows large lists and excludes offscreen and collapsed PR consumers", () => {
-    const rows = Array.from({ length: 240 }, (_, index) =>
+    const largeList = Array.from({ length: 240 }, (_, index) =>
       thread({
         displayTitle: `Thread ${index}`,
         id: `t${index}`,
@@ -710,13 +714,13 @@ describe("thread list slot", () => {
         updatedAt: 240 - index,
       }),
     );
-    const slot = mount(rows);
+    const slot = mount(largeList);
     expect(slot.queryAllByTestId("pr-hook-consumer").length).toBeLessThan(40);
-    expect(slot.queryByRole("link", { name: /Thread 180$/ })).toBeNull();
+    expect(slot.queryByRole("link", { name: /Thread 180$/u })).toBeNull();
     const scroller = slot.getByTestId("thread-scroll");
     scroller.scrollTop = 36 + 48 * 180;
     fireEvent.scroll(scroller);
-    expect(slot.getByRole("link", { name: /Thread 180$/ })).toBeTruthy();
+    expect(slot.getByRole("link", { name: /Thread 180$/u })).toBeTruthy();
     scroller.scrollTop = 0;
     fireEvent.scroll(scroller);
     fireEvent.click(slot.getByRole("button", { name: "Collapse Sample project" }));
@@ -743,7 +747,7 @@ describe("thread list slot", () => {
       { activeThreadId: "t1" },
     );
     showTab(slot, "All");
-    const link = slot.getByRole("link", { name: /Prepare release/ });
+    const link = slot.getByRole("link", { name: /Prepare release/u });
     expect(link.getAttribute("aria-current")).toBe("page");
     expect(link.getAttribute("aria-keyshortcuts")).toBe("Meta+1");
     expect(link.className).toContain("font-semibold");
@@ -838,14 +842,14 @@ describe("thread list slot", () => {
       thread({ displayTitle: "Asks", hasPendingInteraction: true, id: "t2" }),
     ]);
     showTab(slot, "All");
-    expect(slot.getByRole("link", { name: /Prepare release/ })).toBeTruthy();
-    expect(slot.queryByRole("button", { name: /settled/ })).toBeNull();
+    expect(slot.getByRole("link", { name: /Prepare release/u })).toBeTruthy();
+    expect(slot.queryByRole("button", { name: /settled/u })).toBeNull();
     expect(
       slot.getByRole("button", { name: "Collapse Needs you" }).parentElement?.textContent,
     ).toContain("1");
     expect(
       slot.getByRole("button", { name: "Collapse Sample project" }).parentElement?.textContent,
-    ).not.toMatch(/\d/);
+    ).not.toMatch(/\d/u);
   });
   it("shows a draft when no plugin row status replaces it", () => {
     const slot = mount([thread()], {}, { sidebarDraftThreadIds: ["t1"] });
@@ -1018,10 +1022,10 @@ describe("thread list slot", () => {
   it("keeps native link semantics, keyboard targets, split drag and compact navigation", () => {
     const onNavigate = vi.fn();
     const slot = mount([thread()], {}, {}, { isCompactViewport: true, onNavigate });
-    const link = slot.getByRole("link", { name: /Prepare release/ });
+    const link = slot.getByRole("link", { name: /Prepare release/u });
     expect(link.getAttribute("href")).toBe("/projects/p1/threads/t1");
-    expect(link.hasAttribute("data-sidebar-thread-shortcut-target")).toBe(true);
-    expect(link.getAttribute("data-sidebar-thread-id")).toBe("t1");
+    expect(Object.hasOwn(link.dataset, "sidebarThreadShortcutTarget")).toBe(true);
+    expect(link.dataset.sidebarThreadId).toBe("t1");
     fireEvent.click(link);
     expect(slot.inspection.threadActionCalls).toContainEqual({ method: "open", threadId: "t1" });
     expect(onNavigate).toHaveBeenCalledOnce();
@@ -1078,14 +1082,14 @@ describe("thread list slot", () => {
     const badge = await slot.findByRole("button", {
       name: "Open PR tab, PR #42: merge conflicts, 1 check running, 2 reviews pending",
     });
-    const tips = Array.from(badge.querySelectorAll("[data-tip]"));
+    const tips = [...badge.querySelectorAll("[data-tip]")];
     expect(tips).toHaveLength(4);
     const count =
       tips.find((node) => node.textContent?.includes("2")) ??
       missingValue("Expected a non-null value");
     expect(count).toBeTruthy();
     const label =
-      Array.from(badge.querySelectorAll("span")).find((node) => node.textContent === "Conflicts") ??
+      [...badge.querySelectorAll("span")].find((node) => node.textContent === "Conflicts") ??
       missingValue("Expected a non-null value");
     expect(label).toBeTruthy();
     const targets = [badge, ...tips, count, label];
@@ -1127,10 +1131,10 @@ describe("thread list slot", () => {
     const second = vi.fn(() => true);
     receivers.push(receivePrPanel("t1", first), receivePrPanel("t2", second));
     await vi.waitFor(() =>
-      expect(slot.getAllByRole("button", { name: /^Open PR tab/ })).toHaveLength(2),
+      expect(slot.getAllByRole("button", { name: /^Open PR tab/u })).toHaveLength(2),
     );
     fireEvent.click(
-      slot.getAllByRole("button", { name: /^Open PR tab/ })[1] ??
+      slot.getAllByRole("button", { name: /^Open PR tab/u })[1] ??
         missingValue("Expected a non-null value"),
     );
     expect(slot.inspection.threadActionCalls).toEqual([{ method: "open", threadId: "t2" }]);
@@ -1142,7 +1146,7 @@ describe("thread list slot", () => {
       const slot = mount();
       requestPrPanel("t1", () => {});
       if (kind === "title") {
-        fireEvent.click(slot.getByRole("link", { name: /Prepare release/ }));
+        fireEvent.click(slot.getByRole("link", { name: /Prepare release/u }));
       } else {
         fireEvent.click(slot.getByRole("button", { name: "Actions for Prepare release" }));
         fireEvent.click(screen.getByRole("menuitem", { name: "Open in split" }));
@@ -1170,7 +1174,7 @@ describe("thread list slot", () => {
       ).toHaveLength(2),
     );
     expect(slot.getByRole("link", { name: "No PR" })).toBeTruthy();
-    expect(slot.getAllByRole("button", { name: /^Open PR tab, PR #/ })).toHaveLength(2);
+    expect(slot.getAllByRole("button", { name: /^Open PR tab, PR #/u })).toHaveLength(2);
   });
   it("names pending reviewers and the checks state from github-insight", async () => {
     const slot = mount(
@@ -1256,7 +1260,7 @@ describe("thread list slot", () => {
     expect(slot.getByRole("tab", { name: "In flight" }).getAttribute("aria-selected")).toBe("true");
     expect(
       slot
-        .getAllByRole("link", { name: /^(Idle|Busy|Waits on CI)$/ })
+        .getAllByRole("link", { name: /^(?:Idle|Busy|Waits on CI)$/u })
         .map((link) => link.textContent),
     ).toEqual(["Busy", "Waits on CI"]);
     expect(slot.getByRole("tabpanel", { name: "In flight" })).toBeTruthy();
@@ -1309,11 +1313,11 @@ describe("thread list slot", () => {
     expect(done.getByRole("link", { name: "Parent" })).toBeTruthy();
   });
   it("offers the archived selection only in All, and ignores it in the other tabs", () => {
-    const rows = [
+    const archiveRows = [
       thread({ displayTitle: "Active work", id: "t1" }),
       thread({ displayTitle: "Old work", id: "t2", isArchived: true }),
     ];
-    const slot = mount(rows);
+    const slot = mount(archiveRows);
     fireEvent.click(slot.getByRole("button", { name: "List options" }));
     expect(screen.queryByRole("menuitemradio", { name: "Archived" })).toBeNull();
     fireEvent.keyDown(document, { key: "Escape" });
@@ -1321,7 +1325,7 @@ describe("thread list slot", () => {
     expect(slot.getByRole("link", { name: "Old work" })).toBeTruthy();
     expect(slot.queryByRole("link", { name: "Active work" })).toBeNull();
     slot.lifecycle.unmount();
-    const again = mount(rows);
+    const again = mount(archiveRows);
     expect(optionChecked(again, "Archived")).toBe(true);
     showTab(again, "Needs attention");
     expect(again.getByRole("link", { name: "Active work" })).toBeTruthy();
@@ -1394,7 +1398,7 @@ describe("thread list slot", () => {
       await vi.waitFor(() => expect(slot.queryByRole("link", { name: "Opened a PR" })).toBeNull());
       showTab(slot, "In flight");
       expect(slot.getByRole("link", { name: "Opened a PR" })).toBeTruthy();
-      expect(slot.getByRole("button", { name: /^Open PR tab, PR #42/ })).toBeTruthy();
+      expect(slot.getByRole("button", { name: /^Open PR tab, PR #42/u })).toBeTruthy();
     });
 
     it("keeps the newest summaries when a load from before the signal finishes last", async () => {
@@ -1559,7 +1563,7 @@ describe("thread list slot", () => {
       showTab(slot, "All");
 
       expect(slot.getByRole("button", { name: "Collapse Snoozed" })).toBeTruthy();
-      expect(slot.getByText(wakeLabel(wakeAt)).getAttribute("title")).toMatch(/^Snoozed until /);
+      expect(slot.getByText(wakeLabel(wakeAt)).getAttribute("title")).toMatch(/^Snoozed until /u);
     });
 
     it("wakes a snoozed thread from the menu", async () => {

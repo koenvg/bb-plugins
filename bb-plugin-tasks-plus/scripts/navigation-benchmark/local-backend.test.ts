@@ -1,9 +1,10 @@
 import { fail as missingValue } from "node:assert/strict";
 import { afterEach, describe, expect, it } from "vitest";
 import { existsSync } from "node:fs";
-import { dirname } from "node:path";
+import path from "node:path";
 import { createLocalBackend } from "./local-backend.js";
 
+const { dirname } = path;
 const backends: ReturnType<typeof createLocalBackend>[] = [];
 afterEach(async () => {
   {

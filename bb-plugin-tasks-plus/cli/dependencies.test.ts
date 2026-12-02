@@ -107,8 +107,8 @@ describe("bb tasks dependencies", () => {
 
     expect(JSON.parse(ready.stdout).tasks.map((t: { key: string }) => t.key)).toEqual(["ABC-1"]);
     expect(blocked.stdout).toContain("BLOCKED BY");
-    expect(blocked.stdout).toMatch(/ABC-2 .* ABC-1/);
-    expect(blocked.stdout).not.toMatch(/^ABC-1 /m);
+    expect(blocked.stdout).toMatch(/ABC-2 .* ABC-1/u);
+    expect(blocked.stdout).not.toMatch(/^ABC-1 /mu);
   });
 
   it("rejects list with both --ready and --blocked", async () => {
@@ -117,7 +117,7 @@ describe("bb tasks dependencies", () => {
     const result = await cli("list", "--ready", "--blocked");
 
     expect(result.exitCode).not.toBe(0);
-    expect(result.stderr).toMatch(/--ready|--blocked/);
+    expect(result.stderr).toMatch(/--ready|--blocked/u);
   });
 
   it("shows blockers, blocked tasks, and the blocked state", async () => {
@@ -130,9 +130,9 @@ describe("bb tasks dependencies", () => {
     const result = await ok("show", "ABC-2", "--json");
     const json = JSON.parse(result.stdout);
 
-    expect(human).toMatch(/Blocked\s+yes, by ABC-1/);
-    expect(human).toMatch(/Blocked by\nKEY\s+STATUS\s+TITLE\nABC-1\s+todo\s+Blocker/);
-    expect(human).toMatch(/Blocks\nKEY\s+STATUS\s+TITLE\nABC-3\s+todo\s+Downstream/);
+    expect(human).toMatch(/Blocked\s+yes, by ABC-1/u);
+    expect(human).toMatch(/Blocked by\nKEY\s+STATUS\s+TITLE\nABC-1\s+todo\s+Blocker/u);
+    expect(human).toMatch(/Blocks\nKEY\s+STATUS\s+TITLE\nABC-3\s+todo\s+Downstream/u);
     expect(json).toMatchObject({
       blocked: true,
       blockedBy: [{ key: "ABC-1", status: "todo", title: "Blocker" }],
@@ -147,7 +147,7 @@ describe("bb tasks dependencies", () => {
 
     const { stdout: human } = await ok("show", "ABC-1");
 
-    expect(human).toMatch(/Blocked\s+no/);
+    expect(human).toMatch(/Blocked\s+no/u);
     expect(human).toContain("Blocked by\n(none)");
     expect(human).toContain("Blocks\n(none)");
   });

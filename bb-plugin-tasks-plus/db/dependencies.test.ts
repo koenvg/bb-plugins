@@ -100,7 +100,7 @@ describe("task dependency schema", () => {
           "INSERT INTO task_dependencies (blocker_task_id, blocked_task_id, created_at) VALUES (?, ?, ?)",
         )
         .run(only.id, only.id, new Date().toISOString()),
-    ).toThrow(/CHECK constraint failed/);
+    ).toThrow(/CHECK constraint failed/u);
   });
 
   it("bumps the task-list revision when a link is added or removed", () => {
@@ -336,6 +336,6 @@ describe("task dependency list filters", () => {
         limit: 1,
         projectId: project.id,
       }),
-    ).toThrow(/does not match the current filters/);
+    ).toThrow(/does not match the current filters/u);
   });
 });

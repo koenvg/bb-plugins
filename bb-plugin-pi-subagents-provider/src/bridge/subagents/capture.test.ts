@@ -190,7 +190,7 @@ it.each(["throw", "timeout", "absent"])(
               { provider: string; model: string; capturedAt: number } | undefined
             >().promise;
           }
-          return undefined;
+          return;
         }),
       timeoutMs: 30,
     });

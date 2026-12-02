@@ -118,14 +118,13 @@ for (const consumer of ["attach", "delegate", "startup", "api"] as const) {
             const result = tasksRpcContract.listTaskWorkStatus.output.parse(
               await harness.behavior.callRpc("listTaskWorkStatus", { taskIds: [task.id] }),
             );
+            let archive = "unknown";
+            if (deletedAt === undefined) {
+              archive = archivedAt === 1 ? "archived" : "unarchived";
+            }
             expect(result.byTaskId[task.id]?.threads).toEqual([
               expect.objectContaining({
-                archive:
-                  deletedAt !== undefined
-                    ? "unknown"
-                    : archivedAt === 1
-                      ? "archived"
-                      : "unarchived",
+                archive,
                 execution: expected,
                 threadId: "thr_worker",
               }),

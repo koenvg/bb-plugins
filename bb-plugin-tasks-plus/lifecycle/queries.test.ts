@@ -18,7 +18,7 @@ const recordStatements = function recordStatements(
     configurable: true,
     value(source: string): Database.Statement {
       const statement = prepare(source);
-      const sql = source.replace(/\s+/gu, " ").trim();
+      const sql = source.replaceAll(/\s+/gu, " ").trim();
       const all = statement.all.bind(statement);
       const get = statement.get.bind(statement);
       const run = statement.run.bind(statement);
@@ -54,7 +54,7 @@ const fixture = function fixture(taskCount: number, mappingCount: number) {
       },
     },
   });
-  const bb = host.bb;
+  const { bb } = host;
   const db = bb.storage.database();
   db.pragma("synchronous = OFF");
   recordStatements(db, queries);

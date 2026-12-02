@@ -50,7 +50,7 @@ const rawMethod = function rawMethod(request: Record<string, unknown>): unknown 
 };
 
 const rawId = function rawId(request: Record<string, unknown>): string | number | null {
-  const id = request.id;
+  const { id } = request;
   return typeof id === "string" || typeof id === "number" ? id : null;
 };
 
@@ -105,9 +105,9 @@ export const createExtensionUiCoordinator = function createExtensionUiCoordinato
         ...(title === request.title.trim() ? {} : { fullTitle: request.title }),
         method: request.method,
         ...(request.options ? { options: request.options } : {}),
-        ...(request.message !== undefined ? { message: request.message } : {}),
-        ...(request.placeholder !== undefined ? { placeholder: request.placeholder } : {}),
-        ...(request.prefill !== undefined ? { prefill: request.prefill } : {}),
+        ...(request.message === undefined ? {} : { message: request.message }),
+        ...(request.placeholder === undefined ? {} : { placeholder: request.placeholder }),
+        ...(request.prefill === undefined ? {} : { prefill: request.prefill }),
       });
       nextRequestId += 1;
       const interactionId = `pi-ui-${nextRequestId}`;

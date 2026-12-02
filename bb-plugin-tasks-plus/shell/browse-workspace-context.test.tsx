@@ -30,14 +30,10 @@ describe("removal combined with context transitions", () => {
     let canSave = false;
     let saves = 0;
     const slot = setup("all?task=TSK-1", {
-      listTasks: (raw) => ({
-        nextCursor: null,
-        tasks: rpcInput(raw).parentTaskId
-          ? []
-          : removed
-            ? [parent, child]
-            : [tasks[0], parent, child],
-      }),
+      listTasks: (raw) => {
+        if (rpcInput(raw).parentTaskId) return { nextCursor: null, tasks: [] };
+        return { nextCursor: null, tasks: removed ? [parent, child] : [tasks[0], parent, child] };
+      },
       updateTask: () => {
         saves += 1;
         return canSave
@@ -71,14 +67,10 @@ describe("removal combined with context transitions", () => {
     let removed = false;
     const saved = deferred<unknown>();
     const slot = setup("all?task=TSK-1", {
-      listTasks: (raw) => ({
-        nextCursor: null,
-        tasks: rpcInput(raw).parentTaskId
-          ? []
-          : removed
-            ? [parent, child]
-            : [tasks[0], parent, child],
-      }),
+      listTasks: (raw) => {
+        if (rpcInput(raw).parentTaskId) return { nextCursor: null, tasks: [] };
+        return { nextCursor: null, tasks: removed ? [parent, child] : [tasks[0], parent, child] };
+      },
       updateTask: () => saved.promise,
     });
     await slot.findByRole("textbox", { name: "Task title" });
@@ -132,10 +124,10 @@ describe("removal combined with context transitions", () => {
             : tasks.find((t) => t.key === rpcInput(raw).taskKey),
       }),
       listAttachments: (raw) => ({ attachments: rpcInput(raw).taskId === origin.id ? [file] : [] }),
-      listTasks: (raw) => ({
-        nextCursor: null,
-        tasks: rpcInput(raw).parentTaskId ? [] : removed ? tasks.slice(1) : tasks,
-      }),
+      listTasks: (raw) => {
+        if (rpcInput(raw).parentTaskId) return { nextCursor: null, tasks: [] };
+        return { nextCursor: null, tasks: removed ? tasks.slice(1) : tasks };
+      },
       updateTask: (raw) => {
         const input = rpcInput(raw);
         writes.push(input);

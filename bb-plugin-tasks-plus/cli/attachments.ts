@@ -1,4 +1,4 @@
-import { resolve } from "node:path";
+import path from "node:path";
 import { cliCommand } from "@get-bb/plugin-sdk";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import type { TasksApiStore } from "../api";
@@ -27,6 +27,8 @@ import {
   attachmentFileName,
 } from "./client-files";
 import { bytes, table } from "./format";
+
+const { resolve } = path;
 
 export const attachmentCommands = function attachmentCommands(
   bb: BbPluginApi,

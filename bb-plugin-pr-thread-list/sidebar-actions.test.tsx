@@ -19,8 +19,8 @@ const DeleteControl = () => {
         onClick={async () => {
           try {
             await actions.requestDelete();
-          } catch (error) {
-            setError(error instanceof Error ? error.message : String(error));
+          } catch (captureError) {
+            setError(captureError instanceof Error ? captureError.message : String(captureError));
           }
         }}
       >

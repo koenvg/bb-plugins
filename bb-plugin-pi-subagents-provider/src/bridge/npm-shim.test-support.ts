@@ -6,11 +6,11 @@ export const npmNodeShim = function npmNodeShim(
     template === "legacy"
       ? [
           '@IF EXIST "%~dp0\\node.exe" (',
-          '  "%~dp0\\node.exe"  "%~dp0\\' + cliPath + '" %*',
+          `  "%~dp0\\node.exe"  "%~dp0\\${cliPath}" %*`,
           ") ELSE (",
           "  @SETLOCAL",
           "  @SET PATHEXT=%PATHEXT:;.JS;=;%",
-          '  node  "%~dp0\\' + cliPath + '" %*',
+          `  node  "%~dp0\\${cliPath}" %*`,
           ")",
           "",
         ]
@@ -31,9 +31,9 @@ export const npmNodeShim = function npmNodeShim(
           "  SET PATHEXT=%PATHEXT:;.JS;=;%",
           ")",
           "",
-          'endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\' +
-            cliPath +
-            '" %*',
+          `endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\${
+            cliPath
+          }" %*`,
           "",
         ];
   return lines.join("\r\n");

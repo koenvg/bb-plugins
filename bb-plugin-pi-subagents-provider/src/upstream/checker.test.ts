@@ -1,10 +1,12 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import path2 from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { checkUpstream, runOutput } from "./checker.ts";
 import type { Transport } from "./checker.ts";
+
+const { dirname, join } = path2;
 
 const base = "a".repeat(40);
 const head = "b".repeat(40);
@@ -35,7 +37,7 @@ const gitTree = function gitTree(paths: string[], content: string) {
   const git = (...args: string[]) =>
     execFileSync("git", args, {
       cwd: root,
-      encoding: "utf8",
+      encoding: "utf-8",
       env: {
         GIT_CONFIG_GLOBAL: "/dev/null",
         GIT_CONFIG_NOSYSTEM: "1",
@@ -56,8 +58,8 @@ const gitTree = function gitTree(paths: string[], content: string) {
       .filter(Boolean)
       .map((row) => {
         const [metadata, path] = row.split("\t");
-        const [mode, type, sha] = metadata.split(" ");
-        return { mode, path, sha, type };
+        const [mode, type, revisionSha] = metadata.split(" ");
+        return { mode, path, sha: revisionSha, type };
       });
     const data = { sha, tree, truncated: false as const };
     treeFixtures.set(key, data);
@@ -361,7 +363,7 @@ describe("read-only upstream comparison", () => {
             status: 200,
           };
         }
-        const commit = p.split("/commits/")[1].split("?")[0];
+        const [commit] = p.split("/commits/")[1].split("?");
         return {
           data: {
             commit: { tree: { sha: "4b825dc642cb6eb9a060e54bf8d69288fbee4904" } },
@@ -453,7 +455,7 @@ describe("read-only upstream comparison", () => {
         if (p.includes("git/trees")) {
           return { data: p.includes(changed.sha) ? changed : empty, next: false, status: 200 };
         }
-        const revision = p.includes(head) ? head : p.includes(final) ? final : base;
+        const revision = [head, final].find((sha) => p.includes(sha)) ?? base;
         return {
           data: {
             commit: { tree: { sha: revision === head ? changed.sha : empty.sha } },

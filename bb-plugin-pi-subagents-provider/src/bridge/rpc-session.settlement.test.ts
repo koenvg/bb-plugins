@@ -1,9 +1,9 @@
-import { EventEmitter } from "node:events";
+import { Socket } from "node:net";
 import { expect, it, vi } from "vitest";
 import { runInNewContext } from "node:vm";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import path from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import { InMemoryCredentialStore } from "@earendil-works/pi-ai";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
@@ -23,6 +23,8 @@ import { PiRpcSession } from "./rpc-session.js";
 import type { PiRpcEvent } from "./rpc-session.js";
 import { PiSessionChannel } from "./session-channel.js";
 
+const { join } = path;
+
 const deferred = function deferred() {
   const { promise, resolve } = Promise.withResolvers<void>();
   return { promise, resolve };
@@ -32,7 +34,7 @@ const harness = function harness(settlement = true) {
   const events: PiRpcEvent[] = [];
   const aDelivered = deferred();
   const requestOk = vi.fn<(command: Record<string, unknown>) => Promise<unknown>>(() =>
-    Promise.try(() => undefined),
+    Promise.try(() => {}),
   );
   const onDone = vi.fn();
   const kill = vi.fn();
@@ -302,7 +304,7 @@ it.each([false, true])(
       reason: "overflow",
       type: "compaction_end",
       willRetry: false,
-      ...(!aborted ? { errorMessage: "optional compaction failed" } : {}),
+      ...(aborted ? {} : { errorMessage: "optional compaction failed" }),
     });
     h.settle("success");
     expect(await dispatch.settled).toEqual({ boundaryDelivered: true });
@@ -322,7 +324,7 @@ it.each([false, true])(
       reason: "overflow",
       type: "compaction_end",
       willRetry: false,
-      ...(!aborted ? { errorMessage: "exhausted" } : {}),
+      ...(aborted ? {} : { errorMessage: "exhausted" }),
     });
     h.settle("failed");
     expect(await dispatch.settled).toEqual({
@@ -456,7 +458,7 @@ it.each(["bb-first", "bb-last"])(
     const sessionManager = SessionManager.inMemory(dir);
     const wireOrder: string[] = [];
     const source = BB_PI_EXTENSION_SOURCE.slice(CODEX_SPEED_SOURCE.length)
-      .replace(/^import .*;$/gm, "")
+      .replaceAll(/^import .*;$/gmu, "")
       .replace("export default async function bbExtension", "async function bbExtension");
     const { randomUUID } = await import("node:crypto");
     const bbFactory: ExtensionFactory = runInNewContext(`${source}; bbExtension`, {
@@ -466,15 +468,12 @@ it.each(["bb-first", "bb-last"])(
       __bbCodexSpeed: { installSpeed: () => null },
       clearTimeout,
       connect: () => {
-        const socket = new EventEmitter();
-        Object.assign(socket, {
-          unref() {},
-          writable: true,
-          write(line: string) {
-            if (line.startsWith("{")) {
-              h.control.handleChannelMessage(JSON.parse(line));
-            }
-          },
+        const socket = new Socket();
+        vi.spyOn(socket, "write").mockImplementation((line) => {
+          if (typeof line === "string" && line.startsWith("{")) {
+            h.control.handleChannelMessage(JSON.parse(line));
+          }
+          return true;
         });
         queueMicrotask(() => socket.emit("connect"));
         return socket;
@@ -644,7 +643,7 @@ it.each(["start", "settlement"])(
         h.end("A");
         h.event({ type: "agent_settled" });
       }
-      await vi.advanceTimersByTimeAsync(5_001);
+      await vi.advanceTimersByTimeAsync(5001);
       const result = await dispatch.settled;
       expect(result?.error).toEqual(
         new Error("Pi extension settlement identity is missing or invalid"),

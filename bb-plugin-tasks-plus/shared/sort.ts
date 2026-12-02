@@ -20,7 +20,13 @@ const byDueDate = function byDueDate(a: Task, b: Task): number {
   if (b.dueDate === null) {
     return -1;
   }
-  return a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : 0;
+  if (a.dueDate < b.dueDate) {
+    return -1;
+  }
+  if (a.dueDate > b.dueDate) {
+    return 1;
+  }
+  return 0;
 };
 
 export const sortTasks = function sortTasks(tasks: readonly Task[], sort: TaskSort): Task[] {
@@ -29,5 +35,5 @@ export const sortTasks = function sortTasks(tasks: readonly Task[], sort: TaskSo
   }
   const [primary, secondary] =
     sort === "priority" ? [byPriority, byDueDate] : [byDueDate, byPriority];
-  return [...tasks].sort((a, b) => primary(a, b) || secondary(a, b));
+  return [...tasks].toSorted((a, b) => primary(a, b) || secondary(a, b));
 };

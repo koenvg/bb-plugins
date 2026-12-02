@@ -22,7 +22,7 @@ const receipt = function receipt() {
           maxChildrenPerNode: 8,
           maxDepth: 3,
           maxRuns: 20,
-          maxSerializedBytes: 32768,
+          maxSerializedBytes: 32_768,
           maxStringLength: 160,
         },
         generatedAt: 1,
@@ -40,7 +40,7 @@ it("rejects oversized and deep unknown fields before accepting a supported schem
   const r = receipt();
   expect(
     parseStatusReceipt(
-      { ...r, status: { asyncSnapshot: { ...r.status.asyncSnapshot, extra: "x".repeat(32768) } } },
+      { ...r, status: { asyncSnapshot: { ...r.status.asyncSnapshot, extra: "x".repeat(32_768) } } },
       file,
     ),
   ).toBeUndefined();

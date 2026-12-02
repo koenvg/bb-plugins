@@ -1,4 +1,4 @@
-import { resolve } from "node:path";
+import path2 from "node:path";
 import { cliCommand } from "@get-bb/plugin-sdk";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import type { TasksApiStore } from "../api";
@@ -42,6 +42,8 @@ import {
 } from "./client-files";
 import { bytes, detail, table } from "./format";
 
+const { resolve } = path2;
+
 const ACTIVE_THREAD_STATUSES = new Set(["starting", "working"]);
 
 type ListTasksInput = Parameters<TasksDomain["listTasks"]>[0];
@@ -72,7 +74,7 @@ const listAllTasks = async function listAllTasks(
   input: ListTasksInput,
 ): Promise<Task[]> {
   const tasks: Task[] = [];
-  let cursor = input.cursor;
+  let { cursor } = input;
   {
     const runStep = async () => {
       const page = tasksRpcContract.listTasks.output.parse(
@@ -427,17 +429,19 @@ export const taskCommands = function taskCommands(
             }
             return label.id;
           });
-          const limit = input.options.limit;
+          const { limit, ready, blocked } = input.options;
+          let dependency: "ready" | "blocked" | undefined;
+          if (ready) {
+            dependency = "ready";
+          } else if (blocked) {
+            dependency = "blocked";
+          }
           const result = tasksRpcContract.listTasks.output.parse(
             await domain.listTasks(
               tasksRpcContract.listTasks.input.parse({
                 activeOnly: input.options.active,
                 cursor: input.options.cursor,
-                dependency: input.options.ready
-                  ? "ready"
-                  : input.options.blocked
-                    ? "blocked"
-                    : undefined,
+                dependency,
                 labelIds: labelIds.length > 0 ? labelIds : undefined,
                 limit,
                 priorities: input.options.priority.length > 0 ? input.options.priority : undefined,
@@ -516,13 +520,13 @@ export const taskCommands = function taskCommands(
             }),
           );
           const attachments = store.tasks.listTaskAttachments(task.id);
-          const taskThreads = tasksRpcContract.listTaskThreads.output.parse(
+          const { taskThreads } = tasksRpcContract.listTaskThreads.output.parse(
             await domain.listTaskThreads(
               tasksRpcContract.listTaskThreads.input.parse({
                 taskId: task.id,
               }),
             ),
-          ).taskThreads;
+          );
           const { pullRequests, unavailableThreadIds } =
             tasksRpcContract.listTaskPullRequests.output.parse(
               await domain.listTaskPullRequests(
@@ -755,9 +759,9 @@ export const taskCommands = function taskCommands(
             parentAddress === undefined ? undefined : await resolveTask(domain, parentAddress);
           const descriptionFile = input.options["description-file"];
           const clientHostId =
-            descriptionFile !== undefined
-              ? await resolveClientHostId(bb, domain, input.options.machine, ctx)
-              : undefined;
+            descriptionFile === undefined
+              ? undefined
+              : await resolveClientHostId(bb, domain, input.options.machine, ctx);
           const description = await readTextOption(
             bb,
             ctx,
@@ -777,19 +781,23 @@ export const taskCommands = function taskCommands(
             input.options["add-label"].length > 0 || input.options["remove-label"].length > 0;
           const addBlockerTaskIds = await resolveTaskIds(domain, input.options["blocked-by"]);
           const removeBlockerTaskIds = await resolveTaskIds(domain, input.options["unblocked-by"]);
-          if (
-            input.options.status === undefined &&
-            input.options.priority === undefined &&
-            input.options.title === undefined &&
-            description === undefined &&
-            dueDate === undefined &&
-            !noDue &&
-            parentAddress === undefined &&
-            !noParent &&
-            !labelsChanged &&
-            addBlockerTaskIds.length === 0 &&
-            removeBlockerTaskIds.length === 0
-          ) {
+          const changes = [
+            input.options.status,
+            input.options.priority,
+            input.options.title,
+            description,
+            dueDate,
+            parentAddress,
+          ];
+          const hasChanges = [
+            changes.some((value) => value !== undefined),
+            noDue,
+            noParent,
+            labelsChanged,
+            addBlockerTaskIds.length > 0,
+            removeBlockerTaskIds.length > 0,
+          ].some(Boolean);
+          if (!hasChanges) {
             throw new CliError("no task changes were provided", {
               code: "no_changes",
             });

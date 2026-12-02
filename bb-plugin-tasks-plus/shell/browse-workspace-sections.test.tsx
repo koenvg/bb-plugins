@@ -290,14 +290,16 @@ it("hides a filtered matching child with its dimmed parent without changing coun
     sort: "manual",
   });
   const slot = setup("all", {
-    listTasks: (raw) => ({
-      nextCursor: null,
-      tasks: rpcInput(raw).parentTaskId
-        ? []
-        : rpcInput(raw).statuses
-          ? [child, tasks[2] ?? missingValue("Expected tasks[2]")]
-          : records,
-    }),
+    listTasks: (raw) => {
+      const input = rpcInput(raw);
+      if (input.parentTaskId) {
+        return { nextCursor: null, tasks: [] };
+      }
+      return {
+        nextCursor: null,
+        tasks: input.statuses ? [child, tasks[2] ?? missingValue("Expected tasks[2]")] : records,
+      };
+    },
   });
   await slot.findByText("TSK-2");
   const header = slot.getByRole("button", { name: "Done" });
@@ -309,7 +311,7 @@ it("hides a filtered matching child with its dimmed parent without changing coun
   expect(slot.getByText("2 tasks")).toBeTruthy();
   fireEvent.click(header);
   await slot.findByText("TSK-2");
-  expect(slot.container.querySelector('[data-task-key="TSK-1"]')?.getAttribute("data-dimmed")).toBe(
+  expect(slot.container.querySelector<HTMLElement>('[data-task-key="TSK-1"]')?.dataset.dimmed).toBe(
     "true",
   );
 });

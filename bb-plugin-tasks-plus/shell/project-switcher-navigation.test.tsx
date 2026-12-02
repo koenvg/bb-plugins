@@ -26,17 +26,16 @@ const other = {
 };
 const listProjects = () => ({ projects: [project, other] });
 const openPicker = function openPicker() {
-  act(
-    () =>
-      void (
-        TASKS_COMMANDS.find((command) => command.id === "switch-project") ??
-        missingValue("Expected a non-null value")
-      ).run({
-        experimental_panel: experimental_makePanelController(),
-        projectId: null,
-        threadId: null,
-      }),
-  );
+  act(() => {
+    const command =
+      TASKS_COMMANDS.find((item) => item.id === "switch-project") ??
+      missingValue("Expected a non-null value");
+    void command.run({
+      experimental_panel: experimental_makePanelController(),
+      projectId: null,
+      threadId: null,
+    });
+  });
 };
 
 describe("project picker shell navigation", () => {

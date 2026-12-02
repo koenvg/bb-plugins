@@ -1,11 +1,11 @@
 import { readFile } from "node:fs/promises";
 import { fixtureDigest } from "./fixture.mjs";
 
-// The caller supplies a page in a dedicated, approved browser. Never connect to,
-// acquire, navigate, close or provision a user's browser or tracker here.
-export const runNavigation = async function runNavigation(
-  page,
-  { fixture, identities, approvalReference, mode = "latency" } = {},
+const validateNavigationRequest = function validateNavigationRequest(
+  fixture,
+  identities,
+  approvalReference,
+  mode,
 ) {
   if (!approvalReference) {
     throw new Error(
@@ -37,7 +37,16 @@ export const runNavigation = async function runNavigation(
   ) {
     throw new Error("Fixture ownership mismatch.");
   }
-  const source = await readFile(new URL("./probe.mjs", import.meta.url), "utf8");
+};
+
+// The caller supplies a page in a dedicated, approved browser. Never connect to,
+// acquire, navigate, close or provision a user's browser or tracker here.
+export const runNavigation = async function runNavigation(
+  page,
+  { fixture, identities, approvalReference, mode = "latency" } = {},
+) {
+  validateNavigationRequest(fixture, identities, approvalReference, mode);
+  const source = await readFile(new URL("probe.mjs", import.meta.url), "utf-8");
   const requestCounts = {};
   const onRequest = (request) => {
     const url = new URL(request.url());
@@ -48,7 +57,7 @@ export const runNavigation = async function runNavigation(
     try {
       const body = JSON.parse(request.postData() ?? "null");
       if (typeof body?.method === "string") {
-        method = body.method;
+        ({ method } = body);
       }
     } catch {
       /* Non-JSON requests stay visible as unresolved. */
@@ -70,7 +79,7 @@ export const runNavigation = async function runNavigation(
       throw new Error("Existing benchmark resources must be disposed first.");
     }
     await page.addScriptTag({
-      content: source + "\nglobalThis.bbp60Module = { createProbe, readNativeTicket };",
+      content: `${source}\nglobalThis.bbp60Module = { createProbe, readNativeTicket };`,
       type: "module",
     });
     moduleInstalled = true;
@@ -83,8 +92,8 @@ export const runNavigation = async function runNavigation(
     if (positions[0] < 0 || positions.some((p, i) => p !== positions[0] + i)) {
       throw new Error("The ten fixture tasks must be consecutive in the current visible order.");
     }
-    await page.evaluate((mode) => {
-      globalThis.bbp60Probe = globalThis.bbp60Module.createProbe({ mode, window });
+    await page.evaluate((probeMode) => {
+      globalThis.bbp60Probe = globalThis.bbp60Module.createProbe({ mode: probeMode, window });
     }, mode);
     probeInstalled = true;
     const first = fixture.tasks.find((t) => t.key === fixture.warmKeys[0]);
@@ -118,7 +127,7 @@ export const runNavigation = async function runNavigation(
       );
       await page.keyboard.press(arrow);
       await page.waitForFunction((n) => globalThis.bbp60Probe.samples.length > n, before, {
-        timeout: 10000,
+        timeout: 10_000,
       });
       const sample = await page.evaluate(() => globalThis.bbp60Probe.samples.at(-1));
       if (sample.status !== "presented") {
@@ -133,8 +142,8 @@ export const runNavigation = async function runNavigation(
       globalThis.bbp60Probe.dispose();
       return globalThis.bbp60Probe.export();
     });
-    await page.evaluate((mode) => {
-      globalThis.bbp60Probe = globalThis.bbp60Module.createProbe({ mode, window });
+    await page.evaluate((probeMode) => {
+      globalThis.bbp60Probe = globalThis.bbp60Module.createProbe({ mode: probeMode, window });
     }, mode);
     page.on("request", onRequest);
     await Array.fromAsync(fixture.movements, (key) => move(key, "warm"));
@@ -147,10 +156,10 @@ export const runNavigation = async function runNavigation(
       if (probeInstalled) {
         const evidence = await page.evaluate(() => {
           globalThis.bbp60Probe.dispose();
-          const evidence = globalThis.bbp60Probe.export();
+          const probeEvidence = globalThis.bbp60Probe.export();
           delete globalThis.bbp60Probe;
           delete globalThis.bbp60Module;
-          return evidence;
+          return probeEvidence;
         });
         run = { ...run, ...evidence };
       } else if (moduleInstalled) {

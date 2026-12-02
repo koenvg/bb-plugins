@@ -25,7 +25,7 @@ const root = (state = "running", children: unknown[] = []) => ({
 });
 const receipt = function receipt(
   runs: unknown[],
-  omitted = { byteLimitExceeded: false, children: 0, runs: 0 },
+  omitted?: { byteLimitExceeded: boolean; children: number; runs: number },
 ) {
   return {
     ping: {
@@ -46,12 +46,12 @@ const receipt = function receipt(
           maxChildrenPerNode: 8,
           maxDepth: 3,
           maxRuns: 20,
-          maxSerializedBytes: 32768,
+          maxSerializedBytes: 32_768,
           maxStringLength: 160,
         },
         generatedAt: 3000,
         kind: "pi-subagents.async-status-snapshot",
-        omitted,
+        omitted: omitted ?? { byteLimitExceeded: false, children: 0, runs: 0 },
         runs,
         version: 1,
       },
@@ -60,9 +60,10 @@ const receipt = function receipt(
 };
 const harness = function harness(
   view?: ReturnType<typeof createViewStore>,
-  anchored = true,
+  initiallyAnchored = true,
   inspect?: ObservationOptions["inspect"],
 ) {
+  let anchored = initiallyAnchored;
   let value: unknown = receipt([root()]);
   let now = 3000;
   const deltas: ThreadDelta[] = [];
@@ -73,7 +74,9 @@ const harness = function harness(
     providerId: "pi-subagents",
   });
   const emit = (batch: readonly ThreadDelta[]) => {
-    batch.forEach((delta) => threadDeltaSchema.parse(delta));
+    for (const delta of batch) {
+      threadDeltaSchema.parse(delta);
+    }
     deltas.push(...batch);
     events.push(...assembler.assemble({ deltas: batch, threadId: "thread-1" }));
   };
@@ -260,9 +263,8 @@ it("recaptures the terminal result when settlement arrives during an earlier ins
     ).toBe(true);
     expect(view.snapshot().rows[0]?.capture?.finalOutput).toBe("Owned final answer");
     h.observation.dispose("release");
-    const persisted = restoreViewHistory(
-      [...states].reverse().map((s) => JSON.parse(JSON.stringify(s))),
-    );
+    const savedHistory = states.toReversed().map((state) => JSON.stringify(state));
+    const persisted = restoreViewHistory(savedHistory.map((payload) => JSON.parse(payload)));
     expect(persisted?.rows[0]?.capture?.finalOutput).toBe("Owned final answer");
     expect(h.events.filter((event) => event.type === "turn/started")).toHaveLength(1);
     expect(h.items().filter((item) => item.status === "completed")).toHaveLength(1);
@@ -297,7 +299,7 @@ describe("native single-run observation", () => {
     const h = harness();
     await h.observation.refresh();
     expect(h.items()).toHaveLength(1);
-    const id = (h.items()[0] ?? missingValue("Expected h.items()[0]")).id;
+    const { id } = h.items()[0] ?? missingValue("Expected h.items()[0]");
     expect(h.items()[0]).toMatchObject({
       skipTranscript: false,
       status: "pending",
@@ -311,7 +313,7 @@ describe("native single-run observation", () => {
     expect((h.items()[0] ?? missingValue("Expected h.items()[0]")).summary).toContain("2s");
     expect((h.items()[0] ?? missingValue("Expected h.items()[0]")).summary).toContain("read");
     expect(h.assembler.getOpenTurnId("thread-1")).toBeUndefined();
-    h.time(1000000);
+    h.time(1_000_000);
     h.observation.widget({ method: "setWidget", widgetKey: "subagent-async" });
     expect((h.items().at(-1) ?? missingValue("Expected h.items().at(-1)")).status).toBe("pending");
     h.set(receipt([root("complete")]));
@@ -416,7 +418,7 @@ describe("native single-run observation", () => {
         ]),
       );
       await h.observation.refresh();
-      const id = (h.items()[0] ?? missingValue("Expected h.items()[0]")).id;
+      const { id } = h.items()[0] ?? missingValue("Expected h.items()[0]");
       expect(h.items().at(-1)).toMatchObject({
         skipTranscript: false,
         status: "pending",
@@ -439,10 +441,11 @@ describe("native single-run observation", () => {
         ]),
       );
       await h.observation.refresh();
+      const endedStatus = { complete: "completed", paused: "paused" };
       expect(h.items().at(-1)).toMatchObject({
         id,
         status: state === "complete" ? "completed" : "interrupted",
-        taskStatus: state === "complete" ? "completed" : state === "paused" ? "paused" : "stopped",
+        taskStatus: state === "complete" || state === "paused" ? endedStatus[state] : "stopped",
       });
       expect((h.items().at(-1) ?? missingValue("Expected h.items().at(-1)")).summary).not.toContain(
         "Live descendants",
@@ -459,7 +462,7 @@ describe("native single-run observation", () => {
     );
     const h = harness(view);
     await h.observation.refresh();
-    const id = (h.items()[0] ?? missingValue("Expected h.items()[0]")).id;
+    const { id } = h.items()[0] ?? missingValue("Expected h.items()[0]");
     h.set(
       receipt([{ ...root("paused"), activity: { currentTool: "bash", state: "needs_attention" } }]),
     );
@@ -515,7 +518,7 @@ describe("native single-run observation", () => {
     async (omitted) => {
       const h = harness();
       await h.observation.refresh();
-      const id = (h.items()[0] ?? missingValue("Expected h.items()[0]")).id;
+      const { id } = h.items()[0] ?? missingValue("Expected h.items()[0]");
       h.set(receipt([root("complete")], omitted));
       await h.observation.refresh();
       h.set(receipt([]));
@@ -651,7 +654,7 @@ describe("native single-run observation", () => {
       h.observation
         .state()
         .foreground.map((r) => r.index)
-        .sort(),
+        .toSorted(),
     ).toEqual([1, 4]);
     expect(h.items()).toEqual([]);
   });
@@ -684,7 +687,7 @@ it("keeps attention and long tools countable, then clears attention on the same 
   const h = harness(view);
   h.set(receipt([{ ...root(), activity: { currentTool: "bash", state: "needs_attention" } }]));
   await h.observation.refresh();
-  const id = (h.items()[0] ?? missingValue("Expected h.items()[0]")).id;
+  const { id } = h.items()[0] ?? missingValue("Expected h.items()[0]");
   expect(h.items().at(-1)).toMatchObject({
     id,
     skipTranscript: false,
@@ -697,7 +700,7 @@ it("keeps attention and long tools countable, then clears attention on the same 
     activity: "Last observed activity: Needs attention · Reported tool: bash",
     state: "running",
   });
-  h.time(1000000);
+  h.time(1_000_000);
   await h.observation.refresh();
   h.set(receipt([]));
   await h.observation.refresh();
@@ -749,7 +752,7 @@ it("recaptures an unchanged terminal exact run once when its file route becomes 
         version: 1,
       })),
     );
-    const resolveModel = vi.fn(() => Promise.try(() => undefined));
+    const resolveModel = vi.fn(() => Promise.resolve(undefined));
     const observation = createSubagentObservation({
       emit() {},
       generation: 1,

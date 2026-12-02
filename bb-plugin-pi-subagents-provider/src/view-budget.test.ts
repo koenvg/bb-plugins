@@ -30,19 +30,19 @@ it("fits nonmutating and idempotently with task prefixes, output tails and error
   const candidate = state(
     Array.from({ length: 20 }, (_, i) => ({
       ...row,
-      activity: "Last observed activity: Needs attention · Reported tool: " + "界".repeat(160),
+      activity: `Last observed activity: Needs attention · Reported tool: ${"界".repeat(160)}`,
       capture: {
         attemptedAt: 8,
         capturedAt: 7,
-        finalOutput: "😀".repeat(3900) + ` RESULT-${i}`,
-        messages: Array.from({ length: 20 }, (_, index) => ({
+        finalOutput: `${"😀".repeat(3900)} RESULT-${i}`,
+        messages: Array.from({ length: 20 }, (_unused, index) => ({
           kind: "toolResult",
           role: "toolResult",
-          text: `message-${index} ` + "😀".repeat(480),
+          text: `message-${index} ${"😀".repeat(480)}`,
           ...(index === 0 ? { isError: true } : {}),
         })),
         status: "captured",
-        task: `TASK-${i} ` + "😀".repeat(990),
+        task: `TASK-${i} ${"😀".repeat(990)}`,
         truncated: { finalOutput: false, messages: 5, task: false },
       },
       id: `run-${i}`,
@@ -53,12 +53,12 @@ it("fits nonmutating and idempotently with task prefixes, output tails and error
   expect(candidate).toEqual(before);
   expect(fitted.rows).toHaveLength(20);
   expect(fitted.omitted).toBe(3);
-  expect(Buffer.byteLength(JSON.stringify(fitted))).toBeLessThanOrEqual(65536);
+  expect(Buffer.byteLength(JSON.stringify(fitted))).toBeLessThanOrEqual(65_536);
   expect(parseViewState(fitted)).toEqual(fitted);
   expect(fitViewState(fitted)).toEqual(fitted);
   for (const [i, item] of fitted.rows.entries()) {
     expect(item.activity).toBe(
-      "Last observed activity: Needs attention · Reported tool: " + "界".repeat(160),
+      `Last observed activity: Needs attention · Reported tool: ${"界".repeat(160)}`,
     );
     expect(item.capture?.task?.startsWith(`TASK-${i} `)).toBe(true);
     expect(item.capture?.finalOutput?.endsWith(` RESULT-${i}`)).toBe(true);
@@ -101,9 +101,9 @@ it("evicts metadata deterministically without clipping identities or dangling pa
   const candidate = state(
     Array.from({ length: 128 }, (_, i) => ({
       ...row,
-      id: `${i}-` + "i".repeat(1790),
+      id: `${i}-${"i".repeat(1790)}`,
       sessionId: "s".repeat(4096),
-      ...(i === 0 ? { parentId: "127-" + "i".repeat(1790) } : {}),
+      ...(i === 0 ? { parentId: `127-${"i".repeat(1790)}` } : {}),
       capture: {
         capturedAt: 1,
         finalOutput: "answer",
@@ -128,7 +128,7 @@ it("evicts metadata deterministically without clipping identities or dangling pa
     truncated: { finalOutput: false, messages: 1, task: false },
   });
   expect(fitted.omitted).toBe(3 + 128 - fitted.rows.length);
-  expect(Buffer.byteLength(JSON.stringify(fitted))).toBeLessThanOrEqual(65536);
+  expect(Buffer.byteLength(JSON.stringify(fitted))).toBeLessThanOrEqual(65_536);
   expect(parseViewState(fitted)).toEqual(fitted);
   expect(fitViewState(fitted)).toEqual(fitted);
 });
@@ -140,7 +140,7 @@ it("keeps useful excerpts for a larger retained history rather than clearing all
         ...row,
         capture: {
           capturedAt: 1,
-          finalOutput: "😀".repeat(3990) + ` RESULT-${index}`,
+          finalOutput: `${"😀".repeat(3990)} RESULT-${index}`,
           status: "captured",
           task: `Review ${index}`,
         },
@@ -150,7 +150,7 @@ it("keeps useful excerpts for a larger retained history rather than clearing all
   );
   expect(fitted.rows).toHaveLength(100);
   expect(fitted.omitted).toBe(3);
-  expect(Buffer.byteLength(JSON.stringify(fitted))).toBeLessThanOrEqual(65536);
+  expect(Buffer.byteLength(JSON.stringify(fitted))).toBeLessThanOrEqual(65_536);
   for (const [index, item] of fitted.rows.entries()) {
     expect(item.capture?.task).toBe(`Review ${index}`);
     expect(item.capture?.finalOutput?.endsWith(` RESULT-${index}`)).toBe(true);

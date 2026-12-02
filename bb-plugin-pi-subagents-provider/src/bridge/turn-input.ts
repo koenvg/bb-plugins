@@ -26,7 +26,7 @@ export const extractPrivateSpeedCommand = function extractPrivateSpeedCommand(
     .map((item) => item.text)
     .join("\n")
     .trim();
-  if (!/^\/speed(?:\s|$)/.test(text)) {
+  if (!/^\/speed(?:\s|$)/u.test(text)) {
     return null;
   }
   if (input.some((item) => item.type !== "text")) {

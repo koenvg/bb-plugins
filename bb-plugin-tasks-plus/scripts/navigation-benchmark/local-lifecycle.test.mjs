@@ -2,11 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import path from "node:path";
 import { runLocalHarness } from "./local-lifecycle.mjs";
 import { createProbe } from "./probe.mjs";
-import { EventEmitter } from "node:events";
 import { measureLocalNavigation } from "./local-measurement.mjs";
+
+const { join } = path;
 
 const noop = () => undefined;
 const withOutput = async function withOutput(run) {
@@ -17,7 +18,7 @@ const withOutput = async function withOutput(run) {
     await rm(root, { force: true, recursive: true });
   }
 };
-const json = async (output, name) => JSON.parse(await readFile(join(output, name), "utf8"));
+const json = async (output, name) => JSON.parse(await readFile(join(output, name), "utf-8"));
 
 const owned = function owned(state, failures = []) {
   const calls = [];
@@ -59,7 +60,7 @@ test("rejected detach and context close do not skip owned closures or the durabl
         output,
         phase: "preview",
       }),
-      /cleanup or evidence failed/,
+      /cleanup or evidence failed/u,
     );
     assert.deepEqual(calls, ["cdp", "context", "browser", "browserServer", "endpoint", "database"]);
     const ledger = await json(output, "ownership-ledger.json");
@@ -73,7 +74,7 @@ test("rejected detach and context close do not skip owned closures or the durabl
     assert.equal(ledger.database, "owned.sqlite");
     await assert.rejects(readFile(join(output, "result.json")), { code: "ENOENT" });
     const result2 = await json(output, "failure.json");
-    assert.match(result2.outcomes.cleanup.cdp.error, /cdp rejected/);
+    assert.match(result2.outcomes.cleanup.cdp.error, /cdp rejected/u);
   });
 });
 
@@ -106,9 +107,9 @@ test("capture/write failures retain the original error and still close every han
       (error) => error === original,
     );
     assert.deepEqual(calls, ["cdp", "context", "browser", "browserServer", "endpoint", "database"]);
-    assert.equal(await readFile(join(output, "browser-evidence.json"), "utf8"), "retained");
+    assert.equal(await readFile(join(output, "browser-evidence.json"), "utf-8"), "retained");
     const ledger = await json(output, "ownership-ledger.json");
-    assert.match(ledger.originalFailure, /original movement failure/);
+    assert.match(ledger.originalFailure, /original movement failure/u);
     assert.equal(ledger.captures["browser-evidence.json"].status, "failed");
     assert.equal(ledger.captures["partial-raw.json"].status, "failed");
     assert.equal(ledger.captures["partial-cpu-profile.json"].status, "unavailable");
@@ -171,7 +172,7 @@ const navigationPage = function navigationPage({
     startProbe(mode) {
       this.probe?.dispose();
       this.probe = createProbe({ mode, read: () => identity, window: win });
-      const arm = this.probe.arm;
+      const { arm } = this.probe;
       this.probe.arm = (sample) => {
         armed = sample;
         arm(sample);
@@ -237,15 +238,33 @@ for (const failure of ["identity", "timeout"]) {
             owned(state);
             const { page, fixture } = navigationPage({ failure });
             state.resources.page = page;
-            const cdp = (state.resources.cdp = Object.assign(new EventEmitter(), {
+            let collectTrace;
+            let completeTrace;
+            const cdp = {
               detach: async () => {},
+              off(event, complete) {
+                assert.equal(event, "Tracing.tracingComplete");
+                if (completeTrace === complete) {
+                  completeTrace = undefined;
+                }
+              },
+              on(event, collect) {
+                assert.equal(event, "Tracing.dataCollected");
+                collectTrace = collect;
+              },
+              once(event, complete) {
+                assert.equal(event, "Tracing.tracingComplete");
+                completeTrace = complete;
+              },
               send(method) {
                 return Promise.try(() => {
                   if (method === "Tracing.start") {
-                    this.emit("Tracing.dataCollected", { value: [{ name: "retained-event" }] });
+                    collectTrace({ value: [{ name: "retained-event" }] });
                   }
                   if (method === "Tracing.end") {
-                    this.emit("Tracing.tracingComplete");
+                    const complete = completeTrace;
+                    completeTrace = undefined;
+                    complete();
                   }
                   if (method === "Profiler.stop") {
                     if (failure === "identity") {
@@ -255,13 +274,14 @@ for (const failure of ["identity", "timeout"]) {
                   }
                 });
               },
-            }));
+            };
+            state.resources.cdp = cdp;
             await measureLocalNavigation({ cdp, fixture, page, phase: "profile", ...state });
           },
           output,
           phase: "profile",
         }),
-        failure === "identity" ? /Movement failed/ : /Driver timeout/,
+        failure === "identity" ? /Movement failed/u : /Driver timeout/u,
       );
       const result2 = await json(output, "warmup.json");
       assert.equal(result2.length, 2);
@@ -296,7 +316,7 @@ for (const failure of ["identity", "timeout"]) {
         assert.deepEqual(result6.nodes, [{ id: 1 }]);
       } else {
         assert.equal(ledger.captures["partial-cpu-profile.json"].status, "failed");
-        assert.match(ledger.captures["partial-cpu-profile.json"].error, /Profile unavailable/);
+        assert.match(ledger.captures["partial-cpu-profile.json"].error, /Profile unavailable/u);
       }
       assert.equal(ledger.cleanup.database.status, "closed");
       await assert.rejects(readFile(join(output, "summary.json")), { code: "ENOENT" });
@@ -318,7 +338,7 @@ test("warmup failure retains earlier and failed samples without starting a measu
         output,
         phase: "latency",
       }),
-      /Movement failed/,
+      /Movement failed/u,
     );
     const partial = await json(output, "partial-movements.json");
     assert.equal(partial.stage, "warmup");
@@ -346,7 +366,7 @@ test("page closure records unavailable captures but preserves driver history and
         output,
         phase: "latency",
       }),
-      /Movement failed/,
+      /Movement failed/u,
     );
     const ledger = await json(output, "ownership-ledger.json");
     for (const name of [
@@ -379,7 +399,7 @@ test("failure after a successful measurement never overwrites raw artifacts or r
         output,
         phase: "latency",
       }),
-      /Later case failed/,
+      /Later case failed/u,
     );
     const result2 = await json(output, "raw.json");
     assert.deepEqual(
@@ -406,7 +426,7 @@ test("an endpoint close error does not skip database closure or ledger persisten
         output,
         phase: "preview",
       }),
-      /cleanup or evidence failed/,
+      /cleanup or evidence failed/u,
     );
     const ledger = await json(output, "ownership-ledger.json");
     assert.equal(ledger.cleanup.endpoint.status, "failed");
@@ -434,7 +454,7 @@ test("ledger write failure is reported only after all owned closures and prevent
     const result2 = await json(output, "result.json");
     assert.equal(result2.status, "prepared");
     const result3 = await json(output, "failure.json");
-    assert.match(result3.ledger.persistence.error, /EISDIR/);
+    assert.match(result3.ledger.persistence.error, /EISDIR/u);
   });
 });
 const latencyEvidence = function latencyEvidence(state) {
@@ -471,7 +491,7 @@ for (const obstruction of ["result", "ledger"]) {
           output,
           phase: "latency",
         }),
-        /cleanup or evidence failed/,
+        /cleanup or evidence failed/u,
       );
       assert.deepEqual(calls, [
         "cdp",
@@ -491,7 +511,7 @@ for (const obstruction of ["result", "ledger"]) {
         assert.equal(ledger.captures["failure.json"].status, "saved");
         assert.equal(ledger.summary, undefined);
       } else {
-        assert.match(failure.ledger.persistence.error, /EISDIR/);
+        assert.match(failure.ledger.persistence.error, /EISDIR/u);
         const result2 = await json(output, "result.json");
         assert.equal(result2.status, "prepared");
       }
@@ -542,10 +562,10 @@ test("late ledger failure preserves the original failure and adds outcomes witho
     );
     const first = await json(output, "failure.json");
     const late = await json(output, "terminal-failure.json");
-    assert.match(first.error, /original execution failure/);
+    assert.match(first.error, /original execution failure/u);
     assert.equal(first.ledger.persistence, undefined);
-    assert.match(late.error, /original execution failure/);
-    assert.match(late.ledger.persistence.error, /EISDIR/);
+    assert.match(late.error, /original execution failure/u);
+    assert.match(late.ledger.persistence.error, /EISDIR/u);
     assert.equal(late.ledger.captures["failure.json"].status, "saved");
     assert.equal(late.ledger.summary, undefined);
   });

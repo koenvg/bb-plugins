@@ -18,6 +18,12 @@ import {
 } from "./browse-workspace.test-support.js";
 
 registerWorkspaceTestLifecycle();
+const priorityByNumber: Readonly<Record<number, "urgent" | "high">> = {
+  2: "high",
+  3: "urgent",
+  4: "urgent",
+  5: "high",
+};
 const records = [1, 2, 3, 4, 5, 6].map((n) =>
   makeTask({
     description: `Description ${n}`,
@@ -26,7 +32,7 @@ const records = [1, 2, 3, 4, 5, 6].map((n) =>
     number: n,
     parentTaskId: n === 3 ? "task-2" : null,
     position: n * 1024,
-    priority: n === 3 || n === 4 ? "urgent" : n === 2 || n === 5 ? "high" : "low",
+    priority: priorityByNumber[n] ?? "low",
     projectId: project.id,
     status: n === 5 ? "done" : "todo",
     title: `Title ${n}`,
@@ -150,7 +156,7 @@ describe("prefetch from the rendered visible order", () => {
       button: 0,
       ctrlKey: false,
     });
-    fireEvent.click(await slot.findByRole("menuitemcheckbox", { name: /Urgent/ }));
+    fireEvent.click(await slot.findByRole("menuitemcheckbox", { name: /Urgent/u }));
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() =>
       expect(slot.queryByRole("button", { name: "Open TSK-1: Title 1" })).toBeNull(),
@@ -195,12 +201,12 @@ describe("prefetch from the rendered visible order", () => {
     const selected = deferred<unknown>();
     const next = deferred<unknown>();
     const slot = fixture("all?task=TSK-2", {
-      getTaskByKey: (raw) =>
-        rpcInput(raw).taskKey === "TSK-2"
-          ? selected.promise
-          : rpcInput(raw).taskKey === "TSK-4"
-            ? next.promise
-            : { task: records.find((task) => task.key === rpcInput(raw).taskKey) },
+      getTaskByKey: (raw) => {
+        const { taskKey } = rpcInput(raw);
+        if (taskKey === "TSK-2") return selected.promise;
+        if (taskKey === "TSK-4") return next.promise;
+        return { task: records.find((task) => task.key === taskKey) };
+      },
     });
     await slot.findByText("Loading TSK-2…");
     expect(keysRead(slot)).toEqual(["TSK-2"]);

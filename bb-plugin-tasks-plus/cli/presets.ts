@@ -242,7 +242,7 @@ export const presetCommands = function presetCommands(domain: TasksDomain) {
               "project-default",
             );
             const baseBranch = input.options["base-branch"];
-            const machine = input.options.machine;
+            const { machine } = input.options;
             validatePresetTargetOptions({
               baseBranch,
               environmentKind,
@@ -371,12 +371,18 @@ export const presetCommands = function presetCommands(domain: TasksDomain) {
               preset.environmentKind,
             );
             const baseBranch = input.options["base-branch"];
-            const machine = input.options.machine;
+            const { machine } = input.options;
             validatePresetTargetOptions({
               baseBranch,
               environmentKind,
               machine,
             });
+            let machineId: string | null | undefined;
+            if (environmentOption !== undefined && environmentKind === "project-default") {
+              machineId = null;
+            } else if (machine !== undefined) {
+              machineId = await resolveMachineId(domain, machine);
+            }
             const result = tasksRpcContract.updatePreset.output.parse(
               await domain.updatePreset(
                 tasksRpcContract.updatePreset.input.parse({
@@ -386,12 +392,7 @@ export const presetCommands = function presetCommands(domain: TasksDomain) {
                       : baseBranch,
                   environmentKind: environmentOption === undefined ? undefined : environmentKind,
                   instructions: input.options.instructions,
-                  machineId:
-                    environmentOption !== undefined && environmentKind === "project-default"
-                      ? null
-                      : machine === undefined
-                        ? undefined
-                        : await resolveMachineId(domain, machine),
+                  machineId,
                   modelId: input.options.model,
                   name: input.options.name,
                   permissionMode: input.options.permission,

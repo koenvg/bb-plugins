@@ -140,7 +140,7 @@ it("publishes all twenty useful emoji capture summaries inside the complete JSON
   expect(last.rows.some((row) => row.capture?.truncated?.finalOutput)).toBe(true);
   expect(last.rows.some((row) => (row.capture?.truncated?.messages ?? 0) > 0)).toBe(true);
   for (const state of states) {
-    expect(Buffer.byteLength(JSON.stringify(state))).toBeLessThanOrEqual(65536);
+    expect(Buffer.byteLength(JSON.stringify(state))).toBeLessThanOrEqual(65_536);
   }
   expect(restoreViewHistory([last])).toEqual(last);
   expect(restoreViewHistory([restoreViewHistory([last])])).toEqual(last);
@@ -167,27 +167,27 @@ it("keeps legacy-readable exact boundary and escape-heavy history but fits its r
   }));
   const exact = { ...state, rows };
   (rows[0] ?? missingValue("Expected rows[0]")).capture.finalOutput += "x".repeat(
-    65536 - Buffer.byteLength(JSON.stringify(exact)),
+    65_536 - Buffer.byteLength(JSON.stringify(exact)),
   );
-  expect(Buffer.byteLength(JSON.stringify(exact))).toBe(65536);
+  expect(Buffer.byteLength(JSON.stringify(exact))).toBe(65_536);
   expect(boundedValue(exact, VIEW_BYTES)).toBe(true);
   expect(restoreViewHistory([exact])).toEqual(exact);
   (rows[0] ?? missingValue("Expected rows[0]")).capture.finalOutput += "x";
-  expect(Buffer.byteLength(JSON.stringify(exact))).toBe(65537);
+  expect(Buffer.byteLength(JSON.stringify(exact))).toBe(65_537);
   expect(boundedValue(exact, VIEW_BYTES)).toBe(false);
   const replay =
     restoreViewHistory([exact]) ?? missingValue("Expected restoreViewHistory([exact])");
   expect(replay.rows).toHaveLength(11);
-  expect(Buffer.byteLength(JSON.stringify(replay))).toBeLessThanOrEqual(65536);
+  expect(Buffer.byteLength(JSON.stringify(replay))).toBeLessThanOrEqual(65_536);
   for (const row of rows) {
     row.capture.finalOutput = '\u0000"\\😀'.repeat(1000);
   }
   const escaped =
     restoreViewHistory([{ ...exact, rows }]) ?? missingValue("Expected a non-null value");
   expect(escaped.rows).toHaveLength(11);
-  expect(Buffer.byteLength(JSON.stringify(escaped))).toBeLessThanOrEqual(65536);
+  expect(Buffer.byteLength(JSON.stringify(escaped))).toBeLessThanOrEqual(65_536);
   expect(JSON.stringify(escaped)).not.toMatch(
-    /\\u[dD][89aAbB][0-9a-fA-F]{2}|\\u[dD][c-fC-F][0-9a-fA-F]{2}/,
+    /\\u[dD][89aAbB][0-9a-fA-F]{2}|\\u[dD][c-fC-F][0-9a-fA-F]{2}/u,
   );
 });
 

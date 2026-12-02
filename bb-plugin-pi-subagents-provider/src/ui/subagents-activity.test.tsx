@@ -16,7 +16,7 @@ afterEach(cleanup);
 it("shows projected attention and tool in overview and the visible detail header through settlement", () => {
   const store = createViewStore(
     () => {},
-    () => 100000,
+    () => 100_000,
   );
   const owner = { generation: 1, sessionFile: "/synthetic", sessionId: "synthetic-session" };
   const observe = (
@@ -36,12 +36,10 @@ it("shows projected attention and tool in overview and the visible detail header
   const overview = view.getByRole("navigation", { name: "Observed children" });
   const activity = "Last observed activity: Needs attention · Reported tool: bash";
   const row = within(overview).getByRole("button", {
-    name: "Review Background subagent · task unavailable Entry 1 running " + activity,
+    name: `Review Background subagent · task unavailable Entry 1 running ${activity}`,
   });
   expect(within(row).getByText(activity).textContent).toBe(activity);
-  expect(within(row).getByLabelText("Execution state: running").getAttribute("data-state")).toBe(
-    "running",
-  );
+  expect(within(row).getByLabelText("Execution state: running").dataset.state).toBe("running");
   fireEvent.click(row);
   const detail = view.getByRole("article", { name: "Child detail" });
   expect(
@@ -74,7 +72,7 @@ it("shows projected attention and tool in overview and the visible detail header
   ).toBe(activity);
   fireEvent.click(view.getByRole("tab", { name: "Agents" }));
   expect(within(overview).getByRole("button").getAttribute("aria-label")).toBe(
-    "Review Background subagent · task unavailable Entry 1 complete " + activity,
+    `Review Background subagent · task unavailable Entry 1 complete ${activity}`,
   );
 });
 
@@ -92,14 +90,14 @@ it("renders legacy activity verbatim beside package pause without claiming confi
         incomplete: false,
         kind: "subagent",
         label: "Legacy",
-        observedAt: 100000,
+        observedAt: 100_000,
         runId: "legacy",
         sessionId: "synthetic-session",
         source: "background",
         state: "paused",
       },
     ],
-    updatedAt: 100000,
+    updatedAt: 100_000,
     version: 1,
   };
   const view = render(<SubagentsView state={state} />);

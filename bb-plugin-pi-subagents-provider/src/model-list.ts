@@ -36,7 +36,7 @@ interface BuildPiAvailableModelsResult {
   selectedOnlyModels: AvailableModel[];
 }
 
-const DATE_SUFFIX_PATTERN = /-\d{8}$/;
+const DATE_SUFFIX_PATTERN = /-\d{8}$/u;
 
 const isModelAlias = function isModelAlias(id: string): boolean {
   if (id.endsWith("-latest")) {
@@ -79,8 +79,7 @@ const getPiReasoningEfforts = function getPiReasoningEfforts(
 };
 
 const describePiModel = function describePiModel(model: PiCatalogModel): string {
-  const capabilities: string[] = [];
-  capabilities.push(model.reasoning ? "reasoning" : "non-reasoning");
+  const capabilities = [model.reasoning ? "reasoning" : "non-reasoning"];
   if (model.input.includes("image")) {
     capabilities.push("multimodal");
   }
@@ -146,7 +145,7 @@ const resolveDefaultPiModelId = function resolveDefaultPiModelId(
   models: AvailableModel[],
 ): string | undefined {
   for (const model of models) {
-    const provider = model.id.split("/")[0];
+    const [provider] = model.id.split("/");
     const defaultId = resolvePiDefaultModelId(provider);
     if (defaultId && model.id === toCanonicalPiModelId(provider, defaultId)) {
       return model.id;
@@ -158,7 +157,7 @@ const resolveDefaultPiModelId = function resolveDefaultPiModelId(
 export const buildPiAvailableModels = function buildPiAvailableModels(
   args: BuildPiAvailableModelsArgs,
 ): BuildPiAvailableModelsResult {
-  const scopedModelIds = args.scopedModelIds;
+  const { scopedModelIds } = args;
   const scopedIds =
     scopedModelIds && scopedModelIds.length > 0 ? new Set(scopedModelIds) : undefined;
   const sourceModels = scopedIds

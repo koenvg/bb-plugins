@@ -306,7 +306,7 @@ const toRawEvent = function toRawEvent(rawEvent: JsonRpcMessage): ProviderRawEve
   }
   return {
     jsonrpc: "2.0",
-    ...(rawEvent.id !== undefined ? { id: rawEvent.id } : {}),
+    ...(rawEvent.id === undefined ? {} : { id: rawEvent.id }),
     method: rawEvent.method,
     params: {
       serializationError: "Provider raw event params were not JSON-serializable.",
@@ -317,7 +317,7 @@ const toRawEvent = function toRawEvent(rawEvent: JsonRpcMessage): ProviderRawEve
 const extractAssistantText = function extractAssistantText(
   message: PiAssistantMessage,
 ): string | undefined {
-  const content = message.content;
+  const { content } = message;
   const chunks: string[] = [];
   for (const block of content) {
     const parsedBlock = textBlockSchema.safeParse(block);
@@ -373,7 +373,7 @@ const toAssistantUsageBreakdown = function toAssistantUsageBreakdown(
 ) {
   const typedUsage = lastAssistant?.usage;
   if (!typedUsage) {
-    return undefined;
+    return;
   }
 
   const inputTokens = toNonNegativeNumber(typedUsage.input);
@@ -483,6 +483,24 @@ const unexpectedSdkEventDeltas = function unexpectedSdkEventDeltas(
   ];
 };
 
+const translateCompactionStart = function translateCompactionStart(
+  event: unknown,
+  context: PiDeltaTranslationContext | undefined,
+): ThreadDelta[] {
+  const parsed = piCompactionStartEventSchema.safeParse(event);
+  if (!parsed.success) {
+    return unexpectedSdkEventDeltas(event, context);
+  }
+  const open: ThreadDelta = {
+    item: { type: "compaction" },
+    key: { channel: "compaction" },
+    kind: "item.open",
+    ...(parsed.data.reason === "manual" ? {} : { attach: "currentOrLast" }),
+    noTurnFallback: noTurnFallbackFor(event, context),
+  };
+  return parsed.data.reason === "manual" ? [{ kind: "turn.open" }, open] : [open];
+};
+
 export const createPiDeltaTranslator = function createPiDeltaTranslator(
   options: CreatePiDeltaTranslatorOptions,
 ) {
@@ -525,6 +543,501 @@ export const createPiDeltaTranslator = function createPiDeltaTranslator(
     }
   };
 
+  const translateMessageBoundary = function translateMessageBoundary(
+    event: unknown,
+    context: PiDeltaTranslationContext | undefined,
+    parentRefField: { parentRef?: string },
+  ): ThreadDelta[] {
+    const assistantEvent = piAssistantMessageBoundaryEventSchema.safeParse(event);
+    if (assistantEvent.success) {
+      const { message } = assistantEvent.data;
+      if (assistantEvent.data.type === "message_start") {
+        return assistantStreams.start(context);
+      }
+      if (message.stopReason === "error" || message.stopReason === "aborted") {
+        return [];
+      }
+      assistantStreams.markMessageClosed(context);
+      const text = extractAssistantText(message);
+      if (!text) {
+        return [];
+      }
+      return [
+        {
+          channel: "agentMessage",
+          key: { channel: ASSISTANT_STREAM_KEY, ...parentRefField },
+          kind: "item.textClose",
+          text,
+        },
+      ];
+    }
+    const piEvent = piCustomMessageBoundaryEventSchema.safeParse(event);
+    if (!piEvent.success) {
+      return [];
+    }
+    if (piEvent.data.type === "message_end" || !piEvent.data.message.display) {
+      return [];
+    }
+    const text = extractCustomMessageText(piEvent.data.message.content);
+    if (text === undefined) {
+      return [];
+    }
+    return [{ kind: "input.provider", text, ...parentRefField }];
+  };
+
+  const translateCompactionEnd = function translateCompactionEnd(
+    event: unknown,
+    context: PiDeltaTranslationContext | undefined,
+  ): ThreadDelta[] {
+    const parsed = piCompactionEndEventSchema.safeParse(event);
+    if (!parsed.success) {
+      return unexpectedSdkEventDeltas(event, context);
+    }
+    const succeeded = !parsed.data.aborted && !parsed.data.errorMessage;
+    const compacted: ThreadDelta = {
+      kind: "context.compacted",
+      noTurnFallback: noTurnFallbackFor(event, context),
+    };
+    if (parsed.data.reason === "manual") {
+      clearThreadToolShapes(context);
+      const compactionNoopDetail =
+        !parsed.data.aborted &&
+        parsed.data.errorMessage !== undefined &&
+        isPiCompactionNoop(parsed.data.errorMessage)
+          ? parsed.data.errorMessage
+          : undefined;
+      if (compactionNoopDetail !== undefined) {
+        return [
+          {
+            category: "compaction-skipped",
+            details: compactionNoopDetail,
+            kind: "provider.warning",
+            summary: "Context compaction skipped",
+            vouchedTurn: true,
+          },
+          { kind: "turn.boundary", status: "completed" },
+        ];
+      }
+      let status: "completed" | "interrupted" | "failed" = "completed";
+      if (parsed.data.aborted) {
+        status = "interrupted";
+      } else if (parsed.data.errorMessage) {
+        status = "failed";
+      }
+      return [
+        ...(succeeded ? [compacted] : []),
+        {
+          kind: "turn.boundary",
+          status,
+          ...(parsed.data.errorMessage ? { error: { message: parsed.data.errorMessage } } : {}),
+        },
+      ];
+    }
+    if (succeeded) {
+      return [compacted];
+    }
+    return [
+      {
+        detail: parsed.data.errorMessage ?? "Automatic context compaction was interrupted",
+        errorInfo: piErrorInfo(
+          parsed.data.errorMessage ?? "Automatic context compaction was interrupted",
+        ),
+        kind: "provider.error",
+        message: parsed.data.aborted
+          ? "Context compaction interrupted"
+          : "Context compaction failed",
+      },
+    ];
+  };
+
+  const appendAgentTextClose = function appendAgentTextClose(
+    deltas: ThreadDelta[],
+    lastAssistant: PiAssistantMessage | undefined,
+    settlementOnly: boolean | undefined,
+    settlementError: string | undefined,
+    context: PiDeltaTranslationContext | undefined,
+    parentRefField: { parentRef?: string },
+  ) {
+    const assistantClosed = assistantStreams.takeMessageClosed(context);
+    if (lastAssistant && !assistantClosed && !settlementOnly && !settlementError) {
+      const text = extractAssistantText(lastAssistant);
+      if (text) {
+        deltas.push({
+          channel: "agentMessage",
+          key: { channel: ASSISTANT_STREAM_KEY, ...parentRefField },
+          kind: "item.textClose",
+          text,
+        });
+      }
+    }
+  };
+
+  const appendAgentUsage = function appendAgentUsage(
+    deltas: ThreadDelta[],
+    lastAssistant: PiAssistantMessage | undefined,
+    settlementOnly: boolean | undefined,
+    settlementError: string | undefined,
+    context: PiDeltaTranslationContext | undefined,
+  ) {
+    const usage = settlementOnly ? undefined : toAssistantUsageBreakdown(lastAssistant);
+    if (usage && !(settlementError && usage.totalTokens === 0)) {
+      const threadKey = context?.threadId ?? "";
+      const total = addTokenUsage(
+        cumulativeTokensByThreadId.get(threadKey) ?? ZERO_TOKEN_USAGE,
+        usage,
+      );
+      cumulativeTokensByThreadId.set(threadKey, total);
+      const reportedTtlMs = toPromptCacheTtlMs(lastAssistant);
+      if (reportedTtlMs !== undefined) {
+        promptCacheTtlMsByThreadId.set(threadKey, reportedTtlMs);
+      }
+      const promptCacheTtlMs = promptCacheTtlMsByThreadId.get(threadKey);
+      deltas.push({
+        kind: "usage",
+        last: usage,
+        modelContextWindow: resolveModelContextWindow(lastAssistant),
+        total,
+        ...(promptCacheTtlMs === undefined ? {} : { promptCacheTtlMs }),
+      });
+    }
+  };
+
+  const translateAgentEnd = function translateAgentEnd(
+    event: unknown,
+    context: PiDeltaTranslationContext | undefined,
+    parentRefField: { parentRef?: string },
+  ): ThreadDelta[] {
+    const piEvent = piAgentEndEventSchema.safeParse(event);
+    if (!piEvent.success) {
+      return unexpectedSdkEventDeltas(event, context);
+    }
+    const lastAssistant = findLastAssistantMessage(piEvent.data.messages);
+    if (piEvent.data.willRetry && !piEvent.data.deferSettlement) {
+      if (lastAssistant && isPiAssistantError(lastAssistant)) {
+        return [
+          {
+            detail: lastAssistant.errorMessage,
+            errorInfo: piErrorInfo(lastAssistant.errorMessage),
+            kind: "provider.error",
+            message: "Provider error",
+            willRetry: true,
+          },
+        ];
+      }
+      return [];
+    }
+    const settlementError =
+      piEvent.data.settlementError ?? runSettlementError(piEvent.data, piEvent.data.messages);
+    if (settlementError && !piEvent.data.deferSettlement) {
+      clearThreadToolShapes(context);
+      const failure: ThreadDelta[] = [];
+      if (!piEvent.data.settlementErrorReported) {
+        failure.push({
+          detail: settlementError,
+          errorInfo: piErrorInfo(settlementError),
+          kind: "provider.error",
+          message: "Provider error",
+        });
+      }
+      failure.push({
+        error: { message: settlementError },
+        kind: "turn.boundary",
+        status: "failed",
+        ...(piEvent.data.providerCheckpointId === undefined
+          ? {}
+          : { providerCheckpointId: piEvent.data.providerCheckpointId }),
+      });
+      return failure;
+    }
+    if (!piEvent.data.deferSettlement) {
+      clearThreadToolShapes(context);
+    }
+    const deltas: ThreadDelta[] = [];
+    if (
+      settlementError &&
+      piEvent.data.deferSettlement &&
+      (piEvent.data.willRetry || piEvent.data.settlementSuperseded)
+    ) {
+      deltas.push({
+        detail: settlementError,
+        errorInfo: piErrorInfo(settlementError),
+        kind: "provider.error",
+        message: "Provider error",
+        ...(piEvent.data.willRetry ? { willRetry: true } : {}),
+      });
+    }
+    appendAgentTextClose(
+      deltas,
+      lastAssistant,
+      piEvent.data.settlementOnly,
+      settlementError,
+      context,
+      parentRefField,
+    );
+    appendAgentUsage(deltas, lastAssistant, piEvent.data.settlementOnly, settlementError, context);
+    if (piEvent.data.deferSettlement) {
+      return deltas;
+    }
+    deltas.push({
+      kind: "turn.boundary",
+      status: "completed",
+      ...(piEvent.data.providerCheckpointId === undefined
+        ? {}
+        : { providerCheckpointId: piEvent.data.providerCheckpointId }),
+      claimIfIdle: true,
+    });
+    return deltas;
+  };
+
+  const translateMessageUpdate = function translateMessageUpdate(
+    event: unknown,
+    context: PiDeltaTranslationContext | undefined,
+    parentRefField: { parentRef?: string },
+  ): ThreadDelta[] {
+    const piEvent = piMessageUpdateEventSchema.safeParse(event);
+    if (!piEvent.success) {
+      return unexpectedSdkEventDeltas(event, context);
+    }
+    const assistantEvent = piEvent.data.assistantMessageEvent;
+    if (assistantEvent.type === "text_delta") {
+      const { delta } = assistantEvent;
+      if (!delta) {
+        return [];
+      }
+      return [
+        {
+          channel: "agentMessage",
+          key: { channel: ASSISTANT_STREAM_KEY, ...parentRefField },
+          kind: "item.textDelta",
+          text: delta,
+        },
+      ];
+    }
+    if (assistantEvent.type === "thinking_delta") {
+      const { delta } = assistantEvent;
+      if (!delta) {
+        return [];
+      }
+      if (typeof assistantEvent.contentIndex !== "number") {
+        return unexpectedSdkEventDeltas(event, context);
+      }
+      assistantStreams.appendThinking(context, assistantEvent.contentIndex);
+      return [
+        {
+          channel: "reasoningText",
+          key: {
+            channel: thinkingStreamChannel(assistantEvent.contentIndex),
+            ...parentRefField,
+          },
+          kind: "item.textDelta",
+          text: delta,
+        },
+      ];
+    }
+    if (assistantEvent.type === "thinking_end") {
+      const { content } = assistantEvent;
+      if (!content) {
+        return [];
+      }
+      if (typeof assistantEvent.contentIndex !== "number") {
+        return unexpectedSdkEventDeltas(event, context);
+      }
+      assistantStreams.finishThinking(context, assistantEvent.contentIndex);
+      return [
+        {
+          channel: "reasoningText",
+          key: {
+            channel: thinkingStreamChannel(assistantEvent.contentIndex),
+            ...parentRefField,
+          },
+          kind: "item.textClose",
+          text: content,
+        },
+      ];
+    }
+    return [];
+  };
+
+  const translateToolStart = function translateToolStart(
+    event: unknown,
+    context: PiDeltaTranslationContext | undefined,
+    parentRefField: { parentRef?: string },
+  ): ThreadDelta[] {
+    const piEvent = piToolExecutionStartEventSchema.safeParse(event);
+    if (!piEvent.success) {
+      return unexpectedSdkEventDeltas(event, context);
+    }
+    const shape = classifyPiToolUse(piEvent.data.toolName, piEvent.data.args, context?.cwd);
+    const deferredImageReadPath = resolvePiImageReadPath(
+      piEvent.data.toolName,
+      piEvent.data.args,
+      context?.cwd,
+    );
+    rememberStartedToolShape(toolShapeKey(context, piEvent.data.toolCallId), {
+      deferredImageReadPath,
+      shape,
+    });
+    if (deferredImageReadPath !== null) {
+      return [];
+    }
+    return [
+      {
+        item: shape,
+        key: {
+          providerItemId: piEvent.data.toolCallId,
+          ...parentRefField,
+        },
+        kind: "item.open",
+        noTurnFallback: noTurnFallbackFor(piEvent.data, context),
+      },
+    ];
+  };
+
+  const translateToolEnd = function translateToolEnd(
+    event: unknown,
+    context: PiDeltaTranslationContext | undefined,
+    parentRefField: { parentRef?: string },
+  ): ThreadDelta[] {
+    const piEvent = piToolExecutionEndEventSchema.safeParse(event);
+    if (!piEvent.success) {
+      return unexpectedSdkEventDeltas(event, context);
+    }
+    const resultText = extractResultText(piEvent.data.result);
+    const aggregatedOutput = PI_COMMAND_TOOL_NAMES.has(piEvent.data.toolName)
+      ? extractPiCommandExecutionOutput(piEvent.data.result)
+      : undefined;
+    const shapeKey = toolShapeKey(context, piEvent.data.toolCallId);
+    const started = startedToolShapes.get(shapeKey);
+    startedToolShapes.delete(shapeKey);
+    const deferredImageReadPath = started?.deferredImageReadPath ?? null;
+    const terminalShape: DeltaItemShape =
+      deferredImageReadPath !== null &&
+      !piEvent.data.isError &&
+      hasPiImageContent(piEvent.data.result)
+        ? { path: deferredImageReadPath, type: "imageView" }
+        : (started?.shape ?? classifyPiToolResultFallback(piEvent.data.toolName));
+    const key = {
+      providerItemId: piEvent.data.toolCallId,
+      ...parentRefField,
+    };
+    const noTurnFallback = noTurnFallbackFor(piEvent.data, context);
+    const deferredOpen: ThreadDelta[] =
+      deferredImageReadPath === null
+        ? []
+        : [{ item: terminalShape, key, kind: "item.open", noTurnFallback }];
+    return [
+      ...deferredOpen,
+      {
+        exitCode: piEvent.data.isError ? 1 : 0,
+        item: terminalShape,
+        key,
+        kind: "item.close",
+        noTurnFallback,
+        resultText,
+        status: piEvent.data.isError ? "failed" : "completed",
+        ...(aggregatedOutput === undefined ? {} : { aggregatedOutput }),
+      },
+    ];
+  };
+
+  const translateToolUpdate = function translateToolUpdate(
+    event: unknown,
+    context: PiDeltaTranslationContext | undefined,
+    parentRefField: { parentRef?: string },
+  ): ThreadDelta[] {
+    const piEvent = piToolExecutionUpdateEventSchema.safeParse(event);
+    if (!piEvent.success) {
+      return unexpectedSdkEventDeltas(event, context);
+    }
+    const started = startedToolShapes.get(toolShapeKey(context, piEvent.data.toolCallId));
+    if ((started?.deferredImageReadPath ?? null) !== null) {
+      return [];
+    }
+    if (PI_COMMAND_TOOL_NAMES.has(piEvent.data.toolName)) {
+      const snapshot = extractPiCommandExecutionOutput(piEvent.data.partialResult);
+      if (snapshot === undefined) {
+        return [];
+      }
+      return [
+        {
+          key: {
+            providerItemId: piEvent.data.toolCallId,
+            ...parentRefField,
+          },
+          kind: "command.outputSnapshot",
+          noTurnFallback: noTurnFallbackFor(piEvent.data, context),
+          text: snapshot,
+        },
+      ];
+    }
+    return [
+      {
+        key: {
+          providerItemId: piEvent.data.toolCallId,
+          ...parentRefField,
+        },
+        kind: "item.progress",
+        message: extractPiToolProgressText(piEvent.data),
+        noTurnFallback: noTurnFallbackFor(piEvent.data, context),
+      },
+    ];
+  };
+
+  const translatePiEvent = function translatePiEvent(
+    event: unknown,
+    context: PiDeltaTranslationContext | undefined,
+  ): ThreadDelta[] {
+    const eventType = piEventTypeSchema.safeParse(event);
+    if (!eventType.success) {
+      return [];
+    }
+    const parentRef = context?.parentToolCallId;
+    const parentRefField = parentRef ? { parentRef } : {};
+
+    switch (eventType.data.type) {
+      case "agent_start": {
+        return [{ kind: "turn.open" }];
+      }
+
+      case "message_end":
+      case "message_start": {
+        return translateMessageBoundary(event, context, parentRefField);
+      }
+
+      case "compaction_start": {
+        return translateCompactionStart(event, context);
+      }
+
+      case "compaction_end": {
+        return translateCompactionEnd(event, context);
+      }
+
+      case "agent_end": {
+        return translateAgentEnd(event, context, parentRefField);
+      }
+
+      case "message_update": {
+        return translateMessageUpdate(event, context, parentRefField);
+      }
+
+      case "tool_execution_start": {
+        return translateToolStart(event, context, parentRefField);
+      }
+
+      case "tool_execution_end": {
+        return translateToolEnd(event, context, parentRefField);
+      }
+
+      case "tool_execution_update": {
+        return translateToolUpdate(event, context, parentRefField);
+      }
+
+      default: {
+        return [];
+      }
+    }
+  };
+
   const translate = function translate(
     event: unknown,
     context?: PiDeltaTranslationContext,
@@ -559,9 +1072,9 @@ export const createPiDeltaTranslator = function createPiDeltaTranslator(
         {
           kind: "turn.boundary",
           status: promptSettledEnvelope.data.params.status,
-          ...(promptSettledEnvelope.data.params.error !== undefined
-            ? { error: { message: promptSettledEnvelope.data.params.error } }
-            : {}),
+          ...(promptSettledEnvelope.data.params.error === undefined
+            ? {}
+            : { error: { message: promptSettledEnvelope.data.params.error } }),
           claimIfIdle: true,
         },
       ];
@@ -586,10 +1099,11 @@ export const createPiDeltaTranslator = function createPiDeltaTranslator(
     const errorEnvelope = errorEnvelopeSchema.safeParse(event);
     if (errorEnvelope.success) {
       clearThreadToolShapes(context);
+      const detail = errorEnvelope.data.params?.message ?? "unknown error";
       return [
         {
-          detail: errorEnvelope.data.params?.message ?? "unknown error",
-          errorInfo: piErrorInfo(errorEnvelope.data.params?.message ?? "unknown error"),
+          detail,
+          errorInfo: piErrorInfo(detail),
           kind: "provider.error",
           message: "Provider error",
           settlesTurn: true,
@@ -609,421 +1123,7 @@ export const createPiDeltaTranslator = function createPiDeltaTranslator(
       );
     }
 
-    const eventType = piEventTypeSchema.safeParse(event);
-    if (!eventType.success) {
-      return [];
-    }
-    const parentRef = context?.parentToolCallId;
-    const parentRefField = parentRef ? { parentRef } : {};
-
-    switch (eventType.data.type) {
-      case "agent_start":
-        return [{ kind: "turn.open" }];
-
-      case "message_end":
-      case "message_start": {
-        const assistantEvent = piAssistantMessageBoundaryEventSchema.safeParse(event);
-        if (assistantEvent.success) {
-          const message = assistantEvent.data.message;
-          if (assistantEvent.data.type === "message_start") {
-            return assistantStreams.start(context);
-          }
-          if (message.stopReason === "error" || message.stopReason === "aborted") {
-            return [];
-          }
-          assistantStreams.markMessageClosed(context);
-          const text = extractAssistantText(message);
-          if (!text) {
-            return [];
-          }
-          return [
-            {
-              channel: "agentMessage",
-              key: { channel: ASSISTANT_STREAM_KEY, ...parentRefField },
-              kind: "item.textClose",
-              text,
-            },
-          ];
-        }
-        const piEvent = piCustomMessageBoundaryEventSchema.safeParse(event);
-        if (!piEvent.success) {
-          return [];
-        }
-        if (piEvent.data.type === "message_end" || !piEvent.data.message.display) {
-          return [];
-        }
-        const text = extractCustomMessageText(piEvent.data.message.content);
-        if (text === undefined) {
-          return [];
-        }
-        return [{ kind: "input.provider", text, ...parentRefField }];
-      }
-
-      case "compaction_start": {
-        const parsed = piCompactionStartEventSchema.safeParse(event);
-        if (!parsed.success) {
-          return unexpectedSdkEventDeltas(event, context);
-        }
-        const open: ThreadDelta = {
-          item: { type: "compaction" },
-          key: { channel: "compaction" },
-          kind: "item.open",
-          ...(parsed.data.reason === "manual" ? {} : { attach: "currentOrLast" }),
-          noTurnFallback: noTurnFallbackFor(event, context),
-        };
-        return parsed.data.reason === "manual" ? [{ kind: "turn.open" }, open] : [open];
-      }
-
-      case "compaction_end": {
-        const parsed = piCompactionEndEventSchema.safeParse(event);
-        if (!parsed.success) {
-          return unexpectedSdkEventDeltas(event, context);
-        }
-        const succeeded = !parsed.data.aborted && !parsed.data.errorMessage;
-        const compacted: ThreadDelta = {
-          kind: "context.compacted",
-          noTurnFallback: noTurnFallbackFor(event, context),
-        };
-        if (parsed.data.reason === "manual") {
-          clearThreadToolShapes(context);
-          const compactionNoopDetail =
-            !parsed.data.aborted &&
-            parsed.data.errorMessage !== undefined &&
-            isPiCompactionNoop(parsed.data.errorMessage)
-              ? parsed.data.errorMessage
-              : undefined;
-          if (compactionNoopDetail !== undefined) {
-            return [
-              {
-                category: "compaction-skipped",
-                details: compactionNoopDetail,
-                kind: "provider.warning",
-                summary: "Context compaction skipped",
-                vouchedTurn: true,
-              },
-              { kind: "turn.boundary", status: "completed" },
-            ];
-          }
-          return [
-            ...(succeeded ? [compacted] : []),
-            {
-              kind: "turn.boundary",
-              status: parsed.data.aborted
-                ? "interrupted"
-                : parsed.data.errorMessage
-                  ? "failed"
-                  : "completed",
-              ...(parsed.data.errorMessage ? { error: { message: parsed.data.errorMessage } } : {}),
-            },
-          ];
-        }
-        if (succeeded) {
-          return [compacted];
-        }
-        return [
-          {
-            detail: parsed.data.errorMessage ?? "Automatic context compaction was interrupted",
-            errorInfo: piErrorInfo(
-              parsed.data.errorMessage ?? "Automatic context compaction was interrupted",
-            ),
-            kind: "provider.error",
-            message: parsed.data.aborted
-              ? "Context compaction interrupted"
-              : "Context compaction failed",
-          },
-        ];
-      }
-
-      case "agent_end": {
-        const piEvent = piAgentEndEventSchema.safeParse(event);
-        if (!piEvent.success) {
-          return unexpectedSdkEventDeltas(event, context);
-        }
-        const lastAssistant = findLastAssistantMessage(piEvent.data.messages);
-        if (piEvent.data.willRetry && !piEvent.data.deferSettlement) {
-          if (lastAssistant && isPiAssistantError(lastAssistant)) {
-            return [
-              {
-                detail: lastAssistant.errorMessage,
-                errorInfo: piErrorInfo(lastAssistant.errorMessage),
-                kind: "provider.error",
-                message: "Provider error",
-                willRetry: true,
-              },
-            ];
-          }
-          return [];
-        }
-        const settlementError =
-          piEvent.data.settlementError ?? runSettlementError(piEvent.data, piEvent.data.messages);
-        if (settlementError && !piEvent.data.deferSettlement) {
-          clearThreadToolShapes(context);
-          const failure: ThreadDelta[] = [];
-          if (!piEvent.data.settlementErrorReported) {
-            failure.push({
-              detail: settlementError,
-              errorInfo: piErrorInfo(settlementError),
-              kind: "provider.error",
-              message: "Provider error",
-            });
-          }
-          failure.push({
-            error: { message: settlementError },
-            kind: "turn.boundary",
-            status: "failed",
-            ...(piEvent.data.providerCheckpointId !== undefined
-              ? { providerCheckpointId: piEvent.data.providerCheckpointId }
-              : {}),
-          });
-          return failure;
-        }
-        if (!piEvent.data.deferSettlement) {
-          clearThreadToolShapes(context);
-        }
-        const deltas: ThreadDelta[] = [];
-        if (
-          settlementError &&
-          piEvent.data.deferSettlement &&
-          (piEvent.data.willRetry || piEvent.data.settlementSuperseded)
-        ) {
-          deltas.push({
-            detail: settlementError,
-            errorInfo: piErrorInfo(settlementError),
-            kind: "provider.error",
-            message: "Provider error",
-            ...(piEvent.data.willRetry ? { willRetry: true } : {}),
-          });
-        }
-        const assistantClosed = assistantStreams.takeMessageClosed(context);
-        if (lastAssistant && !assistantClosed && !piEvent.data.settlementOnly && !settlementError) {
-          const text = extractAssistantText(lastAssistant);
-          if (text) {
-            deltas.push({
-              channel: "agentMessage",
-              key: { channel: ASSISTANT_STREAM_KEY, ...parentRefField },
-              kind: "item.textClose",
-              text,
-            });
-          }
-        }
-        const usage = piEvent.data.settlementOnly
-          ? undefined
-          : toAssistantUsageBreakdown(lastAssistant);
-        if (usage && !(settlementError && usage.totalTokens === 0)) {
-          const threadKey = context?.threadId ?? "";
-          const total = addTokenUsage(
-            cumulativeTokensByThreadId.get(threadKey) ?? ZERO_TOKEN_USAGE,
-            usage,
-          );
-          cumulativeTokensByThreadId.set(threadKey, total);
-          const reportedTtlMs = toPromptCacheTtlMs(lastAssistant);
-          if (reportedTtlMs !== undefined) {
-            promptCacheTtlMsByThreadId.set(threadKey, reportedTtlMs);
-          }
-          const promptCacheTtlMs = promptCacheTtlMsByThreadId.get(threadKey);
-          deltas.push({
-            kind: "usage",
-            last: usage,
-            modelContextWindow: resolveModelContextWindow(lastAssistant),
-            total,
-            ...(promptCacheTtlMs === undefined ? {} : { promptCacheTtlMs }),
-          });
-        }
-        if (piEvent.data.deferSettlement) {
-          return deltas;
-        }
-        deltas.push({
-          kind: "turn.boundary",
-          status: "completed",
-          ...(piEvent.data.providerCheckpointId !== undefined
-            ? { providerCheckpointId: piEvent.data.providerCheckpointId }
-            : {}),
-          claimIfIdle: true,
-        });
-        return deltas;
-      }
-
-      case "message_update": {
-        const piEvent = piMessageUpdateEventSchema.safeParse(event);
-        if (!piEvent.success) {
-          return unexpectedSdkEventDeltas(event, context);
-        }
-        const assistantEvent = piEvent.data.assistantMessageEvent;
-        if (assistantEvent.type === "text_delta") {
-          const delta = assistantEvent.delta;
-          if (!delta) {
-            return [];
-          }
-          return [
-            {
-              channel: "agentMessage",
-              key: { channel: ASSISTANT_STREAM_KEY, ...parentRefField },
-              kind: "item.textDelta",
-              text: delta,
-            },
-          ];
-        }
-        if (assistantEvent.type === "thinking_delta") {
-          const delta = assistantEvent.delta;
-          if (!delta) {
-            return [];
-          }
-          if (typeof assistantEvent.contentIndex !== "number") {
-            return unexpectedSdkEventDeltas(event, context);
-          }
-          assistantStreams.appendThinking(context, assistantEvent.contentIndex);
-          return [
-            {
-              channel: "reasoningText",
-              key: {
-                channel: thinkingStreamChannel(assistantEvent.contentIndex),
-                ...parentRefField,
-              },
-              kind: "item.textDelta",
-              text: delta,
-            },
-          ];
-        }
-        if (assistantEvent.type === "thinking_end") {
-          const content = assistantEvent.content;
-          if (!content) {
-            return [];
-          }
-          if (typeof assistantEvent.contentIndex !== "number") {
-            return unexpectedSdkEventDeltas(event, context);
-          }
-          assistantStreams.finishThinking(context, assistantEvent.contentIndex);
-          return [
-            {
-              channel: "reasoningText",
-              key: {
-                channel: thinkingStreamChannel(assistantEvent.contentIndex),
-                ...parentRefField,
-              },
-              kind: "item.textClose",
-              text: content,
-            },
-          ];
-        }
-        return [];
-      }
-
-      case "tool_execution_start": {
-        const piEvent = piToolExecutionStartEventSchema.safeParse(event);
-        if (!piEvent.success) {
-          return unexpectedSdkEventDeltas(event, context);
-        }
-        const shape = classifyPiToolUse(piEvent.data.toolName, piEvent.data.args, context?.cwd);
-        const deferredImageReadPath = resolvePiImageReadPath(
-          piEvent.data.toolName,
-          piEvent.data.args,
-          context?.cwd,
-        );
-        rememberStartedToolShape(toolShapeKey(context, piEvent.data.toolCallId), {
-          deferredImageReadPath,
-          shape,
-        });
-        if (deferredImageReadPath !== null) {
-          return [];
-        }
-        return [
-          {
-            item: shape,
-            key: {
-              providerItemId: piEvent.data.toolCallId,
-              ...parentRefField,
-            },
-            kind: "item.open",
-            noTurnFallback: noTurnFallbackFor(piEvent.data, context),
-          },
-        ];
-      }
-
-      case "tool_execution_end": {
-        const piEvent = piToolExecutionEndEventSchema.safeParse(event);
-        if (!piEvent.success) {
-          return unexpectedSdkEventDeltas(event, context);
-        }
-        const resultText = extractResultText(piEvent.data.result);
-        const aggregatedOutput = PI_COMMAND_TOOL_NAMES.has(piEvent.data.toolName)
-          ? extractPiCommandExecutionOutput(piEvent.data.result)
-          : undefined;
-        const shapeKey = toolShapeKey(context, piEvent.data.toolCallId);
-        const started = startedToolShapes.get(shapeKey);
-        startedToolShapes.delete(shapeKey);
-        const deferredImageReadPath = started?.deferredImageReadPath ?? null;
-        const terminalShape: DeltaItemShape =
-          deferredImageReadPath !== null &&
-          !piEvent.data.isError &&
-          hasPiImageContent(piEvent.data.result)
-            ? { path: deferredImageReadPath, type: "imageView" }
-            : (started?.shape ?? classifyPiToolResultFallback(piEvent.data.toolName));
-        const key = {
-          providerItemId: piEvent.data.toolCallId,
-          ...parentRefField,
-        };
-        const noTurnFallback = noTurnFallbackFor(piEvent.data, context);
-        const deferredOpen: ThreadDelta[] =
-          deferredImageReadPath === null
-            ? []
-            : [{ item: terminalShape, key, kind: "item.open", noTurnFallback }];
-        return [
-          ...deferredOpen,
-          {
-            exitCode: piEvent.data.isError ? 1 : 0,
-            key,
-            kind: "item.close",
-            resultText,
-            status: piEvent.data.isError ? "failed" : "completed",
-            ...(aggregatedOutput === undefined ? {} : { aggregatedOutput }),
-            item: terminalShape,
-            noTurnFallback,
-          },
-        ];
-      }
-
-      case "tool_execution_update": {
-        const piEvent = piToolExecutionUpdateEventSchema.safeParse(event);
-        if (!piEvent.success) {
-          return unexpectedSdkEventDeltas(event, context);
-        }
-        const started = startedToolShapes.get(toolShapeKey(context, piEvent.data.toolCallId));
-        if ((started?.deferredImageReadPath ?? null) !== null) {
-          return [];
-        }
-        if (PI_COMMAND_TOOL_NAMES.has(piEvent.data.toolName)) {
-          const snapshot = extractPiCommandExecutionOutput(piEvent.data.partialResult);
-          if (snapshot === undefined) {
-            return [];
-          }
-          return [
-            {
-              key: {
-                providerItemId: piEvent.data.toolCallId,
-                ...parentRefField,
-              },
-              kind: "command.outputSnapshot",
-              noTurnFallback: noTurnFallbackFor(piEvent.data, context),
-              text: snapshot,
-            },
-          ];
-        }
-        return [
-          {
-            key: {
-              providerItemId: piEvent.data.toolCallId,
-              ...parentRefField,
-            },
-            kind: "item.progress",
-            message: extractPiToolProgressText(piEvent.data),
-            noTurnFallback: noTurnFallbackFor(piEvent.data, context),
-          },
-        ];
-      }
-
-      default:
-        return [];
-    }
+    return translatePiEvent(event, context);
   };
 
   return { resetThread, translate };

@@ -23,4 +23,4 @@ export const test = base.extend<{ localOnly: undefined }>({
     { auto: true },
   ],
 });
-export { expect };
+export { expect } from "@playwright/test";

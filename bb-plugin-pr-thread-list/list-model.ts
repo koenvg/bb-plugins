@@ -31,14 +31,18 @@ export type GroupScope =
 
 const groupKey = (scope: GroupScope): string => {
   switch (scope.kind) {
-    case "project":
+    case "project": {
       return `project:${scope.projectId}`;
-    case "section":
+    }
+    case "section": {
       return `section:${scope.sectionId}`;
-    case "machine":
+    }
+    case "machine": {
       return `machine:${scope.hostId}`;
-    default:
+    }
+    default: {
       return scope.kind;
+    }
   }
 };
 
@@ -298,23 +302,23 @@ export const visibleItems = function visibleItems(
       ? { kind: "project", projectId: root.projectId }
       : { kind: "threads" };
   };
+  const fixedLabels = {
+    attention: "Needs you",
+    pinned: "Pinned",
+    snoozed: "Snoozed",
+    threads: "Threads",
+  };
   const labelOf = (scope: GroupScope): string => {
-    switch (scope.kind) {
-      case "attention":
-        return "Needs you";
-      case "pinned":
-        return "Pinned";
-      case "threads":
-        return "Threads";
-      case "snoozed":
-        return "Snoozed";
-      case "project":
-        return projectNames.get(scope.projectId) ?? "Threads";
-      case "section":
-        return sectionNames.get(scope.sectionId) ?? "Threads";
-      case "machine":
-        return scope.name;
+    if (scope.kind === "project") {
+      return projectNames.get(scope.projectId) ?? "Threads";
     }
+    if (scope.kind === "section") {
+      return sectionNames.get(scope.sectionId) ?? "Threads";
+    }
+    if (scope.kind === "machine") {
+      return scope.name;
+    }
+    return fixedLabels[scope.kind];
   };
   interface Group {
     scope: GroupScope;
@@ -356,7 +360,7 @@ export const visibleItems = function visibleItems(
   for (const tree of collectTrees(forest, threads.filter(isSnoozedMember))) {
     add({ kind: "snoozed" }, tree);
   }
-  const groupOrder = [...groups.values()].sort(({ scope: a }, { scope: b }) => {
+  const groupOrder = [...groups.values()].toSorted(({ scope: a }, { scope: b }) => {
     if (rank(a) !== rank(b)) {
       return rank(a) - rank(b);
     }
@@ -386,12 +390,12 @@ export const visibleItems = function visibleItems(
         thread,
       });
       if (!folded) {
-        for (const child of descendants.sort((a, b) => compare(a, b, options))) {
+        for (const child of descendants.toSorted((a, b) => compare(a, b, options))) {
           append(child, depth + 1);
         }
       }
     };
-    for (const root of roots.sort((a, b) => compare(a, b, options))) {
+    for (const root of roots.toSorted((a, b) => compare(a, b, options))) {
       append(root, 0);
     }
   }

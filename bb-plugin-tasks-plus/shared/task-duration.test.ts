@@ -31,7 +31,7 @@ describe("calculateTaskDuration", () => {
       completedAt: end,
       interrupted: false,
       kind: "completed",
-      milliseconds: 7200000,
+      milliseconds: 7_200_000,
       startedAt: start,
       statisticsEligible: true,
     });
@@ -52,7 +52,7 @@ describe("calculateTaskDuration", () => {
       completedAt: end,
       interrupted: false,
       kind: "completed",
-      milliseconds: 7200000,
+      milliseconds: 7_200_000,
       startedAt: start,
       statisticsEligible: true,
     });
@@ -75,7 +75,7 @@ describe("calculateTaskDuration", () => {
       completedAt: "2026-01-03T08:00:00.000Z",
       interrupted: false,
       kind: "completed",
-      milliseconds: 201600000,
+      milliseconds: 201_600_000,
       startedAt: start,
       statisticsEligible: true,
     });
@@ -98,7 +98,7 @@ describe("calculateTaskDuration", () => {
         completedAt: "2026-01-08T08:00:00.000Z",
         interrupted: true,
         kind: "completed",
-        milliseconds: 633600000,
+        milliseconds: 633_600_000,
         startedAt: start,
         statisticsEligible: false,
       });
@@ -119,7 +119,7 @@ describe("calculateTaskDuration", () => {
         completedAt: end,
         interrupted: true,
         kind: "completed",
-        milliseconds: 7200000,
+        milliseconds: 7_200_000,
         startedAt: start,
         statisticsEligible: false,
       });
@@ -192,7 +192,7 @@ describe("calculateTaskDuration", () => {
       completedAt: end,
       interrupted: false,
       kind: "completed",
-      milliseconds: 7200000,
+      milliseconds: 7_200_000,
       startedAt: start,
       statisticsEligible: true,
     });

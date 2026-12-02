@@ -1,8 +1,10 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import path from "node:path";
 import { buildPiChildEnv, PiRpcChild } from "./rpc-child.js";
 import type { SpawnPiRpcChildArgs } from "./rpc-child.js";
 import type { PiRpcSessionOptions } from "./rpc-session.js";
+
+const { dirname, join } = path;
 
 /** The child owns launch files until exit, including a discarded auth attempt. */
 export const spawnPiSessionChild = function spawnPiSessionChild(
@@ -25,7 +27,7 @@ export const spawnPiSessionChild = function spawnPiSessionChild(
     );
     mkdirSync(dirname(toolsFilePath), { recursive: true });
     files.push(toolsFilePath);
-    writeFileSync(toolsFilePath, JSON.stringify(options.dynamicTools ?? []), "utf8");
+    writeFileSync(toolsFilePath, JSON.stringify(options.dynamicTools ?? []), "utf-8");
 
     const args: string[] = ["--mode", "rpc"];
     if (options.noSession) {
@@ -45,7 +47,7 @@ export const spawnPiSessionChild = function spawnPiSessionChild(
       }
       const file = join(options.scratchDir, `${prefix}-${stamp}.md`);
       files.push(file);
-      writeFileSync(file, prompt, "utf8");
+      writeFileSync(file, prompt, "utf-8");
       args.push(flag, file);
     }
     for (const skillPath of options.additionalSkillPaths ?? []) {

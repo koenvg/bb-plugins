@@ -16,12 +16,12 @@ describe("snooze subtree selection", () => {
     expect(
       subtreeMembers(family(), "parent")
         .map(({ id }) => id)
-        .sort(),
+        .toSorted(),
     ).toEqual(["child", "grandchild", "parent", "sibling"]);
     expect(
       subtreeMembers(family(), "child")
         .map(({ id }) => id)
-        .sort(),
+        .toSorted(),
     ).toEqual(["child", "grandchild"]);
   });
 

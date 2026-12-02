@@ -39,7 +39,7 @@ const setupPicker = function setupPicker(inventory = readyInventory(), compact =
     useShortcuts({ "panel.newTask": backgroundAction });
     return null;
   };
-  const Picker = ({ inventory }: { inventory: Inventory }) => {
+  const Picker = ({ inventory: nextInventory }: { inventory: Inventory }) => {
     const [open, setOpen] = useState(true);
     const root = useRef<HTMLDivElement>(null);
     return (
@@ -54,7 +54,7 @@ const setupPicker = function setupPicker(inventory = readyInventory(), compact =
               <ProjectSwitcher
                 open={open}
                 onOpenChange={setOpen}
-                inventory={inventory}
+                inventory={nextInventory}
                 currentProjectId="one"
                 focusReturnRef={root}
                 onSelect={(id) => {
@@ -96,8 +96,8 @@ const setupPicker = function setupPicker(inventory = readyInventory(), compact =
     ...slot,
     backgroundAction,
     onSelect,
-    rerenderInventory: (inventory: Inventory) =>
-      slot.lifecycle.rerender(<Picker inventory={inventory} />),
+    rerenderInventory: (nextInventory: Inventory) =>
+      slot.lifecycle.rerender(<Picker inventory={nextInventory} />),
   };
 };
 
@@ -164,12 +164,8 @@ describe("Tasks project switcher", () => {
         "Work / Products",
       );
       expect((options[0] ?? missingValue("Expected options[0]")).textContent).toContain("Current");
-      expect((options[0] ?? missingValue("Expected options[0]")).getAttribute("data-value")).toBe(
-        "one",
-      );
-      expect((options[1] ?? missingValue("Expected options[1]")).getAttribute("data-value")).toBe(
-        "two",
-      );
+      expect((options[0] ?? missingValue("Expected options[0]")).dataset.value).toBe("one");
+      expect((options[1] ?? missingValue("Expected options[1]")).dataset.value).toBe("two");
       expect(slot.getByRole("button", { name: "Close" })).toBeDefined();
       await slot.findByText("Selected Product, PROD");
     },
@@ -324,9 +320,7 @@ describe("Tasks project switcher", () => {
       data: projects.filter((p) => p.id !== "two"),
     });
     await waitFor(() => expect(slot.getAllByRole("option")).toHaveLength(2));
-    expect(slot.getAllByRole("option").some((o) => o.getAttribute("data-value") === "two")).toBe(
-      false,
-    );
+    expect(slot.getAllByRole("option").some((o) => o.dataset.value === "two")).toBe(false);
     fireEvent.click(slot.getAllByRole("option")[1] ?? missingValue("Expected a non-null value"));
     expect(slot.onSelect).toHaveBeenCalledExactlyOnceWith("three");
   });

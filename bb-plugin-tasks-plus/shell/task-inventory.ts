@@ -24,7 +24,11 @@ export const createTaskInventory = function createTaskInventory<T>(
   let revision = 0;
   let disposed = false;
   const listeners = new Set<() => void>();
-  const notify = () => listeners.forEach((listener) => listener());
+  const notify = () => {
+    for (const listener of listeners) {
+      listener();
+    }
+  };
   const invalidate = function invalidate(emit = true) {
     if (disposed) {
       return;

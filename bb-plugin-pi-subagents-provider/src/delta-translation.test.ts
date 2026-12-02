@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
-import { resolve, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import path2 from "node:path";
 import { describe, expect, it } from "vitest";
 import type { AgentSessionEvent } from "@earendil-works/pi-coding-agent";
 import { getBuiltinModels, getBuiltinProviders } from "@earendil-works/pi-ai/providers/all";
@@ -12,11 +11,13 @@ import {
 } from "./delta-translation.js";
 import type { PiModelContextWindowResolver } from "./delta-translation.js";
 
+const { resolve } = path2;
+
 const builtinCatalogResolver = createPiModelContextWindowResolverFrom(
   getBuiltinProviders().flatMap((provider) => getBuiltinModels(provider)),
 );
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
+const __dirname = import.meta.dirname;
 const FIXTURES = resolve(__dirname, "./__fixtures__/pi");
 
 const threadScope = function threadScope(): ThreadEvent["scope"] {
@@ -29,11 +30,11 @@ const turnScope = function turnScope(turnId: string): ThreadEvent["scope"] {
 
 const THREAD_ID = "bb-thread-1";
 const ENTROPY = "pi-test";
-const TURN_ID_PATTERN = /^pi-test-t\d+$/;
-const ITEM_ID_PATTERN = /^pi-test-i\d+$/;
+const TURN_ID_PATTERN = /^pi-test-t\d+$/u;
+const ITEM_ID_PATTERN = /^pi-test-i\d+$/u;
 
 const loadFixture = function loadFixture(name: string): AgentSessionEvent {
-  return JSON.parse(readFileSync(resolve(FIXTURES, name), "utf8")) as AgentSessionEvent;
+  return JSON.parse(readFileSync(resolve(FIXTURES, name), "utf-8")) as AgentSessionEvent;
 };
 
 interface PiTestContext {
@@ -109,7 +110,7 @@ const createPiAgentErrorEvent = function createPiAgentErrorEvent(
         provider: "anthropic",
         role: "assistant",
         stopReason: "error",
-        timestamp: 1777995781000,
+        timestamp: 1_777_995_781_000,
         usage: {
           cacheRead: 0,
           cacheWrite: 0,
@@ -485,7 +486,7 @@ describe("pi delta translation equivalence", () => {
           customType: "pi-processes",
           display: true,
           role: "custom",
-          timestamp: 1777995780000,
+          timestamp: 1_777_995_780_000,
         },
         {
           api: "anthropic-messages",
@@ -494,7 +495,7 @@ describe("pi delta translation equivalence", () => {
           provider: "anthropic",
           role: "assistant",
           stopReason: "stop",
-          timestamp: 1777995781000,
+          timestamp: 1_777_995_781_000,
           usage: {
             cacheRead: 0,
             cacheWrite: 0,
@@ -1781,14 +1782,16 @@ describe("pi delta translation equivalence", () => {
       ],
       type: "agent_end",
     });
-    const event = events.find((event) => event.type === "thread/tokenUsage/updated");
+    const event = events.find(
+      (candidateEvent) => candidateEvent.type === "thread/tokenUsage/updated",
+    );
     expect(event).toBeDefined();
     expect(event?.tokenUsage.last).toMatchObject(expected);
     expect(
       Object.keys(event?.tokenUsage.last ?? {})
         .filter((key) => key === "cacheReadInputTokens" || key === "cacheWriteInputTokens")
-        .sort(),
-    ).toEqual(Object.keys(expected).sort());
+        .toSorted(),
+    ).toEqual(Object.keys(expected).toSorted());
   });
 
   it("reports the prompt cache TTL of the latest cache write across turns", () => {
@@ -1814,7 +1817,7 @@ describe("pi delta translation equivalence", () => {
           ],
           type: "agent_end",
         })
-        .find((event) => event.type === "thread/tokenUsage/updated");
+        .find((candidateEvent) => candidateEvent.type === "thread/tokenUsage/updated");
       expect(event?.tokenUsage.last.inputTokens).toBe(80);
       return event?.tokenUsage.promptCacheTtlMs;
     });
@@ -1825,7 +1828,7 @@ describe("pi delta translation equivalence", () => {
   it.each(["cacheRead", "cacheWrite"])(
     "invalid %s cannot discard Pi completion or valid usage",
     (field) => {
-      for (const invalid of [-1, null, "invalid", Infinity, NaN]) {
+      for (const invalid of [-1, null, "invalid", Infinity, Number.NaN]) {
         const harness = createHarness();
         harness.translate(loadFixture("agent-start.json"));
         const events = harness.translate({
@@ -1858,7 +1861,9 @@ describe("pi delta translation equivalence", () => {
           }),
         );
         expect(harness.openTurnId()).toBe("");
-        const event = events.find((event) => event.type === "thread/tokenUsage/updated");
+        const event = events.find(
+          (candidateEvent) => candidateEvent.type === "thread/tokenUsage/updated",
+        );
         const validCounts =
           field === "cacheRead" ? { cacheWriteInputTokens: 9 } : { cacheReadInputTokens: 31 };
         expect(event?.tokenUsage.last).toEqual({
@@ -1936,7 +1941,7 @@ describe("pi delta translation equivalence", () => {
       cachedInputTokens: 6760,
       inputTokens: 8400,
       outputTokens: 312,
-      totalTokens: 15472,
+      totalTokens: 15_472,
     });
     expect(secondTokenUsage?.tokenUsage.last).toEqual(firstTokenUsage?.tokenUsage.last);
     expect(secondTokenUsage?.tokenUsage.modelContextWindow).toBe(123_456);
@@ -1955,8 +1960,8 @@ describe("pi delta translation equivalence", () => {
       params: {
         contextWindowUsage: {
           estimated: true,
-          modelContextWindow: 123456,
-          usedTokens: 54321,
+          modelContextWindow: 123_456,
+          usedTokens: 54_321,
         },
         threadId: THREAD_ID,
       },
@@ -1966,8 +1971,8 @@ describe("pi delta translation equivalence", () => {
       expect.objectContaining({
         contextWindowUsage: {
           estimated: true,
-          modelContextWindow: 123456,
-          usedTokens: 54321,
+          modelContextWindow: 123_456,
+          usedTokens: 54_321,
         },
         providerThreadId: "",
         scope: turnScope(turnId),

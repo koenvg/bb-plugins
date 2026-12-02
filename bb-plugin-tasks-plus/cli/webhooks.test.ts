@@ -3,15 +3,23 @@ import { isUtf8 } from "node:buffer";
 import { createServer } from "node:http";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import path2 from "node:path";
 import { promisify } from "node:util";
+import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import plugin from "../server";
 
+const { join } = path2;
+
+type FileReadFixture = Pick<
+  Awaited<ReturnType<BbPluginApi["sdk"]["files"]["read"]>>,
+  "content" | "contentEncoding" | "path" | "sizeBytes"
+>;
+
 const cleanup: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
-  await Array.fromAsync(cleanup.splice(0).reverse(), (close) => close());
+  await Array.fromAsync(cleanup.splice(0).toReversed(), (close) => close());
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -67,14 +75,14 @@ const fixture = async function fixture(
     pluginId: "tasks",
     sdk: {
       files: {
-        read: async ({ path }) => {
+        read: async ({ path }): Promise<FileReadFixture> => {
           const info = await stat(path);
           if (!info.isFile()) {
             throw new Error(`private path ${path}`);
           }
           const bytes = await readFile(path);
           return {
-            content: bytes.toString(isUtf8(bytes) ? "utf8" : "base64"),
+            content: bytes.toString(isUtf8(bytes) ? "utf-8" : "base64"),
             contentEncoding: isUtf8(bytes) ? ("utf8" as const) : ("base64" as const),
             path,
             sizeBytes: bytes.length,
@@ -155,7 +163,7 @@ describe("bb tasks webhook", () => {
     const { endpoint: summary } = await f.add(global.url, undefined, "Bearer exact-secret");
     expect(summary).toEqual({
       hasAuthorization: true,
-      id: expect.stringMatching(/^wh_[a-f0-9]{32}$/),
+      id: expect.stringMatching(/^wh_[a-f0-9]{32}$/u),
       scope: { kind: "global" },
     });
     await f.add(tracker.url, alpha.id);
@@ -245,13 +253,15 @@ describe("bb tasks webhook", () => {
     const endpoints = additions.map((r) => r.endpoint);
     const result = await f.run(["webhook", "list"]);
     expect(
-      result.endpoints.sort((a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id)),
-    ).toEqual([...endpoints].sort((a, b) => a.id.localeCompare(b.id)));
+      result.endpoints.toSorted((a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id)),
+    ).toEqual(endpoints.toSorted((a, b) => a.id.localeCompare(b.id)));
     await Promise.all(endpoints.slice(0, 4).map((e) => f.run(["webhook", "delete", e.id])));
     const result2 = await f.run(["webhook", "list"]);
     expect(
-      result2.endpoints.sort((a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id)),
-    ).toEqual(endpoints.slice(4).sort((a, b) => a.id.localeCompare(b.id)));
+      result2.endpoints.toSorted((a: { id: string }, b: { id: string }) =>
+        a.id.localeCompare(b.id),
+      ),
+    ).toEqual(endpoints.slice(4).toSorted((a, b) => a.id.localeCompare(b.id)));
   });
 
   it.each([408, 429, 500])("retries HTTP %s briefly and reports safe outcomes", async (status) => {
@@ -412,7 +422,7 @@ describe("bb tasks webhook", () => {
     const added = (await rpc("addWebhook", input)) as { ok: true; endpoint: { id: string } };
     const endpoint = {
       hasAuthorization: true,
-      id: expect.stringMatching(/^wh_[a-f0-9]{32}$/),
+      id: expect.stringMatching(/^wh_[a-f0-9]{32}$/u),
       scope,
     };
     expect(added).toEqual({ endpoint, ok: true });
@@ -446,7 +456,7 @@ describe("bb tasks webhook", () => {
       ok: false,
     });
     expect(JSON.stringify(f.harness.logEntries)).not.toMatch(
-      /url-secret|fixture-secret|private response body/,
+      /url-secret|fixture-secret|private response body/u,
     );
   });
 
@@ -470,7 +480,7 @@ describe("bb tasks webhook", () => {
     const { endpoint: other } = await f.run(["webhook", "create", "--config-file", file]);
     expect(other).toEqual({
       hasAuthorization: false,
-      id: expect.stringMatching(/^wh_[a-f0-9]{32}$/),
+      id: expect.stringMatching(/^wh_[a-f0-9]{32}$/u),
       name: "Build alerts",
       scope,
     });
@@ -568,7 +578,7 @@ describe("bb tasks webhook", () => {
     expect(await f.run(["webhook", "list"])).toEqual({
       endpoints: [
         { hasAuthorization: false, id, scope },
-        { hasAuthorization: false, id: expect.stringMatching(/^wh_[a-f0-9]{32}$/), scope },
+        { hasAuthorization: false, id: expect.stringMatching(/^wh_[a-f0-9]{32}$/u), scope },
       ],
     });
   });
@@ -832,7 +842,7 @@ describe("bb tasks webhook", () => {
     expect(JSON.parse(result.stdout)).toEqual({
       endpoint: {
         hasAuthorization: false,
-        id: expect.stringMatching(/^wh_[a-f0-9]{32}$/),
+        id: expect.stringMatching(/^wh_[a-f0-9]{32}$/u),
         scope: { kind: "global" },
       },
     });

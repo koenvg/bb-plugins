@@ -10,12 +10,11 @@ export const Button = ({
   variant?: "default" | "outline" | "ghost";
   size?: "sm";
 }) => {
-  const tone =
-    variant === "default"
-      ? "bg-foreground text-background"
-      : variant === "outline"
-        ? "border border-input bg-transparent text-foreground hover:bg-state-hover"
-        : "text-foreground hover:bg-state-hover";
+  const tone = {
+    default: "bg-foreground text-background",
+    outline: "border border-input bg-transparent text-foreground hover:bg-state-hover",
+    ghost: "text-foreground hover:bg-state-hover",
+  }[variant];
   return (
     <button
       type="button"

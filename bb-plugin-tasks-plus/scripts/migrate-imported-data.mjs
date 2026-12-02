@@ -1,7 +1,7 @@
 import Database from "better-sqlite3";
 import { initializeTasksSchema } from "../db/schema.ts";
 
-const path = process.argv[2];
+const [path] = process.argv.slice(2);
 if (!path) {
   throw new Error("Supply the disposable imported database path");
 }

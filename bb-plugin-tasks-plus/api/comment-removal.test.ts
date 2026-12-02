@@ -1,6 +1,6 @@
 import { fail as missingValue } from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import path from "node:path";
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { describe, expect, it, vi } from "vitest";
 import { createStore, registerTasksApi } from ".";
@@ -8,6 +8,8 @@ import { registerTasksCli } from "../cli";
 import { registerAttachments, saveAttachmentFromBytes } from "../attachments";
 import { attachmentDownloadUrl } from "../shared/attachments";
 import { tasksRpcContract } from "../shared/contract";
+
+const { dirname, join } = path;
 
 describe("removed comment operations", () => {
   it("omits RPCs and CLI discovery and rejects old operations without side effects", async () => {
@@ -37,7 +39,7 @@ describe("removed comment operations", () => {
       expect(old.exitCode).not.toBe(0);
       const help = await harness.runCli(["--help"]);
       expect(help.exitCode).toBe(0);
-      expect(help.stdout).not.toMatch(/\bcomments?\b/i);
+      expect(help.stdout).not.toMatch(/\bcomments?\b/iu);
       const detail = await harness.runCli(["show", task.key, "--json"]);
       expect(JSON.parse(detail.stdout)).not.toHaveProperty("comments");
       expect(store.tasks.getTask(task.id)).toEqual(before);
@@ -138,7 +140,7 @@ describe("removed comment operations", () => {
       const db = bb.storage.database();
       const schema = await readFile(
         new URL("../test-fixtures/pre-comment-removal.sql", import.meta.url),
-        "utf8",
+        "utf-8",
       );
       db.exec(schema);
       const taskId = "01HZZZZZZZZZZZZZZZZZZZZZT1";

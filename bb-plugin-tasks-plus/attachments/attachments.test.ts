@@ -1,10 +1,12 @@
 import { readFile, stat } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import path from "node:path";
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { describe, expect, it } from "vitest";
 import { createTasksStore } from "../db";
 import { attachmentDownloadUrl, MAX_ATTACHMENT_SIZE_BYTES } from "../shared/attachments";
 import { deleteAttachmentById, registerAttachments } from ".";
+
+const { dirname, join } = path;
 
 const setup = function setup(options?: Parameters<typeof registerAttachments>[2]) {
   const { bb, harness } = createFakePluginHost({ pluginId: "tasks" });
@@ -81,7 +83,7 @@ describe("task attachments", () => {
       if (!attachment) {
         throw new Error("attachment row was not created");
       }
-      expect(await readFile(join(root, attachment.blobPath), "utf8")).toBe("png bytes");
+      expect(await readFile(join(root, attachment.blobPath), "utf-8")).toBe("png bytes");
       expect(harness.realtimeSignals).toEqual([
         {
           channel: "tasks:changed",
@@ -195,37 +197,40 @@ describe("task attachments", () => {
     }
   });
 
-  it("percent-encodes every non attr-char in filename* (RFC 5987)", async () => {
-    const { harness, task } = setup();
-    try {
-      const name = "\u5831\u544a (final)'.txt";
-      const uploaded = await upload(
-        harness,
-        task.id,
-        new TextEncoder().encode("hello"),
-        name,
-        "text/plain",
-      );
-      const { attachmentId } = (await uploaded.json()) as {
-        attachmentId: string;
-      };
-      const response = await harness.fetchHttp(
-        "GET",
-        `/attachments/download?attachmentId=${attachmentId}`,
-      );
+  it.each([
+    ["\u5831\u544A (final)'.txt", "-- (final)'.txt", "%E5%A0%B1%E5%91%8A%20%28final%29%27.txt"],
+    ["report-😀.txt", "report---.txt", "report-%F0%9F%98%80.txt"],
+  ])(
+    "percent-encodes every non attr-char in filename* for %s (RFC 5987)",
+    async (name, fallback, encoded) => {
+      const { harness, task } = setup();
+      try {
+        const uploaded = await upload(
+          harness,
+          task.id,
+          new TextEncoder().encode("hello"),
+          name,
+          "text/plain",
+        );
+        const { attachmentId } = (await uploaded.json()) as {
+          attachmentId: string;
+        };
+        const response = await harness.fetchHttp(
+          "GET",
+          `/attachments/download?attachmentId=${attachmentId}`,
+        );
 
-      expect(response.status).toBe(200);
-      const disposition = response.headers.get("content-disposition");
-      expect(disposition).toBe(
-        `attachment; filename="-- (final)'.txt"; filename*=UTF-8''%E5%A0%B1%E5%91%8A%20%28final%29%27.txt`,
-      );
-      const extValue = disposition?.split("filename*=UTF-8''")[1] ?? "";
-      expect(extValue).toMatch(/^(?:[A-Za-z0-9!#$&+\-.^_`|~]|%[0-9A-F]{2})*$/);
-      expect(decodeURIComponent(extValue)).toBe(name);
-    } finally {
-      await harness.dispose();
-    }
-  });
+        expect(response.status).toBe(200);
+        const disposition = response.headers.get("content-disposition");
+        expect(disposition).toBe(`attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`);
+        const extValue = disposition?.split("filename*=UTF-8''")[1] ?? "";
+        expect(extValue).toMatch(/^(?:[A-Za-z0-9!#$&+\-.^_`|~]|%[0-9A-F]{2})*$/u);
+        expect(decodeURIComponent(extValue)).toBe(name);
+      } finally {
+        await harness.dispose();
+      }
+    },
+  );
 
   it("strips Unicode bidirectional controls that could spoof the extension", async () => {
     const { harness, store, task } = setup();
@@ -234,7 +239,7 @@ describe("task attachments", () => {
         harness,
         task.id,
         new TextEncoder().encode("hello"),
-        "photo\u202egnp.exe",
+        "photo\u202Egnp.exe",
         "application/octet-stream",
       );
       const { attachmentId } = (await uploaded.json()) as {
@@ -384,7 +389,7 @@ describe("task attachments", () => {
       });
       expect(store.getAttachment(attachmentId)).toEqual(attachment);
       expect(store.getTask(task.id)?.description).toBe(description);
-      await expect(readFile(join(root, attachment.blobPath), "utf8")).resolves.toBe("image");
+      await expect(readFile(join(root, attachment.blobPath), "utf-8")).resolves.toBe("image");
       expect(harness.realtimeSignals).toHaveLength(signalsBeforeDelete);
     } finally {
       await harness.dispose();
@@ -419,7 +424,7 @@ describe("task attachments", () => {
           'Attachment "image.png" is used in the task description. Remove it from the description before deleting the attachment.',
       });
       expect(store.getAttachment(attachmentId)).toEqual(attachment);
-      await expect(readFile(join(root, attachment.blobPath), "utf8")).resolves.toBe("image");
+      await expect(readFile(join(root, attachment.blobPath), "utf-8")).resolves.toBe("image");
       expect(harness.realtimeSignals).toHaveLength(signalsBeforeDelete);
 
       const confirmed = await harness.fetchHttp(

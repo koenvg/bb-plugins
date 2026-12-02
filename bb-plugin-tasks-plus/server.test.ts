@@ -26,7 +26,7 @@ describe("Tasks without Orchestrator", () => {
         stderr: "",
         stdout: JSON.stringify({ name: "Tasks", version: TASKS_PLUGIN_VERSION }),
       });
-      const registrations = harness.inspection.registrations;
+      const { registrations } = harness.inspection;
       expect(registrations.rpcMethods).toContain("delegate");
       expect(registrations.rpcMethods).toContain("listTasks");
       expect(registrations.rpcMethods).not.toContain("reportWorker");

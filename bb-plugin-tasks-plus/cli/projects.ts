@@ -13,7 +13,7 @@ import { allocatePrefix } from "./prefix";
 const DEFAULT_PROJECT_COLOR = "blue";
 
 const derivePrefix = function derivePrefix(name: string, projects: readonly Project[]): string {
-  let base = name.toUpperCase().replace(/[^A-Z0-9]/gu, "");
+  let base = name.toUpperCase().replaceAll(/[^A-Z0-9]/gu, "");
   if (!base || !/^[A-Z]/u.test(base)) {
     base = `P${base}`;
   }
@@ -108,7 +108,7 @@ export const projectCommands = function projectCommands(
         ]),
         run(input) {
           return guard(async () => {
-            const name = input.options.name;
+            const { name } = input.options;
             const projects = await listProjects(domain);
             const folderAddress = input.options.folder;
             const folder = folderAddress ? await resolveFolder(domain, folderAddress) : undefined;
@@ -141,9 +141,9 @@ export const projectCommands = function projectCommands(
         run(input) {
           return guard(async () => {
             const projects = await listProjects(domain);
-            const folders = tasksRpcContract.listFolders.output.parse(
+            const { folders } = tasksRpcContract.listFolders.output.parse(
               await domain.listFolders(tasksRpcContract.listFolders.input.parse(null)),
-            ).folders;
+            );
             return input.options.json
               ? JSON.stringify({ projects })
               : projectTable(projects, folders);
@@ -429,7 +429,7 @@ export const projectCommands = function projectCommands(
             const folder = await resolveFolder(domain, input.positionals["id-or-name"]);
             const parentAddress = input.options.parent;
             const noParent = input.options["no-parent"];
-            const name = input.options.name;
+            const { name } = input.options;
             if (name === undefined && parentAddress === undefined && !noParent) {
               throw new CliError("no folder changes were provided", {
                 code: "no_changes",

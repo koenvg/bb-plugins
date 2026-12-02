@@ -1,10 +1,12 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import path2 from "node:path";
 import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
 import { createTasksStore } from "./index";
 import { readHistory, seedHistory } from "../test-fixtures/orchestrator-history";
+
+const { join } = path2;
 
 describe("retired Orchestrator storage compatibility", () => {
   it("preserves history across a database reopen and permits ordinary Tasks operations", () => {

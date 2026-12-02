@@ -1,9 +1,11 @@
 import { execFile } from "node:child_process";
 import { lstat, realpath } from "node:fs/promises";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import path2 from "node:path";
 import { promisify } from "node:util";
 import { parseBaseline } from "./checker.ts";
 import type { Baseline } from "./checker.ts";
+
+const { isAbsolute, join, relative, resolve } = path2;
 
 const exec = promisify(execFile);
 export const packageName = "bb-plugin-pi-subagents-provider";
@@ -70,11 +72,11 @@ export const inspectStableSource = async function inspectStableSource(
   const git = isolatedGit(environment);
   try {
     // oxlint-disable-next-line eslint/no-control-regex -- Reject control bytes before resolving the source directory.
-    if (!isAbsolute(path) || /[\x00-\x1f\x7f]/.test(path)) {
+    if (!isAbsolute(path) || /[\u0000-\u001F\u007F]/u.test(path)) {
       throw new Error("Source path must be absolute and free of control characters");
     }
     const root = await realpath(path);
-    if (root !== resolve(path) || /(?:^|\/)(?:worktrees|thr_[^/]+)(?:\/|$)/.test(root)) {
+    if (root !== resolve(path) || /(?:^|\/)(?:worktrees|thr_[^/]+)(?:\/|$)/u.test(root)) {
       throw new Error("Source path must be a canonical non-worktree directory");
     }
     // A linked worktree has a .git file. Reject it even if its path looks permanent.

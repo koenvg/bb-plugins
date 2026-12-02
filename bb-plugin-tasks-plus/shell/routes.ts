@@ -30,6 +30,12 @@ export type ResolvedTasksRoute =
       taskKey?: string;
     };
 
+export const isBrowseRoute = function isBrowseRoute(
+  route: ResolvedTasksRoute,
+): route is Extract<ResolvedTasksRoute, { kind: "all" | "active" | "project" }> {
+  return route.kind === "all" || route.kind === "active" || route.kind === "project";
+};
+
 const decodeSegment = function decodeSegment(segment: string): string {
   try {
     return decodeURIComponent(segment);
@@ -44,7 +50,7 @@ export const parseTasksRoute = function parseTasksRoute(rawSubPath: string): Tas
   const path = queryIndex === -1 ? subPath : subPath.slice(0, queryIndex);
   const query = queryIndex === -1 ? "" : subPath.slice(queryIndex + 1);
   const segments = path.split("/").filter((segment) => segment.length > 0);
-  const head = segments[0];
+  const [head] = segments;
   if (head === undefined) {
     return { kind: "entry" };
   }
@@ -65,9 +71,9 @@ export const parseTasksRoute = function parseTasksRoute(rawSubPath: string): Tas
     return { kind: "stats", ...(projectId ? { projectId } : {}) };
   }
   if (head === "task") {
-    const taskKey = segments[1];
-    if (taskKey !== undefined) {
-      return { kind: "task", taskKey };
+    const [, routeTaskKey] = segments;
+    if (routeTaskKey !== undefined) {
+      return { kind: "task", taskKey: routeTaskKey };
     }
     return { kind: "all" };
   }

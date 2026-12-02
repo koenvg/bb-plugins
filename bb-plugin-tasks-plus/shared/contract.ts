@@ -35,9 +35,9 @@ export const TASK_THREAD_LIVE_STATUSES = [
 
 export const PRESET_ENVIRONMENT_KINDS = ["project-default", "new-worktree"] as const;
 
-export const ULID_PATTERN = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
-export const PROJECT_PREFIX_PATTERN = /^[A-Z][A-Z0-9]{0,9}$/;
-export const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+export const ULID_PATTERN = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/u;
+export const PROJECT_PREFIX_PATTERN = /^[A-Z][A-Z0-9]{0,9}$/u;
+export const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
 
 export const idSchema = z.string().regex(ULID_PATTERN, "must be a ULID");
 const nonBlankStringSchema = z.string().trim().min(1, "must not be blank");

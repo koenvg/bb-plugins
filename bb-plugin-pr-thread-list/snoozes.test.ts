@@ -6,10 +6,11 @@ import { SNOOZE_WAKE_SCHEDULE } from "./snoozes";
 
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import path from "node:path";
 import Database from "better-sqlite3";
 
 const noop = () => undefined;
+const { join } = path;
 const NOW = new Date("2026-10-07T15:00:00").getTime();
 const HOUR = 3_600_000;
 
@@ -60,7 +61,7 @@ const setup = function setup(
               limit?: number;
             }) =>
               rows
-                .filter((row) => (row.archivedAt !== null) === archived)
+                .filter((candidateRow) => (candidateRow.archivedAt !== null) === archived)
                 .slice(offset, offset + limit),
             input,
           ),
@@ -110,11 +111,11 @@ describe("snoozes", () => {
     const harness = setup();
 
     await expect(harness.callRpc("snooze", { threadId: "thr_1", wakeAt: NOW })).rejects.toThrow(
-      /30 days/,
+      /30 days/u,
     );
     await expect(
       harness.callRpc("snooze", { threadId: "thr_1", wakeAt: NOW + 31 * 24 * HOUR }),
-    ).rejects.toThrow(/30 days/);
+    ).rejects.toThrow(/30 days/u);
     expect(harness.sdk.callsTo("threads.markRead")).toEqual([]);
     await expect(list(harness)).resolves.toEqual({ snoozes: {} });
   });
@@ -326,11 +327,9 @@ describe("snoozes", () => {
       const harness = setup({ rows: family });
       await harness.callRpc("snooze", { threadId: "parent", wakeAt: NOW + HOUR });
       await harness.callRpc("snooze", { threadId: "other", wakeAt: NOW + HOUR });
-      if (event === "manual") {
-        await harness.callRpc("wake", { threadId: "grandchild" });
-      } else {
-        await harness.emitThreadEvent(event, thread("grandchild"));
-      }
+      await (event === "manual"
+        ? harness.callRpc("wake", { threadId: "grandchild" })
+        : harness.emitThreadEvent(event, thread("grandchild")));
       const result = await list(harness);
       expect(result.snoozes).toEqual({ other: NOW + HOUR });
       expect(harness.sdk.callsTo("threads.markUnread")).toEqual([]);

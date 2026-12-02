@@ -67,7 +67,7 @@ export const resolvePiNativeRoots = async function resolvePiNativeRoots(
   let settings: z.infer<typeof piSettingsSchema> | null = null;
   try {
     settings = piSettingsSchema.parse(
-      JSON.parse(await readFile(path.join(agentDir, "settings.json"), "utf8")),
+      JSON.parse(await readFile(path.join(agentDir, "settings.json"), "utf-8")),
     );
   } catch {
     settings = null;
@@ -85,7 +85,7 @@ export const resolvePiNativeRoots = async function resolvePiNativeRoots(
   return {
     skills: experimental_filterResolvedNativeRoots(
       {
-        skills: [...roots].sort().map((rootPath) => ({
+        skills: [...roots].toSorted().map((rootPath) => ({
           origin: "user" as const,
           path: rootPath,
           recursive: true,

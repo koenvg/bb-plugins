@@ -3,6 +3,7 @@ import { fail as missingValue } from "node:assert/strict";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Editor } from "@tiptap/core";
+import { DOMParser as ProseMirrorDOMParser } from "@tiptap/pm/model";
 import { createEditorExtensions } from "./extensions.js";
 import { TasksEditor } from "./tasks-editor.js";
 
@@ -39,6 +40,22 @@ const readTable = ({ getAllByRole }: ReturnType<typeof render>) =>
     cell.style.textAlign,
   ]);
 
+it("preserves a tight task list parsed from another document", () => {
+  const frame = document.createElement("iframe");
+  document.body.append(frame);
+  const editor = new Editor({ extensions: createEditorExtensions() });
+  try {
+    const source = frame.contentDocument?.body ?? missingValue("Expected iframe document");
+    source.innerHTML =
+      '<ul data-type="taskList" data-tight="true"><li data-type="taskItem"><p>Task</p></li></ul>';
+    const parsed = ProseMirrorDOMParser.fromSchema(editor.schema).parse(source);
+    expect(parsed.firstChild?.type.name).toBe("taskList");
+    expect(parsed.firstChild?.attrs.tight).toBe(true);
+  } finally {
+    editor.destroy();
+    frame.remove();
+  }
+});
 describe("markdown round-trip", () => {
   const cases: [string, string][] = [
     ["paragraphs", "First paragraph.\n\nSecond paragraph."],
@@ -177,7 +194,7 @@ describe("markdown round-trip", () => {
     const screen = render(
       <TasksEditor
         value={"| Item | Owner |\n| --- | --- |\n| Parser | Ada |"}
-        onChange={() => undefined}
+        onChange={() => {}}
       />,
     );
 
@@ -314,7 +331,7 @@ describe("mention extension", () => {
     const screen = render(
       <TasksEditor
         value=""
-        onChange={() => undefined}
+        onChange={() => {}}
         onEditorReady={(editor) => {
           instanceRef.current = editor;
         }}
@@ -406,7 +423,7 @@ describe("thread mention extension", () => {
     const screen = render(
       <TasksEditor
         value="See [Fix login flow](bbthread://thr_a82u8wp8qq)."
-        onChange={() => undefined}
+        onChange={() => {}}
 
         variant="compact"
         onOpenThread={onOpenThread}
@@ -427,9 +444,11 @@ const editorWith = function editorWith(markdown: string): Editor {
 
 const selectBlocks = function selectBlocks(editor: Editor, fromBlock: number, toBlock = fromBlock) {
   const positions: number[] = [];
-  editor.state.doc.forEach((_node, offset) => {
+  let offset = 0;
+  for (const node of editor.state.doc.content.content) {
     positions.push(offset + 2);
-  });
+    offset += node.nodeSize;
+  }
   editor.commands.setTextSelection({
     from: positions[fromBlock - 1] ?? missingValue("Expected positions[fromBlock - 1]"),
     to: positions[toBlock - 1] ?? missingValue("Expected positions[toBlock - 1]"),
@@ -497,7 +516,7 @@ describe("TasksEditor component", () => {
 
   it("renders the compact editor without a toolbar", () => {
     const screen = render(
-      <TasksEditor value="**Done** deal" onChange={() => undefined} variant="compact" />,
+      <TasksEditor value="**Done** deal" onChange={() => {}} variant="compact" />,
     );
     expect(screen.queryByRole("toolbar")).toBeNull();
     const surface = screen.container.querySelector(".tiptap");
@@ -578,8 +597,12 @@ describe("TasksEditor component", () => {
     fireEvent.paste(surface, {
       clipboardData: {
         files: [],
-        getData: (type: string) =>
-          type === "text/html" ? html : type === "text/plain" ? text : "",
+        getData: (type: string) => {
+          if (type === "text/html") {
+            return html;
+          }
+          return type === "text/plain" ? text : "";
+        },
       },
     });
     await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expected));
@@ -592,7 +615,7 @@ describe("TasksEditor component", () => {
     render(
       <TasksEditor
         value=""
-        onChange={() => undefined}
+        onChange={() => {}}
         onAttachFiles={onAttachFiles}
         onUploadImage={onUploadImage}
         onEditorReady={(ready) => (editorRef.current = ready)}
@@ -676,7 +699,7 @@ describe("TasksEditor component", () => {
     render(
       <TasksEditor
         value="![shot](https://example.com/a.png)"
-        onChange={() => undefined}
+        onChange={() => {}}
         onEditorReady={(ready) => (editorRef.current = ready)}
       />,
     );
@@ -701,7 +724,7 @@ describe("TasksEditor typing", () => {
     const screen = render(
       <TasksEditor
         value="First"
-        onChange={() => undefined}
+        onChange={() => {}}
         onEditorReady={(ready) => {
           editorRef.current = ready;
         }}
@@ -730,7 +753,7 @@ describe("TasksEditor typing", () => {
     const screen = render(
       <TasksEditor
         value=""
-        onChange={() => undefined}
+        onChange={() => {}}
         variant="compact"
         mentionItems={() =>
           Promise.resolve([

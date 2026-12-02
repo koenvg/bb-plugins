@@ -11,7 +11,7 @@ try {
     await cleanupFixture(path, owner);
     console.log(`Removed verified owned fixture ${path}. No tracker writes.`);
   } else if (command === "report" && path && !owner) {
-    const run = JSON.parse(await readFile(path, "utf8"));
+    const run = JSON.parse(await readFile(path, "utf-8"));
     if (run.error) {
       throw new Error(`Run failed: ${run.error}. Keep the raw evidence.`);
     }

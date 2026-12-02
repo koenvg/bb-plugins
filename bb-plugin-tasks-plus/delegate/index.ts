@@ -155,7 +155,7 @@ const presetSpawnEnvironment = async function presetSpawnEnvironment(
   }
 
   let hostId = preset.machineId;
-  if (hostId == null) {
+  if (hostId === null || hostId === undefined) {
     const config = await bb.sdk.system.config();
     hostId = config.primaryHostId;
   }
@@ -230,7 +230,8 @@ type SdkThread = Awaited<ReturnType<BbPluginApi["sdk"]["threads"]["get"]>>;
 const taskThreadLiveStatus = function taskThreadLiveStatus(
   thread: SdkThread,
 ): TaskThreadLiveStatus {
-  if (thread.deletedAt != null) {
+  const { deletedAt } = thread;
+  if (deletedAt !== null && deletedAt !== undefined) {
     return "completed";
   }
   return projectThreadActivity(thread);
@@ -291,7 +292,7 @@ export const handlers = function handlers(
         input.extraInstructions,
       );
       const { task, preset, args } = prepared;
-      const title = args.title;
+      const { title } = args;
       const thread = await bb.sdk.threads
         .spawn(args)
         .catch((error: unknown) => mapSpawnTargetError(error, preset));

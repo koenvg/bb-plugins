@@ -41,7 +41,7 @@ describe("Tiptap advisory input boundaries", () => {
         schema.node("doc", null, [schema.node("image")]).content,
       );
       const image = fragment.firstChild as HTMLImageElement;
-      expect(image.getAttribute("data-inherited-canary")).toBeNull();
+      expect(image.dataset.inheritedCanary ?? null).toBeNull();
       expect(image.getAttribute("src")).toBeNull();
       expect(image.getAttribute("onerror")).toBeNull();
       expect(image.getAttribute("alt")).toBe(attributes.alt ?? null);

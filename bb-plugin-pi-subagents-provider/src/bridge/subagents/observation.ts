@@ -52,13 +52,46 @@ const outcome = function outcome(
 };
 
 /** Session-owned observer. Only correlated package status may settle native work. */
+const readForegroundResult = function readForegroundResult(result: unknown) {
+  const details = (result as { details?: { mode?: unknown; runId?: unknown; results?: unknown } })
+    ?.details;
+  if (
+    !details ||
+    details.mode === "management" ||
+    typeof details.runId !== "string" ||
+    !/^[A-Za-z0-9_.:/-]{1,160}$/u.test(details.runId) ||
+    !Array.isArray(details.results) ||
+    details.results.length > 64
+  ) {
+    return;
+  }
+  const rows: { runId: string; index: number; agent: string }[] = [];
+  const indices = new Set<number>();
+  for (const row of details.results) {
+    if (
+      !row ||
+      typeof row !== "object" ||
+      !Number.isSafeInteger(row.index) ||
+      row.index < 0 ||
+      typeof row.agent !== "string" ||
+      row.agent.length > 160 ||
+      indices.has(row.index)
+    ) {
+      return;
+    }
+    indices.add(row.index);
+    rows.push({ agent: row.agent, index: row.index, runId: details.runId });
+  }
+  return { details, rows, runId: details.runId };
+};
+
 export const createSubagentObservation = function createSubagentObservation(
   options: ObservationOptions,
 ) {
   const now = options.now ?? Date.now;
   const later = options.schedule ?? schedule;
   const runs = new Map<string, NativeRun>();
-  const view = options.view;
+  const { view } = options;
   let disposed = false;
   const captures =
     view && options.inspect
@@ -149,6 +182,43 @@ export const createSubagentObservation = function createSubagentObservation(
         : outcome(node)),
     };
   };
+  const applyRunFacts = function applyRunFacts(facts: ReturnType<typeof reconcileRunTrees>) {
+    for (const fact of facts) {
+      const { id, node, active, covered } = fact;
+      const previous = runs.get(id);
+      if (previous?.settled) {
+        continue;
+      }
+      if (!previous && runs.size >= MAX_RUNS) {
+        availability = "unavailable";
+        reason = "Run limit reached";
+        continue;
+      }
+      // Never create native activity for terminal history alone.
+      if (!previous && !fact.live) {
+        continue;
+      }
+      const next = shape(node, active);
+      const alreadyOpened = previous?.opened === true;
+      const opened = alreadyOpened || (active && options.canAttachNativeItem?.() === true);
+      if (opened && !alreadyOpened) {
+        options.emit([{ attach: "currentOrLast", item: next, key: key(id), kind: "item.open" }]);
+      } else if (opened && !isDeepStrictEqual(previous?.shape, next)) {
+        options.emit([
+          active
+            ? { flush: true, key: key(id), kind: "item.progress", snapshot: next }
+            : { item: next, key: key(id), kind: "item.close", status: outcome(node).status },
+        ]);
+      }
+      runs.set(id, { covered, node, opened, settled: !active, shape: next });
+      if (active && !opened) {
+        availability = "unavailable";
+        reason =
+          "Native accounting requires an observed parent turn at an idle boundary in this bridge generation";
+      }
+    }
+  };
+
   const refresh = async function refresh(): Promise<void> {
     if (disposed) {
       return;
@@ -173,50 +243,15 @@ export const createSubagentObservation = function createSubagentObservation(
         if (snap.generatedAt < generatedAt) {
           return;
         }
-        sessionId = receipt.sessionId;
-        generatedAt = snap.generatedAt;
+        ({ sessionId } = receipt);
+        ({ generatedAt } = snap);
         availability = "available";
         reason = "";
         const facts = reconcileRunTrees(runs, snap);
         const settledRoots = new Set(
           facts.filter((f) => !f.active && runs.get(f.id)?.settled === false).map((f) => f.id),
         );
-        for (const fact of facts) {
-          const { id, node, active, covered } = fact;
-          const previous = runs.get(id);
-          if (previous?.settled) {
-            continue;
-          }
-          if (!previous && runs.size >= MAX_RUNS) {
-            availability = "unavailable";
-            reason = "Run limit reached";
-            continue;
-          }
-          // Never create native activity for terminal history alone.
-          if (!previous && !fact.live) {
-            continue;
-          }
-          const next = shape(node, active);
-          const opened =
-            previous?.opened === true || (active && options.canAttachNativeItem?.() === true);
-          if (opened && !previous?.opened) {
-            options.emit([
-              { attach: "currentOrLast", item: next, key: key(id), kind: "item.open" },
-            ]);
-          } else if (opened && !isDeepStrictEqual(previous?.shape, next)) {
-            options.emit([
-              active
-                ? { flush: true, key: key(id), kind: "item.progress", snapshot: next }
-                : { item: next, key: key(id), kind: "item.close", status: outcome(node).status },
-            ]);
-          }
-          runs.set(id, { covered, node, opened, settled: !active, shape: next });
-          if (active && !opened) {
-            availability = "unavailable";
-            reason =
-              "Native accounting requires an observed parent turn at an idle boundary in this bridge generation";
-          }
-        }
+        applyRunFacts(facts);
         // Detail/capture cannot prevent lifecycle accounting from receiving this receipt.
         try {
           const targets =
@@ -350,36 +385,11 @@ export const createSubagentObservation = function createSubagentObservation(
         view?.availability("unavailable", "Foreground detail exceeds the payload limit", owner());
         return;
       }
-      const details = (
-        result as { details?: { mode?: unknown; runId?: unknown; results?: unknown } }
-      )?.details;
-      if (
-        !details ||
-        details.mode === "management" ||
-        typeof details.runId !== "string" ||
-        !/^[A-Za-z0-9_.:/-]{1,160}$/.test(details.runId) ||
-        !Array.isArray(details.results) ||
-        details.results.length > 64
-      ) {
+      const parsed = readForegroundResult(result);
+      if (!parsed) {
         return;
       }
-      const rows: { runId: string; index: number; agent: string }[] = [];
-      const indices = new Set<number>();
-      for (const row of details.results) {
-        if (
-          !row ||
-          typeof row !== "object" ||
-          !Number.isSafeInteger(row.index) ||
-          row.index < 0 ||
-          typeof row.agent !== "string" ||
-          row.agent.length > 160 ||
-          indices.has(row.index)
-        ) {
-          return;
-        }
-        indices.add(row.index);
-        rows.push({ agent: row.agent, index: row.index, runId: details.runId });
-      }
+      const { details, rows, runId } = parsed;
       for (const row of rows) {
         if (foreground.size < 64 || foreground.has(`${row.runId}:${row.index}`)) {
           foreground.set(`${row.runId}:${row.index}`, row);
@@ -390,8 +400,8 @@ export const createSubagentObservation = function createSubagentObservation(
           availability,
           reason,
         });
-      } else if (pendingForeground.size < 8 || pendingForeground.has(details.runId)) {
-        pendingForeground.set(details.runId, {
+      } else if (pendingForeground.size < 8 || pendingForeground.has(runId)) {
+        pendingForeground.set(runId, {
           details,
           final: event.type === "tool_execution_end",
         });
@@ -408,7 +418,7 @@ export const createSubagentObservation = function createSubagentObservation(
         lines.length === 1 &&
         typeof lines[0] === "string" &&
         lines[0].startsWith(SNAPSHOT_PREFIX) &&
-        Buffer.byteLength(lines[0], "utf8") <= 33000
+        Buffer.byteLength(lines[0], "utf-8") <= 33_000
       ) {
         hint();
       }

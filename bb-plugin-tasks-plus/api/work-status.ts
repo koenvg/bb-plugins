@@ -148,19 +148,18 @@ export const createWorkStatusReader = function createWorkStatusReader({
             return null;
           }
           const execution = projectThreadActivity(thread) ?? "unavailable";
-          return {
-            archive:
-              thread.archivedAt === null
-                ? "unarchived"
-                : typeof thread.archivedAt === "number" &&
-                    Number.isFinite(thread.archivedAt) &&
-                    thread.archivedAt >= 0
-                  ? "archived"
-                  : "unknown",
-            environmentId: thread.environmentId,
-            execution,
-            title: thread.title,
-          };
+          const { archivedAt } = thread;
+          let archive: "unarchived" | "archived" | "unknown" = "unknown";
+          if (archivedAt === null) {
+            archive = "unarchived";
+          } else if (
+            typeof archivedAt === "number" &&
+            Number.isFinite(archivedAt) &&
+            archivedAt >= 0
+          ) {
+            archive = "archived";
+          }
+          return { archive, environmentId: thread.environmentId, execution, title: thread.title };
         } catch (error) {
           // Only the SDK's explicit code proves absence, never message text.
           if (
@@ -254,8 +253,8 @@ export const createWorkStatusReader = function createWorkStatusReader({
     const result = schedule<RichReason | null>(
       async () => {
         try {
-          const result = await plugins.list();
-          const plugin = result.plugins.find((p) => p.id === "github-insight");
+          const pluginResult = await plugins.list();
+          const plugin = pluginResult.plugins.find((p) => p.id === "github-insight");
           if (!plugin) {
             return "integration_absent";
           }
@@ -362,7 +361,9 @@ export const createWorkStatusReader = function createWorkStatusReader({
         }
       }
       const observations = new Map(
-        await Promise.all([...threadReads].map(async ([id, read]) => [id, await read] as const)),
+        await Promise.all(
+          [...threadReads].map(async ([id, pendingRead]) => [id, await pendingRead] as const),
+        ),
       );
       const prReads = new Map<string, Promise<PrObservation>>();
       // Keep settled promises locally too: fast host reads must not duplicate within a batch.
@@ -372,13 +373,15 @@ export const createWorkStatusReader = function createWorkStatusReader({
           prReads.set(threadId, Promise.resolve({ outcome: "absent" }));
         } else if (observation?.environmentId) {
           const id = observation.environmentId;
-          const read = environmentReads.get(id) ?? readEnvironment(id, session);
-          environmentReads.set(id, read);
-          prReads.set(threadId, read);
+          const pendingRead = environmentReads.get(id) ?? readEnvironment(id, session);
+          environmentReads.set(id, pendingRead);
+          prReads.set(threadId, pendingRead);
         }
       }
       const prObservations = new Map(
-        await Promise.all([...prReads].map(async ([id, read]) => [id, await read] as const)),
+        await Promise.all(
+          [...prReads].map(async ([id, pendingRead]) => [id, await pendingRead] as const),
+        ),
       );
       const integration = threadReads.size
         ? await detectIntegration(session)

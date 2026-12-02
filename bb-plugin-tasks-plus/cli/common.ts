@@ -54,7 +54,7 @@ const friendlyError = function friendlyError(error: unknown): string {
     return error.message;
   }
   if (error instanceof z.ZodError) {
-    const issue = error.issues[0];
+    const [issue] = error.issues;
     const path = issue?.path.length ? `${issue.path.join(".")}: ` : "";
     return `${path}${issue?.message ?? "invalid input"}`;
   }

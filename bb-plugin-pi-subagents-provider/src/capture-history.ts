@@ -1,5 +1,25 @@
 import type { Capture } from "./subagents-contract.js";
 
+const retainedTruncation = function retainedTruncation(
+  newer: Capture,
+  older: Capture,
+  hasMessages: boolean,
+) {
+  if (!newer.truncated && !older.truncated) {
+    return {};
+  }
+  const taskSource = newer.task === undefined ? older : newer;
+  const outputSource = newer.finalOutput === undefined ? older : newer;
+  const messagesSource = hasMessages ? newer : older;
+  return {
+    truncated: {
+      finalOutput: outputSource.truncated?.finalOutput ?? false,
+      messages: messagesSource.truncated?.messages ?? 0,
+      task: taskSource.truncated?.task ?? false,
+    },
+  };
+};
+
 /** Retain accepted detail and its limits when a newer observation lacks those fields. */
 export const retainCapture = function retainCapture(
   newer: Capture | undefined,
@@ -21,24 +41,12 @@ export const retainCapture = function retainCapture(
     messages: hasMessages ? newer.messages : older.messages,
     resolvedModel: newer.resolvedModel ?? older.resolvedModel,
     task: newer.task ?? older.task,
-    ...(newer.truncated || older.truncated
-      ? {
-          truncated: {
-            finalOutput:
-              (newer.finalOutput !== undefined
-                ? newer.truncated?.finalOutput
-                : older.truncated?.finalOutput) ?? false,
-            messages: (hasMessages ? newer.truncated?.messages : older.truncated?.messages) ?? 0,
-            task:
-              (newer.task !== undefined ? newer.truncated?.task : older.truncated?.task) ?? false,
-          },
-        }
-      : {}),
-    ...(newer.status !== "captured"
-      ? {
+    ...retainedTruncation(newer, older, hasMessages),
+    ...(newer.status === "captured"
+      ? {}
+      : {
           attemptedAt: newer.attemptedAt ?? newer.capturedAt,
           capturedAt: older.capturedAt,
-        }
-      : {}),
+        }),
   };
 };

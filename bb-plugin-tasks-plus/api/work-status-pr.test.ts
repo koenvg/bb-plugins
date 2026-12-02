@@ -66,16 +66,21 @@ describe("basic list PR lifecycle without optional plugins", () => {
     const pullRequest = vi.fn((input: { environmentId: string }) =>
       Promise.try(({ environmentId }: { environmentId: string }) => {
         switch (environmentId) {
-          case "env_a":
+          case "env_a": {
             return pr("open", "https://GITHUB.com/Acme/BB/pull/42/?from=bb#discussion");
-          case "env_b":
+          }
+          case "env_b": {
             return pr("open");
-          case "env_draft":
+          }
+          case "env_draft": {
             return pr("draft", "https://github.com/acme/other/pull/42");
-          case "env_merged":
+          }
+          case "env_merged": {
             return pr("merged", "https://github.com/acme/merged/pull/42");
-          default:
+          }
+          default: {
             return pr("closed", "https://github.com/acme/closed/pull/42");
+          }
         }
       }, input),
     );
@@ -302,19 +307,19 @@ describe("basic list PR lifecycle without optional plugins", () => {
             input,
           ),
         (input) =>
-          Promise.try(
-            ({ environmentId }) =>
-              environmentId === "env_old"
-                ? pr("open", undefined, "2026-10-01T00:00:00Z")
-                : environmentId === "env_unordered"
-                  ? pr("open", undefined, "invalid timestamp")
-                  : pr("merged", undefined, "2026-10-02T00:00:00Z"),
-            input,
-          ),
+          Promise.try(({ environmentId }) => {
+            if (environmentId === "env_old") {
+              return pr("open", undefined, "2026-10-01T00:00:00Z");
+            }
+            if (environmentId === "env_unordered") {
+              return pr("open", undefined, "invalid timestamp");
+            }
+            return pr("merged", undefined, "2026-10-02T00:00:00Z");
+          }, input),
       );
-      for (const id of [...order].reverse()) {
+      for (const id of [...order].toReversed()) {
         attach(id);
-        vi.advanceTimersByTime(1_000);
+        vi.advanceTimersByTime(1000);
       }
       expect(store.tasks.listTaskThreads(task.id).map((thread) => thread.threadId)).toEqual(order);
       const result = await read();
@@ -381,7 +386,9 @@ describe("basic list PR lifecycle without optional plugins", () => {
     const first = reader([task.id], refresh(1, "start"));
     {
       const runStep = async () => {
-        releases.splice(0).forEach((resolve) => resolve());
+        for (const resolve of releases.splice(0)) {
+          resolve();
+        }
         await (() => {
           const { promise, resolve, reject } = Promise.withResolvers<unknown>();
           try {
@@ -408,7 +415,9 @@ describe("basic list PR lifecycle without optional plugins", () => {
     });
     {
       const runStep = async () => {
-        releases.splice(0).forEach((resolve) => resolve());
+        for (const resolve of releases.splice(0)) {
+          resolve();
+        }
         await (() => {
           const { promise, resolve, reject } = Promise.withResolvers<unknown>();
           try {
@@ -420,7 +429,10 @@ describe("basic list PR lifecycle without optional plugins", () => {
         })();
       };
       for await (const _ of (async function* () {
-        while (!done) {
+        for (;;) {
+          if (done) {
+            return;
+          }
           yield runStep();
         }
       })()) {

@@ -65,7 +65,7 @@ const useDrawerKeyboardInset = function useDrawerKeyboardInset(
 ): void {
   React.useEffect(() => {
     const panel = panelRef.current;
-    const visualViewport = window.visualViewport;
+    const { visualViewport } = window;
     if (panel === null || !open || !visualViewport) {
       return;
     }
@@ -385,9 +385,7 @@ const persistentDrawerStacks = new WeakMap<Document, PersistentDrawerStack>();
 const getDrawerFocusableElements = function getDrawerFocusableElements(
   panel: HTMLElement,
 ): HTMLElement[] {
-  return Array.from(
-    panel.querySelectorAll<HTMLElement>(PERSISTENT_DRAWER_FOCUSABLE_SELECTOR),
-  ).filter(
+  return [...panel.querySelectorAll<HTMLElement>(PERSISTENT_DRAWER_FOCUSABLE_SELECTOR)].filter(
     (element) => element.tabIndex >= 0 && element.closest('[aria-hidden="true"], [inert]') === null,
   );
 };
@@ -401,7 +399,7 @@ const activeElementIsInAnotherOverlay = function activeElementIsInAnotherOverlay
 };
 
 const handleDrawerTab = function handleDrawerTab(event: KeyboardEvent, panel: HTMLElement): void {
-  const activeElement = panel.ownerDocument.activeElement;
+  const { activeElement } = panel.ownerDocument;
   if (!panel.contains(activeElement) && activeElementIsInAnotherOverlay(activeElement, panel)) {
     return;
   }
@@ -413,8 +411,8 @@ const handleDrawerTab = function handleDrawerTab(event: KeyboardEvent, panel: HT
     return;
   }
 
-  const first = focusable[0];
-  const last = focusable[focusable.length - 1];
+  const [first] = focusable;
+  const last = focusable.at(-1);
   if (event.shiftKey) {
     if (!panel.contains(activeElement) || activeElement === panel || activeElement === first) {
       last?.focus({ preventScroll: true });
@@ -446,7 +444,7 @@ const registerOpenDrawer = function registerOpenDrawer(
       if (event.defaultPrevented) {
         return;
       }
-      const topEntry = entries[entries.length - 1];
+      const topEntry = entries.at(-1);
       const panel = topEntry?.panel() ?? null;
       if (topEntry === undefined || panel === null) {
         return;
@@ -470,7 +468,7 @@ const registerOpenDrawer = function registerOpenDrawer(
       return;
     }
     const index = currentStack.entries.indexOf(entry);
-    if (index >= 0) {
+    if (index !== -1) {
       currentStack.entries.splice(index, 1);
     }
     if (currentStack.entries.length === 0) {
@@ -507,7 +505,7 @@ export const usePersistentOverlayFocus = function usePersistentOverlayFocus({
     if (panel === null) {
       return;
     }
-    const ownerDocument = panel.ownerDocument;
+    const { ownerDocument } = panel;
     const previousFocus = ownerDocument.activeElement;
     returnFocusRef.current =
       previousFocus instanceof HTMLElement && previousFocus !== ownerDocument.body

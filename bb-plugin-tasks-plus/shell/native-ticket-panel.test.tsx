@@ -157,7 +157,7 @@ describe("native Ticket tab", () => {
     );
     page.lifecycle.unmount();
     expect(ticket.queryByRole("textbox", { name: "Task title" })).toBeNull();
-    expect(within(ticket.container).getByText(/Choose a ticket/)).toBeTruthy();
+    expect(within(ticket.container).getByText(/Choose a ticket/u)).toBeTruthy();
     const nextPage = setup("all?task=TSK-1", {}, { nativeTab: false });
     const nextTitle = await within(ticket.container).findByRole("textbox", {
       name: "Task title",
@@ -172,7 +172,7 @@ describe("native Ticket tab", () => {
     await page.findByRole("button", { name: "Open TSK-1: Title 1" });
     fireEvent.click(row(page, 1));
     await acceptNavigation(page);
-    expect(await page.findByText(/couldn't open the Ticket pane/)).toBeTruthy();
+    expect(await page.findByText(/couldn't open the Ticket pane/u)).toBeTruthy();
     fireEvent.click(page.getByRole("button", { name: "Open standalone ticket" }));
     expect(page.inspection.navigateCalls.at(-1)).toMatchObject({
       method: "toPluginPanel",

@@ -14,7 +14,7 @@ const setup = function setup() {
   const { bb, harness } = createFakePluginHost({ pluginId: "tasks" });
   const store = createStore(bb);
   registerMentions(bb, store);
-  const provider = harness.registrations.mentionProviders[0];
+  const [provider] = harness.registrations.mentionProviders;
   if (!provider) {
     throw new Error("task mention provider was not registered");
   }
@@ -155,7 +155,9 @@ describe("@task mention provider", () => {
         expect.soft(read).not.toHaveBeenCalled();
       }
     } finally {
-      reads.forEach((read) => read.mockRestore());
+      for (const read of reads) {
+        read.mockRestore();
+      }
       await harness.dispose();
     }
   });

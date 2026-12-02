@@ -26,7 +26,10 @@ export interface LocalHostOptions {
   rpc: (method: string, input: unknown) => Promise<unknown>;
   context?: BbContext;
 }
-const copy = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+const roundTripWireValue = <T,>(value: T): T => {
+  const body = JSON.stringify(value);
+  return JSON.parse(body) as T;
+};
 
 export const createLocalHost = function createLocalHost(options: LocalHostOptions) {
   const global = globalThis as RuntimeGlobal;
@@ -114,12 +117,12 @@ export const createLocalHost = function createLocalHost(options: LocalHostOption
   const rpcClient = {
     async call(method: string, input?: unknown) {
       live();
-      const normalized = input === undefined ? null : copy(input);
+      const normalized = input === undefined ? null : roundTripWireValue(input);
       rpcCalls.push({ input: normalized, method });
       const result = await options.rpc(method, normalized);
       // Revoke publication rights from responses after disposal.
       live();
-      return copy(result);
+      return roundTripWireValue(result);
     },
   } as PluginRpcClient;
   const blockedNavigation = new Map<PropertyKey, () => never>();
@@ -306,7 +309,7 @@ export const createLocalHost = function createLocalHost(options: LocalHostOption
       emitRealtime(channel: string, payload: unknown) {
         return Promise.try(() => {
           live();
-          const normalized = payload === undefined ? null : copy(payload);
+          const normalized = payload === undefined ? null : roundTripWireValue(payload);
           const recipients = [...(channels.get(channel) ?? [])];
           for (const listener of recipients) {
             listener(normalized);
@@ -335,7 +338,7 @@ export const createLocalHost = function createLocalHost(options: LocalHostOption
         }
         route.set(subPath);
         const Frame = () => {
-          const subPath = React.useSyncExternalStore(route.subscribe, route.get, route.get);
+          const routePath = React.useSyncExternalStore(route.subscribe, route.get, route.get);
           const ticketVisible = React.useSyncExternalStore(
             ticket.subscribe,
             ticket.get,
@@ -343,7 +346,7 @@ export const createLocalHost = function createLocalHost(options: LocalHostOption
           );
           return (
             <Scope.Provider value={identity}>
-              <Component subPath={subPath} ticketVisible={ticketVisible} />
+              <Component subPath={routePath} ticketVisible={ticketVisible} />
             </Scope.Provider>
           );
         };

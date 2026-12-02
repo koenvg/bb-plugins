@@ -44,7 +44,7 @@ const state: ViewState = {
 };
 it("distinguishes budget-omitted excerpts from content that was never captured", () => {
   const view = render(<SubagentsView state={state} />);
-  fireEvent.click(view.getByRole("button", { name: /reader.*Entry/ }));
+  fireEvent.click(view.getByRole("button", { name: /reader.*Entry/u }));
   expect(view.getByText("Task text was truncated.").textContent).toBe("Task text was truncated.");
   expect(view.getByText("Final output was truncated.").textContent).toBe(
     "Final output was truncated.",

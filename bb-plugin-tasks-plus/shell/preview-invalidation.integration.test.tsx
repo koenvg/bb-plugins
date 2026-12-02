@@ -83,10 +83,10 @@ const setup = function setup() {
   let signalIndex = 0;
   const change = async function change(method: string, input: unknown) {
     const result = await harness.behavior.callRpc(method, input);
-    if (method !== "deleteTask") {
-      expect(result).toMatchObject({ ok: true });
-    } else {
+    if (method === "deleteTask") {
       expect(result).toEqual({ deleted: true });
+    } else {
+      expect(result).toMatchObject({ ok: true });
     }
     const signals = harness.realtimeSignals.slice(signalIndex);
     signalIndex = harness.realtimeSignals.length;

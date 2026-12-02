@@ -55,7 +55,7 @@ it.each([
   ["0.84.0+build", true],
 ])("extension advertises authoritative settlement for runtime %s: %s", (version, expected) => {
   const definition = BB_PI_EXTENSION_SOURCE.match(
-    /function supportsAgentSettlement\(version\) \{[\s\S]*?\n\}/,
+    /function supportsAgentSettlement\(version\) \{[\s\S]*?\n\}/u,
   )?.[0];
   expect(definition).toBeDefined();
   expect(
@@ -69,7 +69,7 @@ it("the installed official runtime exports VERSION and types agent_settled", () 
   const event: AgentSessionEvent = { aborted: false, type: "agent_settled" };
   expect(event.type).toBe("agent_settled");
   const definition = BB_PI_EXTENSION_SOURCE.match(
-    /function supportsAgentSettlement\(version\) \{[\s\S]*?\n\}/,
+    /function supportsAgentSettlement\(version\) \{[\s\S]*?\n\}/u,
   )?.[0];
   expect(
     runInNewContext(`${definition}; supportsAgentSettlement(version)`, {

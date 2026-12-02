@@ -130,7 +130,7 @@ describe("editable browse workspace", () => {
     });
     await slot.findByRole("textbox", { name: "Task title" });
     expect(
-      slot.container.querySelector("[data-browse-layout]")?.getAttribute("data-browse-layout"),
+      slot.container.querySelector<HTMLElement>("[data-browse-layout]")?.dataset.browseLayout,
     ).toBe("native");
     expect(slot.getAllByRole("button", { name: "Attach file" })).toHaveLength(1);
     expect(document.activeElement?.getAttribute("contenteditable")).not.toBe("true");

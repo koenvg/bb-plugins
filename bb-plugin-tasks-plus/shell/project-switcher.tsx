@@ -65,17 +65,18 @@ const ProjectChoices = ({
       onSelect(id);
     }
   };
-  const status = inventory.isLoading
-    ? "Loading projects"
-    : inventory.error !== null
-      ? inventory.error
-      : inventory.data === undefined
-        ? "Loading projects"
-        : inventory.data.length === 0
-          ? "No projects yet"
-          : matches.length === 0
-            ? "No matching projects"
-            : null;
+  let status = inventory.error;
+  if (inventory.isLoading) {
+    status = "Loading projects";
+  } else if (status === null) {
+    if (inventory.data === undefined) {
+      status = "Loading projects";
+    } else if (inventory.data.length === 0) {
+      status = "No projects yet";
+    } else if (matches.length === 0) {
+      status = "No matching projects";
+    }
+  }
 
   const handleRefresh = inventory.refresh;
   return (
@@ -128,9 +129,9 @@ const ProjectChoices = ({
           onValueChange={setQuery}
         />
         <CommandList className="max-h-[min(300px,50dvh)] p-1" label="Projects">
-          {status !== null ? (
+          {status === null ? null : (
             <output className="block px-3 py-5 text-sm text-muted-foreground">{status}</output>
-          ) : null}
+          )}
           {matches.map((project) => {
             const folder = folders.data?.find((item) => item.id === project.folderId);
             const path = folder ? folderPath(folder, folders.data ?? []) : null;

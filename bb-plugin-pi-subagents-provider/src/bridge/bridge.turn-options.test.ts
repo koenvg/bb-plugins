@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { z } from "zod";
 import type {
@@ -8,6 +8,8 @@ import type {
 } from "@get-bb/plugin-sdk/provider-bridge/testing";
 import { FULL_PERMISSION_OPTIONS, startFakePiBridge } from "./test-support.js";
 import type { FakePiBridgeHarness } from "./test-support.js";
+
+const { join } = path;
 
 const TURN_OPTIONS_TEST_TIMEOUT_MS = 60_000;
 
@@ -57,7 +59,7 @@ const contextWindowSizes = function contextWindowSizes(threadId: string): number
 
 const providerThreadIdFor = function providerThreadIdFor(threadId: string): string {
   const identity = [...harness.messages]
-    .reverse()
+    .toReversed()
     .find(
       (message) =>
         message.method === "thread/identity" &&
@@ -105,7 +107,7 @@ it(
     expect(result3.error).toBeUndefined();
     await harness.waitForTurnBoundary(threadId, seen);
 
-    expect(readFileSync(envLog, "utf8").trim().split("\n")).toEqual(["first", "second"]);
+    expect(readFileSync(envLog, "utf-8").trim().split("\n")).toEqual(["first", "second"]);
     expect(sessionReplacements(threadId)).toHaveLength(1);
   },
   TURN_OPTIONS_TEST_TIMEOUT_MS,
@@ -237,7 +239,7 @@ it(
       model: "no-such-model",
     });
     expect(result11.error).toMatchObject({
-      code: -32000,
+      code: -32_000,
       message: 'Failed to resolve Pi model "no-such-model"',
     });
     expect(sessionReplacements(threadId)).toEqual([]);
@@ -264,7 +266,7 @@ it(
     const failed = await turnStart(2, threadId, "second", FULL_MODEL);
     vi.stubEnv("FAKE_PI_EXIT_BEFORE_FIRST_RESPONSE", undefined);
 
-    expect(failed.error).toMatchObject({ code: -32000 });
+    expect(failed.error).toMatchObject({ code: -32_000 });
     expect(sessionReplacements(threadId)).toEqual([]);
 
     const recovered = await turnStart(3, threadId, "third", MINI);
