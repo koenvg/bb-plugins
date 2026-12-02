@@ -7,6 +7,7 @@ import {
   jsonEvidence,
   reportTheme,
   runInOrder,
+  waitFrames,
 } from "./fixtures.js";
 import { chart, rows, calls, tooltip } from "./calendar-driver.js";
 import { requireFixtureValue } from "../../src/require-fixture-value.test-support.js";
@@ -63,12 +64,7 @@ const expectedStack = async function expectedStack(page: Page, values: number[],
 };
 const settled = async function settled(page: Page) {
   await chart(page);
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-      }),
-  );
+  await waitFrames(page);
 };
 for (const width of [375, 1280]) {
   for (const theme of ["light", "dark"] as const) {

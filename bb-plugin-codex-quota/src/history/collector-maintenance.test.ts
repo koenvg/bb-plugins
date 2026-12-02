@@ -15,12 +15,12 @@ vi.mock("node:fs/promises", async (original) => {
   const filesystem = await original<typeof FileSystemPromises>();
   return {
     ...filesystem,
-    rename: async (
+    rename: (
       from: Parameters<typeof filesystem.rename>[0],
       to: Parameters<typeof filesystem.rename>[1],
     ) => {
       if (to === publicationFailure.control) {
-        throw new Error("private-publication-failure");
+        return Promise.reject(new Error("private-publication-failure"));
       }
       return filesystem.rename(from, to);
     },
@@ -179,14 +179,8 @@ it("uses queued eligibility rather than an earlier readiness, including a queued
 });
 
 it("cancellation settles the caller but retains the real queue turn", async () => {
-  let release!: () => void;
-  let entered!: () => void;
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const started = new Promise<void>((resolve) => {
-    entered = resolve;
-  });
+  const { promise: held, resolve: release } = Promise.withResolvers<void>();
+  const { promise: started, resolve: entered } = Promise.withResolvers<void>();
   let opens = 0;
   const history = createHostHistory({
     storage: async () => {
@@ -394,15 +388,9 @@ it("rechecks missing eligibility after waiting behind uncooperative queued work"
   expect(await f.history.read(f.context)).toMatchObject({ reason: "collector-incompatible" });
   f.history.dispose();
   const factory = requireFixtureValue(await loadHistoryStorage());
-  let release!: () => void;
-  let entered!: () => void;
   let loads = 0;
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const started = new Promise<void>((resolve) => {
-    entered = resolve;
-  });
+  const { promise: held, resolve: release } = Promise.withResolvers<void>();
+  const { promise: started, resolve: entered } = Promise.withResolvers<void>();
   const history = createHostHistory({
     agentDir: () => f.agent,
     now: () => Date.UTC(2026, 9, 1),

@@ -117,27 +117,26 @@ describe("app-wide quota ownership", () => {
       requireFixtureValue(badge.container.querySelector("[title]")).getAttribute("title"),
     ).split("; observed ");
     let finish!: () => void;
-    input.read.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          finish = () =>
-            resolve({
-              reason: "ok",
-              snapshot: {
-                additional: [],
-                bankedResets: null,
-                bindingRemainingPercent: 42,
-                bindingWindowId: "primary_window",
-                general: [
-                  { id: "primary_window", name: "Primary", remainingPercent: 42, resetAt: null },
-                ],
-                observedAt: new Date(Date.now()).toISOString(),
-                plan: null,
-              },
-              state: "fresh",
-            });
-        }),
-    );
+    input.read.mockImplementationOnce(() => {
+      const { promise, resolve } = Promise.withResolvers<Awaited<ReturnType<typeof input.read>>>();
+      finish = () =>
+        resolve({
+          reason: "ok",
+          snapshot: {
+            additional: [],
+            bankedResets: null,
+            bindingRemainingPercent: 42,
+            bindingWindowId: "primary_window",
+            general: [
+              { id: "primary_window", name: "Primary", remainingPercent: 42, resetAt: null },
+            ],
+            observedAt: new Date(Date.now()).toISOString(),
+            plan: null,
+          },
+          state: "fresh",
+        });
+      return promise;
+    });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(60_000);
     });

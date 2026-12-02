@@ -14,11 +14,8 @@ const fresh = { reason: "ok", snapshot, state: "fresh" };
 const hostById = (input: { hostId: string }) =>
   resolveSyncFixture(() => makeHostResponse({ id: input.hostId }));
 const deferred = function deferred<T>() {
-  let resolvePending!: (value: T) => void;
-  const promise = new Promise<T>((resolve) => {
-    resolvePending = resolve;
-  });
-  return { promise, resolve: resolvePending };
+  const { promise, resolve } = Promise.withResolvers<T>();
+  return { promise, resolve };
 };
 describe("activity host and server boundaries", () => {
   it("keeps failed activity separate from quota, and cached auth checks remain host-private", async () => {
@@ -158,7 +155,7 @@ describe("activity host and server boundaries", () => {
     const started = deferred<undefined>();
     const held = deferred<unknown>();
     const { bb, harness } = createFakePluginHost({
-      experimental_callHostRpc: async () => {
+      experimental_callHostRpc: () => {
         started.resolve(undefined);
         return held.promise;
       },
@@ -240,7 +237,7 @@ describe("activity host and server boundaries", () => {
     const started = deferred<undefined>();
     const held = deferred<unknown>();
     const { bb, harness } = createFakePluginHost({
-      experimental_callHostRpc: async () => {
+      experimental_callHostRpc: () => {
         started.resolve(undefined);
         return held.promise;
       },

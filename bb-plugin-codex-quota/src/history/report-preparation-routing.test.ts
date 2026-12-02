@@ -178,19 +178,16 @@ it("settles a large catalog over bounded RPC batches without management, account
 
 it("does not deliver a late metadata page after the selected host changes", async () => {
   let finish!: (value: unknown[]) => void;
-  let started!: () => void;
-  const entered = new Promise<void>((resolve) => {
-    started = resolve;
-  });
+  const { promise: entered, resolve: started } = Promise.withResolvers<void>();
   const { bb, harness } = createFakePluginHost({
     pluginId: "codex-quota",
     sdk: {
       environments: {
-        list: async () => {
+        list: () => {
           started();
-          return new Promise((resolve) => {
-            finish = resolve;
-          });
+          const gate = Promise.withResolvers<unknown[]>();
+          finish = gate.resolve;
+          return gate.promise;
         },
       },
       hosts: {

@@ -1,4 +1,4 @@
-import { test, expect, noOverflow, jsonEvidence, repeatUntil } from "./fixtures.js";
+import { test, expect, noOverflow, jsonEvidence, repeatUntil, waitFrames } from "./fixtures.js";
 import { chart, rows, axFacts } from "./calendar-driver.js";
 import { layout } from "./chart-layout.js";
 
@@ -21,12 +21,7 @@ for (const width of [375, 1280]) {
         return true;
       }
       await page.keyboard.press("ArrowRight");
-      await page.evaluate(
-        () =>
-          new Promise<void>((resolve) => {
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-          }),
-      );
+      await waitFrames(page);
       return false;
     });
     await expect(date).toHaveAttribute("datetime", "2026-09-26");

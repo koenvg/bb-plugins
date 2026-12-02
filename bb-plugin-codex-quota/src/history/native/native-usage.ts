@@ -1,6 +1,7 @@
 import { opendir, lstat } from "node:fs/promises";
 import type { Dir } from "node:fs";
 import { homedir } from "node:os";
+import { whileAsync } from "../../serial.js";
 import { join, resolve, isAbsolute } from "node:path";
 import { z } from "zod";
 import type { HistoryDatabase } from "../storage/history-storage.js";
@@ -140,18 +141,19 @@ export const createNativeUsage = function createNativeUsage(
       await held.close();
     }
   };
-  const available = async function available() {
-    for (const root of ["sessions", "archived_sessions"]) {
-      try {
-        await lstat(join(home(), root));
-        return true;
-      } catch (error) {
-        if (!missing(error)) {
-          throw error;
-        }
+  const rootExists = async function rootExists(root: string): Promise<boolean> {
+    try {
+      await lstat(join(home(), root));
+      return true;
+    } catch (error) {
+      if (!missing(error)) {
+        throw error;
       }
+      return false;
     }
-    return false;
+  };
+  const available = async function available() {
+    return (await rootExists("sessions")) || (await rootExists("archived_sessions"));
   };
   const prepareNativeUsage = async function prepareNativeUsage(
     db: HistoryDatabase,
@@ -184,12 +186,15 @@ export const createNativeUsage = function createNativeUsage(
       incomplete,
     );
     try {
-      while (discovered < 128 && performance.now() < deadline) {
+      await whileAsync(async () => {
+        if (discovered >= 128 || performance.now() >= deadline) {
+          return false;
+        }
         signal.throwIfAborted();
         if (!directory) {
           const name = discovery.reading || discovery.directories.shift();
           if (!name) {
-            break;
+            return false;
           }
           discovery.reading = name;
           directoryPath = sourcePath(discovery.home, name);
@@ -203,7 +208,7 @@ export const createNativeUsage = function createNativeUsage(
             if (!missing(error)) {
               incomplete = 1;
             }
-            continue;
+            return true;
           }
         }
         // Reopen after a process interruption. Skipped entries consume the same bounded discovery budget.
@@ -213,11 +218,11 @@ export const createNativeUsage = function createNativeUsage(
           await close();
           discovery.reading = "";
           discovery.entry = 0;
-          continue;
+          return true;
         }
         entry += 1;
         if (entry <= discovery.entry) {
-          continue;
+          return true;
         }
         discovery.entry = entry;
         if ((await proveDirectory(directoryPath)) !== directoryProof) {
@@ -227,22 +232,22 @@ export const createNativeUsage = function createNativeUsage(
         const path = sourcePath(discovery.home, relative);
         if (item.isSymbolicLink()) {
           incomplete = 1;
-          continue;
+          return true;
         }
         if (item.isDirectory()) {
           discovery.directories.push(relative);
-          continue;
+          return true;
         }
         if (!item.isFile() || !item.name.endsWith(".jsonl")) {
           if (!item.isFile()) {
             incomplete = 1;
           }
-          continue;
+          return true;
         }
         const stat = await lstat(path);
         if (!stat.isFile() || stat.isSymbolicLink()) {
           incomplete = 1;
-          continue;
+          return true;
         }
         db.prepare(`INSERT INTO native_sources VALUES (?,?,?, ?,0,'',?,0)
           ON CONFLICT(name) DO UPDATE SET size=CASE WHEN native_sources.stamp!=excluded.stamp THEN max(excluded.size,native_sources.offset+1) ELSE excluded.size END`).run(
@@ -252,7 +257,8 @@ export const createNativeUsage = function createNativeUsage(
           stamp(stat),
           JSON.stringify(emptyContext()),
         );
-      }
+        return true;
+      });
       const budget = {
         bytes: 2 * 1024 * 1024,
         deadline,
@@ -272,10 +278,7 @@ export const createNativeUsage = function createNativeUsage(
           )
           .all() as NativeSourceRow[];
       }
-      for (const source of sources) {
-        if (budget.bytes <= 0 || budget.lines <= 0 || performance.now() >= deadline) {
-          break;
-        }
+      const readSource = async (source: NativeSourceRow): Promise<void> => {
         signal.throwIfAborted();
         discovery.fileAfter = source.name;
         let opened;
@@ -285,7 +288,7 @@ export const createNativeUsage = function createNativeUsage(
           signal.throwIfAborted();
           db.prepare("UPDATE native_sources SET incomplete=1 WHERE name=?").run(source.name);
           incomplete = 1;
-          continue;
+          return;
         }
         await readBoundedNativeFile({
           budget,
@@ -351,7 +354,22 @@ export const createNativeUsage = function createNativeUsage(
           signal,
           source,
         });
-      }
+      };
+      let sourceIndex = 0;
+      await whileAsync(async () => {
+        if (
+          sourceIndex >= sources.length ||
+          budget.bytes <= 0 ||
+          budget.lines <= 0 ||
+          performance.now() >= deadline
+        ) {
+          return false;
+        }
+        const source = sources[sourceIndex];
+        sourceIndex += 1;
+        await readSource(source);
+        return true;
+      });
       signal.throwIfAborted();
       const pending =
         !!discovery.reading ||

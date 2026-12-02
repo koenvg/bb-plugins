@@ -9,11 +9,8 @@ const snapshot = requireFixtureValue(normalizeActivity({ stats: { lifetime_token
 const ok = (): Promise<ActivityRead> => Promise.resolve({ snapshot, status: "ok" });
 const same = () => Promise.resolve("a");
 const deferred = function deferred<T>() {
-  let resolvePending!: (value: T) => void;
-  const promise = new Promise<T>((resolve) => {
-    resolvePending = resolve;
-  });
-  return { promise, resolve: resolvePending };
+  const { promise, resolve } = Promise.withResolvers<T>();
+  return { promise, resolve };
 };
 describe("independent host-private activity cache", () => {
   it("ages and expires on clock alone, retaining the original observation", async () => {
@@ -39,7 +36,7 @@ describe("independent host-private activity cache", () => {
     let checks = 0;
     const cache = new ActivityCache(() => now);
     const delayed = deferred<ActivityRead>();
-    const load = async () => {
+    const load = () => {
       calls += 1;
       return delayed.promise;
     };

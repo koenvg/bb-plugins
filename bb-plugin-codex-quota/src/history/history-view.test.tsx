@@ -85,10 +85,7 @@ describe("visible history readiness independent from quota", () => {
     expect(refresh).toHaveBeenCalledOnce();
   });
   it("clears previous-host display immediately and excludes late results even when switching back", async () => {
-    let complete!: (value: HistoryReadiness) => void;
-    const pending = new Promise<HistoryReadiness>((resolve) => {
-      complete = resolve;
-    });
+    const { promise: pending, resolve: complete } = Promise.withResolvers<HistoryReadiness>();
     const read = vi.fn((input: HistoryRequest) =>
       input.generation === 1 ? pending : Promise.resolve(missing),
     );

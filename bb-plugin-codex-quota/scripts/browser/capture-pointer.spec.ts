@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { test, expect, capture, jsonEvidence } from "./fixtures.js";
+import { test, expect, capture, jsonEvidence, waitFrames } from "./fixtures.js";
 import { chart } from "./calendar-driver.js";
 
 for (const coarse of [false, true]) {
@@ -20,12 +20,7 @@ for (const coarse of [false, true]) {
           </style><button aria-label="Target"></button>
           ${pageHeight > 600 ? '<i class="seam"></i><i class="middle"></i>' : ""}
           <i style="top:${pageHeight - 20}px"></i>`);
-          await page.evaluate(
-            () =>
-              new Promise<void>((resolve) => {
-                requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-              }),
-          );
+          await waitFrames(page);
           const identity = await page.evaluateHandle(() => {
             const media = matchMedia("(pointer:coarse)");
             const events = { media: 0, resize: 0 };
@@ -52,9 +47,13 @@ for (const coarse of [false, true]) {
           expect(await page.evaluate(() => matchMedia("(pointer:coarse)").matches)).toBe(coarse);
           const facts = await capture(page, info, "pointer-capture", fullPage);
           const after = await identity.evaluate(async (original) => {
-            await new Promise<void>((resolve) => {
-              requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+            const { promise, resolve } = Promise.withResolvers<void>();
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => {
+                resolve();
+              });
             });
+            await promise;
             return {
               coarse: matchMedia("(pointer:coarse)").matches,
               document: original.document === document,
@@ -221,12 +220,7 @@ for (const coarse of [false, true]) {
     test("full dashboard capture retains chart identity", async ({ page }, info) => {
       await page.goto("/calendar.html?state=model-totals");
       await chart(page);
-      await page.evaluate(
-        () =>
-          new Promise<void>((resolve) => {
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-          }),
-      );
+      await waitFrames(page);
       const original = await page.locator('.ts-chart[role="img"]').elementHandle();
       const viewport = page.viewportSize();
       const facts = await capture(page, info, "dashboard");

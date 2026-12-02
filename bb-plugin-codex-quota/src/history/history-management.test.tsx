@@ -44,10 +44,11 @@ const fixture = function fixture() {
     writer: "unconfirmed",
   };
   const pending: { method: string; input: unknown; resolve: (value: unknown) => void }[] = [];
-  const request = (method: string, input: unknown) =>
-    new Promise((resolve) => {
-      pending.push({ input, method, resolve });
-    });
+  const request = (method: string, input: unknown) => {
+    const { promise, resolve } = Promise.withResolvers<unknown>();
+    pending.push({ input, method, resolve });
+    return promise;
+  };
   const options = {
     rpc: {
       collectorControl: (input: unknown) => request("collectorControl", input),
@@ -83,7 +84,7 @@ const fixture = function fixture() {
     page,
     pending,
     q,
-    settle: async () =>
+    settle: () =>
       act(
         promiseFixture(() => {
           for (const call of pending) {

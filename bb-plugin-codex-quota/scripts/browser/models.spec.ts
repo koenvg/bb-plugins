@@ -59,7 +59,7 @@ for (const width of [375, 1280]) {
         "$4.00 · 1 of 59 records priced · pricing partial",
         "$6.00 · 1 of 1 records priced · pricing available",
       ]);
-      const fullBars = async () =>
+      const fullBars = () =>
         page.locator(".ts-chart__bar rect").evaluateAll((nodes) =>
           nodes
             .filter((node) => Number(node.getAttribute("height")) > 0)

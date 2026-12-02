@@ -71,14 +71,16 @@ export const createQuotaHostEntry = function createQuotaHostEntry(deps: Dependen
           dataDir: context.experimental_paths.dataDir,
           signal: AbortSignal.any([context.signal, context.lifecycle.signal]),
         }),
-      collectorControl: async ({ action, confirmation }, context) =>
-        history.control(
-          action,
-          {
-            dataDir: context.experimental_paths.dataDir,
-            signal: AbortSignal.any([context.signal, context.lifecycle.signal]),
-          },
-          confirmation,
+      collectorControl: ({ action, confirmation }, context) =>
+        Promise.try(() =>
+          history.control(
+            action,
+            {
+              dataDir: context.experimental_paths.dataDir,
+              signal: AbortSignal.any([context.signal, context.lifecycle.signal]),
+            },
+            confirmation,
+          ),
         ),
       collectorMaintenance: (_input, context) =>
         history.repairExisting({
@@ -106,12 +108,14 @@ export const createQuotaHostEntry = function createQuotaHostEntry(deps: Dependen
           await lease?.dispose();
         }
       },
-      historyReadiness: async (input, context) =>
-        history.read({
-          dataDir: context.experimental_paths.dataDir,
-          identities: input?.identities,
-          signal: AbortSignal.any([context.signal, context.lifecycle.signal]),
-        }),
+      historyReadiness: (input, context) =>
+        Promise.try(() =>
+          history.read({
+            dataDir: context.experimental_paths.dataDir,
+            identities: input?.identities,
+            signal: AbortSignal.any([context.signal, context.lifecycle.signal]),
+          }),
+        ),
       ping: () => Promise.resolve({ reachable: true }),
       quota: async ({ refresh }, context) =>
         legacyQuotaView(
@@ -120,14 +124,16 @@ export const createQuotaHostEntry = function createQuotaHostEntry(deps: Dependen
             AbortSignal.any([context.signal, context.lifecycle.signal]),
           ),
         ),
-      reportPreparation: async ({ identities }, context) =>
-        history.prepare
-          ? history.prepare({
-              dataDir: context.experimental_paths.dataDir,
-              identities,
-              signal: AbortSignal.any([context.signal, context.lifecycle.signal]),
-            })
-          : { reason: "unsupported" as const, state: "unavailable" as const },
+      reportPreparation: ({ identities }, context) =>
+        Promise.try(() =>
+          history.prepare
+            ? history.prepare({
+                dataDir: context.experimental_paths.dataDir,
+                identities,
+                signal: AbortSignal.any([context.signal, context.lifecycle.signal]),
+              })
+            : { reason: "unsupported" as const, state: "unavailable" as const },
+        ),
     },
   });
 };

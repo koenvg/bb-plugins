@@ -1,4 +1,12 @@
-import { test, expect, jsonEvidence, reportTheme, repeatUntil, runInOrder } from "./fixtures.js";
+import {
+  test,
+  expect,
+  jsonEvidence,
+  reportTheme,
+  repeatUntil,
+  runInOrder,
+  waitFrames,
+} from "./fixtures.js";
 import { chart, calls, rows } from "./calendar-driver.js";
 import { layout } from "./chart-layout.js";
 import { requireFixtureValue } from "../../src/require-fixture-value.test-support.js";
@@ -64,7 +72,7 @@ for (const theme of ["light", "dark"] as const) {
           await surface.focus();
           await page.keyboard.press("Home");
           await runInOrder(Array.from({ length: 14 }), async () => {
-            await page.evaluate(() => new Promise(requestAnimationFrame));
+            await waitFrames(page, 1);
             await page.keyboard.press("ArrowRight");
           });
           await expect(card.locator("time")).toHaveAttribute("datetime", "2026-09-16");
@@ -178,23 +186,22 @@ for (const theme of ["light", "dark"] as const) {
             } finally {
               await session.detach();
             }
-            await card.evaluate(
-              (element) =>
-                new Promise<void>((resolve) => {
-                  let previous = -1;
-                  let stableFrames = 0;
-                  const settled = () => {
-                    stableFrames = element.scrollTop === previous ? stableFrames + 1 : 0;
-                    previous = element.scrollTop;
-                    if (stableFrames === 12) {
-                      resolve();
-                    } else {
-                      requestAnimationFrame(settled);
-                    }
-                  };
+            await card.evaluate((element) => {
+              const { promise, resolve } = Promise.withResolvers<void>();
+              let previous = -1;
+              let stableFrames = 0;
+              const settled = () => {
+                stableFrames = element.scrollTop === previous ? stableFrames + 1 : 0;
+                previous = element.scrollTop;
+                if (stableFrames === 12) {
+                  resolve();
+                } else {
                   requestAnimationFrame(settled);
-                }),
-            );
+                }
+              };
+              requestAnimationFrame(settled);
+              return promise;
+            });
             await card.hover();
             await page.mouse.wheel(0, 10000);
             await expect
@@ -275,7 +282,7 @@ for (const theme of ["light", "dark"] as const) {
             await surface.focus();
             await page.keyboard.press("Home");
             await runInOrder(Array.from({ length: 14 }), async () => {
-              await page.evaluate(() => new Promise(requestAnimationFrame));
+              await waitFrames(page, 1);
               await page.keyboard.press("ArrowRight");
             });
             await page.keyboard.press("Enter");
@@ -332,7 +339,7 @@ for (const portalMode of ["popover", "fallback"] as const) {
       await surface.focus();
       await page.keyboard.press("Home");
       await runInOrder(Array.from({ length: 14 }), async () => {
-        await page.evaluate(() => new Promise(requestAnimationFrame));
+        await waitFrames(page, 1);
         await page.keyboard.press("ArrowRight");
       });
       const native = page.locator(".calendar-tooltip");
@@ -381,8 +388,12 @@ for (const portalMode of ["popover", "fallback"] as const) {
           .poll(() =>
             card.evaluate(async (element) => {
               const top = element.scrollTop;
-              await new Promise(requestAnimationFrame);
-              await new Promise(requestAnimationFrame);
+              const first = Promise.withResolvers<number>();
+              requestAnimationFrame(first.resolve);
+              await first.promise;
+              const second = Promise.withResolvers<number>();
+              requestAnimationFrame(second.resolve);
+              await second.promise;
               return element.scrollTop === top;
             }),
           )
@@ -413,11 +424,11 @@ for (const portalMode of ["popover", "fallback"] as const) {
       await expect(surface).toBeFocused();
       await page.keyboard.press("Home");
       await runInOrder(Array.from({ length: 14 }), async () => {
-        await page.evaluate(() => new Promise(requestAnimationFrame));
+        await waitFrames(page, 1);
         await page.keyboard.press("ArrowRight");
       });
       await expect(card.locator("time")).toHaveAttribute("datetime", "2026-09-16");
-      await page.evaluate(() => new Promise(requestAnimationFrame));
+      await waitFrames(page, 1);
       await page.keyboard.press("ArrowLeft");
       await expect(card.locator("time")).toHaveAttribute("datetime", "2026-09-15");
       await page.keyboard.press("ArrowRight");

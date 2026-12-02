@@ -215,27 +215,30 @@ export default function plugin(bb: BbPluginApi) {
     collectorControl: (input) =>
       session.request(input, {
         call: (signal) =>
-          machines.mutate(input.hostId, async () => {
-            signal.throwIfAborted();
-            return hostClient.call(
-              "collectorControl",
-              {
-                action: input.action,
-                ...(input.confirmation ? { confirmation: input.confirmation } : {}),
-              },
-              { hostId: input.hostId, signal },
-            );
-          }),
+          machines.mutate(input.hostId, () =>
+            Promise.try(() => {
+              signal.throwIfAborted();
+              return hostClient.call(
+                "collectorControl",
+                {
+                  action: input.action,
+                  ...(input.confirmation ? { confirmation: input.confirmation } : {}),
+                },
+                { hostId: input.hostId, signal },
+              );
+            }),
+          ),
         schema: historyReadinessSchema,
         unavailable: historyUnavailable,
       }),
     collectorMaintenance: (input) => maintenance.run(input),
     historicalImport: createImportHandler({
       call: (hostId, signal, input) => {
-        const call = async () => {
-          signal.throwIfAborted();
-          return hostClient.call("historicalImport", input, { hostId, signal });
-        };
+        const call = () =>
+          Promise.try(() => {
+            signal.throwIfAborted();
+            return hostClient.call("historicalImport", input, { hostId, signal });
+          });
         return input.command.action === "status" ? call() : machines.mutate(hostId, call);
       },
       prepare: readHistory,
@@ -292,6 +295,6 @@ export default function plugin(bb: BbPluginApi) {
         unavailable: preparationUnavailable,
       }),
     selectHost: ({ hostId }) => session.select(hostId),
-    selection: async () => session.selection(),
+    selection: () => Promise.resolve(session.selection()),
   });
 }

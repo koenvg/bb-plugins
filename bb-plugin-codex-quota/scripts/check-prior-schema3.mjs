@@ -43,9 +43,7 @@ try {
   mkdirSync(dataDir);
   mkdirSync(agent);
   process.env.PI_CODING_AGENT_DIR = agent;
-  globalThis.fetch = async () => {
-    throw new Error("Network forbidden");
-  };
+  globalThis.fetch = () => Promise.reject(new Error("Network forbidden"));
   const currentPath = join(root, "current-host.mjs");
   copyFileSync(new URL("../dist/host.js", import.meta.url), currentPath);
   const current = await load(currentPath);
@@ -98,7 +96,7 @@ try {
     },
   });
   syncBuiltinESMExports();
-  for (const wal of [false, true]) {
+  const verifySchemaRejection = async (wal) => {
     if (wal) {
       writeFileSync(path + "-wal", "owned-unsettled-wal");
       writeFileSync(path + "-shm", "owned-unsettled-shm");
@@ -121,7 +119,9 @@ try {
     }
     assert.deepEqual(snapshot(agent), agentFiles);
     assert.ok(!readdirSync(directory).some((name) => name.includes("quarantine")));
-  }
+  };
+  await verifySchemaRejection(false);
+  await verifySchemaRejection(true);
   console.log(
     "Actual schema-3 artifact rejected actual combined schema 5 before database open; database/control/WAL/SHM/agent preserved. Node",
     process.versions.node,

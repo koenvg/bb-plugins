@@ -52,14 +52,8 @@ it("strict browser contract rejects filenames and untrusted evidence", () => {
   ).toBe(false);
 });
 it("rechecks host changes after queued metadata and never dispatches to an old host", async () => {
-  let release!: () => void;
-  let entered!: () => void;
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const started = new Promise<void>((resolve) => {
-    entered = resolve;
-  });
+  const { promise: held, resolve: release } = Promise.withResolvers<void>();
+  const { promise: started, resolve: entered } = Promise.withResolvers<void>();
   const harness = await setup(async (method) => {
     if (method !== "historyReadiness") {
       throw new Error("unexpected host dispatch");

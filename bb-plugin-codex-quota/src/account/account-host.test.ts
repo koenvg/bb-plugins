@@ -6,14 +6,8 @@ import { createQuotaHostEntry } from "../plugin/host.js";
 it.each(["auth", "quota"])(
   "settles a quota read on disposal during a noncooperative %s call",
   async (phase) => {
-    let release!: () => void;
-    let entered!: () => void;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const started = new Promise<void>((resolve) => {
-      entered = resolve;
-    });
+    const { promise: held, resolve: release } = Promise.withResolvers<void>();
+    const { promise: started, resolve: entered } = Promise.withResolvers<void>();
     const harness = experimental_createHostEntryHarness(
       createQuotaHostEntry({
         auth: async () => {

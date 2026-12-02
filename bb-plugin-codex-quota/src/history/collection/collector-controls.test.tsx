@@ -120,10 +120,7 @@ it("cancels queued controls at selection transition and at disposal", async () =
   expect(control).not.toHaveBeenCalled();
 });
 it("excludes late control results after switching away/back to same selection revision", async () => {
-  let finish!: (value: unknown) => void;
-  const pending = new Promise((resolve) => {
-    finish = resolve;
-  });
+  const { promise: pending, resolve: finish } = Promise.withResolvers<unknown>();
   const control = vi.fn(() => pending);
   const f = render(
     <HistoryReadinessPanel selection={selection} read={readMissing} control={control} />,

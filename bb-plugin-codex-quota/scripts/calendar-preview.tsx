@@ -423,18 +423,18 @@ const options = {
         throw new Error("Only synthetic import status is allowed");
       }
       if (state === "settings") {
-        await new Promise<void>((resolve) => {
-          pending.push(resolve);
-        });
+        const gate = Promise.withResolvers<void>();
+        pending.push(gate.resolve);
+        await gate.promise;
       }
       return importUnavailable("not-configured");
     },
     historyReadiness: async (input: unknown) => {
       record("historyReadiness", input);
       if (state === "settings") {
-        await new Promise<void>((resolve) => {
-          pending.push(resolve);
-        });
+        const gate = Promise.withResolvers<void>();
+        pending.push(gate.resolve);
+        await gate.promise;
       }
       return missing;
     },
@@ -461,9 +461,9 @@ const options = {
         throw new Error("Synthetic failed refresh");
       }
       if (state === "cancel" && query.startDate === shiftDate(latestRange, -30)) {
-        await new Promise<void>((resolve) => {
-          pending.push(resolve);
-        });
+        const gate = Promise.withResolvers<void>();
+        pending.push(gate.resolve);
+        await gate.promise;
       }
       const unavailable =
         state === "unavailable" ||

@@ -332,22 +332,10 @@ it.each([
       if (action === "resume") {
         await f.harness.experimental_call("historicalImport", f.input({ action: "start" }));
       }
-      let release!: () => void;
-      let entered!: () => void;
-      const wait = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      const blocked = new Promise<void>((resolve) => {
-        entered = resolve;
-      });
-      let releaseAccount!: () => void;
-      let enteredAccount!: () => void;
-      const accountHeld = new Promise<void>((resolve) => {
-        releaseAccount = resolve;
-      });
-      const accountStarted = new Promise<void>((resolve) => {
-        enteredAccount = resolve;
-      });
+      const { promise: wait, resolve: release } = Promise.withResolvers<void>();
+      const { promise: blocked, resolve: entered } = Promise.withResolvers<void>();
+      const { promise: accountHeld, resolve: releaseAccount } = Promise.withResolvers<void>();
+      const { promise: accountStarted, resolve: enteredAccount } = Promise.withResolvers<void>();
       let accountSignal: AbortSignal | undefined;
       const dispatches: string[] = [];
       let pages = 0;

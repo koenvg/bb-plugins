@@ -6,6 +6,7 @@ import {
   jsonEvidence,
   repeatUntil,
   runInOrder,
+  waitFrames,
 } from "./fixtures.js";
 import { chart, rows, axFacts, pointAtDate, calls } from "./calendar-driver.js";
 import { tooltipDefinitions, verifyTooltip } from "./proof.js";
@@ -58,12 +59,7 @@ for (const width of sizes) {
 
         // Reach the real SVG through Tab, then check both arrow directions.
         await application.hover({ position: { x: 1, y: 1 } });
-        await page.evaluate(
-          () =>
-            new Promise<void>((resolve) => {
-              requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-            }),
-        );
+        await waitFrames(page);
         await page.mouse.move(0, 0);
         await application.focus();
         await page.keyboard.press("Shift+Tab");

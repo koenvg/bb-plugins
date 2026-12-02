@@ -113,7 +113,7 @@ export class QuotaCache {
       return empty("selection-changed");
     }
     if (this.pending) {
-      return this.pending;
+      return await this.pending;
     }
     if (
       !force &&
@@ -187,6 +187,6 @@ export class QuotaCache {
         this.pending = null;
       }
     });
-    return task;
+    return await task;
   }
 }

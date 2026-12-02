@@ -84,12 +84,11 @@ it("hides the previous date range immediately and ignores its late response", as
   const f = await pageFixture();
   await f.q.findByRole("group", { name: "Daily recorded values" });
   let done!: (value: unknown) => void;
-  f.machineReports.mockImplementationOnce(
-    async () =>
-      new Promise((resolve) => {
-        done = resolve;
-      }),
-  );
+  f.machineReports.mockImplementationOnce(() => {
+    const gate = Promise.withResolvers<unknown>();
+    done = gate.resolve;
+    return gate.promise;
+  });
   fireEvent.click(f.q.getByRole("button", { name: "Previous 30 days" }));
   await waitFor(() => expect(done).toBeTypeOf("function"));
   expect(f.q.queryByRole("group", { name: "Daily recorded values" })).toBeNull();
@@ -220,12 +219,11 @@ it("keeps stopped preparation visible after a successful report and offers manua
 it("ignores report completion after the public slot unmounts", async () => {
   const f = await dashboardFixture();
   let done!: (value: unknown) => void;
-  f.machineReports.mockImplementation(
-    async () =>
-      new Promise((resolve) => {
-        done = resolve;
-      }),
-  );
+  f.machineReports.mockImplementation(() => {
+    const gate = Promise.withResolvers<unknown>();
+    done = gate.resolve;
+    return gate.promise;
+  });
   const page = f.page();
   await waitFor(() => expect(done).toBeTypeOf("function"));
   const query = requested(requireFixtureValue(f.machineReports.mock.lastCall)[0]);
@@ -241,12 +239,11 @@ it("keeps a previous valid subtotal after a malformed response for the same rang
   const f = await dashboardFixture();
   let finish!: (value: unknown) => void;
   let reads = 0;
-  f.machinePreparation.mockImplementationOnce(
-    async () =>
-      new Promise((resolve) => {
-        finish = resolve;
-      }),
-  );
+  f.machinePreparation.mockImplementationOnce(() => {
+    const gate = Promise.withResolvers<unknown>();
+    finish = gate.resolve;
+    return gate.promise;
+  });
   f.machineReports.mockImplementation((input) =>
     resolveSyncFixture(() =>
       (reads += 1) === 1 ? reportsFixture(requested(input)) : { machines: "invalid" },

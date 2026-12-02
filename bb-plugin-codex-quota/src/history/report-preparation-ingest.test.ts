@@ -371,13 +371,10 @@ it("does not advance old discovery past a canceled source read", async () => {
       join(f.directory, name),
       JSON.stringify({ ...record(1), occurredAt: "2026-07-01T10:00:00.000Z" }) + "\n",
     );
-    let entered!: () => void;
-    const started = new Promise<void>((resolve) => {
-      entered = resolve;
-    });
-    const wait = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const { promise: started, resolve: entered } = Promise.withResolvers<void>();
+    const waitGate = Promise.withResolvers<void>();
+    release = waitGate.resolve;
+    const wait = waitGate.promise;
     heldRead.gate = { entered, name, wait };
     const controller = new AbortController();
     const preparing = requireFixtureValue(f.history.prepare)({
@@ -430,7 +427,7 @@ it("resumes report preparation after an archived thread disappears without losin
   });
   let failure: Error | null = null;
   const { bb, harness } = createFakePluginHost({
-    experimental_callHostRpc: async ({ method, input }) => {
+    experimental_callHostRpc: ({ method, input }) => {
       expect(method).toBe("reportPreparation");
       return f.harness.experimental_call(
         "reportPreparation",
@@ -599,14 +596,8 @@ it.each([false, true])(
   "keeps storage and the queue owned through a held collector read, cancel=%s",
   async (cancel) => {
     const f = await fixture();
-    let entered!: () => void;
-    let release!: () => void;
-    const started = new Promise<void>((resolve) => {
-      entered = resolve;
-    });
-    const wait = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const { promise: started, resolve: entered } = Promise.withResolvers<void>();
+    const { promise: wait, resolve: release } = Promise.withResolvers<void>();
     const controller = new AbortController();
     try {
       await f.append(1);

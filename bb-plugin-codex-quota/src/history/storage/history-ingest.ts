@@ -1,6 +1,7 @@
 import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import { join } from "node:path";
+import { forEachSerial } from "../../serial.js";
 import { createHash } from "node:crypto";
 import type { HistoryDatabase } from "./history-storage.js";
 import { parseCompact } from "../collection/usage-record.js";
@@ -50,14 +51,14 @@ export const reconcileCollector = async function reconcileCollector(
         "confirmations-v1.jsonl",
       ]
     : collectorLogNames(db, options.now ?? Date.now());
-  for (const name of sources) {
+  const ingestSource = async (name: string): Promise<void> => {
     options.signal.throwIfAborted();
     let file;
     try {
       file = await open(join(directory, name), constants.O_RDONLY | constants.O_NOFOLLOW);
     } catch (error) {
       if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") {
-        continue;
+        return;
       }
     }
     if (!file) {
@@ -83,13 +84,13 @@ export const reconcileCollector = async function reconcileCollector(
         if (saved.offset < stat.size || saved.dropping === 1) {
           pending.add(name);
         }
-        continue;
+        return;
       }
       if (bytesLeft <= 0 || rowsLeft <= 0) {
         if (stat.size > 0) {
           pending.add(name);
         }
-        continue;
+        return;
       }
       let offset = saved?.offset ?? 0;
       let dropping = saved?.dropping ?? 0;
@@ -118,7 +119,7 @@ export const reconcileCollector = async function reconcileCollector(
         if (offset < stat.size) {
           pending.add(name);
         }
-        continue;
+        return;
       }
       options.bodyRead?.();
       const { bytesRead } = await file.read(bytes, 0, bytes.length, offset);
@@ -175,7 +176,7 @@ export const reconcileCollector = async function reconcileCollector(
           (after.mtimeMs !== stat.mtimeMs || after.ctimeMs !== stat.ctimeMs))
       ) {
         pending.add(name);
-        continue;
+        return;
       }
       // Progress and all accepted projections commit together. No partial source bodies persist.
       db.transaction(() => {
@@ -214,7 +215,8 @@ export const reconcileCollector = async function reconcileCollector(
     } finally {
       await file.close();
     }
-  }
+  };
+  await forEachSerial(sources, ingestSource);
   options.signal.throwIfAborted();
   const discoveryPending =
     !options.legacyOnly && completeCollectorDiscovery(db, options.now ?? Date.now(), pending);

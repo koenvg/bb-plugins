@@ -66,11 +66,8 @@ const feeds = [
 ] as const;
 
 const deferred = function deferred<T>() {
-  let resolvePending!: (value: T) => void;
-  const promise = new Promise<T>((resolve) => {
-    resolvePending = resolve;
-  });
-  return { promise, resolve: resolvePending };
+  const { promise, resolve } = Promise.withResolvers<T>();
+  return { promise, resolve };
 };
 
 type Failure =

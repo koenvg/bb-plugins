@@ -24,21 +24,23 @@ test("owned preview shutdown and occupied-port failure preserve other receipts",
   const server = start("0");
   const closed = once(server, "exit");
   try {
-    const ready = await new Promise<string>((resolve, reject) => {
-      let stdout = "";
-      let stderr = "";
-      server.stdout.on("data", (data) => {
-        stdout += data.toString();
-        if (stdout.includes("Synthetic preview ready")) {
-          resolve(stdout);
-        }
-      });
-      server.stderr.on("data", (data) => {
-        stderr += data.toString();
-      });
-      server.once("error", reject);
-      server.once("exit", () => reject(new Error(`Server exited before readiness: ${stderr}`)));
+    const readyGate = Promise.withResolvers<string>();
+    let stdout = "";
+    let stderr = "";
+    server.stdout.on("data", (data) => {
+      stdout += data.toString();
+      if (stdout.includes("Synthetic preview ready")) {
+        readyGate.resolve(stdout);
+      }
     });
+    server.stderr.on("data", (data) => {
+      stderr += data.toString();
+    });
+    server.once("error", readyGate.reject);
+    server.once("exit", () =>
+      readyGate.reject(new Error(`Server exited before readiness: ${stderr}`)),
+    );
+    const ready = await readyGate.promise;
     const base = requireFixtureValue(ready.match(/http:\/\/127\.0\.0\.1:\d+/))[0];
     const root = requireFixtureValue(ready.match(/\((.+)\)/))[1];
     const response = await fetch(`${base}/calendar.html`);

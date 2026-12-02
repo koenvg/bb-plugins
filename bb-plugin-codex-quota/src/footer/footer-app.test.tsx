@@ -264,12 +264,11 @@ describe("Codex quota footer integration", () => {
     const clock = vi.spyOn(Date, "now").mockReturnValue(initial);
     const timers = vi.spyOn(globalThis, "setInterval");
     let resolvePending!: (value: ReturnType<typeof accountResult>) => void;
-    const api = vi.fn(
-      () =>
-        new Promise<ReturnType<typeof accountResult>>((resolve) => {
-          resolvePending = resolve;
-        }),
-    );
+    const api = vi.fn(() => {
+      const gate = Promise.withResolvers<ReturnType<typeof accountResult>>();
+      resolvePending = gate.resolve;
+      return gate.promise;
+    });
     const config = { rpc: { machineAccountsV2: api } };
     mountRefresh(config);
     renderSlot(footerSlot, {}, config);
@@ -383,12 +382,11 @@ describe("Codex quota footer integration", () => {
     const scripts = await mountPluginContentScripts(app, { pluginId: "codex-quota" });
     disposers.push(() => scripts.lifecycle.dispose());
     let resolvePending!: (value: ReturnType<typeof accountResult>) => void;
-    const old = vi.fn(
-      () =>
-        new Promise<ReturnType<typeof accountResult>>((resolve) => {
-          resolvePending = resolve;
-        }),
-    );
+    const old = vi.fn(() => {
+      const gate = Promise.withResolvers<ReturnType<typeof accountResult>>();
+      resolvePending = gate.resolve;
+      return gate.promise;
+    });
     const owner = mountRefresh({ rpc: { machineAccountsV2: old } });
     renderSlot(footerSlot, {}, options);
     await waitFor(() => expect(old).toHaveBeenCalledTimes(1));

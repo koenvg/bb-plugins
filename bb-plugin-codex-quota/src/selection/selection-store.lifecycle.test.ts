@@ -106,10 +106,7 @@ describe("app-window quota refresh lifetime", () => {
     const store = new QuotaSelectionStore();
     const stop = store.start(api);
     await vi.advanceTimersByTimeAsync(0);
-    let confirm!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      confirm = resolve;
-    });
+    const { promise: gate, resolve: confirm } = Promise.withResolvers<void>();
     const select = api.selectHost;
     api.selectHost = async (input) => {
       await gate;
@@ -135,12 +132,11 @@ describe("app-window quota refresh lifetime", () => {
     expect(store.getSnapshot().view.snapshot?.bindingRemainingPercent).toBe(42);
     expect(read.mock.calls).toEqual([[{ generation: 1, hostId: "host_a", refresh: false }]]);
     let resolvePending!: (result: QuotaStatus) => void;
-    read.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          resolvePending = resolve;
-        }),
-    );
+    read.mockImplementationOnce(() => {
+      const gate = Promise.withResolvers<QuotaStatus>();
+      resolvePending = gate.resolve;
+      return gate.promise;
+    });
     await vi.advanceTimersByTimeAsync(60_000);
     expect(read.mock.calls[1]).toEqual([{ generation: 1, hostId: "host_a", refresh: true }]);
     await vi.advanceTimersByTimeAsync(120_000);
@@ -229,12 +225,11 @@ describe("app-window quota refresh lifetime", () => {
     const stop = store.start(api);
     await vi.advanceTimersByTimeAsync(30_000);
     let resolvePending!: (result: QuotaStatus) => void;
-    read.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          resolvePending = resolve;
-        }),
-    );
+    read.mockImplementationOnce(() => {
+      const gate = Promise.withResolvers<QuotaStatus>();
+      resolvePending = gate.resolve;
+      return gate.promise;
+    });
     const manual = store.refresh(api, true);
     const duplicate = store.refresh(api, true);
     expect(read).toHaveBeenCalledTimes(2);
@@ -254,28 +249,35 @@ describe("app-window quota refresh lifetime", () => {
       const { api, read } = fixture();
       let release!: () => void;
       if (phase === "selection") {
-        api.selection = () =>
-          new Promise((resolve) => {
-            release = () => resolve({ generation: 1, hostId: "host_a" });
-          });
+        api.selection = () => {
+          const { promise, resolve } = Promise.withResolvers<{
+            generation: number;
+            hostId: string | null;
+          }>();
+          release = () => resolve({ generation: 1, hostId: "host_a" });
+          return promise;
+        };
       }
       if (phase === "read") {
-        read.mockImplementationOnce(
-          () =>
-            new Promise((resolve) => {
-              release = () => resolve(fresh());
-            }),
-        );
+        read.mockImplementationOnce(() => {
+          const { promise, resolve } = Promise.withResolvers<QuotaStatus>();
+          release = () => resolve(fresh());
+          return promise;
+        });
       }
       const store = new QuotaSelectionStore();
       const stop = store.start(api);
       await vi.advanceTimersByTimeAsync(0);
       let selecting: Promise<void> | undefined;
       if (phase === "selectHost") {
-        api.selectHost = () =>
-          new Promise((resolve) => {
-            release = () => resolve({ generation: 2, hostId: "host_b" });
-          });
+        api.selectHost = () => {
+          const { promise, resolve } = Promise.withResolvers<{
+            generation: number;
+            hostId: string | null;
+          }>();
+          release = () => resolve({ generation: 2, hostId: "host_b" });
+          return promise;
+        };
         selecting = store.selectHost(api, "host_b");
       }
       stop();
@@ -307,12 +309,11 @@ describe("app-window quota refresh lifetime", () => {
     const first = fixture();
     const replacement = fixture();
     let release!: (result: QuotaStatus) => void;
-    first.read.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          release = resolve;
-        }),
-    );
+    first.read.mockImplementationOnce(() => {
+      const gate = Promise.withResolvers<QuotaStatus>();
+      release = gate.resolve;
+      return gate.promise;
+    });
     const store = new QuotaSelectionStore();
     const stopFirst = store.start(first.api);
     await vi.advanceTimersByTimeAsync(0);

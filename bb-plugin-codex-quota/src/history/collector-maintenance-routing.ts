@@ -107,17 +107,17 @@ export const createCollectorMaintenance = function createCollectorMaintenance(de
         }
       })();
       // The cancellation result samples dispatch state at settlement, not request creation.
-      return new Promise((resolve) => {
-        const canceled = () => resolve(unavailable("canceled"));
-        signal.addEventListener("abort", canceled, { once: true });
-        void work.then((result) => {
-          signal.removeEventListener("abort", canceled);
-          return resolve(result);
-        });
-        if (signal.aborted) {
-          canceled();
-        }
+      const { promise, resolve } = Promise.withResolvers<MaintenanceResult>();
+      const canceled = () => resolve(unavailable("canceled"));
+      signal.addEventListener("abort", canceled, { once: true });
+      void work.then((result) => {
+        signal.removeEventListener("abort", canceled);
+        return resolve(result);
       });
+      if (signal.aborted) {
+        canceled();
+      }
+      return await promise;
     },
   };
 };

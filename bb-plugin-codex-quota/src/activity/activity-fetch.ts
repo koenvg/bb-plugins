@@ -1,6 +1,7 @@
 // Endpoint and host-private header mapping adapted from OpenForge Codex Usage. See LICENSE.activity.
 import { normalizeActivity } from "./activity.js";
 import type { ActivityRead } from "./activity-contract.js";
+import { whileAsync } from "../serial.js";
 import { abortable } from "./activity-cancellation.js";
 
 const ACTIVITY_URL = "https://chatgpt.com/backend-api/wham/profiles/me";
@@ -38,7 +39,7 @@ const boundedJson = async function boundedJson(
   let bytes = 0;
   const chunks: Uint8Array[] = [];
   try {
-    while (true) {
+    await whileAsync(async () => {
       if (signal.aborted) {
         throw new Error("unsupported");
       }
@@ -47,14 +48,15 @@ const boundedJson = async function boundedJson(
         throw new Error("unsupported");
       }
       if (result.done) {
-        break;
+        return false;
       }
       bytes += result.value.byteLength;
       if (bytes > MAX_RESPONSE_BYTES) {
         throw new Error("unsupported");
       }
       chunks.push(result.value);
-    }
+      return true;
+    });
     return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
   } finally {
     signal.removeEventListener("abort", cancel);
