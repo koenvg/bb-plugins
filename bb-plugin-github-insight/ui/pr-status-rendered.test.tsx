@@ -205,4 +205,44 @@ describe("PR state parity", () => {
       }
     }
   });
+
+  it("shows neutral No checks and warns on merge confirmation when zero checks ran, while skipped checks stay ready", async () => {
+    const noChecks = ok({
+      ...emptyInsight,
+      checks: [],
+      mergeAction: { kind: "merge", method: "SQUASH" },
+    });
+    const chat = renderBanner(noChecks);
+    const panel = renderTab(noChecks);
+    await within(chat.container).findByRole("button", { name: "Open: No checks" });
+    expect(chat.container.querySelector(".text-success")).toBeNull();
+    expect(within(chat.container).queryByText("Ready to merge")).toBeNull();
+
+    const mergeCard = await within(panel.container).findByRole("region", { name: "Merge status" });
+    expect(within(mergeCard).getByText("No checks")).toBeTruthy();
+    expect(mergeCard.className).not.toContain("border-success");
+    expect(mergeCard.querySelector(".text-success")).toBeNull();
+
+    fireEvent.click(within(chat.container).getByRole("button", { name: "Squash and merge" }));
+    const dialog = await within(document.body).findByRole("alertdialog");
+    expect(within(dialog).getByText("No checks have run on this commit.")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+    cleanup();
+    forgetInsights();
+
+    const skippedOnly = ok({
+      ...emptyInsight,
+      checks: [{ failure: null, name: "CI", required: false, status: "skipped", url: null }],
+      mergeAction: { kind: "merge", method: "SQUASH" },
+    });
+    const skippedChat = renderBanner(skippedOnly);
+    await within(skippedChat.container).findByRole("button", { name: "Open: Ready to merge" });
+    expect(skippedChat.container.querySelector(".text-success")).not.toBeNull();
+    fireEvent.click(
+      within(skippedChat.container).getByRole("button", { name: "Squash and merge" }),
+    );
+    const skippedDialog = await within(document.body).findByRole("alertdialog");
+    expect(within(skippedDialog).queryByText("No checks have run on this commit.")).toBeNull();
+  });
 });

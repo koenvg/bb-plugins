@@ -1193,6 +1193,57 @@ describe("thread list slot", () => {
     expect(tip(slot, "1 review pending\nWaiting on: ana")).toBeTruthy();
     expect(tip(slot, "PR #42\nAll checks passed")).toBeTruthy();
   });
+  it("shows neutral No checks when zero checks ran, and green Ready when checks passed or were skipped", async () => {
+    const slot = mount(
+      [
+        thread({ displayTitle: "Zero checks", id: "t1" }),
+        thread({ displayTitle: "Skipped checks", id: "t2" }),
+        thread({ displayTitle: "Passed checks", id: "t3" }),
+      ],
+      {},
+      withSummaries({
+        t1: prSummary({
+          blockers: [],
+          checks: { cancelled: 0, failed: 0, failedNames: [], passed: 0, running: 0, skipped: 0 },
+          pr: { number: 507, state: "open", url: "https://example.com/pull/507" },
+        }),
+        t2: prSummary({
+          blockers: [],
+          checks: { cancelled: 0, failed: 0, failedNames: [], passed: 0, running: 0, skipped: 2 },
+          pr: { number: 508, state: "open", url: "https://example.com/pull/508" },
+        }),
+        t3: prSummary({
+          blockers: [],
+          checks: { cancelled: 0, failed: 0, failedNames: [], passed: 3, running: 0, skipped: 0 },
+          pr: { number: 509, state: "open", url: "https://example.com/pull/509" },
+        }),
+      }),
+    );
+    showTab(slot, "All");
+    const zeroBadge = await slot.findByRole("button", { name: "Open PR tab, PR #507: no checks" });
+    const skippedBadge = await slot.findByRole("button", {
+      name: "Open PR tab, PR #508: ready to merge",
+    });
+    const passedBadge = await slot.findByRole("button", {
+      name: "Open PR tab, PR #509: ready to merge",
+    });
+    expect(zeroBadge.querySelector('[data-icon="GitPullRequest"]')?.className).toBe(
+      "size-3 shrink-0 text-muted-foreground",
+    );
+    expect(within(zeroBadge).getByText("No checks").className).toContain("text-muted-foreground");
+    expect(tip(slot, "PR #507\nNo checks")).toBeTruthy();
+
+    expect(skippedBadge.querySelector('[data-icon="GitPullRequest"]')?.className).toBe(
+      "size-3 shrink-0 text-success",
+    );
+    expect(within(skippedBadge).getByText("Ready").className).toContain("text-primary");
+    expect(tip(slot, "PR #508\nChecks skipped")).toBeTruthy();
+
+    expect(passedBadge.querySelector('[data-icon="GitPullRequest"]')?.className).toBe(
+      "size-3 shrink-0 text-success",
+    );
+    expect(tip(slot, "PR #509\nAll checks passed")).toBeTruthy();
+  });
   it("updates the badge after the next poll", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     try {
