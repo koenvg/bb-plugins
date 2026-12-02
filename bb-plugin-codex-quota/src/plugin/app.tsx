@@ -1,6 +1,5 @@
 import {
   Fragment,
-  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -18,7 +17,11 @@ import { QuotaFooterRuntime } from "../footer/footer-runtime.js";
 import type { FooterTarget } from "../footer/footer-adapter.js";
 import { HistoryReadinessSection } from "../history/history-view.js";
 import { MachineAccountsStore, footerAllowance } from "../machines/accounts-store.js";
-import type { AccountsApi, ProviderFooterSummary } from "../machines/accounts-store.js";
+import type {
+  AccountsApi,
+  AntigravityAccountsApi,
+  ProviderFooterSummary,
+} from "../machines/accounts-store.js";
 import { AccountsTooltip, AccountsActivity, accountDetails } from "../machines/accounts-view.js";
 import { LOW_QUOTA_THRESHOLD } from "../machines/account-presentation.js";
 import { AccountAllowance } from "../machines/account-allowance.js";
@@ -28,23 +31,21 @@ import type { Machine } from "../machines/machines-contract.js";
 const shared = new MachineAccountsStore();
 const footer = new QuotaFooterRuntime();
 const QUOTA_ICON = "codex-quota-battery";
-const useAccountsApi = function useAccountsApi() {
+const useAccounts = function useAccounts() {
+  return useSyncExternalStore(shared.subscribe, shared.getSnapshot);
+};
+const useAccountsOwner = function useAccountsOwner() {
   const rpc = useRpc<typeof rpcContract>();
   const reference = useRef(rpc);
   useLayoutEffect(() => {
     reference.current = rpc;
   }, [rpc]);
-  return useCallback<AccountsApi>(
-    (input) => reference.current.call("machineAccountsV2", input),
-    [],
-  );
-};
-const useAccounts = function useAccounts() {
-  return useSyncExternalStore(shared.subscribe, shared.getSnapshot);
-};
-const useAccountsOwner = function useAccountsOwner() {
-  const api = useAccountsApi();
-  useEffect(() => shared.start(api), [api]);
+  useEffect(() => {
+    const api: AccountsApi = (input) => reference.current.call("machineAccountsV2", input);
+    const antigravityApi: AntigravityAccountsApi = (input) =>
+      reference.current.call("machineAntigravityAccounts", input);
+    return shared.start(api, antigravityApi);
+  }, []);
   return useAccounts();
 };
 const QuotaRefreshOwner = () => {
@@ -220,7 +221,7 @@ const QuotaPage = () => {
           <button
             type="button"
             className="min-h-8 pointer-coarse:min-h-11 shrink-0 rounded-md border border-border px-2.5 text-xs hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
-            disabled={state.loading}
+            disabled={state.codexLoading}
             onClick={() => {
               void shared.refresh(true);
               setRefreshRevision((value) => value + 1);
@@ -249,7 +250,7 @@ const UsageSettings = () => {
     <section className="min-w-0" aria-label="Usage collection settings">
       <button
         type="button"
-        disabled={state.loading}
+        disabled={state.codexLoading}
         className="min-h-8 pointer-coarse:min-h-11 rounded-md border border-border px-2.5 text-xs hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
         onClick={() => {
           void shared.refresh(true);
@@ -263,7 +264,7 @@ const UsageSettings = () => {
       <AccountsActivity
         data={state.data}
         now={state.now}
-        loading={state.loading}
+        loading={state.codexLoading}
         refresh={() => {
           void shared.refresh(true, true);
         }}
