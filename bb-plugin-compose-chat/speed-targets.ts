@@ -97,6 +97,19 @@ const inViewport = function inViewport(
   );
 };
 
+const joinedNewThreadFooter = function joinedNewThreadFooter(
+  form: HTMLElement,
+  wrapper: HTMLElement | null,
+): HTMLElement | null {
+  if (wrapper) {
+    return null;
+  }
+  const sibling = (form.closest<HTMLElement>("[data-composer-box]") ?? form).nextElementSibling;
+  return sibling instanceof HTMLElement && sibling.querySelector("[data-promptbox-project-control]")
+    ? sibling
+    : null;
+};
+
 const measureComposer = function measureComposer(
   composer: HTMLElement,
   modal: boolean,
@@ -121,12 +134,7 @@ const measureComposer = function measureComposer(
   nodes.add(frame);
   let { bottom } = rect;
   // BB's new-thread footer is a sibling; its seam is internal to one frame.
-  const footer =
-    !wrapper &&
-    form.nextElementSibling instanceof HTMLElement &&
-    form.nextElementSibling.querySelector("[data-promptbox-project-control]")
-      ? form.nextElementSibling
-      : null;
+  const footer = joinedNewThreadFooter(form, wrapper);
   if (footer) {
     const footerRect = footer.getBoundingClientRect();
     if (Math.abs(footerRect.left - rect.left) < 2 && Math.abs(footerRect.width - rect.width) < 2) {
