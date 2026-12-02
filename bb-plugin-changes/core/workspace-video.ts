@@ -67,9 +67,13 @@ export const readWorkspaceVideo = async function readWorkspaceVideo(
       }
       const bytes = Buffer.alloc(Math.min(stat.size + 1, MAX_VIDEO_BYTES + 1));
       let length = 0;
-      while (length < bytes.length) {
-        signal.throwIfAborted();
-        const { bytesRead } = await file.read(bytes, length, bytes.length - length, null);
+      const reads = function* reads() {
+        while (length < bytes.length) {
+          signal.throwIfAborted();
+          yield file.read(bytes, length, bytes.length - length, null);
+        }
+      };
+      for await (const { bytesRead } of reads()) {
         if (!bytesRead) {
           break;
         }

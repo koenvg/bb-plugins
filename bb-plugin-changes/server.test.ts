@@ -269,8 +269,13 @@ const setup = async function setup(
       },
     },
   });
-  for (const [key, value] of Object.entries(options.kv ?? {})) {
-    await bb.storage.kv.set(key, value);
+  const kvWrites = function* kvWrites() {
+    for (const [key, value] of Object.entries(options.kv ?? {})) {
+      yield bb.storage.kv.set(key, value);
+    }
+  };
+  for await (const written of kvWrites()) {
+    void written;
   }
   await plugin(bb);
   dispose = () => harness.dispose();

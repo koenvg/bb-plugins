@@ -398,14 +398,21 @@ const getPatches = async function getPatches(
       return JSON.stringify([environmentId, target, false, path, file.revision]);
     });
     const patches: Record<string, string> = {};
-    for (let offset = 0; offset < keys.length; offset += 50) {
-      const batch = keys.slice(offset, offset + 50);
-      const result = await sdk.plugins.callRpc<GitPatches>({
+    const fetchBatch = async (batch: string[]) => ({
+      batch,
+      result: await sdk.plugins.callRpc<GitPatches>({
         input: { keys: batch },
         method: "patches",
         outputSchema: gitPatchesSchema,
         pluginId: "bb--git",
-      });
+      }),
+    });
+    const patchBatches = function* patchBatches() {
+      for (let offset = 0; offset < keys.length; offset += 50) {
+        yield fetchBatch(keys.slice(offset, offset + 50));
+      }
+    };
+    for await (const { batch, result } of patchBatches()) {
       for (const key of batch) {
         const row = result[key];
         if (!row) {
@@ -506,7 +513,7 @@ const createViewedMarksKv = function createViewedMarksKv(kv: Kv) {
   };
 };
 
-export default async function plugin(bb: BbPluginApi) {
+export default function plugin(bb: BbPluginApi) {
   const viewed = createViewedMarksKv(bb.storage.kv);
   const host = bb.hosts.experimental_client({ contract: hostContract });
   bb.rpc.register(rpcContract, {
