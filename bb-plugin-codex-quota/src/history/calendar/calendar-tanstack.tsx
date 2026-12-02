@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { barY, createMark, defineChart, stack } from "@tanstack/charts";
 import type { SceneRect } from "@tanstack/charts";
 import { decorative } from "@tanstack/charts/mark/decorative";
@@ -87,6 +87,33 @@ export const CalendarChart = ({
   includeUncertain: boolean;
   helpId?: string;
 }) => {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [chartHeight, setChartHeight] = useState(400);
+  useLayoutEffect(() => {
+    const host = hostRef.current;
+    if (!host) {
+      return;
+    }
+    const measure = () => {
+      const measured = Math.floor(host.clientHeight);
+      if (measured <= 0) {
+        setChartHeight(400);
+        return;
+      }
+      const max = host.clientWidth > 0 && host.clientWidth < 640 ? 420 : 680;
+      const next = Math.max(320, Math.min(max, measured));
+      setChartHeight((current) => (current === next ? current : next));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(host);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
   const definition = useMemo(() => {
     const modelMetric = metric === "tokens" || metric === "cost";
     const maximum = modelMetric
@@ -174,7 +201,7 @@ export const CalendarChart = ({
     }
     return defineChart({
       focus: "nearest-x",
-      margin: { bottom: 46, right: 8, top: 14 },
+      margin: { bottom: 38, right: 12, top: 16 },
       marks: [
         decorative(
           barY(drawing, {
@@ -184,7 +211,7 @@ export const CalendarChart = ({
             layout: stack({
               order: [...data.models.map((series) => series.key), "recorded", "uncertain"],
             }),
-            maxThickness: 28,
+            maxThickness: 52,
             radius: metric === "tokens" || metric === "cost" ? 0 : { end: 3 },
             stroke: (row) => (row.uncertain ? "var(--muted-foreground)" : "none"),
             strokeDasharray: (row) => (row.uncertain ? "3 2" : ""),
@@ -199,7 +226,7 @@ export const CalendarChart = ({
       scales: {
         x: {
           axis: {
-            line: { stroke: "currentColor", strokeOpacity: 0.3 },
+            line: { stroke: "currentColor", strokeOpacity: 0.2 },
             tickLabels: {
               anchor: ({ index }) => {
                 if (index === 0) {
@@ -235,7 +262,7 @@ export const CalendarChart = ({
               values: ticks,
             },
           },
-          grid: { stroke: "currentColor", strokeOpacity: 0.16 },
+          grid: { stroke: "currentColor", strokeOpacity: 0.1 },
           scale: scaleLinear().domain([0, 1]),
         },
       },
@@ -251,38 +278,45 @@ export const CalendarChart = ({
     });
   }, [data, visibleModels, metric, includeUncertain]);
   return (
-    <Chart
-      definition={definition}
-      height={280}
-      initialWidth={320}
-      ariaLabel={`Daily usage chart: ${metricName(metric)}`}
-      ariaDescription={
-        helpId
-          ? "Graph filters affect bars only. Recorded totals and table include all series."
-          : undefined
-      }
-      renderTooltipBody={({ primaryPoint, pinned }) => {
-        const row = primaryPoint
-          ? data.rows.find((candidate) => candidate.date === primaryPoint.datum.date)
-          : undefined;
-        if (!row) {
-          return null;
-        }
-        return (
-          <div data-bb-plugin="codex-quota">
-            <UsageTooltip
-              day={row.day}
-              pinned={pinned}
-              metric={metric}
-              modelView={{
-                costFacts: row.costFacts,
-                series: data.models,
-                values: row.modelFacts,
-              }}
-            />
-          </div>
-        );
-      }}
-    />
+    <div
+      ref={hostRef}
+      className="relative min-h-[320px] max-h-[420px] w-full flex-1 @min-[40rem]:min-h-[clamp(380px,54dvh,680px)] @min-[40rem]:max-h-[680px]"
+    >
+      <div className="absolute inset-x-0 top-0">
+        <Chart
+          definition={definition}
+          height={chartHeight}
+          initialWidth={320}
+          ariaLabel={`Daily usage chart: ${metricName(metric)}`}
+          ariaDescription={
+            helpId
+              ? "Graph filters affect bars only. Recorded totals and table include all series."
+              : undefined
+          }
+          renderTooltipBody={({ primaryPoint, pinned }) => {
+            const row = primaryPoint
+              ? data.rows.find((candidate) => candidate.date === primaryPoint.datum.date)
+              : undefined;
+            if (!row) {
+              return null;
+            }
+            return (
+              <div data-bb-plugin="codex-quota">
+                <UsageTooltip
+                  day={row.day}
+                  pinned={pinned}
+                  metric={metric}
+                  modelView={{
+                    costFacts: row.costFacts,
+                    series: data.models,
+                    values: row.modelFacts,
+                  }}
+                />
+              </div>
+            );
+          }}
+        />
+      </div>
+    </div>
   );
 };

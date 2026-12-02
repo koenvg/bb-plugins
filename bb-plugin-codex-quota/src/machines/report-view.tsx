@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { tokenCountText } from "../token-counts.js";
 import { CalendarValues, reportButton } from "../history/calendar/calendar-view.js";
 import { useReportPreparation } from "../history/calendar/report-preparation.js";
@@ -64,6 +64,7 @@ interface Props {
   read: (input: { query: CalendarQuery; prepare: boolean; refresh: boolean }) => Promise<unknown>;
   snapshot?: SnapshotReader;
   prepare: (input: PreparationRequest) => Promise<unknown>;
+  refreshRevision?: number;
 }
 type MachineReport = ReturnType<typeof useMachineReport>;
 
@@ -204,81 +205,42 @@ const ReportHeader = ({
   );
 };
 
-const ReportStatus = ({ report, stale }: { report: MachineReport; stale: boolean }) => {
+const ReportStatus = ({ report }: { report: MachineReport }) => {
   const { current, view, loading, refreshing } = report;
-  const cached = current?.machines.filter((row) => row.cached).map((row) => row.machine.name) ?? [];
-  const missing =
-    current?.machines
-      .filter((row) => row.report.state === "unavailable")
-      .map((row) => row.machine.name) ?? [];
+  const empty = !loading && !view;
+  const cacheUnavailable = current?.cache === "unavailable";
   return (
     <div className="mt-2 min-h-5 text-xs text-muted-foreground" aria-live="polite">
       {loading && <p>Loading recorded usage…</p>}
-      {refreshing && <p>Refreshing recorded usage…</p>}
-      {!loading && !view && (
-        <p>No usable recorded history for this range. Account allowance is independent.</p>
-      )}
-      {view && (cached.length > 0 || missing.length > 0) && (
-        <p>
-          {cached.length
-            ? ` Last-known summaries retained for ${cached.join(", ")}; newer usage is unknown.`
-            : ""}
-          {missing.length ? ` No usable summary for ${missing.join(", ")}.` : ""}
-        </p>
-      )}
-      {current?.cache === "unavailable" && (
+      {refreshing && <p>Refreshing…</p>}
+      {empty && <p>No usable recorded history for this range. Account allowance is independent.</p>}
+      {cacheUnavailable && (
         <p className="mt-1">
           Summary cache could not be saved. Offline totals may be unavailable after restart. Retry
           the chart.
-        </p>
-      )}
-      {stale && (
-        <p className="mt-1">
-          Recorded values are out of date. Original observation{" "}
-          {view ? new Date(view.observedAt).toLocaleString() : "unavailable"}.
         </p>
       )}
     </div>
   );
 };
 
-const ReportActions = ({
-  report,
-  stale,
-  preparation,
-}: {
-  report: MachineReport;
-  stale: boolean;
-  preparation: ReturnType<typeof useReportPreparation>;
-}) => {
+const ReportActions = ({ report }: { report: MachineReport }) => {
   const { view, loading, failed, retry: handleRetry } = report;
-  const handleRetryPreparation = preparation.retry;
-  return (
-    <>
-      {(failed || !view) && !loading && (
-        <button type="button" className={`${reportButton} mt-2`} onClick={handleRetry}>
-          Retry chart
-        </button>
-      )}
-      {stale && view && !failed && !loading && (
-        <button type="button" className={`${reportButton} mt-2`} onClick={handleRetry}>
-          Refresh chart
-        </button>
-      )}
-      {preparation.state === "stopped" && (
-        <div className="mt-2 text-xs text-muted-foreground">
-          <p>History preparation stopped. Known recorded values remain available.</p>
-          <button type="button" className={`${reportButton} mt-2`} onClick={handleRetryPreparation}>
-            Retry preparation
-          </button>
-        </div>
-      )}
-    </>
-  );
+  return (failed || !view) && !loading ? (
+    <button type="button" className={`${reportButton} mt-2`} onClick={handleRetry}>
+      Retry chart
+    </button>
+  ) : null;
 };
 
 /** Existing visible-page preparation owns ingestion. Date and metric changes remain read-only. */
-export const MachineReportPanel = ({ now, read, snapshot, prepare }: Props) => {
+export const MachineReportPanel = ({
+  now,
+  read,
+  snapshot,
+  prepare,
+  refreshRevision = 0,
+}: Props) => {
   const [range, setRange] = useState(() => {
     let timezone: string;
     try {
@@ -301,6 +263,20 @@ export const MachineReportPanel = ({ now, read, snapshot, prepare }: Props) => {
     0,
     prepare,
   );
+  const preparationRef = useRef(preparation);
+  useLayoutEffect(() => {
+    preparationRef.current = preparation;
+  }, [preparation]);
+  const handledRefresh = useRef(refreshRevision);
+  useEffect(() => {
+    if (refreshRevision === handledRefresh.current) {
+      return;
+    }
+    handledRefresh.current = refreshRevision;
+    if (preparationRef.current.state === "stopped" || preparationRef.current.state === "settled") {
+      preparationRef.current.retry();
+    }
+  }, [refreshRevision]);
   const [metric, setMetric] = useState<"tokens" | "cost">("tokens");
   const query = useMemo<CalendarQuery>(
     () => ({
@@ -312,9 +288,13 @@ export const MachineReportPanel = ({ now, read, snapshot, prepare }: Props) => {
     }),
     [start, timezone],
   );
-  const report = useMachineReport(timezone ? query : null, preparation.revision, read, snapshot);
-  const { view, loading, refreshing, failed } = report;
-  const stale = failed || (!!view && now - Date.parse(view.observedAt) > 5 * 60_000);
+  const report = useMachineReport(
+    timezone ? query : null,
+    preparation.revision + refreshRevision,
+    read,
+    snapshot,
+  );
+  const { view, loading, refreshing } = report;
   const end = shiftDate(start, 29);
 
   if (!timezone) {
@@ -329,7 +309,7 @@ export const MachineReportPanel = ({ now, read, snapshot, prepare }: Props) => {
   }
   return (
     <section
-      className="@container min-w-0 text-sm"
+      className="@container flex min-h-0 min-w-0 flex-1 flex-col text-sm"
       aria-label="All-machine recorded usage"
       aria-busy={loading || refreshing}
     >
@@ -343,11 +323,11 @@ export const MachineReportPanel = ({ now, read, snapshot, prepare }: Props) => {
         loading={loading}
         selectStart={selectStart}
       />
-      <div className="mt-2 min-h-[240px]">
+      <div className="mt-3 flex min-h-[320px] flex-1 flex-col @min-[40rem]:min-h-[clamp(380px,54dvh,680px)]">
         {view && <CalendarValues view={view} metric={metric} />}
       </div>
-      <ReportStatus report={report} stale={stale} />
-      <ReportActions report={report} stale={stale} preparation={preparation} />
+      <ReportStatus report={report} />
+      <ReportActions report={report} />
     </section>
   );
 };

@@ -63,7 +63,7 @@ it("recovers a minimum positive model price and removes its marker after filteri
   );
   fireEvent.click(screen.getByRole("button", { name: "Huge" }));
   expect(ticks(page.container)).toEqual(["$0", "<$1"]);
-  expect(bars(page.container)).toEqual([{ height: 220, y: 14 }]);
+  expect(bars(page.container)).toEqual([{ height: 346, y: 16 }]);
   expect(page.container.querySelectorAll(".calendar-positive-usage")).toHaveLength(0);
   expect(table.textContent).toBe(fullFacts);
   fireEvent.click(screen.getByRole("button", { name: "Tiny" }));
@@ -73,7 +73,7 @@ it("recovers a minimum positive model price and removes its marker after filteri
     "All model cost series hidden. Recorded usage is not zero.",
   );
   fireEvent.click(screen.getByRole("button", { name: "Restore all series" }));
-  expect(bars(page.container)).toEqual([{ height: 220, y: 14 }]);
+  expect(bars(page.container)).toEqual([{ height: 346, y: 16 }]);
   expect(page.container.querySelectorAll(".calendar-positive-usage")).toHaveLength(1);
   expect(table.textContent).toBe(fullFacts);
   expect(view).toEqual(original);
@@ -95,7 +95,7 @@ it("uses only drawn uncertainty in the scale and tiny-positive markers", () => {
   );
   const page = render(draw(false));
   expect(ticks(page.container)).toEqual(["0", "150", "300", "450", "600"]);
-  expect(bars(page.container)).toEqual([{ height: 220, y: 14 }]);
+  expect(bars(page.container)).toEqual([{ height: 346, y: 16 }]);
   expect(page.container.querySelectorAll(".calendar-positive-usage")).toHaveLength(0);
   page.rerender(draw(true));
   expect(ticks(page.container)).toEqual(["0", "225", "450", "675", "900"]);
@@ -106,8 +106,8 @@ it("uses only drawn uncertainty in the scale and tiny-positive markers", () => {
   page.rerender(draw(true, []));
   expect(ticks(page.container)).toEqual(["0", "75", "150", "225", "300"]);
   expect(bars(page.container)).toEqual([
-    { height: 220, y: 14 },
-    { height: 0.73, y: 233.27 },
+    { height: 346, y: 16 },
+    { height: 1.15, y: 360.85 },
   ]);
   expect(page.container.querySelectorAll(".calendar-positive-usage")).toHaveLength(1);
   page.rerender(draw(false, []));

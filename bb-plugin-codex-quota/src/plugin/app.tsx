@@ -185,6 +185,7 @@ const MachineManagement = ({ machines }: { machines: Machine[] }) => {
 };
 const QuotaPage = () => {
   const state = useAccountsOwner();
+  const [refreshRevision, setRefreshRevision] = useState(0);
   const rpc = useRpc<typeof rpcContract>();
   const reference = useRef(rpc);
   useLayoutEffect(() => {
@@ -203,8 +204,8 @@ const QuotaPage = () => {
   );
   const machines = state.data?.machines ?? [];
   return (
-    <main className="h-full overflow-y-auto bg-background text-foreground">
-      <div className="mx-auto w-full max-w-5xl px-5 py-4 md:px-7 md:py-5">
+    <main className="flex h-full flex-col overflow-y-auto bg-background text-foreground">
+      <div className="mx-auto flex min-h-full w-full max-w-[116rem] flex-1 flex-col px-5 py-4 md:px-8 md:py-6">
         <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
             <h1 className="text-xl font-semibold tracking-tight">Quota</h1>
@@ -222,18 +223,20 @@ const QuotaPage = () => {
             disabled={state.loading}
             onClick={() => {
               void shared.refresh(true);
+              setRefreshRevision((value) => value + 1);
             }}
           >
             Refresh
           </button>
         </header>
         <AccountAllowance data={state.data} now={state.now} loading={state.loading} />
-        <section className="mt-5" aria-label="Recorded usage">
+        <section className="mt-6 flex min-h-0 flex-1 flex-col" aria-label="Recorded usage">
           <MachineReportPanel
             now={state.now}
             snapshot={reports.snapshot}
             read={reports.read}
             prepare={reports.prepare}
+            refreshRevision={refreshRevision}
           />
         </section>
       </div>

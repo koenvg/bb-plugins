@@ -55,7 +55,7 @@ it("refreshes the visible graph on its own cadence without adding account owners
   });
   expect(vi.getTimerCount()).toBe(0);
 }, 15_000);
-it("ages the last report while preparation is stopped, supports manual reread, and stops on unmount", async () => {
+it("keeps the chart visible without refresh or stopped-preparation controls while stopped, and stops on unmount", async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-10-01T12:00:00Z"));
   const f = await dashboardFixture();
@@ -70,26 +70,35 @@ it("ages the last report while preparation is stopped, supports manual reread, a
   const page = f.page();
   const q = within(page.container);
   await flush();
-  expect(q.getByText(/History preparation stopped/u)).toBeTruthy();
   expect(q.getByRole("group", { name: "Daily recorded values" })).toBeTruthy();
-  await act(() =>
-    resolveSyncFixture(() => {
-      vi.advanceTimersByTime(300_000);
-    }),
-  );
+  expect(q.queryByText(/History preparation stopped/u)).toBeNull();
+  expect(q.queryByRole("button", { name: "Retry preparation" })).toBeNull();
+  expect(q.queryByRole("button", { name: "Refresh chart" })).toBeNull();
   expect(q.queryByText(/Recorded values are out of date/u)).toBeNull();
   await act(() =>
     resolveSyncFixture(() => {
-      vi.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(301_000);
     }),
   );
-  expect(q.getByText(/Recorded values are out of date/u)).toBeTruthy();
-  fireEvent.click(q.getByRole("button", { name: "Refresh chart" }));
   await flush();
+  expect(q.getByRole("group", { name: "Daily recorded values" })).toBeTruthy();
+  expect(q.queryByText(/History preparation stopped/u)).toBeNull();
+  expect(q.queryByRole("button", { name: "Retry preparation" })).toBeNull();
+  expect(q.queryByRole("button", { name: "Refresh chart" })).toBeNull();
   expect(q.queryByText(/Recorded values are out of date/u)).toBeNull();
-  expect(q.getByRole("button", { name: "Retry preparation" })).toBeTruthy();
   expect(f.machinePreparation).toHaveBeenCalledTimes(1);
-  expect(f.machineReports).toHaveBeenCalledTimes(2);
+  expect(f.machineReports).toHaveBeenCalledTimes(1);
+  f.machinePreparation.mockResolvedValue({ progress: "ready", state: "settled" });
+  fireEvent.click(q.getByRole("button", { name: "Refresh" }));
+  await flush();
+  expect(f.machinePreparation).toHaveBeenCalledTimes(2);
+  expect(f.machinePreparation).toHaveBeenLastCalledWith({ refresh: true });
+  expect(f.machineReports).toHaveBeenCalledTimes(3);
+  fireEvent.click(q.getByRole("button", { name: "Refresh" }));
+  await flush();
+  expect(f.machinePreparation).toHaveBeenCalledTimes(3);
+  expect(f.machinePreparation).toHaveBeenLastCalledWith({ refresh: true });
+  expect(f.machineReports).toHaveBeenCalledTimes(5);
   page.lifecycle.unmount();
   const calls = page.inspection.rpcCalls.length;
   await act(() =>

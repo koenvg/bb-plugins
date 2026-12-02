@@ -279,9 +279,7 @@ for (const width of sizes) {
     });
   }
 }
-test("native pinned date identity survives filtering, metric switches and same-query refresh", async ({
-  page,
-}) => {
+test("native pinned date identity survives filtering and metric switches", async ({ page }) => {
   await page.goto("/calendar.html?state=stale");
   await chart(page);
   const surface = page.getByRole("img", { exact: true, name: "Daily usage chart: Tokens" });
@@ -317,13 +315,9 @@ test("native pinned date identity survives filtering, metric switches and same-q
     .focus();
   await page.keyboard.press("Enter");
   await expect(model).toHaveAttribute("aria-pressed", "false");
-  await expect(date).toHaveAttribute("datetime", daily[29][0]);
-  const refresh = page.getByRole("button", { exact: true, name: "Refresh chart" });
-  await refresh.focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { exact: true, name: "Retry chart" })).toBeEnabled();
-  await expect(model).toHaveAttribute("aria-pressed", "false");
-  await expect(page.getByText("Recorded values are out of date.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("button", { exact: true, name: "Refresh chart" })).toHaveCount(0);
+  await expect(page.getByRole("button", { exact: true, name: "Retry preparation" })).toHaveCount(0);
+  await expect(page.getByText("Recorded values are out of date.", { exact: false })).toHaveCount(0);
   await expect(date).toHaveAttribute("datetime", daily[29][0]);
   expect(await node.evaluate((element) => element === document.querySelector(".ts-chart"))).toBe(
     true,

@@ -46,13 +46,13 @@ for (const theme of ["light", "dark"] as const) {
             if (element3 == null) {
               throw new Error('Missing browser fixture value: document.querySelector(".ts-chart")');
             }
-            shell.scrollTop = element3.getBoundingClientRect().top - 532;
+            shell.scrollTop = element3.getBoundingClientRect().top - 492;
           });
           const surface = page.getByRole("img", { name: /^Daily usage chart:/u });
           await expect
-            .poll(async () => Math.abs(requireFixtureValue(await surface.boundingBox()).y - 532))
+            .poll(async () => Math.abs(requireFixtureValue(await surface.boundingBox()).y - 492))
             .toBeLessThanOrEqual(1);
-          expect(requireFixtureValue(await surface.boundingBox()).height).toBe(280);
+          expect(requireFixtureValue(await surface.boundingBox()).height).toBe(320);
           const beforeCalls = await calls(page);
           const beforeRows = await rows(page);
           const card = page.locator('.calendar-tooltip [role="tooltip"]');
@@ -163,11 +163,11 @@ for (const theme of ["light", "dark"] as const) {
                   'Missing browser fixture value: document.querySelector(".ts-chart")',
                 );
               }
-              shell.scrollTop += element5.getBoundingClientRect().top - 300;
+              shell.scrollTop += element5.getBoundingClientRect().top - 180;
               return original;
             });
             await expect
-              .poll(async () => Math.abs(requireFixtureValue(await surface.boundingBox()).y - 300))
+              .poll(async () => Math.abs(requireFixtureValue(await surface.boundingBox()).y - 180))
               .toBeLessThanOrEqual(1);
             await page.setViewportSize({ height: 600, width: 375 });
             await expect
@@ -226,7 +226,7 @@ for (const theme of ["light", "dark"] as const) {
               shell.scrollTop = top;
             }, originalScroll);
             await expect
-              .poll(async () => Math.abs(requireFixtureValue(await surface.boundingBox()).y - 532))
+              .poll(async () => Math.abs(requireFixtureValue(await surface.boundingBox()).y - 492))
               .toBeLessThanOrEqual(1);
             await expect(card).toBeFocused();
             await expect(native).toHaveAttribute("data-sticky", "true");
@@ -252,7 +252,7 @@ for (const theme of ["light", "dark"] as const) {
             shell.scrollTop += 80;
           });
           await expect
-            .poll(async () => Math.abs(requireFixtureValue(await surface.boundingBox()).y - 452))
+            .poll(async () => Math.abs(requireFixtureValue(await surface.boundingBox()).y - 412))
             .toBeLessThanOrEqual(1);
           await expect
             .poll(
@@ -335,11 +335,11 @@ for (const portalMode of ["popover", "fallback"] as const) {
         if (element7 == null) {
           throw new Error('Missing browser fixture value: document.querySelector(".ts-chart")');
         }
-        shell.scrollTop = element7.getBoundingClientRect().top - 300;
+        shell.scrollTop = element7.getBoundingClientRect().top - 180;
       });
       const surface = page.getByRole("img", { name: /^Daily usage chart:/u });
       await expect
-        .poll(async () => Math.abs(requireFixtureValue(await surface.boundingBox()).y - 300))
+        .poll(async () => Math.abs(requireFixtureValue(await surface.boundingBox()).y - 180))
         .toBeLessThanOrEqual(1);
       await surface.focus();
       await page.keyboard.press("Home");
