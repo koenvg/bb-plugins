@@ -10125,17 +10125,14 @@ export default defineConfig({
       ],
     }).map(([rule, files]) => ({ files, rules: { [rule]: core.rules[rule] } })),
     // BBP-445: enable migrated rules only on their assigned files.
-    {
-      files: [
+    ...Object.entries({
+      "unicorn/no-array-sort": [
         "bb-plugin-changes/core/file-order.test.ts",
         "bb-plugin-changes/core/file-tree.test.ts",
         "bb-plugin-code-cleanup/concurrency.test.ts",
         "bb-plugin-codex-quota/scripts/preview-server.test.ts",
       ],
-      rules: { "unicorn/no-array-sort": core.rules["unicorn/no-array-sort"] },
-    },
-    {
-      files: [
+      complexity: [
         "bb-plugin-changes/core/text-context.ts",
         "bb-plugin-changes/ui/changes-tab.tsx",
         "bb-plugin-changes/ui/file-section.tsx",
@@ -10168,32 +10165,23 @@ export default defineConfig({
         "bb-plugin-codex-quota/src/history/storage/history-layout.ts",
         "bb-plugin-codex-quota/src/history/storage/history-projection.ts",
       ],
-      rules: { complexity: core.rules.complexity },
-    },
-    {
-      files: ["bb-plugin-browser-annotate/lib/controller.ts", "bb-plugin-changes/core/changes.ts"],
-      rules: { "default-case": core.rules["default-case"] },
-    },
-    {
-      files: [
+      "default-case": [
+        "bb-plugin-browser-annotate/lib/controller.ts",
+        "bb-plugin-changes/core/changes.ts",
+      ],
+      eqeqeq: [
         "bb-plugin-changes/ui/use-file-navigation.ts",
         "bb-plugin-code-cleanup/project-settings.ts",
         "bb-plugin-codex-quota/src/history/calendar/calendar-tanstack.tsx",
         "bb-plugin-codex-quota/src/history/native/native-usage.ts",
       ],
-      rules: { eqeqeq: core.rules["eqeqeq"] },
-    },
-    {
-      files: [
+      "no-eq-null": [
         "bb-plugin-changes/ui/use-file-navigation.ts",
         "bb-plugin-code-cleanup/project-settings.ts",
         "bb-plugin-codex-quota/src/history/calendar/calendar-tanstack.tsx",
         "bb-plugin-codex-quota/src/history/native/native-usage.ts",
       ],
-      rules: { "no-eq-null": core.rules["no-eq-null"] },
-    },
-    {
-      files: [
+      "no-multi-assign": [
         "bb-plugin-codex-quota/scripts/calendar-preview.tsx",
         "bb-plugin-codex-quota/scripts/saved-preview.tsx",
         "bb-plugin-codex-quota/src/history/calendar/calendar-filter.test.tsx",
@@ -10201,10 +10189,7 @@ export default defineConfig({
         "bb-plugin-codex-quota/src/history/calendar/calendar-test-support.ts",
         "bb-plugin-codex-quota/src/history/calendar/report-preparation.ts",
       ],
-      rules: { "no-multi-assign": core.rules["no-multi-assign"] },
-    },
-    {
-      files: [
+      "no-negated-condition": [
         "bb-plugin-changes/core/viewed-store.ts",
         "bb-plugin-changes/lib/portal-scope.ts",
         "bb-plugin-changes/tests/bb-renderer/run.ts",
@@ -10221,10 +10206,7 @@ export default defineConfig({
         "bb-plugin-codex-quota/src/history/import/import-reader.ts",
         "bb-plugin-codex-quota/src/history/import/import-view.tsx",
       ],
-      rules: { "no-negated-condition": core.rules["no-negated-condition"] },
-    },
-    {
-      files: [
+      "no-nested-ternary": [
         "bb-plugin-browser-annotate/app.tsx",
         "bb-plugin-changes/core/image-content.ts",
         "bb-plugin-changes/core/text-context.ts",
@@ -10278,10 +10260,7 @@ export default defineConfig({
         "bb-plugin-codex-quota/src/history/report-preparation-ingest.test.ts",
         "bb-plugin-codex-quota/src/history/report-preparation-routing.test.ts",
       ],
-      rules: { "no-nested-ternary": core.rules["no-nested-ternary"] },
-    },
-    {
-      files: [
+      "no-shadow": [
         "bb-plugin-browser-annotate/tests/annotator.test.ts",
         "bb-plugin-changes/core/place-comments.test.ts",
         "bb-plugin-changes/server.test.ts",
@@ -10318,22 +10297,12 @@ export default defineConfig({
         "bb-plugin-codex-quota/src/history/import/import-replay.test.ts",
         "bb-plugin-codex-quota/src/history/storage/history-projection.ts",
       ],
-      rules: { "no-shadow": core.rules["no-shadow"] },
-    },
-    {
-      files: ["bb-plugin-codex-quota/src/history/collection/history-legacy.test.ts"],
-      rules: { "no-unmodified-loop-condition": core.rules["no-unmodified-loop-condition"] },
-    },
-    {
-      files: ["bb-plugin-code-cleanup/preview-server.test.ts"],
-      rules: { "no-useless-concat": core.rules["no-useless-concat"] },
-    },
-    {
-      files: ["bb-plugin-browser-annotate/lib/controller.ts"],
-      rules: { "no-useless-return": core.rules["no-useless-return"] },
-    },
-    {
-      files: [
+      "no-unmodified-loop-condition": [
+        "bb-plugin-codex-quota/src/history/collection/history-legacy.test.ts",
+      ],
+      "no-useless-concat": ["bb-plugin-code-cleanup/preview-server.test.ts"],
+      "no-useless-return": ["bb-plugin-browser-annotate/lib/controller.ts"],
+      "no-void": [
         "bb-plugin-browser-annotate/app.tsx",
         "bb-plugin-browser-annotate/tests/annotator.test.ts",
         "bb-plugin-changes/ui/changes-tab.tsx",
@@ -10341,10 +10310,7 @@ export default defineConfig({
         "bb-plugin-changes/ui/use-file-context.ts",
         "bb-plugin-code-cleanup/preview/main.tsx",
       ],
-      rules: { "no-void": core.rules["no-void"] },
-    },
-    {
-      files: [
+      "prefer-destructuring": [
         "bb-plugin-browser-annotate/app.tsx",
         "bb-plugin-browser-annotate/lib/page/annotator.ts",
         "bb-plugin-browser-annotate/lib/sdk-adapter.tsx",
@@ -10405,10 +10371,7 @@ export default defineConfig({
         "bb-plugin-codex-quota/src/history/native/native-usage.ts",
         "bb-plugin-codex-quota/src/history/report-preparation-ingest.test.ts",
       ],
-      rules: { "prefer-destructuring": core.rules["prefer-destructuring"] },
-    },
-    {
-      files: [
+      "prefer-named-capture-group": [
         "bb-plugin-browser-annotate/lib/annotation.ts",
         "bb-plugin-browser-annotate/tests/controller.test.ts",
         "bb-plugin-changes/core/image-content.ts",
@@ -10431,10 +10394,7 @@ export default defineConfig({
         "bb-plugin-codex-quota/src/history/collection/live-history.test.ts",
         "bb-plugin-codex-quota/src/history/legacy-report-contract.test.ts",
       ],
-      rules: { "prefer-named-capture-group": core.rules["prefer-named-capture-group"] },
-    },
-    {
-      files: [
+      "prefer-template": [
         "bb-plugin-changes/core/text-context.test.ts",
         "bb-plugin-changes/tests/bb-renderer/fixture.ts",
         "bb-plugin-changes/tests/bb-renderer/run.ts",
@@ -10475,10 +10435,7 @@ export default defineConfig({
         "bb-plugin-codex-quota/src/history/native/native-usage.integration.test.ts",
         "bb-plugin-codex-quota/src/history/report-preparation-ingest.test.ts",
       ],
-      rules: { "prefer-template": core.rules["prefer-template"] },
-    },
-    {
-      files: [
+      "require-unicode-regexp": [
         "bb-plugin-browser-annotate/lib/annotation.ts",
         "bb-plugin-browser-annotate/lib/images.ts",
         "bb-plugin-browser-annotate/tests/annotator.test.ts",
@@ -10575,10 +10532,7 @@ export default defineConfig({
         "bb-plugin-codex-quota/src/history/native/native-usage.integration.test.ts",
         "bb-plugin-codex-quota/src/history/storage/history-projection.test.ts",
       ],
-      rules: { "require-unicode-regexp": core.rules["require-unicode-regexp"] },
-    },
-    {
-      files: [
+      "sort-vars": [
         "bb-plugin-codex-quota/scripts/calendar-preview.tsx",
         "bb-plugin-codex-quota/scripts/check-bundled-calendar.mjs",
         "bb-plugin-codex-quota/scripts/check-bundled-history.mjs",
@@ -10635,20 +10589,14 @@ export default defineConfig({
         "bb-plugin-codex-quota/src/history/storage/history-projection.test.ts",
         "bb-plugin-codex-quota/src/history/storage/history-projection.ts",
       ],
-      rules: { "sort-vars": core.rules["sort-vars"] },
-    },
-    {
-      files: [
+      "unicorn/consistent-assert": [
         "bb-plugin-changes/tests/bb-renderer/run.ts",
         "bb-plugin-changes/tests/video-browser/run.mjs",
         "bb-plugin-codex-quota/scripts/browser/proof.ts",
         "bb-plugin-codex-quota/scripts/check-bundled-activity.mjs",
         "bb-plugin-codex-quota/scripts/check-bundled-native-usage.mjs",
       ],
-      rules: { "unicorn/consistent-assert": core.rules["unicorn/consistent-assert"] },
-    },
-    {
-      files: [
+      "unicorn/consistent-existence-index-check": [
         "bb-plugin-changes/components/ui/responsive-overlay.tsx",
         "bb-plugin-changes/core/text-context.ts",
         "bb-plugin-codex-quota/src/history/collection/history-legacy.ts",
@@ -10656,13 +10604,7 @@ export default defineConfig({
         "bb-plugin-codex-quota/src/history/native/native-usage.ts",
         "bb-plugin-codex-quota/src/history/storage/history-ingest.ts",
       ],
-      rules: {
-        "unicorn/consistent-existence-index-check":
-          core.rules["unicorn/consistent-existence-index-check"],
-      },
-    },
-    {
-      files: [
+      "unicorn/escape-case": [
         "bb-plugin-changes/core/text-context.test.ts",
         "bb-plugin-codex-quota/src/history/calendar/calendar-contract.ts",
         "bb-plugin-codex-quota/src/history/collection/collector-compatibility.ts",
@@ -10671,14 +10613,8 @@ export default defineConfig({
         "bb-plugin-codex-quota/src/history/import/import-contract.ts",
         "bb-plugin-codex-quota/src/history/import/import-parser.ts",
       ],
-      rules: { "unicorn/escape-case": core.rules["unicorn/escape-case"] },
-    },
-    {
-      files: ["bb-plugin-changes/hooks/use-browser-dimming-modal.ts"],
-      rules: { "unicorn/filename-case": core.rules["unicorn/filename-case"] },
-    },
-    {
-      files: [
+      "unicorn/filename-case": ["bb-plugin-changes/hooks/use-browser-dimming-modal.ts"],
+      "unicorn/import-style": [
         "bb-plugin-browser-annotate/lib/images.ts",
         "bb-plugin-browser-annotate/server.ts",
         "bb-plugin-browser-annotate/tests/images.test.ts",
@@ -10751,10 +10687,7 @@ export default defineConfig({
         "bb-plugin-codex-quota/src/history/storage/history-ingest.ts",
         "bb-plugin-codex-quota/src/history/storage/history-projection.test.ts",
       ],
-      rules: { "unicorn/import-style": core.rules["unicorn/import-style"] },
-    },
-    {
-      files: [
+      "unicorn/new-for-builtins": [
         "bb-plugin-changes/server.test.ts",
         "bb-plugin-changes/ui/use-file-context.test.tsx",
         "bb-plugin-code-cleanup/concurrent-settings.test.tsx",
@@ -10823,20 +10756,11 @@ export default defineConfig({
         "bb-plugin-codex-quota/src/history/storage/history-projection.test.ts",
         "bb-plugin-codex-quota/src/history/storage/history-projection.ts",
       ],
-      rules: { "unicorn/new-for-builtins": core.rules["unicorn/new-for-builtins"] },
-    },
-    {
-      files: [
+      "unicorn/no-array-fill-with-reference-type": [
         "bb-plugin-code-cleanup/concurrent-settings.test.tsx",
         "bb-plugin-code-cleanup/preview-server.test.ts",
       ],
-      rules: {
-        "unicorn/no-array-fill-with-reference-type":
-          core.rules["unicorn/no-array-fill-with-reference-type"],
-      },
-    },
-    {
-      files: [
+      "unicorn/no-array-for-each": [
         "bb-plugin-browser-annotate/app.tsx",
         "bb-plugin-browser-annotate/lib/hidden-pins.ts",
         "bb-plugin-browser-annotate/tests/pill-sync.test.tsx",
@@ -10853,31 +10777,19 @@ export default defineConfig({
         "bb-plugin-codex-quota/src/history/calendar/calendar-money-host.test.ts",
         "bb-plugin-codex-quota/src/history/calendar/calendar-test-support.ts",
       ],
-      rules: { "unicorn/no-array-for-each": core.rules["unicorn/no-array-for-each"] },
-    },
-    {
-      files: [
+      "unicorn/no-array-reduce": [
         "bb-plugin-browser-annotate/lib/controller.ts",
         "bb-plugin-codex-quota/src/history/calendar/calendar-aggregation.ts",
         "bb-plugin-codex-quota/src/history/calendar/calendar-model-costs.ts",
       ],
-      rules: { "unicorn/no-array-reduce": core.rules["unicorn/no-array-reduce"] },
-    },
-    {
-      files: [
+      "unicorn/no-array-reverse": [
         "bb-plugin-codex-quota/scripts/footer-preview.tsx",
         "bb-plugin-codex-quota/src/footer/footer-adapter.test.ts",
         "bb-plugin-codex-quota/src/footer/footer-app.test.tsx",
         "bb-plugin-codex-quota/src/footer/footer-work-isolation.test.ts",
       ],
-      rules: { "unicorn/no-array-reverse": core.rules["unicorn/no-array-reverse"] },
-    },
-    {
-      files: ["bb-plugin-codex-quota/src/history/collection/history-legacy.ts"],
-      rules: { "unicorn/no-lonely-if": core.rules["unicorn/no-lonely-if"] },
-    },
-    {
-      files: [
+      "unicorn/no-lonely-if": ["bb-plugin-codex-quota/src/history/collection/history-legacy.ts"],
+      "unicorn/no-negated-condition": [
         "bb-plugin-changes/core/viewed-store.ts",
         "bb-plugin-changes/lib/portal-scope.ts",
         "bb-plugin-changes/tests/bb-renderer/run.ts",
@@ -10894,17 +10806,10 @@ export default defineConfig({
         "bb-plugin-codex-quota/src/history/import/import-reader.ts",
         "bb-plugin-codex-quota/src/history/import/import-view.tsx",
       ],
-      rules: { "unicorn/no-negated-condition": core.rules["unicorn/no-negated-condition"] },
-    },
-    {
-      files: ["bb-plugin-codex-quota/src/history/calendar/calendar-host.test.ts"],
-      rules: {
-        "unicorn/no-object-as-default-parameter":
-          core.rules["unicorn/no-object-as-default-parameter"],
-      },
-    },
-    {
-      files: [
+      "unicorn/no-object-as-default-parameter": [
+        "bb-plugin-codex-quota/src/history/calendar/calendar-host.test.ts",
+      ],
+      "unicorn/no-useless-undefined": [
         "bb-plugin-browser-annotate/lib/controller.ts",
         "bb-plugin-browser-annotate/lib/pill-tracker.ts",
         "bb-plugin-browser-annotate/server.ts",
@@ -10912,10 +10817,7 @@ export default defineConfig({
         "bb-plugin-codex-quota/src/account/feasibility.ts",
         "bb-plugin-codex-quota/src/activity/activity-fetch.ts",
       ],
-      rules: { "unicorn/no-useless-undefined": core.rules["unicorn/no-useless-undefined"] },
-    },
-    {
-      files: [
+      "unicorn/numeric-separators-style": [
         "bb-plugin-browser-annotate/lib/render.ts",
         "bb-plugin-changes/core/image-content.test.ts",
         "bb-plugin-changes/core/image-content.ts",
@@ -10958,37 +10860,23 @@ export default defineConfig({
         "bb-plugin-codex-quota/src/history/native/native-usage.ts",
         "bb-plugin-codex-quota/src/history/report-preparation-ingest.test.ts",
       ],
-      rules: { "unicorn/numeric-separators-style": core.rules["unicorn/numeric-separators-style"] },
-    },
-    {
-      files: [
+      "unicorn/prefer-add-event-listener": [
         "bb-plugin-changes/ui/use-file-context.test.tsx",
         "bb-plugin-changes/ui/use-file-context.ts",
         "bb-plugin-codex-quota/scripts/calendar-preview.tsx",
       ],
-      rules: {
-        "unicorn/prefer-add-event-listener": core.rules["unicorn/prefer-add-event-listener"],
-      },
-    },
-    {
-      files: [
+      "unicorn/prefer-array-find": [
         "bb-plugin-changes/tests/bb-renderer/run.ts",
         "bb-plugin-code-cleanup/app.test.tsx",
         "bb-plugin-code-cleanup/concurrent-settings.test.tsx",
         "bb-plugin-code-cleanup/prompt-editor.test.tsx",
         "bb-plugin-codex-quota/scripts/browser/calendar.spec.ts",
       ],
-      rules: { "unicorn/prefer-array-find": core.rules["unicorn/prefer-array-find"] },
-    },
-    {
-      files: [
+      "unicorn/prefer-at": [
         "bb-plugin-changes/components/ui/responsive-overlay.tsx",
         "bb-plugin-codex-quota/src/history/calendar/calendar-layout.test.tsx",
       ],
-      rules: { "unicorn/prefer-at": core.rules["unicorn/prefer-at"] },
-    },
-    {
-      files: [
+      "unicorn/prefer-code-point": [
         "bb-plugin-browser-annotate/lib/render.ts",
         "bb-plugin-changes/core/image-content.ts",
         "bb-plugin-changes/core/patch-identity.ts",
@@ -10996,14 +10884,8 @@ export default defineConfig({
         "bb-plugin-codex-quota/src/history/native/native-usage.integration.test.ts",
         "bb-plugin-codex-quota/src/history/native/native-usage.ts",
       ],
-      rules: { "unicorn/prefer-code-point": core.rules["unicorn/prefer-code-point"] },
-    },
-    {
-      files: ["bb-plugin-browser-annotate/lib/page/annotator.ts"],
-      rules: { "unicorn/prefer-dom-node-append": core.rules["unicorn/prefer-dom-node-append"] },
-    },
-    {
-      files: [
+      "unicorn/prefer-dom-node-append": ["bb-plugin-browser-annotate/lib/page/annotator.ts"],
+      "unicorn/prefer-dom-node-dataset": [
         "bb-plugin-changes/ui/changes-tab.test.tsx",
         "bb-plugin-changes/ui/use-file-context.ts",
         "bb-plugin-codex-quota/scripts/browser/calendar-visibility.spec.ts",
@@ -11020,47 +10902,26 @@ export default defineConfig({
         "bb-plugin-codex-quota/src/history/calendar/calendar-model-scale.test.tsx",
         "bb-plugin-codex-quota/src/history/calendar/calendar-visibility.test.tsx",
       ],
-      rules: { "unicorn/prefer-dom-node-dataset": core.rules["unicorn/prefer-dom-node-dataset"] },
-    },
-    {
-      files: ["bb-plugin-codex-quota/scripts/browser/calendar.spec.ts"],
-      rules: {
-        "unicorn/prefer-dom-node-text-content": core.rules["unicorn/prefer-dom-node-text-content"],
-      },
-    },
-    {
-      files: [
+      "unicorn/prefer-dom-node-text-content": [
+        "bb-plugin-codex-quota/scripts/browser/calendar.spec.ts",
+      ],
+      "unicorn/prefer-export-from": [
         "bb-plugin-changes/components/ui/icon.tsx",
         "bb-plugin-codex-quota/scripts/browser/fixtures.ts",
       ],
-      rules: { "unicorn/prefer-export-from": core.rules["unicorn/prefer-export-from"] },
-    },
-    {
-      files: [
+      "unicorn/prefer-import-meta-properties": [
         "bb-plugin-changes/vitest.config.ts",
         "bb-plugin-code-cleanup/preview-server.test.ts",
         "bb-plugin-code-cleanup/public-api.test.ts",
         "bb-plugin-codex-quota/scripts/check-bundle-fixture.mjs",
         "bb-plugin-codex-quota/scripts/preview-server.mjs",
       ],
-      rules: {
-        "unicorn/prefer-import-meta-properties":
-          core.rules["unicorn/prefer-import-meta-properties"],
-      },
-    },
-    {
-      files: ["bb-plugin-browser-annotate/lib/page/annotator.ts"],
-      rules: { "unicorn/prefer-modern-dom-apis": core.rules["unicorn/prefer-modern-dom-apis"] },
-    },
-    {
-      files: [
+      "unicorn/prefer-modern-dom-apis": ["bb-plugin-browser-annotate/lib/page/annotator.ts"],
+      "unicorn/prefer-number-coercion": [
         "bb-plugin-changes/ui/changes-tab.test.tsx",
         "bb-plugin-codex-quota/scripts/browser/enlarged-text.spec.ts",
       ],
-      rules: { "unicorn/prefer-number-coercion": core.rules["unicorn/prefer-number-coercion"] },
-    },
-    {
-      files: [
+      "unicorn/prefer-number-properties": [
         "bb-plugin-changes/ui/changes-tab.test.tsx",
         "bb-plugin-changes/ui/use-outline-width.ts",
         "bb-plugin-codex-quota/scripts/browser/enlarged-text.spec.ts",
@@ -11068,10 +10929,7 @@ export default defineConfig({
         "bb-plugin-codex-quota/src/history/calendar/calendar-routing.test.ts",
         "bb-plugin-codex-quota/src/history/collection/collector-entry.test.ts",
       ],
-      rules: { "unicorn/prefer-number-properties": core.rules["unicorn/prefer-number-properties"] },
-    },
-    {
-      files: [
+      "unicorn/prefer-query-selector": [
         "bb-plugin-browser-annotate/tests/annotator.test.ts",
         "bb-plugin-changes/tests/video-browser/fixture.tsx",
         "bb-plugin-code-cleanup/preview/main.tsx",
@@ -11087,24 +10945,13 @@ export default defineConfig({
         "bb-plugin-codex-quota/scripts/saved-preview.tsx",
         "bb-plugin-codex-quota/src/footer/footer-tooltip.test.tsx",
       ],
-      rules: { "unicorn/prefer-query-selector": core.rules["unicorn/prefer-query-selector"] },
-    },
-    {
-      files: [
+      "unicorn/prefer-response-static-json": [
         "bb-plugin-codex-quota/scripts/check-bundled-activity.mjs",
         "bb-plugin-codex-quota/scripts/check-bundled-oauth.mjs",
         "bb-plugin-codex-quota/src/activity/activity-fetch.test.ts",
       ],
-      rules: {
-        "unicorn/prefer-response-static-json": core.rules["unicorn/prefer-response-static-json"],
-      },
-    },
-    {
-      files: ["bb-plugin-codex-quota/scripts/browser/proof.test.ts"],
-      rules: { "unicorn/prefer-single-call": core.rules["unicorn/prefer-single-call"] },
-    },
-    {
-      files: [
+      "unicorn/prefer-single-call": ["bb-plugin-codex-quota/scripts/browser/proof.test.ts"],
+      "unicorn/prefer-spread": [
         "bb-plugin-browser-annotate/tests/annotator.test.ts",
         "bb-plugin-changes/components/ui/responsive-overlay.tsx",
         "bb-plugin-changes/core/image-content.ts",
@@ -11123,16 +10970,8 @@ export default defineConfig({
         "bb-plugin-codex-quota/src/history/calendar/calendar-layout.test.tsx",
         "bb-plugin-codex-quota/src/history/calendar/calendar-visibility.test.tsx",
       ],
-      rules: { "unicorn/prefer-spread": core.rules["unicorn/prefer-spread"] },
-    },
-    {
-      files: ["bb-plugin-codex-inspired/fonts.test.ts"],
-      rules: {
-        "unicorn/prefer-string-replace-all": core.rules["unicorn/prefer-string-replace-all"],
-      },
-    },
-    {
-      files: [
+      "unicorn/prefer-string-replace-all": ["bb-plugin-codex-inspired/fonts.test.ts"],
+      "unicorn/prefer-ternary": [
         "bb-plugin-changes/server.ts",
         "bb-plugin-code-cleanup/app.test.tsx",
         "bb-plugin-codex-quota/scripts/browser/calendar-driver.ts",
@@ -11143,10 +10982,7 @@ export default defineConfig({
         "bb-plugin-codex-quota/scripts/browser/tooltip-viewport.spec.ts",
         "bb-plugin-codex-quota/src/history/calendar/calendar-routing.test.ts",
       ],
-      rules: { "unicorn/prefer-ternary": core.rules["unicorn/prefer-ternary"] },
-    },
-    {
-      files: [
+      "unicorn/relative-url-style": [
         "bb-plugin-changes/tests/video-browser/run.mjs",
         "bb-plugin-code-cleanup/preview/server.ts",
         "bb-plugin-codex-inspired/fonts.test.ts",
@@ -11154,26 +10990,15 @@ export default defineConfig({
         "bb-plugin-codex-quota/scripts/check-bundled-live-refresh.mjs",
         "bb-plugin-codex-quota/src/history/import/import-source.test.ts",
       ],
-      rules: { "unicorn/relative-url-style": core.rules["unicorn/relative-url-style"] },
-    },
-    {
-      files: ["bb-plugin-changes/core/text-context.ts"],
-      rules: {
-        "unicorn/require-array-join-separator": core.rules["unicorn/require-array-join-separator"],
-      },
-    },
-    {
-      files: [
+      "unicorn/require-array-join-separator": ["bb-plugin-changes/core/text-context.ts"],
+      "unicorn/switch-case-braces": [
         "bb-plugin-browser-annotate/lib/controller.ts",
         "bb-plugin-changes/core/changes.ts",
         "bb-plugin-changes/server.test.ts",
         "bb-plugin-changes/tests/bb-renderer/fixture.ts",
         "bb-plugin-codex-quota/scripts/footer-preview.tsx",
       ],
-      rules: { "unicorn/switch-case-braces": core.rules["unicorn/switch-case-braces"] },
-    },
-    {
-      files: [
+      "unicorn/text-encoding-identifier-case": [
         "bb-plugin-changes/core/image-content.test.ts",
         "bb-plugin-changes/core/workspace-video.test.ts",
         "bb-plugin-changes/tests/bb-renderer/run.ts",
@@ -11215,10 +11040,6 @@ export default defineConfig({
         "bb-plugin-codex-quota/src/history/report-preparation-ingest.test.ts",
         "bb-plugin-codex-quota/src/history/storage/history-ingest.ts",
       ],
-      rules: {
-        "unicorn/text-encoding-identifier-case":
-          core.rules["unicorn/text-encoding-identifier-case"],
-      },
-    },
+    }).map(([rule, files]) => ({ files, rules: { [rule]: core.rules[rule] } })),
   ],
 });

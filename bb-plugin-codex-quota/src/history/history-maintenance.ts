@@ -329,10 +329,9 @@ export const createHistoryMaintenance = function createHistoryMaintenance(
     directory: string,
     context: HistoryReadContext,
     now: number,
-    view: HistoryReadiness,
     action: CollectorAction | undefined,
     confirmation: LegacyConfirmation | undefined,
-  ): Promise<void> {
+  ) {
     const { identities, signal } = context;
     initializeIdentityStorage(db);
     if (identities) {
@@ -351,10 +350,6 @@ export const createHistoryMaintenance = function createHistoryMaintenance(
       action,
       confirmation,
     );
-    if (legacy.failed) {
-      view.state = "unavailable";
-      view.reason = "retirement-incomplete";
-    }
     signal.throwIfAborted();
     const logs =
       backfilling || legacy.failed
@@ -365,7 +360,7 @@ export const createHistoryMaintenance = function createHistoryMaintenance(
     if (latestEnabled === null) {
       throw new Error("Collector control unavailable");
     }
-    view.collection = collectionView(db, latestEnabled, backlog);
+    const collection = collectionView(db, latestEnabled, backlog);
     reconcileIdentity(db, signal);
     const attribution = identityView(db);
     if (!identities || identities.total === null) {
@@ -373,34 +368,40 @@ export const createHistoryMaintenance = function createHistoryMaintenance(
       attribution.grades = [];
       attribution.threads = [];
     }
-    view.collection.attribution = attribution;
-    view.writer = historyObserved(db) ? "observed" : "unconfirmed";
-    view.health = collectorHealth(db, maintenance, logs, legacy);
+    const writer: HistoryReadiness["writer"] = historyObserved(db) ? "observed" : "unconfirmed";
+    return {
+      details: {
+        collection: { ...collection, attribution },
+        health: collectorHealth(db, maintenance, logs, legacy),
+        writer,
+      },
+      retirementFailed: legacy.failed,
+    };
   };
   const refreshImportOnly = function refreshImportOnly(
     db: HistoryDatabase,
     context: HistoryReadContext,
     now: number,
-    view: HistoryReadiness,
-  ): void {
+  ) {
     const { signal, identities } = context;
     initializeIdentityStorage(db);
     const maintenance = maintainHistory(db, now, deps.maintenanceRows);
-    view.health = {
+    const health = {
       compactFrom: maintenance.compact,
       detailFrom: maintenance.detail,
       legacyLogsPending: false,
       pending: maintenance.pending,
       recoveryGaps: [],
-      state: maintenance.pending ? "maintenance" : "healthy",
+      state: maintenance.pending ? ("maintenance" as const) : ("healthy" as const),
     };
     if (identities) {
       acceptIdentityBatch(db, identities);
     }
     reconcileIdentity(db, signal);
-    view.attribution = identities
+    const attribution = identities
       ? identityView(db)
-      : { ...identityView(db), discovery: "unknown", grades: [], threads: [] };
+      : { ...identityView(db), discovery: "unknown" as const, grades: [], threads: [] };
+    return { attribution, health };
   };
   const assembleReadiness = async function assembleReadiness(
     factory: HistoryDatabaseFactory,
@@ -429,11 +430,7 @@ export const createHistoryMaintenance = function createHistoryMaintenance(
     } else {
       reason = "ok";
     }
-    const view: HistoryReadiness = {
-      collector,
-      reason,
-      state: stateForReadiness(reason),
-      storage,
+    let details: Pick<HistoryReadiness, "attribution" | "collection" | "health" | "writer"> = {
       writer: "unconfirmed",
     };
     if (storage === "compatible") {
@@ -442,19 +439,30 @@ export const createHistoryMaintenance = function createHistoryMaintenance(
         const enabled = await readHistoryControl(db, directory);
         signal.throwIfAborted();
         if (enabled !== null) {
-          await refreshCollection(db, directory, context, now, view, action, confirmation);
+          const refreshed = await refreshCollection(
+            db,
+            directory,
+            context,
+            now,
+            action,
+            confirmation,
+          );
+          if (refreshed.retirementFailed) {
+            reason = "retirement-incomplete";
+          }
+          details = refreshed.details;
         } else if (
           db
             .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='import_config'")
             .get()
         ) {
-          refreshImportOnly(db, context, now, view);
+          details = { ...refreshImportOnly(db, context, now), writer: "unconfirmed" };
         }
       } finally {
         db.close();
       }
     }
-    return view;
+    return { collector, reason, state: stateForReadiness(reason), storage, ...details };
   };
   const perform = async function perform(
     context: HistoryReadContext,

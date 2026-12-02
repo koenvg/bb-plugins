@@ -480,7 +480,7 @@ it("blocks publication when control changes during a bounded copy and reports it
   ({ directory } = f);
   const token = await f.prepare();
   const view = await f.confirm(token);
-  expect(view.reason).toBe("retirement-incomplete");
+  expect(view).toMatchObject({ reason: "retirement-incomplete", state: "unavailable" });
   expect(status(view)).toMatchObject({ phase: "blocked", reason: "control-changed" });
   expect(view.collection?.enabled).toBe(true);
   await access(join(directory, "events-v1.jsonl"));

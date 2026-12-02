@@ -230,79 +230,94 @@ const validateHeader = function validateHeader(
     });
   }
 };
-const hunkRange = function hunkRange(
-  line: string,
-  oldIndex: number,
-  newIndex: number,
-  oldLength: number,
-) {
+const hunkRange = function hunkRange(line: string) {
   const match =
     /^@@ -(?<oldStart>\d+)(?:,(?<oldCount>\d+))? \+(?<newStart>\d+)(?:,(?<newCount>\d+))? @@[^\n]*\n$/u.exec(
       line,
     );
-  if (!match) {
+  if (!match?.groups) {
     mismatch();
   }
-  const oldCount = Number(match[2] ?? 1);
-  const newCount = Number(match[4] ?? 1);
-  const oldStart = Number(match[1]) - (oldCount === 0 ? 0 : 1);
-  const newStart = Number(match[3]) - (newCount === 0 ? 0 : 1);
+  const oldCount = Number(match.groups.oldCount ?? 1);
+  const newCount = Number(match.groups.newCount ?? 1);
+  const oldStart = Number(match.groups.oldStart) - (oldCount === 0 ? 0 : 1);
+  const newStart = Number(match.groups.newStart) - (newCount === 0 ? 0 : 1);
   if (
     ![oldCount, newCount, oldStart, newStart].every(Number.isSafeInteger) ||
-    oldStart < oldIndex ||
-    oldStart > oldLength ||
-    newStart < newIndex ||
     oldCount + newCount === 0
   ) {
     mismatch();
   }
   return { newCount, newStart, oldCount, oldStart };
 };
-const applyHunk = function applyHunk(
+const isEofMarker = (line: string | undefined) =>
+  line === "\\ No newline at end of file\n" || line === "\\ No newline at end of file";
+
+const hunkLine = function hunkLine(row: string, eofMarker: boolean) {
+  const { 0: sign } = row;
+  if (![" ", "-", "+"].includes(sign) || !row.endsWith("\n")) {
+    mismatch();
+  }
+  return { sign, text: eofMarker ? row.slice(1, -1) : row.slice(1) };
+};
+
+const validateHunks = function validateHunks(
   rows: string[],
-  index: number,
+  firstHunk: number,
   oldLines: string[],
   newLines: string[],
-  oldIndex: number,
-  newIndex: number,
-  output: string[],
-) {
-  let usedOld = 0;
-  let usedNew = 0;
-  while (index < rows.length && !rows[index].startsWith("@@ ")) {
-    const row = rows[index];
-    index += 1;
-    const { 0: sign } = row;
-    if (![" ", "-", "+"].includes(sign) || !row.endsWith("\n")) {
+): void {
+  let oldIndex = 0;
+  let newIndex = 0;
+  let rowIndex = firstHunk;
+  while (rowIndex < rows.length) {
+    const { oldStart, oldCount, newStart, newCount } = hunkRange(rows[rowIndex]);
+    rowIndex += 1;
+    const gap = oldStart - oldIndex;
+    if (gap < 0 || oldStart > oldLines.length || newStart - newIndex !== gap) {
       mismatch();
     }
-    let text = row.slice(1);
-    if (
-      rows[index] === "\\ No newline at end of file\n" ||
-      rows[index] === "\\ No newline at end of file"
-    ) {
-      text = text.slice(0, -1);
-      index += 1;
-    }
-    if (sign !== "+") {
-      const oldLine = oldLines[oldIndex];
+    while (oldIndex < oldStart) {
+      if (oldLines[oldIndex] !== newLines[newIndex]) {
+        mismatch();
+      }
       oldIndex += 1;
-      if (oldLine !== text) {
-        mismatch();
-      }
-      usedOld += 1;
-    }
-    if (sign !== "-") {
-      const newLine = newLines[newIndex];
       newIndex += 1;
-      if (newLine !== text) {
-        mismatch();
+    }
+
+    while (rowIndex < rows.length && !rows[rowIndex].startsWith("@@ ")) {
+      const row = rows[rowIndex];
+      const eofMarker = isEofMarker(rows[rowIndex + 1]);
+      const { sign, text } = hunkLine(row, eofMarker);
+      rowIndex += eofMarker ? 2 : 1;
+      if (sign !== "+") {
+        if (oldLines[oldIndex] !== text) {
+          mismatch();
+        }
+        oldIndex += 1;
       }
-      output.push(text);
-      usedNew += 1;
+      if (sign !== "-") {
+        if (newLines[newIndex] !== text) {
+          mismatch();
+        }
+        newIndex += 1;
+      }
+    }
+    if (oldIndex !== oldStart + oldCount || newIndex !== newStart + newCount) {
+      mismatch();
     }
   }
-  return { index, newIndex, oldIndex, usedNew, usedOld };
+
+  while (oldIndex < oldLines.length) {
+    if (oldLines[oldIndex] !== newLines[newIndex]) {
+      mismatch();
+    }
+    oldIndex += 1;
+    newIndex += 1;
+  }
+  if (newIndex !== newLines.length) {
+    mismatch();
+  }
 };
 // Pierre accepts changes outside hunks. Exact application is the revision boundary.
 export const validatePatch = function validatePatch(
@@ -322,39 +337,7 @@ export const validatePatch = function validatePatch(
     mismatch();
   }
   validateHeader(file, rows, firstHunk);
-  const oldLines = splitLines(oldText);
-  const newLines = splitLines(newText);
-  const output: string[] = [];
-  let oldIndex = 0;
-  let newIndex = 0;
-  let i = firstHunk;
-  while (i < rows.length) {
-    const headerIndex = i;
-    i += 1;
-    const { oldStart, oldCount, newStart, newCount } = hunkRange(
-      rows[headerIndex],
-      oldIndex,
-      newIndex,
-      oldLines.length,
-    );
-    const gap = oldLines.slice(oldIndex, oldStart);
-    if (newIndex + gap.length !== newStart) {
-      mismatch();
-    }
-    output.push(...gap);
-    oldIndex = oldStart;
-    newIndex = newStart;
-    const consumed = applyHunk(rows, i, oldLines, newLines, oldIndex, newIndex, output);
-    ({ index: i, oldIndex, newIndex } = consumed);
-    const { usedOld, usedNew } = consumed;
-    if (usedOld !== oldCount || usedNew !== newCount) {
-      mismatch();
-    }
-  }
-  output.push(...oldLines.slice(oldIndex));
-  if (output.join("") !== newText) {
-    mismatch();
-  }
+  validateHunks(rows, firstHunk, splitLines(oldText), splitLines(newText));
 };
 export const validateContext = function validateContext(
   snapshot: Snapshot,
