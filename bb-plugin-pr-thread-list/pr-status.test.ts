@@ -16,6 +16,7 @@ const pr = (
   pendingNames: [],
   pendingReviews: 0,
   runningChecks: 0,
+  skippedChecks: 0,
   state,
   url: "https://example.com/pull/42",
   waitingChecks: 0,
@@ -49,7 +50,7 @@ describe("pull request presentation", () => {
     ],
     ["open", ["conflicts"], "GitPullRequest", ["AlertCircle"], "Conflicts", "merge conflicts"],
     ["open", ["blocked"], "GitPullRequest", ["Lock"], "Blocked", "merge blocked"],
-    ["open", [], "GitPullRequest", [], "Ready", "ready to merge"],
+    ["open", [], "GitPullRequest", [], "No checks", "no checks"],
     ["merged", [], "GitMerge", [], "Merged", "merged"],
     ["closed", [], "GitPullRequestClosed", [], null, "closed"],
   ] as const)(
@@ -61,17 +62,48 @@ describe("pull request presentation", () => {
     },
   );
   it.each([
+    [
+      { passedChecks: 4 },
+      "passed",
+      "PR #42\nAll checks passed",
+      "Ready",
+      "ready",
+      "ready to merge",
+    ],
+    [{ skippedChecks: 2 }, "skipped", "PR #42\nChecks skipped", "Ready", "ready", "ready to merge"],
+    [{}, "none", "PR #42\nNo checks", "No checks", "neutral", "no checks"],
+  ] as const)(
+    "presents an unblocked open PR with counts %j as %s",
+    (counts, checks, leadTitle, word, tone, status) => {
+      expect(presentPullRequest(pr("open", [], counts))).toMatchObject({
+        checks,
+        label: `PR #42: ${status}`,
+        lead: "GitPullRequest",
+        leadTitle,
+        tone,
+        word,
+      });
+    },
+  );
+  it.each([
     [{ passedChecks: 4 }, "passed", "PR #42\nAll checks passed"],
+    [{ skippedChecks: 2 }, "skipped", "PR #42\nChecks skipped"],
     [{ passedChecks: 4, runningChecks: 1 }, "running", "PR #42\nChecks running"],
     [{ failedChecks: 1, passedChecks: 4 }, "failed", "PR #42\nChecks failed"],
     [{ passedChecks: 5, waitingChecks: 1 }, "waiting", "PR #42\nChecks waiting for you"],
-    [{}, "unknown", "PR #42"],
+    [{}, "none", "PR #42\nNo checks"],
   ] as const)("colours the PR icon for counts %j as checks %s", (counts, checks, leadTitle) => {
     expect(presentPullRequest(pr("open", [], counts))).toMatchObject({ checks, leadTitle });
   });
   it("does not colour checks for a merged or closed PR", () => {
     expect(presentPullRequest(pr("merged", [], { failedChecks: 2 })).checks).toBe("unknown");
     expect(presentPullRequest(pr("closed", ["checks_failed"])).lead).toBe("GitPullRequestClosed");
+  });
+  it("treats a checks_failed blocker with zero failedChecks as failed instead of no checks", () => {
+    expect(presentPullRequest(pr("open", ["checks_failed"]))).toMatchObject({
+      checks: "failed",
+      leadTitle: "PR #42\nChecks failed",
+    });
   });
   it("shows a check that waits for the user with a still mark after failed checks", () => {
     const view = presentPullRequest(

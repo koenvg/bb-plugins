@@ -32,19 +32,25 @@ describe("github-insight PR summary", () => {
       pendingNames: ["ana"],
       pendingReviews: 1,
       runningChecks: 2,
+      skippedChecks: 0,
       state: "open",
       url: "https://example.com/pull/42",
       waitingChecks: 0,
     });
   });
-  it("reads the waiting check count and blocker", () => {
-    const checks = { cancelled: 0, failed: 0, passed: 5, running: 0, skipped: 0, waiting: 1 };
+  it("reads the waiting and skipped check counts", () => {
+    const checks = { cancelled: 0, failed: 0, passed: 5, running: 0, skipped: 3, waiting: 1 };
     expect(
       readSummary(
         summary({ blockers: ["checks_waiting"], checks: { ...checks, failedNames: [] } }),
         NOW,
       ),
-    ).toMatchObject({ blockers: ["checks_waiting"], runningChecks: 0, waitingChecks: 1 });
+    ).toMatchObject({
+      blockers: ["checks_waiting"],
+      runningChecks: 0,
+      skippedChecks: 3,
+      waitingChecks: 1,
+    });
   });
   it("rejects an open or draft summary older than one hour", () => {
     expect(readSummary(summary({ updatedAt: TWO_HOURS_AGO }), NOW)).toBeNull();

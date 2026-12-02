@@ -5,8 +5,10 @@ import { Tip } from "./tip";
 
 const CHECKS_TONE = {
   failed: "text-destructive",
+  none: "text-muted-foreground",
   passed: "text-success",
   running: "text-warning-text",
+  skipped: "text-success",
   unknown: "text-muted-foreground",
   waiting: "text-warning-text",
 };

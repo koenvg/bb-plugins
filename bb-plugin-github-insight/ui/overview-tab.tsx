@@ -446,7 +446,7 @@ const MergeStatusCard = ({ insight, status, controls }: MergeStatusCardProps) =>
   }
   const blockers = listedBlockers(status.blockers);
   const { autoMergeAction, pr } = insight;
-  const ready = status.action !== null && blockers.length === 0;
+  const ready = status.detail?.kind === "ready" && status.action !== null && blockers.length === 0;
   const verdict =
     autoMergeAction.kind === "disable" && line !== null ? line : verdictOf(line, blockers);
   const updateInFooter = insight.canUpdateBranch && !blockers.some(({ code }) => code === "behind");
@@ -537,7 +537,12 @@ const MergeStatusCard = ({ insight, status, controls }: MergeStatusCardProps) =>
       {footer && (
         <div className="flex flex-wrap items-start gap-2 border-t border-border px-3 py-2.5">
           {status.action !== null && (
-            <MergeActionButton threadId={controls.threadId} pr={pr} action={status.action} />
+            <MergeActionButton
+              threadId={controls.threadId}
+              pr={pr}
+              action={status.action}
+              noChecks={status.detail?.kind === "no_checks"}
+            />
           )}
           {autoMergeAction.kind === "enable" && (
             <AutoMergeButton threadId={controls.threadId} pr={pr} action={autoMergeAction} />

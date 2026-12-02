@@ -963,7 +963,11 @@ describe("Composer banner", () => {
   });
 });
 
-const readyBanner = ok({ ...emptyInsight, mergeAction: { kind: "merge", method: "SQUASH" } });
+const readyBanner = ok({
+  ...emptyInsight,
+  checks: [{ failure: null, name: "CI", required: false, status: "passed", url: null }],
+  mergeAction: { kind: "merge", method: "SQUASH" },
+});
 
 const bannerMergeCalls = function bannerMergeCalls(slot: ReturnType<typeof renderBanner>) {
   return slot.inspection.rpcCalls.filter((call) => call.method === "runPrAction");
@@ -1067,7 +1071,13 @@ describe("Composer banner merge action", () => {
   });
 
   it("sends one enqueue without a dialog for a ready PR on a merge queue branch", async () => {
-    const slot = renderBanner(ok({ ...emptyInsight, mergeAction: { kind: "enqueue" } }));
+    const slot = renderBanner(
+      ok({
+        ...emptyInsight,
+        checks: [{ failure: null, name: "CI", required: false, status: "passed", url: null }],
+        mergeAction: { kind: "enqueue" },
+      }),
+    );
 
     expect(await slot.findByRole("button", { name: /Ready to enqueue/u })).toBeTruthy();
     fireEvent.click(slot.getByRole("button", { name: "Enqueue" }));

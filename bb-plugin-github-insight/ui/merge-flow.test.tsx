@@ -33,7 +33,7 @@ const ready: PrInsight = {
   autoMergeAction: { kind: "none" },
   blockers: [],
   canUpdateBranch: false,
-  checks: [],
+  checks: [{ failure: null, name: "CI", required: false, status: "passed", url: null }],
   mergeAction: { kind: "merge", method: "SQUASH" },
   mergeQueue: null,
   pr,
@@ -697,5 +697,14 @@ describe("palette merge without side-panel navigation", () => {
       expectedHeadOid: "b",
       threadId: "flow",
     });
+  });
+
+  it("warns in the palette merge confirmation when zero checks ran", async () => {
+    const f = fixture(ok({ ...ready, checks: [] }));
+    f.mountBanner();
+    await screen.findByText("No checks");
+    await merge();
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText("No checks have run on this commit.")).toBeTruthy();
   });
 });

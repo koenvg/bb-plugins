@@ -14,6 +14,7 @@ type Reason =
   | "conflicts"
   | "behind"
   | "blocked"
+  | "no_checks"
   | "ready"
   | "queued"
   | "queue_checks_running"
@@ -28,7 +29,14 @@ export interface PrMark {
   title: string;
 }
 
-export type ChecksState = "passed" | "waiting" | "running" | "failed" | "unknown";
+export type ChecksState =
+  | "passed"
+  | "skipped"
+  | "waiting"
+  | "running"
+  | "failed"
+  | "none"
+  | "unknown";
 
 export interface PrView {
   lead: string;
@@ -73,6 +81,7 @@ const REASONS: Record<
   draft: { lead: "GitPullRequestDraft", status: "draft", tone: "neutral" },
   merged: { lead: "GitMerge", status: "merged", tone: "merged", word: "Merged" },
   merging: { status: "merging", tone: "ready", word: "Merging" },
+  no_checks: { status: "no checks", tone: "neutral", word: "No checks" },
   queue_checks_running: {
     mark: "Spinner",
     numbered: true,
@@ -134,7 +143,10 @@ const reasonsFor = function reasonsFor(pr: PrSummary): Reason[] {
   }
   const named = new Set(pr.blockers.map((code) => BLOCKER_REASON[code]));
   const reasons = REASON_ORDER.filter((reason) => named.has(reason));
-  return reasons.length ? reasons : ["ready"];
+  if (reasons.length > 0) {
+    return reasons;
+  }
+  return checksState(pr) === "none" ? ["no_checks"] : ["ready"];
 };
 
 const plural = (value: number, one: string, many: string) => `${value} ${value === 1 ? one : many}`;
@@ -182,8 +194,10 @@ const counted = function counted(reason: Reason, pr: PrSummary): Counted | null 
 
 const CHECKS_TEXT: Record<ChecksState, string | null> = {
   failed: "Checks failed",
+  none: "No checks",
   passed: "All checks passed",
   running: "Checks running",
+  skipped: "Checks skipped",
   unknown: null,
   waiting: "Checks waiting for you",
 };
@@ -192,7 +206,7 @@ const checksState = function checksState(pr: PrSummary): ChecksState {
   if (pr.state === "merged" || pr.state === "closed") {
     return "unknown";
   }
-  if (pr.failedChecks > 0) {
+  if (pr.failedChecks > 0 || pr.blockers.includes("checks_failed")) {
     return "failed";
   }
   if (pr.waitingChecks > 0) {
@@ -201,7 +215,13 @@ const checksState = function checksState(pr: PrSummary): ChecksState {
   if (pr.runningChecks > 0) {
     return "running";
   }
-  return pr.passedChecks > 0 ? "passed" : "unknown";
+  if (pr.passedChecks > 0) {
+    return "passed";
+  }
+  if (pr.skippedChecks > 0) {
+    return "skipped";
+  }
+  return "none";
 };
 
 export const presentPullRequest = function presentPullRequest(pr: PrSummary): PrView {

@@ -31,6 +31,7 @@ interface MergeActionButtonProps {
   threadId: string;
   pr: PrInsight["pr"];
   action: RunnableMergeAction;
+  noChecks?: boolean;
   size?: ButtonSize;
   disabled?: boolean;
   showError?: boolean;
@@ -56,6 +57,7 @@ const ActionButton = ({ icon, label, busyLabel, running, size, ...rest }: Action
 export const MergeConfirmation = ({
   pr,
   method,
+  noChecks = false,
   running,
   trigger,
   open,
@@ -70,6 +72,7 @@ export const MergeConfirmation = ({
         <>
           <span className="break-words text-foreground">{pr.title}</span>
           <span>Method: {label}</span>
+          {noChecks && <span className="text-attention">No checks have run on this commit.</span>}
         </>
       }
       confirmLabel={label}
@@ -86,6 +89,7 @@ export const MergeActionButton = ({
   threadId,
   pr,
   action,
+  noChecks = false,
   size = "default",
   disabled = false,
   showError = true,
@@ -117,6 +121,7 @@ export const MergeActionButton = ({
         <MergeConfirmation
           pr={pr}
           method={action.method}
+          noChecks={noChecks}
           running={busy}
           trigger={
             <ActionButton
@@ -153,6 +158,7 @@ interface ActionButtonProps extends Omit<ComponentProps<"button">, "children"> {
 interface MergeConfirmationProps {
   pr: PrInsight["pr"];
   method: MergeMethod;
+  noChecks?: boolean;
   running: boolean;
   trigger?: ReactNode;
   open: boolean;
