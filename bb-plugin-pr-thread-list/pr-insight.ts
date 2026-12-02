@@ -34,6 +34,7 @@ export interface PrSummary {
   failedChecks: number;
   passedChecks: number;
   runningChecks: number;
+  skippedChecks: number;
   waitingChecks: number;
   pendingReviews: number;
   blockers: BlockerCode[];
@@ -77,7 +78,14 @@ const readCheckCounts = function readCheckCounts(
   ) {
     return null;
   }
-  return { failedChecks, passedChecks, pendingReviews, runningChecks };
+  return {
+    failedChecks,
+    passedChecks,
+    pendingReviews,
+    runningChecks,
+    skippedChecks: count(checks.skipped) ?? 0,
+    waitingChecks: count(checks.waiting) ?? 0,
+  };
 };
 
 export const readSummary = function readSummary(value: unknown, now: number): PrSummary | null {
@@ -103,7 +111,14 @@ export const readSummary = function readSummary(value: unknown, now: number): Pr
   if (counts === null) {
     return null;
   }
-  const { failedChecks, passedChecks, runningChecks, pendingReviews } = counts;
+  const {
+    failedChecks,
+    passedChecks,
+    pendingReviews,
+    runningChecks,
+    skippedChecks,
+    waitingChecks,
+  } = counts;
   const blockers = Array.isArray(summary.blockers) ? summary.blockers : [];
   return {
     blockers: blockers.filter(isBlocker),
@@ -115,8 +130,9 @@ export const readSummary = function readSummary(value: unknown, now: number): Pr
     pendingNames: strings(reviewers.pendingNames),
     pendingReviews,
     runningChecks,
+    skippedChecks,
     state: pr.state,
     url: pr.url,
-    waitingChecks: count(checks.waiting) ?? 0,
+    waitingChecks,
   };
 };

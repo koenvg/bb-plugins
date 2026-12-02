@@ -12,7 +12,7 @@ export interface StatusRow {
   iconClassName: string;
   textClassName?: string;
 }
-export type StatusDetail = StatusRow & { kind: "queue" | "blockers" | "ready" };
+export type StatusDetail = StatusRow & { kind: "queue" | "blockers" | "ready" | "no_checks" };
 export interface PrStatusView {
   lifecycle: StatusRow;
   detail: StatusDetail | null;
@@ -105,12 +105,21 @@ export const prStatusView = function prStatusView(insight: PrInsight): PrStatusV
     (insight.mergeAction.kind === "merge" || insight.mergeAction.kind === "enqueue")
   ) {
     status.action = insight.mergeAction;
-    status.detail = {
-      icon: "CircleCheck",
-      iconClassName: "text-success",
-      kind: "ready",
-      text: insight.mergeAction.kind === "enqueue" ? "Ready to enqueue" : "Ready to merge",
-    };
+    status.detail =
+      insight.checks.length === 0
+        ? {
+            icon: "Circle",
+            iconClassName: "text-muted-foreground",
+            kind: "no_checks",
+            text: "No checks",
+            textClassName: "text-muted-foreground",
+          }
+        : {
+            icon: "CircleCheck",
+            iconClassName: "text-success",
+            kind: "ready",
+            text: insight.mergeAction.kind === "enqueue" ? "Ready to enqueue" : "Ready to merge",
+          };
   }
   return status;
 };
@@ -142,5 +151,5 @@ export const prSummaryLine = function prSummaryLine(insight: PrInsight): Summary
       text: first.text,
     };
   }
-  return detail?.kind === "ready" ? { ...detail, more: 0 } : null;
+  return detail?.kind === "ready" || detail?.kind === "no_checks" ? { ...detail, more: 0 } : null;
 };

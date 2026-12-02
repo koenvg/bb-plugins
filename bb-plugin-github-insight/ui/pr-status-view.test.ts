@@ -26,6 +26,20 @@ const base: PrInsight = {
   },
   reviewers: [],
 };
+const passedCheck = {
+  failure: null,
+  name: "CI",
+  required: false,
+  status: "passed" as const,
+  url: null,
+};
+const skippedCheck = {
+  failure: null,
+  name: "CI",
+  required: false,
+  status: "skipped" as const,
+  url: null,
+};
 const failed = { code: "checks_failed", text: "2 checks failed" } as const;
 const conflict = { code: "conflicts", text: "Merge conflicts" } as const;
 
@@ -88,11 +102,43 @@ describe("PR status presentation", () => {
 
   it.each(["merge", "enqueue"] as const)("offers only a valid open %s action", (kind) => {
     const action = kind === "merge" ? { kind, method: "SQUASH" as const } : { kind };
-    const status = prStatusView({ ...base, mergeAction: action });
+    const status = prStatusView({ ...base, checks: [passedCheck], mergeAction: action });
     expect(status.lifecycle.text).toBe("Open");
-    expect(status.detail?.text).toBe(kind === "merge" ? "Ready to merge" : "Ready to enqueue");
+    expect(status.detail).toMatchObject({
+      icon: "CircleCheck",
+      iconClassName: "text-success",
+      kind: "ready",
+      text: kind === "merge" ? "Ready to merge" : "Ready to enqueue",
+    });
     expect(status.action).toEqual(action);
-    expect(prStatusView({ ...base, blockers: [failed], mergeAction: action }).action).toBeNull();
+    expect(
+      prStatusView({ ...base, blockers: [failed], checks: [passedCheck], mergeAction: action })
+        .action,
+    ).toBeNull();
+  });
+
+  it("shows neutral No checks when zero checks ran while keeping the merge action", () => {
+    const action = { kind: "merge", method: "SQUASH" } as const;
+    const status = prStatusView({ ...base, checks: [], mergeAction: action });
+    expect(status.detail).toEqual({
+      icon: "Circle",
+      iconClassName: "text-muted-foreground",
+      kind: "no_checks",
+      text: "No checks",
+      textClassName: "text-muted-foreground",
+    });
+    expect(status.action).toEqual(action);
+  });
+
+  it("keeps skipped checks as Ready to merge", () => {
+    const action = { kind: "merge", method: "SQUASH" } as const;
+    const status = prStatusView({ ...base, checks: [skippedCheck], mergeAction: action });
+    expect(status.detail).toMatchObject({
+      icon: "CircleCheck",
+      iconClassName: "text-success",
+      kind: "ready",
+      text: "Ready to merge",
+    });
   });
 
   it.each([
@@ -147,7 +193,22 @@ describe("PR summary line", () => {
   ] as const)("shows a PR ready to %s", (kind, text) => {
     const mergeAction =
       kind === "merge" ? ({ kind, method: "SQUASH" } as const) : ({ kind } as const);
-    expect(prSummaryLine({ ...base, mergeAction })).toMatchObject({ more: 0, text });
+    expect(prSummaryLine({ ...base, checks: [passedCheck], mergeAction })).toMatchObject({
+      more: 0,
+      text,
+    });
+  });
+
+  it("shows No checks in the summary line when zero checks ran", () => {
+    expect(
+      prSummaryLine({ ...base, checks: [], mergeAction: { kind: "merge", method: "SQUASH" } }),
+    ).toMatchObject({
+      icon: "Circle",
+      iconClassName: "text-muted-foreground",
+      more: 0,
+      text: "No checks",
+      textClassName: "text-muted-foreground",
+    });
   });
 
   it("shows the merge queue state instead of blockers", () => {

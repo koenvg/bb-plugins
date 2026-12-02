@@ -24,6 +24,7 @@ const conflicts: PrSummary = {
   pendingNames: [],
   pendingReviews: 0,
   runningChecks: 0,
+  skippedChecks: 0,
   state: "open",
   url: "https://example.com/pull/42",
   waitingChecks: 0,

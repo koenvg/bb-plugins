@@ -330,6 +330,7 @@ describe("visibleItems", () => {
       pendingNames: [],
       pendingReviews: 0,
       runningChecks: 1,
+      skippedChecks: 0,
       state: "open",
       url: "https://example.com/pull/1",
       waitingChecks: 0,

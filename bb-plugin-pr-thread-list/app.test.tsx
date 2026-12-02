@@ -93,7 +93,7 @@ const optionChecked = function optionChecked(slot: ReturnType<typeof renderSlot>
 const prSummary = function prSummary(overrides: Record<string, unknown> = {}) {
   return {
     blockers: [],
-    checks: { cancelled: 0, failed: 0, failedNames: [], passed: 0, running: 0, skipped: 0 },
+    checks: { cancelled: 0, failed: 0, failedNames: [], passed: 1, running: 0, skipped: 0 },
     error: null,
     pr: { number: 42, state: "open", url: "https://example.com/pull/42" },
     reviewers: { approved: 0, changesRequested: 0, pending: 0, pendingNames: [] },

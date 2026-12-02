@@ -211,6 +211,7 @@ const ThreadBanner = ({ threadId, insight, palette }: ComposerPrState & { thread
             threadId={threadId}
             pr={result.insight.pr}
             action={normal.action}
+            noChecks={normal.detail?.kind === "no_checks"}
             size="compact"
             disabled={state.kind === "confirm" || preparing}
             showError={false}
@@ -269,6 +270,7 @@ const ThreadBanner = ({ threadId, insight, palette }: ComposerPrState & { thread
         <MergeConfirmation
           pr={state.target.pr}
           method={state.target.action.method}
+          noChecks={state.target.noChecks}
           running={running}
           open
           onOpenChange={(open) => {

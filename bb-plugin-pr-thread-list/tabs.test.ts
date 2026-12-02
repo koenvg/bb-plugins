@@ -18,6 +18,7 @@ const pr = (
   pendingNames: [],
   pendingReviews: 0,
   runningChecks: 0,
+  skippedChecks: 0,
   state,
   url: "https://example.com/pull/42",
   waitingChecks: 0,

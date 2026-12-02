@@ -11,6 +11,7 @@ import type { useInsight } from "./use-insight";
 interface Target {
   pr: PrInsight["pr"];
   action: RunnableMergeAction;
+  noChecks: boolean;
 }
 type PaletteState =
   | { kind: "idle" }
@@ -23,7 +24,7 @@ const versionOf = function versionOf(result: InsightResult | null): string {
   if (result?.kind !== "ok") {
     return JSON.stringify(result);
   }
-  const { pr, mergeAction, blockers, mergeQueue } = result.insight;
+  const { pr, mergeAction, blockers, checks, mergeQueue } = result.insight;
   return JSON.stringify([
     pr.number,
     pr.url,
@@ -31,6 +32,7 @@ const versionOf = function versionOf(result: InsightResult | null): string {
     pr.state,
     mergeAction,
     blockers,
+    checks.length === 0,
     mergeQueue,
     result.error,
   ]);
@@ -180,10 +182,17 @@ const prepareMerge = function prepareMerge(
   if (result.error !== null) {
     return { kind: "message", message: result.error, version };
   }
-  const { action } = prStatusView(result.insight);
-  return action === null
+  const status = prStatusView(result.insight);
+  return status.action === null
     ? { kind: "message", message: unavailable(result.insight), version }
-    : { kind: "confirm", target: { action, pr: result.insight.pr } };
+    : {
+        kind: "confirm",
+        target: {
+          action: status.action,
+          noChecks: status.detail?.kind === "no_checks",
+          pr: result.insight.pr,
+        },
+      };
 };
 
 const matchesTarget = function matchesTarget(
@@ -194,10 +203,12 @@ const matchesTarget = function matchesTarget(
     return false;
   }
   const { pr } = result.insight;
+  const status = prStatusView(result.insight);
   return (
     pr.number === target.pr.number &&
     pr.url === target.pr.url &&
     pr.headOid === target.pr.headOid &&
-    JSON.stringify(prStatusView(result.insight).action) === JSON.stringify(target.action)
+    (status.detail?.kind === "no_checks") === target.noChecks &&
+    JSON.stringify(status.action) === JSON.stringify(target.action)
   );
 };

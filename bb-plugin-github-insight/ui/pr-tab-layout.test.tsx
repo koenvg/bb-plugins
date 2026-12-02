@@ -165,7 +165,11 @@ describe("Merge status card", () => {
   });
 
   it("shows a ready PR with its merge button in the card", async () => {
-    const view = renderTab({ ...insight, mergeAction: { kind: "merge", method: "SQUASH" } });
+    const view = renderTab({
+      ...insight,
+      checks: [check("CI", "passed")],
+      mergeAction: { kind: "merge", method: "SQUASH" },
+    });
     await view.findByText("#25707");
 
     expect(verdictOf(view)).toBe("Ready to merge");

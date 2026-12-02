@@ -55,6 +55,15 @@ describe("MergeActionButton", () => {
     fireEvent.click(await slot.findByRole("button", { name: "Squash and merge" }));
     const dialog = await slot.findByRole("alertdialog");
     expect(within(dialog).getByText("Merge pull request #7?")).toBeTruthy();
+    expect(within(dialog).queryByText("No checks have run on this commit.")).toBeNull();
+    expect(mergeCalls(slot)).toEqual([]);
+  });
+
+  it("warns in merge confirmation when no checks ran", async () => {
+    const slot = renderButton({ kind: "merge", method: "SQUASH" }, { noChecks: true });
+    fireEvent.click(await slot.findByRole("button", { name: "Squash and merge" }));
+    const dialog = await slot.findByRole("alertdialog");
+    expect(within(dialog).getByText("No checks have run on this commit.")).toBeTruthy();
     expect(mergeCalls(slot)).toEqual([]);
   });
 

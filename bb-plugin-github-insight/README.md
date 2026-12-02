@@ -65,7 +65,7 @@ app (PR tab) --getInsight/refresh--> server --fetchOverviewPage--> host (gh api 
   | `UNMERGEABLE`         | `failed`          | Merge queue failed (problem tone) |
   | no entry              | none              | none                              |
 
-- `ui/overview-tab.tsx`: the Overview sub-tab. The PR header (number, state, "Updated <age>", refresh button, title, then `head → base`, lines added and removed, changed files, and author), one summary line (`prSummaryLine` in `ui/pr-status-view.ts`: the queue state, "Auto-merge on", the first blocker with "+N more", or "Ready to merge"), the merge action ("Merge" or "Enqueue" button in `ui/merge-action-button.tsx`), the merge blockers when there are 2 or more, the reviewers, and the checks. Failed, cancelled, waiting, and running checks show open. Passed and skipped share one collapsed line, for example "52 passed, 2 skipped". A required check has a "required" label. A failed refresh shows the error with a retry button, and keeps the last good data with its time.
+- `ui/overview-tab.tsx`: the Overview sub-tab. The PR header (number, state, "Updated <age>", refresh button, title, then `head → base`, lines added and removed, changed files, and author), one summary line (`prSummaryLine` in `ui/pr-status-view.ts`: the queue state, "Auto-merge on", the first blocker with "+N more", "Ready to merge", or neutral "No checks" when zero checks ran), the merge action ("Merge" or "Enqueue" button in `ui/merge-action-button.tsx`), the merge blockers when there are 2 or more, the reviewers, and the checks. Failed, cancelled, waiting, and running checks show open. Passed and skipped share one collapsed line, for example "52 passed, 2 skipped". A required check has a "required" label. A failed refresh shows the error with a retry button, and keeps the last good data with its time.
 - `ui/pr-availability.ts`: the last PR result per thread in the window. `useInsight` writes each accepted load there (a PR sets it, no PR deletes it, a failed load keeps it) and seeds a thread switch from it, so the PR tab and banner show the last PR at once with a spinner while the new load runs.
 - `ui/composer-banner.tsx`: the banner above the thread's composer. `ui/pr-status-view.ts` picks lifecycle, queue detail, and valid actions for both views; `core/banner.ts` selects compact blockers (see "Merge and enqueue"). The text opens the PR tab.
 - `queue/review-queue-service.ts`: builds the Pull Requests panel data (see "Pull Requests panel"). The `review-queue` service calls `fetchReviewQueue` on bb's primary host, adds the matching projects, the linked thread, and the reviewed state to each PR, and keeps the result in plugin kv storage.
@@ -348,16 +348,17 @@ The PR tab shows one merge action below the PR header (`core/merge-action.ts`):
 
 The composer banner of the thread shows the same action, with the same `MergeActionButton` and `usePrAction` as the tab (`ui/pr-status-view.ts`):
 
-| PR                                  | Banner                                                             |
-| ----------------------------------- | ------------------------------------------------------------------ |
-| merged                              | Pull request merged, violet merge icon, no merge action            |
-| closed                              | Closed, no merge action                                            |
-| draft                               | Draft beside compact blockers, no merge action                     |
-| open, in the merge queue            | Open beside matching queue detail and position, no button          |
-| open, has merge blockers            | Open beside the top blockers, no button                            |
-| open, valid merge or enqueue action | Open beside "Ready to merge" or "Ready to enqueue", and the button |
-| open, no blockers or action         | Open without readiness or a button                                 |
-| no linked PR confirmed              | hidden                                                             |
+| PR                                               | Banner                                                                                     |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| merged                                           | Pull request merged, violet merge icon, no merge action                                    |
+| closed                                           | Closed, no merge action                                                                    |
+| draft                                            | Draft beside compact blockers, no merge action                                             |
+| open, in the merge queue                         | Open beside matching queue detail and position, no button                                  |
+| open, has merge blockers                         | Open beside the top blockers, no button                                                    |
+| open, valid merge or enqueue action, checks ran  | Open beside "Ready to merge" or "Ready to enqueue", and the button                         |
+| open, valid merge or enqueue action, zero checks | Open beside neutral "No checks", and the button (merge confirm dialog warns no checks ran) |
+| open, no blockers or action                      | Open without readiness or a button                                                         |
+| no linked PR confirmed                           | hidden                                                                                     |
 
 The lifecycle stays readable at compact widths; long detail truncates first. Closed and Merged suppress old blocker, readiness, and queue messages. Draft never offers a merge or enqueue action, including through the palette.
 
