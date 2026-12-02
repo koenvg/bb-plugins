@@ -112,13 +112,30 @@ const hostPaths = function hostPaths(path: string) {
   return /^[A-Za-z]:[\\/]|^\\\\/u.test(path) ? win32 : posix;
 };
 
+const hasUnsafePathCharacter = function hasUnsafePathCharacter(value: string): boolean {
+  for (const character of value) {
+    const code = character.codePointAt(0);
+    if (character === "%" || (code !== undefined && (code <= 0x1f || code === 0x7f))) {
+      return true;
+    }
+  }
+  return false;
+};
+
+const hasNonTextControlCharacter = function hasNonTextControlCharacter(value: string): boolean {
+  for (const character of value) {
+    const code = character.codePointAt(0);
+    if (code !== undefined && code <= 0x1f && code !== 0x09 && code !== 0x0a && code !== 0x0d) {
+      return true;
+    }
+  }
+  return false;
+};
+
 /** Literal file paths only. URLs, encoded paths, traversal and device paths are not targets. */
 const validDocumentPath = function validDocumentPath(target: ReaderTarget): boolean {
   const { path, source } = target;
-  if (
-    !/\.[mM](?:[dD]|[aA][rR][kK][dD][oO][wW][nN])$/u.test(path) ||
-    /[%\u0000-\u001F\u007F]/u.test(path)
-  ) {
+  if (!/\.[mM](?:[dD]|[aA][rR][kK][dD][oO][wW][nN])$/u.test(path) || hasUnsafePathCharacter(path)) {
     return false;
   }
   if (source.kind !== "host") {
@@ -371,7 +388,7 @@ export const createSourceReader = function createSourceReader(
             message: "This file is not valid UTF-8 text. Use BB preview.",
           };
         }
-        if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/u.test(file.content)) {
+        if (hasNonTextControlCharacter(file.content)) {
           return {
             kind: "unsupported",
             message: "This file contains non-text control characters. Use BB preview.",

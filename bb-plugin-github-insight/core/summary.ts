@@ -110,8 +110,8 @@ export interface WrittenSummary {
   writtenAt: number;
 }
 
-const withoutTime = function withoutTime({ updatedAt: _, ...rest }: PrSummary): string {
-  return JSON.stringify(rest);
+const withoutTime = function withoutTime(summary: PrSummary): string {
+  return JSON.stringify({ ...summary, updatedAt: undefined });
 };
 
 // Dockside drops summaries older than 1 hour, so a newer refresh time is

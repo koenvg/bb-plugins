@@ -3,7 +3,7 @@ import { fail as missingValue } from "node:assert/strict";
 import { cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
-import { makeTask, rpcInput } from "../test-fixtures.js";
+import { rpcInput } from "../test-fixtures.js";
 import type { Task } from "../shared/contract.js";
 import { SHORTCUTS } from "./shortcuts.js";
 
@@ -40,18 +40,6 @@ const project = {
   name: "Tasks Plugin",
   nextTaskNumber: 5,
   prefix: "TSK",
-};
-
-const task = function task(key: string, status: Task["status"], position: number): Task {
-  return makeTask({
-    id: `01HZZZZZZZZZZZZZZZZZZZZ${key.replace("-", "")}`,
-    key,
-    number: position,
-    position,
-    projectId: PROJECT_ID,
-    status,
-    title: `Title ${key}`,
-  });
 };
 
 const rpc = function rpc(tasks: Task[] = [], overrides: Record<string, unknown> = {}) {
