@@ -15,7 +15,11 @@ export const prepareNativeUsageFixture = async function prepareNativeUsageFixtur
   const home = join(root, "codex");
   const dataDir = join(root, "data");
   const now = Date.parse("2026-10-01T12:00:00Z");
-  const history = createHostHistory({ codexHome: () => home, now: () => now });
+  const history = createHostHistory({
+    antigravityHome: () => join(root, "absent-antigravity"),
+    codexHome: () => home,
+    now: () => now,
+  });
   try {
     await mkdir(join(home, "sessions"), { recursive: true });
     await mkdir(join(home, "archived_sessions"));

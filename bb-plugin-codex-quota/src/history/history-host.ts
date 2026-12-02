@@ -1,4 +1,5 @@
 import { createNativeUsage } from "./native/native-usage.js";
+import { createAntigravityUsage } from "./native/antigravity-usage.js";
 import { readHostCalendar } from "./calendar/calendar-host.js";
 import { calendarUnavailable } from "./calendar/calendar-contract.js";
 import type { CalendarQuery, CalendarReport } from "./calendar/calendar-contract.js";
@@ -39,12 +40,21 @@ export const createHostHistory = function createHostHistory(
 ): HostHistory {
   let queue = Promise.resolve<unknown>(null);
   const lifecycle = new AbortController();
-  const native = createNativeUsage({
-    home: deps.codexHome,
-    lines: deps.nativeLines,
-    now: deps.now,
-    read: deps.nativeRead,
-  });
+  const nativeSources = [
+    createNativeUsage({
+      home: deps.codexHome,
+      lines: deps.nativeLines,
+      now: deps.now,
+      read: deps.nativeRead,
+    }),
+    createAntigravityUsage({
+      home: deps.antigravityHome,
+      lines: deps.antigravityLines ?? deps.nativeLines,
+      now: deps.now,
+      read: deps.antigravityRead,
+      storage: deps.storage,
+    }),
+  ];
   const maintenance = createHistoryMaintenance(deps);
   const importOperation = createImportOperation({
     bodyRead: deps.bodyRead,
@@ -104,10 +114,16 @@ export const createHostHistory = function createHostHistory(
     },
     dispose() {
       lifecycle.abort();
-      void queue.finally(() => native.dispose()).catch(() => undefined);
+      void queue
+        .finally(async () => {
+          for (const source of nativeSources) {
+            await source.dispose();
+          }
+        })
+        .catch(() => undefined);
     },
     prepare: (context) =>
-      serialize(context, (scoped) => prepareHostReport(scoped, deps, native), {
+      serialize(context, (scoped) => prepareHostReport(scoped, deps, nativeSources), {
         reason: "selection-changed",
         state: "unavailable",
       } as const),

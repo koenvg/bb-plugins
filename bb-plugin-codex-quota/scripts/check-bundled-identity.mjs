@@ -16,6 +16,7 @@ const root = mkdtempSync(join(tmpdir(), "bbp19-bundle-"));
 const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
 const previousFetch = globalThis.fetch;
 const previousCodexHome = process.env.CODEX_HOME;
+const previousAntigravityHome = process.env.ANTIGRAVITY_CLI_HOME;
 const RealDate = globalThis.Date;
 const occurredAt = "2026-10-01T00:00:00.000Z";
 const fixtureNow = RealDate.parse(occurredAt);
@@ -38,6 +39,7 @@ try {
   };
   // Native input is absent unless this check creates its own fixture.
   process.env.CODEX_HOME = join(root, "absent-codex");
+  process.env.ANTIGRAVITY_CLI_HOME = join(root, "absent-antigravity");
   const agent = join(root, "agent");
   const dataDir = join(root, "host-data");
   mkdirSync(agent);
@@ -59,25 +61,26 @@ try {
     (await bundled.default.handlers.collectorControl({ action: "install" }, context)).state,
     "available",
   );
-  const event = (n, key, claim = null) => ({
-    cacheReadTokens: 0,
-    cacheWriteTokens: 0,
-    capturedCost: 0.001,
-    claimedThreadId: claim,
-    eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
-    inputTokens: 1,
-    model: "synthetic",
-    occurredAt,
-    outputTokens: 2,
-    provenance: "observed",
-    provider: "openai-codex",
-    providerSessionKey: key,
-    reasoningTokens: 1,
-    sessionId: "pi-not-provider",
-    totalTokens: 3,
-    version: 1,
-    workspace: "/original",
-  });
+  const event = (n, key, claim = null) =>
+    Object.fromEntries([
+      ["version", 1],
+      ["eventId", `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`],
+      ["provenance", "observed"],
+      ["occurredAt", occurredAt],
+      ["sessionId", "pi-not-provider"],
+      ["workspace", "/original"],
+      ["providerSessionKey", key],
+      ["claimedThreadId", claim],
+      ["provider", "openai-codex"],
+      ["model", "synthetic"],
+      ["inputTokens", 1],
+      ["outputTokens", 2],
+      ["cacheReadTokens", 0],
+      ["cacheWriteTokens", 0],
+      ["reasoningTokens", 1],
+      ["totalTokens", 3],
+      ["capturedCost", 0.001],
+    ]);
   const records = [
     event(1, "provider-a.jsonl"),
     event(2, "provider-b.jsonl"),
@@ -252,6 +255,11 @@ try {
     delete process.env.CODEX_HOME;
   } else {
     process.env.CODEX_HOME = previousCodexHome;
+  }
+  if (previousAntigravityHome === undefined) {
+    delete process.env.ANTIGRAVITY_CLI_HOME;
+  } else {
+    process.env.ANTIGRAVITY_CLI_HOME = previousAntigravityHome;
   }
   rmSync(root, { force: true, recursive: true });
 }

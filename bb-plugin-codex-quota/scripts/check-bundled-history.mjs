@@ -20,9 +20,11 @@ const root = mkdtempSync(join(tmpdir(), "bbp17-bundle-"));
 const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
 const previousFetch = globalThis.fetch;
 const previousCodexHome = process.env.CODEX_HOME;
+const previousAntigravityHome = process.env.ANTIGRAVITY_CLI_HOME;
 try {
   // Native input is absent unless this check creates its own fixture.
   process.env.CODEX_HOME = join(root, "absent-codex");
+  process.env.ANTIGRAVITY_CLI_HOME = join(root, "absent-antigravity");
   const agentDir = join(root, "agent");
   const dataDir = join(root, "host-data");
   const cwd = join(root, "workspace");
@@ -441,6 +443,11 @@ try {
     delete process.env.CODEX_HOME;
   } else {
     process.env.CODEX_HOME = previousCodexHome;
+  }
+  if (previousAntigravityHome === undefined) {
+    delete process.env.ANTIGRAVITY_CLI_HOME;
+  } else {
+    process.env.ANTIGRAVITY_CLI_HOME = previousAntigravityHome;
   }
   rmSync(root, { force: true, recursive: true });
 }

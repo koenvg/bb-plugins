@@ -75,19 +75,57 @@ export const mergeDayModels = function mergeDayModels(days: readonly ModelDay[])
   });
 };
 const palette = [
-  "light-dark(#42689c, #92b4e2)",
-  "light-dark(#2c8b7d, #6ac3b0)",
-  "light-dark(#ab8b54, #d8b978)",
-  "light-dark(#8b6599, #bd97cb)",
-  "light-dark(#a66b5b, #d99b89)",
-  "light-dark(#678346, #a4c180)",
+  "light-dark(#3b6df0, #6ea0ff)",
+  "light-dark(#109876, #3dd6a8)",
+  "light-dark(#d9822b, #f4b252)",
+  "light-dark(#7c5ce6, #a78bfa)",
+  "light-dark(#e05272, #fb7898)",
+  "light-dark(#0e96c7, #4cc9f0)",
+  "light-dark(#65a30d, #9ae048)",
+  "light-dark(#c044a8, #e879cf)",
 ];
-export const modelColor = function modelColor(model: string): string {
+const modelHash = function modelHash(model: string): number {
   let hash = 2166136261;
   for (const byte of new TextEncoder().encode(model)) {
     hash = Math.imul(hash ^ byte, 16777619);
   }
-  return palette[(hash >>> 0) % palette.length];
+  return (hash ^ (hash >>> 16)) >>> 0;
+};
+export const modelColor = function modelColor(model: string): string {
+  return palette[modelHash(model) % palette.length];
+};
+export const assignModelColors = function assignModelColors(
+  models: readonly string[],
+): Map<string, string> {
+  const assigned = new Map<string, string>();
+  const used = new Set<number>();
+  for (const model of models) {
+    if (assigned.has(model)) {
+      continue;
+    }
+    let slot = modelHash(model) % palette.length;
+    if (used.size < palette.length) {
+      while (used.has(slot)) {
+        slot = (slot + 1) % palette.length;
+      }
+    }
+    used.add(slot);
+    assigned.set(model, palette[slot]);
+  }
+  return assigned;
+};
+export const bucketColor = function bucketColor(
+  base: "other" | "unknown",
+  taken: ReadonlySet<string>,
+): string {
+  const start = modelHash(base) % palette.length;
+  for (let step = 0; step < palette.length; step += 1) {
+    const candidate = palette[(start + step) % palette.length];
+    if (!taken.has(candidate)) {
+      return candidate;
+    }
+  }
+  return palette[start];
 };
 export interface ModelSeries {
   key: string;
@@ -107,8 +145,10 @@ export const projectTokenModels = function projectTokenModels(days: readonly Mod
     .slice(0, MODEL_LIMIT)
     .map(([model]) => model)
     .sort(compareId);
+  const colors = assignModelColors(selected);
+  const usedColors = new Set(colors.values());
   const series: ModelSeries[] = selected.map((model, index) => ({
-    color: modelColor(model),
+    color: colors.get(model) ?? modelColor(model),
     key: `m${index}`,
     label: model,
     model,
@@ -140,8 +180,10 @@ export const projectTokenModels = function projectTokenModels(days: readonly Mod
   });
   for (const base of ["other", "unknown"] as const) {
     if (facts.some((day) => (day[base] ?? 0) > 0)) {
+      const color = bucketColor(base, usedColors);
+      usedColors.add(color);
       series.push({
-        color: modelColor(base),
+        color,
         key: base,
         label: base === "other" ? "Other models" : "Unknown model",
       });

@@ -20,16 +20,26 @@ const root = realpathSync(mkdtempSync(join(tmpdir(), "codex-bundle-isolation-"))
 try {
   const home = join(root, "home");
   const inherited = join(root, "inherited-codex");
-  const ambientRoots = [join(home, ".codex"), inherited];
+  const inheritedAntigravity = join(root, "inherited-antigravity");
+  const codexRoots = [join(home, ".codex"), inherited];
+  const antigravityRoots = [join(home, ".gemini", "antigravity-cli"), inheritedAntigravity];
+  const ambientRoots = [...codexRoots, ...antigravityRoots];
   const fixture = readFileSync(new URL("../fixtures/native-legacy-usage.jsonl", import.meta.url));
   const sources = [];
-  for (const nativeRoot of ambientRoots) {
+  for (const nativeRoot of codexRoots) {
     for (const directory of ["sessions", "archived_sessions"]) {
       mkdirSync(join(nativeRoot, directory), { recursive: true });
       const source = join(nativeRoot, directory, "ambient.jsonl");
       writeFileSync(source, fixture);
       sources.push(source);
     }
+  }
+  for (const nativeRoot of antigravityRoots) {
+    const logsDir = join(nativeRoot, "brain", "ambient-conv", ".system_generated", "logs");
+    mkdirSync(logsDir, { recursive: true });
+    const source = join(logsDir, "transcript.jsonl");
+    writeFileSync(source, fixture);
+    sources.push(source);
   }
   // Guard metadata discovery too. A swallowed native-reader error must still fail the child.
   const guard = `
@@ -56,17 +66,25 @@ try {
     }
     syncBuiltinESMExports();
     const priorHome = process.env.CODEX_HOME;
+    const priorAntigravityHome = process.env.ANTIGRAVITY_CLI_HOME;
     process.on("exit", () => {
       assert.equal(attempts, 0, "No ambient native discovery or source reads");
       assert.equal(process.env.CODEX_HOME, priorHome, "Restore the caller's native root");
+      assert.equal(
+        process.env.ANTIGRAVITY_CLI_HOME,
+        priorAntigravityHome,
+        "Restore the caller's Antigravity native root",
+      );
     });
   `;
   for (const mode of ["default-home", "inherited-home"]) {
     const env = { ...process.env, HOME: home };
     if (mode === "default-home") {
       delete env.CODEX_HOME;
+      delete env.ANTIGRAVITY_CLI_HOME;
     } else {
       env.CODEX_HOME = inherited;
+      env.ANTIGRAVITY_CLI_HOME = inheritedAntigravity;
     }
     for (const [script, ...flags] of checks) {
       const result = spawnSync(
@@ -93,7 +111,7 @@ try {
       }
     }
     console.log(
-      `Bundled input isolation passed: ${checks.length} checks, ${mode}, no ambient native access, unchanged ambient fixtures, restored CODEX_HOME.`,
+      `Bundled input isolation passed: ${checks.length} checks, ${mode}, no ambient native access, unchanged ambient fixtures, restored CODEX_HOME and ANTIGRAVITY_CLI_HOME.`,
     );
   }
 } finally {

@@ -4,11 +4,15 @@ import type { HistoryDatabase } from "./history-storage.js";
 export const responseId = (raw: unknown): string | null =>
   typeof raw === "string" && /^resp_[A-Za-z0-9_-]{1,250}$/u.test(raw) ? raw : null;
 export const hash = (value: string) => createHash("sha256").update(value).digest("hex");
-export const responseKey = function responseKey(db: HistoryDatabase, id: string) {
+export const responseKey = function responseKey(
+  db: HistoryDatabase,
+  id: string,
+  provider: "openai-codex" | "antigravity" = "openai-codex",
+) {
   const owner = db.prepare("SELECT host_key FROM history_owner WHERE id=1").get() as {
     host_key: string;
   };
-  return hash(`${owner.host_key}:openai-codex:${id}`);
+  return hash(`${owner.host_key}:${provider}:${id}`);
 };
 export const initializeUsageMetadata = function initializeUsageMetadata(db: HistoryDatabase) {
   db.exec(`CREATE TABLE IF NOT EXISTS usage_metadata (
@@ -25,7 +29,7 @@ export const initializeUsageMetadata = function initializeUsageMetadata(db: Hist
 export const recordSourceMetadata = function recordSourceMetadata(
   db: HistoryDatabase,
   eventId: string,
-  source: "pi" | "codex-native",
+  source: "pi" | "codex-native" | "antigravity-native",
   providerThread: string | null = null,
   classesAvailable = true,
 ) {
@@ -92,7 +96,7 @@ export const metadataColumns = function metadataColumns(db: HistoryDatabase) {
     ? {
         join: "LEFT JOIN usage_metadata m ON m.event_id=c.event_id",
         missing: "e.event_id IS NULL OR m.classes_available=0",
-        native: "coalesce(m.source,'pi')='codex-native'",
+        native: "coalesce(m.source,'pi') IN ('codex-native','antigravity-native')",
       }
     : {
         join: "",

@@ -22,6 +22,7 @@ const NativeDate = Date;
 const now = NativeDate.parse("2026-10-01T12:00:00Z");
 let bundled;
 const previousCodexHome = process.env.CODEX_HOME;
+const previousAntigravityHome = process.env.ANTIGRAVITY_CLI_HOME;
 const confirmation = (r, n) => ({
   entryId: `entry-${n + 1}`,
   eventId: r.eventId,
@@ -32,6 +33,7 @@ const confirmation = (r, n) => ({
 try {
   // Native input is absent unless this check creates its own fixture.
   process.env.CODEX_HOME = join(root, "absent-codex");
+  process.env.ANTIGRAVITY_CLI_HOME = join(root, "absent-antigravity");
   globalThis.Date = class extends NativeDate {
     constructor(...args) {
       super(...(args.length ? args : [now]));
@@ -257,6 +259,11 @@ try {
     delete process.env.CODEX_HOME;
   } else {
     process.env.CODEX_HOME = previousCodexHome;
+  }
+  if (previousAntigravityHome === undefined) {
+    delete process.env.ANTIGRAVITY_CLI_HOME;
+  } else {
+    process.env.ANTIGRAVITY_CLI_HOME = previousAntigravityHome;
   }
   rmSync(root, { force: true, recursive: true });
 }

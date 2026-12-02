@@ -1,7 +1,14 @@
 import { z } from "zod";
 import type { CalendarMoney } from "./calendar-contract.js";
 import { calendarMoney, safeCapturedSum } from "./calendar-money.js";
-import { compareId, MODEL_LIMIT, modelColor, modelIdSchema } from "./calendar-models.js";
+import {
+  assignModelColors,
+  bucketColor,
+  compareId,
+  MODEL_LIMIT,
+  modelColor,
+  modelIdSchema,
+} from "./calendar-models.js";
 
 const count = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const checkedCount = (value: number) => count.parse(value);
@@ -164,9 +171,11 @@ export const projectCostModels = function projectCostModels(days: readonly CostD
   const selected = mergeModelCosts(days)
     .named.map((row) => row.model)
     .sort(compareId);
+  const colors = assignModelColors(selected);
+  const usedColors = new Set(colors.values());
   const series: CostSeries[] = selected.map((model, index) => ({
     bucket: { kind: "named", model },
-    color: modelColor(model),
+    color: colors.get(model) ?? modelColor(model),
     key: `c${index}`,
     label: model,
     model,
@@ -186,9 +195,11 @@ export const projectCostModels = function projectCostModels(days: readonly CostD
   });
   for (const kind of ["other", "unknown"] as const) {
     if (facts.some((day) => day[kind].records > 0)) {
+      const color = bucketColor(kind, usedColors);
+      usedColors.add(color);
       series.push({
         bucket: { kind },
-        color: modelColor(kind),
+        color,
         key: kind,
         label: kind === "other" ? "Other models" : "Unknown model",
         selectionId: JSON.stringify(["cost", kind]),

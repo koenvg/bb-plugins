@@ -1,4 +1,4 @@
-import type { createNativeUsage } from "./native/native-usage.js";
+import type { NativeSourceReader } from "./native/native-common.js";
 import { maintainHistory, retentionState } from "./storage/history-retention.js";
 import { createHash } from "node:crypto";
 import { withRetainedHistory, retainedHistoryReason } from "./storage/retained-history.js";
@@ -17,17 +17,20 @@ import { collectorLogNames, collectorDiscoveryProgress } from "./collection/hist
 export const prepareHostReport = async function prepareHostReport(
   context: HistoryReadContext,
   deps: HistoryDependencies,
-  native?: ReturnType<typeof createNativeUsage>,
+  sources: readonly NativeSourceReader[] = [],
 ): Promise<z.infer<typeof hostPreparationSchema>> {
   try {
-    let nativeAvailable = false;
-    let nativeFailed = false;
-    try {
-      nativeAvailable = (await native?.available()) ?? false;
-    } catch {
-      context.signal.throwIfAborted();
-      nativeFailed = true;
+    let anySourceFailed = false;
+    const available = sources.map(() => false);
+    for (let index = 0; index < sources.length; index += 1) {
+      try {
+        available[index] = await sources[index].available();
+      } catch {
+        context.signal.throwIfAborted();
+        anySourceFailed = true;
+      }
     }
+    const anyNativeAvailable = available.some(Boolean);
     const now = (deps.now ?? Date.now)();
     return await withRetainedHistory(
       context,
@@ -43,16 +46,19 @@ export const prepareHostReport = async function prepareHostReport(
         if (!retention.backfill_done) {
           return { reason: "storage-unavailable", state: "unavailable" };
         }
-        if (nativeAvailable) {
+        if (anyNativeAvailable) {
           maintainHistory(db, now, deps.maintenanceRows);
         }
-        let nativeProgress = { pending: false, progress: "" };
-        if (nativeAvailable && native) {
+        const nativeProgress = sources.map(() => ({ pending: false, progress: "" }));
+        for (let index = 0; index < sources.length; index += 1) {
+          if (!available[index]) {
+            continue;
+          }
           try {
-            nativeProgress = await native.prepare(db, context.signal);
+            nativeProgress[index] = await sources[index].prepare(db, context.signal);
           } catch {
             context.signal.throwIfAborted();
-            nativeFailed = true;
+            anySourceFailed = true;
           }
         }
         const collector = !!db
@@ -71,7 +77,7 @@ export const prepareHostReport = async function prepareHostReport(
             rows: deps.ingestRows,
             signal: context.signal,
           }));
-        const ingestionPending = nativeProgress.pending || collectorPending;
+        const ingestionPending = nativeProgress.some((entry) => entry.pending) || collectorPending;
         context.signal.throwIfAborted();
         // A bounded source slice and the durable discovery cursor enter the digest, never bodies.
         const sourceProgress = collector
@@ -84,7 +90,7 @@ export const prepareHostReport = async function prepareHostReport(
             )
           : [];
         reconcileIdentity(db, context.signal);
-        if (nativeFailed) {
+        if (anySourceFailed) {
           return { reason: "storage-unavailable", state: "unavailable" };
         }
         const receipt = db.prepare("SELECT * FROM identity_receipt WHERE id=1").get();
@@ -108,7 +114,7 @@ export const prepareHostReport = async function prepareHostReport(
               ingestionPending,
               collector ? collectorDiscoveryProgress(db) : null,
               sourceProgress,
-              nativeProgress,
+              ...nativeProgress,
             ]),
           )
           .digest("hex");
@@ -123,7 +129,7 @@ export const prepareHostReport = async function prepareHostReport(
           state: "available",
         };
       },
-      nativeAvailable ? now : undefined,
+      anyNativeAvailable ? now : undefined,
     );
   } catch (error) {
     return { reason: retainedHistoryReason(error, context.signal), state: "unavailable" };

@@ -25,9 +25,11 @@ const writeAuth = (token) =>
     { mode: 0o600 },
   );
 const previousCodexHome = process.env.CODEX_HOME;
+const previousAntigravityHome = process.env.ANTIGRAVITY_CLI_HOME;
 try {
   // Native input is absent unless this check creates its own fixture.
   process.env.CODEX_HOME = join(agentDir, "absent-codex");
+  process.env.ANTIGRAVITY_CLI_HOME = join(agentDir, "absent-antigravity");
   process.env.PI_CODING_AGENT_DIR = agentDir;
   Date.now = () => now;
   writeAuth("synthetic-account-a");
@@ -99,5 +101,10 @@ try {
     delete process.env.CODEX_HOME;
   } else {
     process.env.CODEX_HOME = previousCodexHome;
+  }
+  if (previousAntigravityHome === undefined) {
+    delete process.env.ANTIGRAVITY_CLI_HOME;
+  } else {
+    process.env.ANTIGRAVITY_CLI_HOME = previousAntigravityHome;
   }
 }
