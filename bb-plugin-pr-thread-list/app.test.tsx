@@ -2,7 +2,7 @@
 import type * as AppSdk from "@get-bb/plugin-sdk/app";
 import { fail as missingValue } from "node:assert/strict";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { loadPluginApp } from "@get-bb/plugin-sdk/testing/app";
 import { renderSidebarSlot as renderSlot } from "./sidebar-actions.test-support";
 import type { RenderSlotOptions } from "@get-bb/plugin-sdk/testing/app";
@@ -583,6 +583,53 @@ describe("thread list slot", () => {
         .getByRole("link", { name: /Prepare release/ })
         .getAttribute("href"),
     ).toBe("/projects/p1/threads/t1");
+  });
+  it("registers the multicolor Antigravity agent icon with unique SVG IDs per instance", () => {
+    const registration = app.providerIcons.find(
+      (entry) => entry.providerKind === "agent" && entry.providerId === "acp-antigravity-acp",
+    );
+    expect(registration).toBeDefined();
+    const Icon = (registration ?? missingValue("Expected Antigravity provider icon")).icon;
+    const view = render(
+      <>
+        <Icon className="size-4" />
+        <Icon />
+      </>,
+    );
+    try {
+      const svgs = Array.from(view.container.querySelectorAll("svg"));
+      expect(svgs).toHaveLength(2);
+      expect(svgs[0]?.getAttribute("class")).toBe("size-4");
+      expect(svgs[1]?.getAttribute("class")).toBeNull();
+
+      const allIds = new Set<string>();
+      for (const svg of svgs) {
+        const clipPath = svg.querySelector("clipPath") ?? missingValue("Expected clipPath element");
+        const clipId = clipPath.getAttribute("id") ?? missingValue("Expected clipPath id");
+        expect(clipPath.querySelector("path")?.getAttribute("d")).toBe(
+          "M14.1452 14.6818C14.9937 15.3182 16.2664 14.894 15.0997 13.7273C11.5998 10.3333 12.3421 1 7.99366 1C3.64518 1 4.3876 10.3333 0.887603 13.7273C-0.385123 15 0.993664 15.3182 1.84215 14.6818C5.13002 12.4545 4.9179 8.5303 7.99366 8.5303C11.0694 8.5303 10.8573 12.4545 14.1452 14.6818Z",
+        );
+        expect(svg.querySelector("g")?.getAttribute("clip-path")).toBe(`url(#${clipId})`);
+        expect(allIds.has(clipId)).toBe(false);
+        allIds.add(clipId);
+
+        const gradientIds = Array.from(svg.querySelectorAll("radialGradient"), (gradient) => {
+          const id = gradient.getAttribute("id") ?? missingValue("Expected radialGradient id");
+          expect(allIds.has(id)).toBe(false);
+          allIds.add(id);
+          return id;
+        });
+        expect(gradientIds).toHaveLength(4);
+
+        const rectFills = Array.from(svg.querySelectorAll("g > rect"), (rect) =>
+          rect.getAttribute("fill"),
+        );
+        expect(rectFills).toEqual(["#3186FF", ...gradientIds.map((id) => `url(#${id})`)]);
+      }
+      expect(allIds.size).toBe(10);
+    } finally {
+      view.unmount();
+    }
   });
   it("stores options and collapsed groups across remounts", () => {
     const first = mount();
