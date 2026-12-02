@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ComposerDraft, ComposerMention } from "@get-bb/plugin-sdk/app";
 import { annotationIdsInDraft, createTabCapturer, withoutAnnotationPill } from "../lib/sdk-adapter";
+import { fixtureReply } from "../fixture-reply.test-support.js";
 
 type PluginMention = Extract<ComposerMention, { kind: "plugin" }>;
 
@@ -52,13 +53,11 @@ const fakeSdk = function fakeSdk() {
       width: 2880,
     }),
   );
-  const listTabs = vi.fn((input: { instanceId: string }) => {
-    try {
-      return Promise.resolve({ tabs: input.instanceId === "win-2" ? [{ tabId: "tab-1" }] : [] });
-    } catch (error) {
-      return Promise.reject(error);
-    }
-  });
+  const listTabs = vi.fn(
+    fixtureReply((input: { instanceId: string }) => ({
+      tabs: input.instanceId === "win-2" ? [{ tabId: "tab-1" }] : [],
+    })),
+  );
   const sdk = {
     experimental_desktopBrowsers: {
       captureTab,
