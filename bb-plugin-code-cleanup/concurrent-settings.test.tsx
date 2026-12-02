@@ -35,13 +35,7 @@ const state = (projectId: string, prompt: string | null = "Loaded\n"): ProjectSt
   prompt,
 });
 const deferred = function deferred<T>() {
-  let resolvePending!: (value: T) => void;
-  let rejectPending!: (error: Error) => void;
-  const promise = new Promise<T>((resolve, reject) => {
-    resolvePending = resolve;
-    rejectPending = reject;
-  });
-  return { promise, reject: rejectPending, resolve: resolvePending };
+  return Promise.withResolvers<T>();
 };
 const mount = async function mount(
   overrides: Partial<PluginRpcTestHandlers<SettingsContract>> = {},

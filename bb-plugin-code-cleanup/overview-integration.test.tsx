@@ -29,13 +29,7 @@ const choices = [
 ];
 const exact = "  Exact\n\npolicy ";
 const deferred = function deferred<T>() {
-  let resolvePending!: (value: T) => void;
-  let rejectPending!: (error: Error) => void;
-  const promise = new Promise<T>((resolve, reject) => {
-    resolvePending = resolve;
-    rejectPending = reject;
-  });
-  return { promise, reject: rejectPending, resolve: resolvePending };
+  return Promise.withResolvers<T>();
 };
 const setup = async function setup() {
   let unavailable = false;
@@ -362,7 +356,7 @@ describe("registered-host overview integration", () => {
       let summaryCalls = 0;
       const client = await mount({
         ...server.handlers,
-        listProjectSummaries: async (input) => {
+        listProjectSummaries: (input) => {
           summaryCalls += 1;
           if (summaryCalls === 2) {
             return summaryGate.promise;

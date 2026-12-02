@@ -86,17 +86,40 @@ export const createTabCapturer = function createTabCapturer(
   const locations = new Map<string, TabLocation>();
   const browsers = sdk.experimental_desktopBrowsers;
 
-  const locate = async function locate(threadId: string, tabId: string): Promise<TabLocation> {
-    for (const host of await sdk.hosts.list()) {
-      const { instances } = await browsers
-        .listInstances({ hostId: host.id })
-        .catch(() => ({ instances: [] }));
+  const findInHost = async function findInHost(
+    hostId: string,
+    threadId: string,
+    tabId: string,
+  ): Promise<TabLocation | null> {
+    const { instances } = await browsers.listInstances({ hostId }).catch(() => ({ instances: [] }));
+    const checkInstance = async (instanceId: string, generation: TabLocation["generation"]) => {
+      const scope = { generation, hostId, instanceId, threadId };
+      const { tabs } = await browsers.listTabs(scope).catch(() => ({ tabs: [] }));
+      return tabs.some((tab) => tab.tabId === tabId) ? { generation, hostId, instanceId } : null;
+    };
+    const checks = function* checks() {
       for (const { instanceId, generation } of instances) {
-        const scope = { generation, hostId: host.id, instanceId, threadId };
-        const { tabs } = await browsers.listTabs(scope).catch(() => ({ tabs: [] }));
-        if (tabs.some((tab) => tab.tabId === tabId)) {
-          return { generation, hostId: host.id, instanceId };
-        }
+        yield checkInstance(instanceId, generation);
+      }
+    };
+    for await (const match of checks()) {
+      if (match) {
+        return match;
+      }
+    }
+    return null;
+  };
+
+  const locate = async function locate(threadId: string, tabId: string): Promise<TabLocation> {
+    const hosts = await sdk.hosts.list();
+    const checks = function* checks() {
+      for (const host of hosts) {
+        yield findInHost(host.id, threadId, tabId);
+      }
+    };
+    for await (const match of checks()) {
+      if (match) {
+        return match;
       }
     }
     throw new Error("The Browser tab could not be found for a screenshot.");

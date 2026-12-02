@@ -268,13 +268,13 @@ describe("submission capture lifecycle", () => {
       },
       onModeChange: () => {},
       page: {
-        evaluate: async (script) => {
+        evaluate: fixtureReply((script: string) => {
           if (script === annotatorInstallScript()) {
             installAnnotator(win, (data) => listener?.(data), "open");
             return true;
           }
           return evaluatePageScript(script);
-        },
+        }),
         onMessage: (next) => {
           listener = next;
           return () => {};
@@ -333,8 +333,10 @@ describe("comment entry", () => {
   beforeEach(() => click(120, 210));
 
   it("preserves the selected area, comment and pins after a failed command and manual reactivation", async () => {
-    const evaluate = vi.fn(async (script: string) =>
-      evaluatePageScript(script, (message) => posted.push(message)),
+    const evaluate = vi.fn(
+      fixtureReply((script: string) =>
+        evaluatePageScript(script, (message) => posted.push(message)),
+      ),
     );
     const controller = createAnnotateController({
       capture: vi.fn(),

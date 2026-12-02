@@ -17,40 +17,41 @@ it("guards isolated fixture requests and preserves split UTF-8 prompt text", asy
     output += data;
   });
   try {
-    const base = await new Promise<string>((resolve, reject) => {
-      const timeout = setTimeout(
-        () => reject(new Error(`Preview did not start: ${output}`)),
-        15000,
-      );
-      child.once("exit", () => {
-        clearTimeout(timeout);
-        reject(new Error(`Preview exited: ${output}`));
-      });
-      child.stdout.on("data", (data) => {
-        output += data;
-        const match = output.match(/fixture ready at (http:\/\/127\.0\.0\.1:\d+)/);
-        if (match) {
-          clearTimeout(timeout);
-          resolve(match[1]);
-        }
-      });
+    const baseReady = Promise.withResolvers<string>();
+    const timeout = setTimeout(
+      () => baseReady.reject(new Error(`Preview did not start: ${output}`)),
+      15000,
+    );
+    child.once("exit", () => {
+      clearTimeout(timeout);
+      baseReady.reject(new Error(`Preview exited: ${output}`));
     });
-    const withHost = (path: string, host: string, body?: string) =>
-      new Promise<number>((resolve, reject) => {
-        const req = request(
-          base + path,
-          {
-            headers: { "Content-Type": "application/json", Host: host },
-            method: body ? "POST" : "GET",
-          },
-          (res) => {
-            res.resume();
-            res.once("end", () => resolve(requireFixtureValue(res.statusCode)));
-          },
-        );
-        req.once("error", reject);
-        req.end(body);
-      });
+    child.stdout.on("data", (data) => {
+      output += data;
+      const match = output.match(/fixture ready at (http:\/\/127\.0\.0\.1:\d+)/);
+      if (match) {
+        clearTimeout(timeout);
+        baseReady.resolve(match[1]);
+      }
+    });
+    const base = await baseReady.promise;
+    const withHost = (path: string, host: string, body?: string) => {
+      const { promise, reject, resolve } = Promise.withResolvers<number>();
+      const req = request(
+        base + path,
+        {
+          headers: { "Content-Type": "application/json", Host: host },
+          method: body ? "POST" : "GET",
+        },
+        (res) => {
+          res.resume();
+          res.once("end", () => resolve(requireFixtureValue(res.statusCode)));
+        },
+      );
+      req.once("error", reject);
+      req.end(body);
+      return promise;
+    };
     await [
       "attacker.example",
       "127.0.0.1.attacker.example",
@@ -99,26 +100,26 @@ it("guards isolated fixture requests and preserves split UTF-8 prompt text", asy
       const characterStart = body.indexOf(Buffer.from(character));
       expect(characterStart).toBeGreaterThanOrEqual(0);
       const splitAt = characterStart + 1;
-      const response = await new Promise<{ status: number; body: string }>((resolve, reject) => {
-        const req = request(
-          base + "/fixture-rpc/" + method,
-          { headers: { "Content-Type": "application/json" }, method: "POST" },
-          (res) => {
-            let text = "";
-            res.setEncoding("utf8");
-            res.on("data", (chunk) => (text += chunk));
-            res.once("error", reject);
-            res.once("end", () =>
-              resolve({ body: text, status: requireFixtureValue(res.statusCode) }),
-            );
-          },
-        );
-        req.once("error", reject);
-        req.write(body.subarray(0, splitAt), () => {
-          // Let the server consume the leading byte before writing the rest of the character.
-          setTimeout(() => req.end(body.subarray(splitAt)), 50);
-        });
+      const responseReady = Promise.withResolvers<{ status: number; body: string }>();
+      const req = request(
+        base + "/fixture-rpc/" + method,
+        { headers: { "Content-Type": "application/json" }, method: "POST" },
+        (res) => {
+          let text = "";
+          res.setEncoding("utf8");
+          res.on("data", (chunk) => (text += chunk));
+          res.once("error", responseReady.reject);
+          res.once("end", () =>
+            responseReady.resolve({ body: text, status: requireFixtureValue(res.statusCode) }),
+          );
+        },
+      );
+      req.once("error", responseReady.reject);
+      req.write(body.subarray(0, splitAt), () => {
+        // Let the server consume the leading byte before writing the rest of the character.
+        setTimeout(() => req.end(body.subarray(splitAt)), 50);
       });
+      const response = await responseReady.promise;
       expect(response.status).toBe(200);
       return JSON.parse(response.body).result;
     };
