@@ -8,6 +8,7 @@ import {
 } from "../src/history/calendar/calendar-test-support.js";
 import type { CalendarQuery } from "../src/history/calendar/calendar-contract.js";
 import type { MachineReports } from "../src/machines/machines-contract.js";
+import { emptyActivity } from "../src/activity/activity-contract.js";
 import { accountsFixture, quotaFixture } from "../src/machines/machines.test-support.js";
 import { importUnavailable } from "../src/history/import/import-contract.js";
 import { latestStart, shiftDate } from "../src/history/calendar/calendar-time.js";
@@ -78,6 +79,69 @@ accounts.accounts[0].quota = {
     general,
   },
 };
+if (state === "allowance-dual") {
+  accounts.accounts.push(
+    {
+      activity: emptyActivity("unavailable"),
+      identity: "local",
+      key: "antigravity-host_a",
+      machines: ["host_a"],
+      provider: "antigravity",
+      quota: {
+        reason: "ok",
+        snapshot: {
+          additional: [
+            {
+              name: "Claude and GPT models",
+              windows: [
+                {
+                  id: "primary_window",
+                  name: "5 hours",
+                  remainingPercent: 84,
+                  resetAt: new Date(now + 7_200_000).toISOString(),
+                },
+                {
+                  id: "secondary_window",
+                  name: "7 days",
+                  remainingPercent: 92,
+                  resetAt: new Date(now + 86_400_000).toISOString(),
+                },
+              ],
+            },
+          ],
+          bankedResets: null,
+          bindingRemainingPercent: 99,
+          bindingWindowId: "primary_window",
+          general: [
+            {
+              id: "primary_window",
+              name: "5 hours",
+              remainingPercent: 99,
+              resetAt: new Date(now + 7_200_000).toISOString(),
+            },
+            {
+              id: "secondary_window",
+              name: "7 days",
+              remainingPercent: 100,
+              resetAt: null,
+            },
+          ],
+          observedAt: new Date(now).toISOString(),
+          plan: null,
+        },
+        state: "fresh",
+      },
+    },
+    {
+      activity: emptyActivity("unavailable"),
+      identity: "local",
+      key: "antigravity-host_b",
+      machines: ["host_b"],
+      provider: "antigravity",
+      quota: { reason: "auth-required", snapshot: null, state: "unavailable" },
+    },
+  );
+}
 const emptySnapshot = (query: CalendarQuery) => {
   const view = calendarEmptySnapshot(
     query,

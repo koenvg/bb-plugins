@@ -1,7 +1,13 @@
 import { expect, it } from "vitest";
 import { calendarDaySchema } from "./calendar-contract.js";
 import { calendarSnapshot } from "./calendar-test-support.js";
-import { dayModelsSchema, mergeDayModels, projectTokenModels } from "./calendar-models.js";
+import {
+  assignModelColors,
+  dayModelsSchema,
+  mergeDayModels,
+  projectTokenModels,
+} from "./calendar-models.js";
+import { projectCostModels, capturedSubtotal } from "./calendar-model-costs.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
 
 const day = (model: string, totalTokens = 10) => ({
@@ -85,4 +91,48 @@ it("preserves unknown dates, observed zero, and a real model named unknown", () 
   });
   expect(projection.facts[1].m0).toBeNull();
   expect(projection.facts[2].m0).toBe(0);
+});
+it("assigns distinct colors across displayed Gemini and Codex models without hash collisions", () => {
+  const models = [
+    "gemini-4-carbon-medium",
+    "gemini-4-hydrogen-high",
+    "gemini-4-neon-high",
+    "gpt-5.3-codex",
+    "gpt-5.4",
+    "o4-mini",
+  ];
+  const assigned = assignModelColors(models);
+  expect(assigned.size).toBe(6);
+  expect(new Set(assigned.values()).size).toBe(6);
+
+  const projected = projectTokenModels(models.map((model, index) => day(model, (index + 1) * 100)));
+  expect(projected.series).toHaveLength(6);
+  expect(new Set(projected.series.map((series) => series.color)).size).toBe(6);
+
+  const pair = projectTokenModels([day("gemini-4-neon-high", 500), day("gpt-5.3-codex", 500)]);
+  expect(pair.series[0].color).not.toBe(pair.series[1].color);
+
+  const eightModels = Array.from({ length: 8 }, (_, index) => `model-${index}`);
+  const eightTokens = projectTokenModels(eightModels.map((model) => day(model, 50)));
+  expect(new Set(eightTokens.series.map((series) => series.color)).size).toBe(8);
+
+  const empty = capturedSubtotal(null, 0, 0);
+  const eightCosts = projectCostModels(
+    eightModels.map((model) => ({
+      modelCosts: {
+        named: [{ model, money: capturedSubtotal(1, 1, 1) }],
+        other: empty,
+        unknown: empty,
+      },
+      money: {
+        capturedCost: 1,
+        pricedEntities: 1,
+        pricedRecords: 1,
+        reason: "ok" as const,
+        records: 1,
+        state: "available" as const,
+      },
+    })),
+  );
+  expect(new Set(eightCosts.series.map((series) => series.color)).size).toBe(8);
 });

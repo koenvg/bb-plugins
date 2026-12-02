@@ -48,7 +48,7 @@ for (const [suite, states] of Object.entries(matrices)) {
         await viewport(page, width);
         await page.goto(`/calendar.html?state=${state}`);
         await expect(page.getByRole("combobox", { name: "Codex host" })).toHaveCount(0);
-        await expect(page.getByLabel("Shared account allowance")).toContainText("42%");
+        await expect(page.getByLabel("Codex allowance")).toContainText("42%");
         for (const label of ["Report grouping", "Report comparison", "Daily detail"]) {
           await expect(page.getByLabel(label)).toHaveCount(0);
         }
@@ -57,7 +57,7 @@ for (const [suite, states] of Object.entries(matrices)) {
         );
         await expect(
           page.getByRole("group", { name: "Chart metric" }).getByRole("button"),
-        ).toHaveText(["Tokens", "Estimated cost"]);
+        ).toHaveText(["Tokens", "Cost"]);
         const unavailable = ["unavailable", "loading", "retry"].includes(state);
         if (unavailable) {
           await expect(
@@ -74,11 +74,10 @@ for (const [suite, states] of Object.entries(matrices)) {
         }
         if (state === "partial" && suite === "calendar") {
           const allowance = page.getByRole("region", { exact: true, name: "Account allowance" });
-          await expect(allowance.getByText("2 available")).toBeVisible();
-          await expect(allowance.getByText("1 Oct, 14:00 UTC")).toHaveAttribute(
-            "datetime",
-            "2026-10-01T14:00:00.000Z",
-          );
+          await expect(allowance.getByText("2 resets")).toBeVisible();
+          await expect(
+            allowance.locator('time[datetime="2026-10-01T14:00:00.000Z"]'),
+          ).toBeVisible();
           await expect(page.getByRole("table", { name: "Recorded usage ranking" })).toHaveCount(0);
           await expect(page.getByText("Machine status and collection settings")).toHaveCount(0);
           const allowanceBox = await allowance.boundingBox();
@@ -97,7 +96,7 @@ for (const [suite, states] of Object.entries(matrices)) {
             .getByRole("group", { name: "Chart metric" })
             .getByRole("button", {
               exact: true,
-              name: metric === "tokens" ? "Tokens" : "Estimated cost",
+              name: metric === "tokens" ? "Tokens" : "Cost",
             })
             .click();
           expect(await calls(page), "Metric switch must not send an RPC").toEqual(before);

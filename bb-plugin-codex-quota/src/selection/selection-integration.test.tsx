@@ -49,7 +49,7 @@ it.each([
     }
     fireEvent.click(q.getAllByRole("button", { name: "Manage history" })[1]);
     expect(q.queryByRole("region", { name: "History readiness" })).toBeNull();
-    expect(dashboard.getByText("63%", { exact: false }).textContent).toBe("63% left");
+    expect(dashboard.getByText("63%", { exact: false }).textContent).toBe("63%");
     expect(dashboard.getByLabelText("Recorded token subtotal").textContent).toBe("1.2 thousand");
     if (back) {
       fireEvent.click(q.getAllByRole("button", { name: "Manage history" })[0]);

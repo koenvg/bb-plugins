@@ -40,7 +40,7 @@ for (const width of sizes) {
     const calls = await page.evaluate(
       () => (window as NativeUsageWindow).nativeUsageFixture.calls.length,
     );
-    await page.getByRole("button", { exact: true, name: "Estimated cost" }).click();
+    await page.getByRole("button", { exact: true, name: "Cost" }).click();
     await recorded(page, "$0.06");
     expect(
       await page.evaluate(() => (window as NativeUsageWindow).nativeUsageFixture.calls.length),

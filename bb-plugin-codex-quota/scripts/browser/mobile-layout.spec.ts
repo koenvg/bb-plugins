@@ -46,10 +46,10 @@ for (const width of [320, 375, 430, 1280]) {
       });
       await expect
         .poll(async () => requireFixtureValue(await page.locator(".ts-chart").boundingBox()).width)
-        .toBe(311);
+        .toBe(319);
       await check();
     }
-    for (const metric of ["Tokens", "Estimated cost"]) {
+    for (const metric of ["Tokens", "Cost"]) {
       await page
         .getByRole("group", { name: "Chart metric" })
         .getByRole("button", { exact: true, name: metric })
@@ -72,13 +72,13 @@ test("coarse-pointer controls have 44px touch targets", async ({ page }) => {
     page.getByRole("button", { name: "Previous 30 days" }),
     page.getByRole("button", { name: "Next 30 days" }),
     page.getByRole("button", { exact: true, name: "Latest" }),
-    page.getByRole("button", { name: "Refresh allowance" }),
+    page.getByRole("button", { name: "Refresh" }),
   ]) {
     expect(requireFixtureValue(await control.boundingBox()).height).toBeGreaterThanOrEqual(44);
   }
   await expect(page.getByText("Inspect a date", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Inspect / })).toHaveCount(0);
-  await page.getByRole("button", { name: "Refresh allowance" }).tap();
+  await page.getByRole("button", { name: "Refresh" }).tap();
   await expect
     .poll(() =>
       page.evaluate(

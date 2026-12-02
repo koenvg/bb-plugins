@@ -51,6 +51,9 @@ export interface HistoryReadContext {
 export interface HistoryDependencies {
   storage?: () => Promise<HistoryDatabaseFactory | null>;
   codexHome?: () => string;
+  antigravityHome?: () => string;
+  antigravityRead?: () => void;
+  antigravityLines?: number;
   nativeRead?: () => void;
   nativeLines?: number;
   agentDir?: () => string;

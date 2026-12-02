@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -11,17 +12,14 @@ import { createPortal } from "react-dom";
 import { definePluginApp, useBbNavigate, useRpc } from "@get-bb/plugin-sdk/app";
 import type { rpcContract } from "./server.js";
 import { QuotaBattery } from "../quota/quota-view.js";
+import { PROVIDER_META } from "../quota/provider.js";
 import { QuotaFooterRuntime } from "../footer/footer-runtime.js";
 import type { FooterTarget } from "../footer/footer-adapter.js";
 import { HistoryReadinessSection } from "../history/history-view.js";
 import { MachineAccountsStore, footerAllowance } from "../machines/accounts-store.js";
-import type { AccountsApi } from "../machines/accounts-store.js";
-import {
-  AccountsOverview,
-  AccountsTooltip,
-  AccountsActivity,
-  accountDetails,
-} from "../machines/accounts-view.js";
+import type { AccountsApi, ProviderFooterSummary } from "../machines/accounts-store.js";
+import { AccountsTooltip, AccountsActivity, accountDetails } from "../machines/accounts-view.js";
+import { LOW_QUOTA_THRESHOLD } from "../machines/account-presentation.js";
 import { AccountAllowance } from "../machines/account-allowance.js";
 import { MachineReportPanel } from "../machines/report-view.js";
 import type { Machine } from "../machines/machines-contract.js";
@@ -205,33 +203,31 @@ const QuotaPage = () => {
   const machines = state.data?.machines ?? [];
   return (
     <main className="h-full overflow-y-auto bg-background text-foreground">
-      <div className="mx-auto w-full max-w-5xl px-5 py-5 md:px-8 md:py-6">
-        <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Codex</h1>
-            <p className="mt-1 text-xs text-muted-foreground">
-              All machines ·{" "}
+      <div className="mx-auto w-full max-w-5xl px-5 py-4 md:px-7 md:py-5">
+        <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+            <h1 className="text-xl font-semibold tracking-tight">Quota</h1>
+            <span className="text-xs text-muted-foreground tabular-nums">
               {state.data
-                ? `${machines.filter((machine) => machine.status === "connected").length} of ${machines.length} connected`
+                ? `${machines.filter((machine) => machine.status === "connected").length} of ${machines.length} machines`
                 : "Status unknown"}
               {state.data?.truncated ? " · machine list incomplete" : ""}
               {state.failed ? " · account refresh failed" : ""}
-            </p>
+            </span>
           </div>
           <button
             type="button"
-            className="min-h-9 pointer-coarse:min-h-11 shrink-0 rounded-md border border-border px-3 text-xs hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+            className="min-h-8 pointer-coarse:min-h-11 shrink-0 rounded-md border border-border px-2.5 text-xs hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
             disabled={state.loading}
             onClick={() => {
               void shared.refresh(true);
             }}
           >
-            Refresh allowance
+            Refresh
           </button>
         </header>
         <AccountAllowance data={state.data} now={state.now} loading={state.loading} />
-        <section className="mt-6" aria-label="Recorded usage">
-          <h2 className="mb-3 text-base font-semibold">Recorded usage</h2>
+        <section className="mt-5" aria-label="Recorded usage">
           <MachineReportPanel
             now={state.now}
             snapshot={reports.snapshot}
@@ -250,14 +246,16 @@ const UsageSettings = () => {
       <button
         type="button"
         disabled={state.loading}
-        className="min-h-9 rounded-md border border-border px-3 text-xs hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+        className="min-h-8 pointer-coarse:min-h-11 rounded-md border border-border px-2.5 text-xs hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
         onClick={() => {
           void shared.refresh(true);
         }}
       >
-        Refresh allowance
+        Refresh
       </button>
-      <AccountsOverview data={state.data} now={state.now} loading={state.loading} />
+      <div className="mt-4 min-w-0">
+        <AccountAllowance data={state.data} now={state.now} loading={state.loading} />
+      </div>
       <AccountsActivity
         data={state.data}
         now={state.now}
@@ -270,20 +268,72 @@ const UsageSettings = () => {
     </section>
   );
 };
+const quotaAccessibleLabel = function quotaAccessibleLabel(
+  summary: {
+    known: boolean;
+    label: string;
+    providers: readonly ProviderFooterSummary[];
+  },
+  detail: string,
+): string {
+  const compact =
+    summary.providers.length > 1
+      ? summary.providers
+          .map(
+            (item) =>
+              `${PROVIDER_META[item.provider].name} ${item.remaining === null ? "unavailable" : `${Math.round(item.remaining)}%`}`,
+          )
+          .join(", ")
+      : summary.label;
+  return `${summary.known ? "Lowest known" : "Lowest"} account allowance; ${compact}${summary.known ? "; some accounts unavailable or unverified" : ""}. ${detail}`;
+};
 const SidebarQuotaBadge = ({ descriptionId }: { descriptionId?: string }) => {
   const state = useAccounts();
   const summary = footerAllowance(state.data, state.now, state.owners > 0);
   const detail = accountDetails(state.data, state.now).join(". ");
-  const label = `${summary.known ? "Lowest known" : "Lowest"} Codex account allowance; ${summary.label}${summary.known ? "; some accounts unavailable or unverified" : ""}. ${detail}`;
+  const label = quotaAccessibleLabel(summary, detail);
+  const singleRemaining = summary.providers[0]?.remaining ?? null;
+  const singleLow = singleRemaining !== null && singleRemaining <= LOW_QUOTA_THRESHOLD;
   return (
     <>
-      <span
-        className="inline-flex min-w-[4ch] whitespace-nowrap items-baseline gap-1.5 text-left text-xs font-semibold tabular-nums text-foreground"
-        aria-label={label}
-        title={label}
-      >
-        {summary.label}
-      </span>
+      {summary.providers.length > 1 ? (
+        <span
+          className="inline-flex items-baseline gap-1 whitespace-nowrap text-xs font-semibold tabular-nums text-foreground"
+          aria-label={label}
+          title={label}
+        >
+          {summary.providers.map((item, index) => {
+            const isLow = item.remaining !== null && item.remaining <= LOW_QUOTA_THRESHOLD;
+            return (
+              <Fragment key={item.provider}>
+                {index > 0 && (
+                  <span className="font-normal text-muted-foreground" aria-hidden="true">
+                    ·
+                  </span>
+                )}
+                <span
+                  className={`inline-flex items-baseline gap-0.5 ${isLow ? "text-destructive" : ""}`}
+                >
+                  <span className="font-medium text-muted-foreground">
+                    {PROVIDER_META[item.provider].badgeCode}
+                  </span>
+                  <span>{item.remaining === null ? "—" : `${Math.round(item.remaining)}%`}</span>
+                </span>
+              </Fragment>
+            );
+          })}
+        </span>
+      ) : (
+        <span
+          className={`inline-flex min-w-[4ch] whitespace-nowrap items-baseline gap-1.5 text-left text-xs font-semibold tabular-nums ${
+            singleLow ? "text-destructive" : "text-foreground"
+          }`}
+          aria-label={label}
+          title={label}
+        >
+          {summary.label}
+        </span>
+      )}
       {descriptionId && (
         <span id={descriptionId} className="sr-only">
           {label}
@@ -297,7 +347,7 @@ const useQuotaNavigationBadge = function useQuotaNavigationBadge() {
   const summary = footerAllowance(state.data, state.now, state.owners > 0);
   const detail = accountDetails(state.data, state.now).join(". ");
   return {
-    label: `${summary.known ? "Lowest known" : "Lowest"} Codex account allowance; ${summary.label}${summary.known ? "; some accounts unavailable or unverified" : ""}. ${detail}`,
+    label: quotaAccessibleLabel(summary, detail),
     text: summary.label,
   };
 };
@@ -419,7 +469,7 @@ export default definePluginApp((app) => {
     icon: QUOTA_ICON,
     id: "quota",
     kind: "action",
-    label: "Codex quota",
+    label: "Quota",
     onActivate: footer.activate,
   });
   app.slots.experimental_appOverlay({ component: QuotaFooter, id: "quota-footer" });
@@ -435,6 +485,6 @@ export default definePluginApp((app) => {
     icon: QUOTA_ICON,
     id: "quota",
     path: "quota",
-    title: "Codex Quota",
+    title: "Quota",
   });
 });

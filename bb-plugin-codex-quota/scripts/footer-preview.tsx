@@ -4,8 +4,9 @@ import {
   renderSlot,
 } from "@get-bb/plugin-sdk/testing/app";
 import { createRoot } from "react-dom/client";
+import { emptyActivity } from "../src/activity/activity-contract.js";
 import { footerFixture } from "../src/footer/footer-fixture.test-support.js";
-import { accountsFixture } from "../src/machines/machines.test-support.js";
+import { accountsFixture, quotaFixture } from "../src/machines/machines.test-support.js";
 import { requireFixtureValue } from "../src/require-fixture-value.test-support.js";
 
 const now = Date.parse("2026-10-01T12:00:00Z");
@@ -50,11 +51,32 @@ switch (scenario) {
     data.machines[0].status = "disconnected";
     account.quota = { reason: "host-offline", snapshot: null, state: "unavailable" };
     break;
+  case "dual":
+    data.accounts.push({
+      activity: emptyActivity("unavailable"),
+      identity: "local",
+      key: "antigravity-host_one",
+      machines: [data.machines[0].id],
+      provider: "antigravity",
+      quota: quotaFixture(now, 99),
+    });
+    break;
+  case "dual-degraded":
+    account.quota = quotaFixture(now, 12);
+    data.accounts.push({
+      activity: emptyActivity("unavailable"),
+      identity: "local",
+      key: "antigravity-host_one",
+      machines: [data.machines[0].id],
+      provider: "antigravity",
+      quota: { reason: "auth-required", snapshot: null, state: "unavailable" },
+    });
+    break;
   default:
     throw new Error("Unknown synthetic footer scenario");
 }
 
-document.title = "Codex quota footer fixture";
+document.title = "Quota footer fixture";
 document.body.setAttribute("data-bb-plugin", "codex-quota");
 document.body.style.cssText = "background:var(--background);color:var(--foreground)";
 const { sidebar, button } = footerFixture();

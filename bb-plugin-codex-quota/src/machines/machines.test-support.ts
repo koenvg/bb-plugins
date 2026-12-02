@@ -61,6 +61,7 @@ export const accountsFixture = function accountsFixture(
           identity: "verified",
           key: `account-${index + 1}`,
           machines: [machine.id],
+          provider: "codex",
           quota: quotaFixture(now, index ? 38 : 63),
         }))
       : [
@@ -69,6 +70,7 @@ export const accountsFixture = function accountsFixture(
             identity: "verified",
             key: "account-shared",
             machines: machines.map((machine) => machine.id),
+            provider: "codex",
             quota: quotaFixture(now),
           },
         ],

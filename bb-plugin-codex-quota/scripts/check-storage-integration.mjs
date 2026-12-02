@@ -18,11 +18,13 @@ const oldAgent = process.env.PI_CODING_AGENT_DIR;
 const oldFetch = globalThis.fetch;
 let leases = 0;
 const previousCodexHome = process.env.CODEX_HOME;
+const previousAntigravityHome = process.env.ANTIGRAVITY_CLI_HOME;
 const pathFor = (ctx) => join(ctx.experimental_paths.dataDir, "history/usage-v1.sqlite");
 
 try {
   // Native input is absent unless this check creates its own fixture.
   process.env.CODEX_HOME = join(root, "absent-codex");
+  process.env.ANTIGRAVITY_CLI_HOME = join(root, "absent-antigravity");
   mkdirSync(join(root, "agent"));
   process.env.PI_CODING_AGENT_DIR = join(root, "agent");
   globalThis.fetch = async () => {
@@ -271,6 +273,11 @@ try {
     delete process.env.CODEX_HOME;
   } else {
     process.env.CODEX_HOME = previousCodexHome;
+  }
+  if (previousAntigravityHome === undefined) {
+    delete process.env.ANTIGRAVITY_CLI_HOME;
+  } else {
+    process.env.ANTIGRAVITY_CLI_HOME = previousAntigravityHome;
   }
   rmSync(root, { force: true, recursive: true });
 }

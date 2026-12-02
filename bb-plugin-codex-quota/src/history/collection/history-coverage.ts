@@ -170,7 +170,13 @@ export const readCoverage = function readCoverage(db: HistoryDatabase, query: Co
   const nativeLayout =
     (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version >= 5;
   const nativePending =
-    nativeLayout && !!db.prepare("SELECT id FROM native_discovery WHERE pending=1 LIMIT 1").get();
+    nativeLayout &&
+    (!!db.prepare("SELECT id FROM native_discovery WHERE pending=1 LIMIT 1").get() ||
+      !!db
+        .prepare(
+          "SELECT name FROM native_sources WHERE identity='' OR (offset<size AND coalesce(json_extract(context,'$.awaitingGrowth'),0)=0 AND coalesce(json_extract(context,'$.oversizedLine'),0)=0 AND coalesce(json_extract(context,'$.stalled'),0)=0) LIMIT 1",
+        )
+        .get());
   const nativeUncertain =
     nativeLayout &&
     (!!db.prepare("SELECT id FROM native_discovery WHERE incomplete=1 LIMIT 1").get() ||

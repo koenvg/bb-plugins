@@ -10,6 +10,7 @@ const root = createBundleFixture("bbp22-bundle-");
 const fetch = globalThis.fetch;
 const agent = process.env.PI_CODING_AGENT_DIR;
 const previousCodexHome = process.env.CODEX_HOME;
+const previousAntigravityHome = process.env.ANTIGRAVITY_CLI_HOME;
 const snapshot = (db) => ({
   compact: db.prepare("SELECT * FROM usage_compact ORDER BY event_id").all(),
   confirmations: db.prepare("SELECT * FROM usage_confirmations ORDER BY event_id").all(),
@@ -21,6 +22,7 @@ const snapshot = (db) => ({
 try {
   // Native input is absent unless this check creates its own fixture.
   process.env.CODEX_HOME = join(root, "absent-codex");
+  process.env.ANTIGRAVITY_CLI_HOME = join(root, "absent-antigravity");
   const source = join(root, "configured-custom-source");
   const ordinary = join(root, "ordinary-workspace-sessions");
   const workspace = join(root, "workspace");
@@ -417,5 +419,10 @@ try {
     delete process.env.CODEX_HOME;
   } else {
     process.env.CODEX_HOME = previousCodexHome;
+  }
+  if (previousAntigravityHome === undefined) {
+    delete process.env.ANTIGRAVITY_CLI_HOME;
+  } else {
+    process.env.ANTIGRAVITY_CLI_HOME = previousAntigravityHome;
   }
 }

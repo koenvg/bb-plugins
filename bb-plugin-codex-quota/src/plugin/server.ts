@@ -245,10 +245,14 @@ export default function plugin(bb: BbPluginApi) {
       const result = await machines.accounts(input);
       return {
         ...result,
-        accounts: result.accounts.map((account) => ({
-          ...account,
-          quota: legacyQuotaView(account.quota),
-        })),
+        accounts: result.accounts
+          .filter((account) => account.provider === "codex")
+          .map(({ provider: _provider, ...account }) => ({
+            ...account,
+            identity:
+              account.identity === "verified" ? ("verified" as const) : ("unknown" as const),
+            quota: legacyQuotaView(account.quota),
+          })),
       };
     },
     machineAccountsV2: (input) => machines.accounts(input),

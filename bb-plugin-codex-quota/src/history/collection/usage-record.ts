@@ -30,7 +30,7 @@ const usageRecordFields = [
       .regex(/^thr_[A-Za-z0-9_-]{1,124}$/)
       .nullable(),
   ],
-  ["provider", z.literal("openai-codex")],
+  ["provider", z.enum(["openai-codex", "antigravity"])],
   ["model", scalar(128)],
   ["inputTokens", token],
   ["outputTokens", token],

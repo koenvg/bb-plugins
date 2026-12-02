@@ -1,10 +1,13 @@
 import { experimental_defineHostEntry } from "@get-bb/plugin-sdk";
 import type { ExperimentalHostRpcHandlers } from "@get-bb/plugin-sdk";
 import { hostContract, legacyQuotaView } from "../quota/contract.js";
+import type { QuotaRead } from "../quota/quota-cache.js";
 import { fetchNormalizedQuota } from "../account/feasibility.js";
 import { fetchNormalizedActivity } from "../activity/activity-fetch.js";
 import { createAccount } from "../account/account.js";
 import type { AccountDependencies } from "../account/account.js";
+import { createAntigravityAccount } from "../account/antigravity-account.js";
+import { readAntigravityQuota } from "../account/antigravity-quota.js";
 import { resolvePiAuth } from "../account/pi-auth.js";
 import { createHostHistory } from "../history/history-host.js";
 import type { HostHistory } from "../history/history-host.js";
@@ -15,30 +18,46 @@ export { openHistoryDatabase } from "../history/storage/history-storage.js";
 export { packagedCollectorAsset } from "../history/collection/collector-compatibility.js";
 export { upgradeRetainedIdentityStorage } from "../history/storage/identity-storage-upgrade.js";
 
-type Dependencies = AccountDependencies & { history?: HostHistory };
+type Dependencies = AccountDependencies & {
+  antigravityRead?: (signal: AbortSignal) => Promise<QuotaRead>;
+  history?: HostHistory;
+};
 
 export const createQuotaHostEntry = function createQuotaHostEntry(deps: Dependencies) {
   const account = createAccount(deps);
+  const antigravity = deps.antigravityRead
+    ? createAntigravityAccount({ now: deps.now, read: deps.antigravityRead })
+    : null;
   const history = deps.history ?? createHostHistory();
-  const observe: ExperimentalHostRpcHandlers<typeof hostContract>["accountObservationV2"] = (
+  const observe: ExperimentalHostRpcHandlers<typeof hostContract>["accountObservationV2"] = async (
     { challenge, refresh, includeActivity },
     context,
-  ) =>
-    account.observation(
-      challenge,
-      refresh,
-      includeActivity,
-      AbortSignal.any([context.signal, context.lifecycle.signal]),
-    );
+  ) => {
+    const signal = AbortSignal.any([context.signal, context.lifecycle.signal]);
+    if (!antigravity) {
+      return account.observation(challenge, refresh, includeActivity, signal);
+    }
+    const [codex, antigravityView] = await Promise.all([
+      account.observation(challenge, refresh, includeActivity, signal),
+      antigravity.quota(refresh, signal),
+    ]);
+    return { ...codex, antigravity: antigravityView };
+  };
   return experimental_defineHostEntry({
     contract: hostContract,
     dispose: () => {
       account.dispose();
+      antigravity?.dispose();
       history.dispose();
     },
     handlers: {
-      accountObservation: async (input, context) => {
-        const observation = await observe(input, context);
+      accountObservation: async ({ challenge, refresh, includeActivity }, context) => {
+        const observation = await account.observation(
+          challenge,
+          refresh,
+          includeActivity,
+          AbortSignal.any([context.signal, context.lifecycle.signal]),
+        );
         return { ...observation, quota: legacyQuotaView(observation.quota) };
       },
       accountObservationV2: observe,
@@ -115,6 +134,7 @@ export const createQuotaHostEntry = function createQuotaHostEntry(deps: Dependen
 
 export default createQuotaHostEntry({
   activityRead: fetchNormalizedActivity,
+  antigravityRead: readAntigravityQuota,
   auth: resolvePiAuth,
   read: fetchNormalizedQuota,
 });

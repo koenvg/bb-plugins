@@ -2,6 +2,15 @@ import { accountsSchema } from "./machines-contract.js";
 import type { MachineAccounts } from "./machines-contract.js";
 import { visibleView } from "../account/freshness.js";
 import type { QuotaStatus } from "../quota/contract.js";
+import { PROVIDER_ORDER } from "../quota/provider.js";
+import type { QuotaProvider } from "../quota/provider.js";
+
+export interface ProviderFooterSummary {
+  readonly provider: QuotaProvider;
+  readonly remaining: number | null;
+  readonly state: QuotaStatus["state"];
+  readonly view: QuotaStatus;
+}
 
 export type AccountsApi = (input: {
   refresh: boolean;
@@ -154,6 +163,22 @@ export class MachineAccountsStore {
     return run;
   };
 }
+const pickLowest = (views: readonly QuotaStatus[]) => {
+  const candidates = views.flatMap((view) => {
+    const remaining = view.snapshot?.bindingRemainingPercent;
+    return (view.state === "fresh" || view.state === "stale") && remaining != null
+      ? [{ remaining, view }]
+      : [];
+  });
+  let lowest: (typeof candidates)[number] | undefined;
+  for (const candidate of candidates) {
+    if (!lowest || candidate.remaining < lowest.remaining) {
+      lowest = candidate;
+    }
+  }
+  return { candidates, lowest };
+};
+
 export const footerAllowance = function footerAllowance(
   data: MachineAccounts | null,
   now: number,
@@ -161,29 +186,37 @@ export const footerAllowance = function footerAllowance(
 ) {
   const empty: QuotaStatus = { reason: "unavailable", snapshot: null, state: "unavailable" };
   if (!active || !data) {
-    return { known: false, label: "—", view: empty };
+    return { known: false, label: "—", providers: [] as ProviderFooterSummary[], view: empty };
   }
-  const views = data.accounts.map((account) => visibleView(account.quota, now));
-  const candidates = views.flatMap((view) => {
-    const remaining = view.snapshot?.bindingRemainingPercent;
-    return (view.state === "fresh" || view.state === "stale") && remaining != null
-      ? [{ remaining, view }]
-      : [];
-  });
-  const fresh = candidates.filter(({ view }) => view.state === "fresh");
-  let lowest: (typeof candidates)[number] | undefined;
-  for (const candidate of candidates) {
-    if (!lowest || candidate.remaining < lowest.remaining) {
-      lowest = candidate;
+  const evaluated = data.accounts.map((account) => ({
+    account,
+    view: visibleView(account.quota, now),
+  }));
+  const providers: ProviderFooterSummary[] = [];
+  for (const provider of PROVIDER_ORDER) {
+    const matchingViews = evaluated
+      .filter(({ account }) => account.provider === provider)
+      .map(({ view }) => view);
+    if (!matchingViews.length) {
+      continue;
     }
+    const { lowest: lowestForProvider } = pickLowest(matchingViews);
+    providers.push({
+      provider,
+      remaining: lowestForProvider?.remaining ?? null,
+      state: lowestForProvider?.view.state ?? "unavailable",
+      view: lowestForProvider?.view ?? empty,
+    });
   }
+  const { candidates, lowest } = pickLowest(evaluated.map(({ view }) => view));
+  const fresh = candidates.filter(({ view }) => view.state === "fresh");
   if (!lowest) {
-    return { known: false, label: "—", view: empty };
+    return { known: false, label: "—", providers, view: empty };
   }
   const known =
     data.truncated ||
     data.machines.some((machine) => machine.status !== "connected") ||
-    fresh.length !== views.length ||
+    fresh.length !== evaluated.length ||
     data.accounts.some((account) => account.identity === "unknown");
-  return { known, label: `${lowest.remaining}%`, view: lowest.view };
+  return { known, label: `${Math.round(lowest.remaining)}%`, providers, view: lowest.view };
 };

@@ -1,0 +1,417 @@
+import { lstat, opendir } from "node:fs/promises";
+import type { Dir } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, isAbsolute, join, normalize, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { z } from "zod";
+import { loadHistoryStorage } from "../storage/history-storage.js";
+import type { HistoryDatabase, HistoryDatabaseFactory } from "../storage/history-storage.js";
+import type { RecordedUsageFact } from "../recorded-usage.js";
+import { hash, responseKey } from "../storage/usage-metadata.js";
+import { missing, openSource, proveDirectory, stamp } from "./native-source.js";
+import { count, object, readBoundedNativeFile, scalar, uuid } from "./native-common.js";
+import type { NativeSourceReader, NativeSourceRow } from "./native-common.js";
+
+const CONVERSATION_ID = /^[A-Za-z0-9_-]{1,128}$/;
+const ANTIGRAVITY_PREFIX = "antigravity/";
+const ANTIGRAVITY_SUFFIX = "/transcript.jsonl";
+const ANTIGRAVITY_SCOPE = "name LIKE 'antigravity/%'";
+const PENDING_FILTER = `${ANTIGRAVITY_SCOPE} AND (identity='' OR (offset<size AND coalesce(json_extract(context,'$.awaitingGrowth'),0)=0 AND coalesce(json_extract(context,'$.oversizedLine'),0)=0 AND coalesce(json_extract(context,'$.stalled'),0)=0))`;
+const DEFAULT_WORKSPACE = "/antigravity";
+const MAX_DIRS = 64;
+const MAX_BYTES = 2 * 1024 * 1024;
+const MAX_LINES = 256;
+const PASS_BUDGET_MS = 250;
+
+const sourceName = (conversationId: string) =>
+  `${ANTIGRAVITY_PREFIX}${conversationId}${ANTIGRAVITY_SUFFIX}`;
+
+const conversationIdFromSourceName = (name: string): string | null => {
+  if (!name.startsWith(ANTIGRAVITY_PREFIX) || !name.endsWith(ANTIGRAVITY_SUFFIX)) {
+    return null;
+  }
+  const id = name.slice(ANTIGRAVITY_PREFIX.length, -ANTIGRAVITY_SUFFIX.length);
+  return CONVERSATION_ID.test(id) ? id : null;
+};
+
+const transcriptPath = function transcriptPath(root: string, conversationId: string): string {
+  if (!CONVERSATION_ID.test(conversationId)) {
+    throw new Error("Antigravity confinement unavailable");
+  }
+  return join(root, "brain", conversationId, ".system_generated", "logs", "transcript.jsonl");
+};
+
+interface Options {
+  home?: () => string;
+  now?: () => number;
+  read?: () => void;
+  lines?: number;
+  storage?: () => Promise<HistoryDatabaseFactory | null>;
+}
+
+type DecodedLine =
+  | { kind: "skip" }
+  | { kind: "invalid" }
+  | { kind: "fact"; fact: RecordedUsageFact };
+
+const parseWorkspaceUri = function parseWorkspaceUri(raw: unknown): string | null {
+  if (typeof raw !== "string" || !raw.trim()) {
+    return null;
+  }
+  let uris: unknown;
+  try {
+    uris = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(uris)) {
+    return null;
+  }
+  for (const entry of uris) {
+    if (typeof entry !== "string" || !entry.startsWith("file://")) {
+      continue;
+    }
+    try {
+      const local = fileURLToPath(entry);
+      const valid = scalar(local, 16_384);
+      if (valid && isAbsolute(valid)) {
+        return normalize(valid);
+      }
+    } catch {
+      continue;
+    }
+  }
+  return null;
+};
+
+const openWorkspaceLookup = async function openWorkspaceLookup(
+  root: string,
+  storage?: () => Promise<HistoryDatabaseFactory | null>,
+): Promise<{ lookup: (conversationId: string) => string; close: () => void }> {
+  const fallback = { close: () => undefined, lookup: () => DEFAULT_WORKSPACE };
+  const dbPath = join(root, "conversation_summaries.db");
+  try {
+    await proveDirectory(root);
+    const stat = await lstat(dbPath);
+    if (!stat.isFile() || stat.isSymbolicLink()) {
+      return fallback;
+    }
+    const factory = await (storage ?? loadHistoryStorage)();
+    if (!factory) {
+      return fallback;
+    }
+    const summaryDb = factory(dbPath, true);
+    const cache = new Map<string, string>();
+    return {
+      close: () => {
+        try {
+          summaryDb.close();
+        } catch {
+          return;
+        }
+      },
+      lookup: (conversationId: string) => {
+        const cached = cache.get(conversationId);
+        if (cached !== undefined) {
+          return cached;
+        }
+        let resolved = DEFAULT_WORKSPACE;
+        try {
+          const row = summaryDb
+            .prepare("SELECT workspace_uris FROM conversation_summaries WHERE conversation_id=?")
+            .get(conversationId) as { workspace_uris?: unknown } | undefined;
+          resolved = parseWorkspaceUri(row?.workspace_uris) ?? DEFAULT_WORKSPACE;
+        } catch {
+          resolved = DEFAULT_WORKSPACE;
+        }
+        cache.set(conversationId, resolved);
+        return resolved;
+      },
+    };
+  } catch {
+    return fallback;
+  }
+};
+
+const decodeAntigravityLine = function decodeAntigravityLine(
+  db: HistoryDatabase,
+  row: Record<string, unknown>,
+  conversationId: string,
+  workspace: string,
+  now: number,
+): DecodedLine {
+  if (
+    row.source !== "MODEL" ||
+    row.type !== "PLANNER_RESPONSE" ||
+    row.status !== "DONE" ||
+    !count(row.input_tokens) ||
+    !count(row.output_tokens)
+  ) {
+    return { kind: "skip" };
+  }
+  const cacheRead = row.cache_read_tokens ?? 0;
+  if (!count(cacheRead)) {
+    return { kind: "skip" };
+  }
+  const stepIndex = row.step_index;
+  const timestamp = z.iso.datetime({ offset: true }).safeParse(row.created_at);
+  if (!count(stepIndex) || !timestamp.success) {
+    return { kind: "invalid" };
+  }
+  if (Date.parse(timestamp.data) > now) {
+    return { kind: "skip" };
+  }
+  const input = row.input_tokens;
+  const output = row.output_tokens;
+  const inputTotal = input + cacheRead;
+  const totalTokens = inputTotal + output;
+  if (!Number.isSafeInteger(inputTotal) || !Number.isSafeInteger(totalTokens)) {
+    return { kind: "invalid" };
+  }
+  const thinking = row.thinking_tokens ?? 0;
+  const reasoning = count(thinking) && thinking <= output ? thinking : 0;
+  const id = `${conversationId}:${stepIndex}`;
+  const key = responseKey(db, id, "antigravity");
+  return {
+    fact: {
+      capturedCost: null,
+      classes: {
+        cacheRead,
+        cacheWrite: 0,
+        input,
+        output,
+        reasoning,
+      },
+      eventId: uuid(key),
+      model: scalar(row.model, 128),
+      occurredAt: new Date(timestamp.data).toISOString(),
+      source: {
+        conversationId,
+        kind: "antigravity-native",
+        responseId: id,
+      },
+      totalTokens,
+      workspace,
+    },
+    kind: "fact",
+  };
+};
+
+const markUnsafeSource = function markUnsafeSource(db: HistoryDatabase, name: string) {
+  db.prepare("INSERT OR REPLACE INTO native_sources VALUES (?,'unsafe',0,'',0,'','{}',1)").run(
+    name,
+  );
+};
+
+export const createAntigravityUsage = function createAntigravityUsage(
+  options: Options = {},
+): NativeSourceReader {
+  let brainDir: Dir | null = null;
+  let brainRoot = "";
+  let brainPath = "";
+  let brainProof = "";
+  let scannedEntries = 0;
+  let fileAfter = "";
+
+  const home = () =>
+    resolve(
+      (
+        options.home ??
+        (() => process.env.ANTIGRAVITY_CLI_HOME || join(homedir(), ".gemini", "antigravity-cli"))
+      )(),
+    );
+
+  const close = async function close() {
+    const held = brainDir;
+    brainDir = null;
+    if (held) {
+      await held.close();
+    }
+  };
+
+  const available = async function available() {
+    try {
+      const stat = await lstat(join(home(), "brain"));
+      return stat.isDirectory() && !stat.isSymbolicLink();
+    } catch (error) {
+      if (missing(error)) {
+        return false;
+      }
+      throw error;
+    }
+  };
+
+  const prepareAntigravityUsage = async function prepareAntigravityUsage(
+    db: HistoryDatabase,
+    signal: AbortSignal,
+  ) {
+    signal.throwIfAborted();
+    const deadline = performance.now() + PASS_BUDGET_MS;
+    const root = home();
+    if (brainRoot !== root) {
+      await close();
+      brainRoot = root;
+      brainPath = join(root, "brain");
+      brainProof = "";
+      scannedEntries = 0;
+      fileAfter = "";
+    }
+    try {
+      let discovered = 0;
+      if (!brainDir) {
+        scannedEntries = 0;
+        try {
+          brainProof = await proveDirectory(brainPath);
+          brainDir = await opendir(brainPath, { bufferSize: 1 });
+        } catch (error) {
+          if (!missing(error)) {
+            markUnsafeSource(db, `${ANTIGRAVITY_PREFIX}_root${ANTIGRAVITY_SUFFIX}`);
+          }
+          brainDir = null;
+        }
+      }
+      while (brainDir && discovered < MAX_DIRS && performance.now() < deadline) {
+        signal.throwIfAborted();
+        const item = await brainDir.read();
+        discovered += 1;
+        if (!item) {
+          await close();
+          scannedEntries = 0;
+          break;
+        }
+        scannedEntries += 1;
+        if ((await proveDirectory(brainPath)) !== brainProof) {
+          throw new Error("Antigravity directory changed");
+        }
+        if (!CONVERSATION_ID.test(item.name)) {
+          continue;
+        }
+        const name = sourceName(item.name);
+        if (item.isSymbolicLink()) {
+          markUnsafeSource(db, name);
+          continue;
+        }
+        if (!item.isDirectory()) {
+          continue;
+        }
+        const path = transcriptPath(root, item.name);
+        try {
+          await proveDirectory(dirname(path));
+          const stat = await lstat(path);
+          if (!stat.isFile() || stat.isSymbolicLink()) {
+            markUnsafeSource(db, name);
+            continue;
+          }
+          db.prepare(`INSERT INTO native_sources VALUES (?,?,?, ?,0,'','{}',0)
+            ON CONFLICT(name) DO UPDATE SET
+              identity=CASE WHEN native_sources.identity='unsafe' THEN '' ELSE native_sources.identity END,
+              size=CASE WHEN native_sources.stamp!=excluded.stamp THEN max(excluded.size,native_sources.offset+1) ELSE excluded.size END,
+              context=CASE WHEN native_sources.stamp!=excluded.stamp OR native_sources.size!=excluded.size THEN '{}' ELSE native_sources.context END,
+              incomplete=CASE WHEN native_sources.identity='unsafe' THEN 0 ELSE native_sources.incomplete END`).run(
+            name,
+            "",
+            stat.size,
+            stamp(stat),
+          );
+        } catch (error) {
+          if (!missing(error)) {
+            markUnsafeSource(db, name);
+          }
+        }
+      }
+
+      const budget = {
+        bytes: MAX_BYTES,
+        deadline,
+        lines: Math.min(options.lines ?? MAX_LINES, MAX_LINES),
+      };
+      let sources = db
+        .prepare(
+          `SELECT * FROM native_sources WHERE ${PENDING_FILTER} AND name>? ORDER BY name LIMIT 64`,
+        )
+        .all(fileAfter) as NativeSourceRow[];
+      if (!sources.length) {
+        sources = db
+          .prepare(`SELECT * FROM native_sources WHERE ${PENDING_FILTER} ORDER BY name LIMIT 64`)
+          .all() as NativeSourceRow[];
+      }
+
+      const workspaces = sources.length
+        ? await openWorkspaceLookup(root, options.storage)
+        : { close: () => undefined, lookup: () => DEFAULT_WORKSPACE };
+      try {
+        for (const source of sources) {
+          if (budget.bytes <= 0 || budget.lines <= 0 || performance.now() >= deadline) {
+            break;
+          }
+          signal.throwIfAborted();
+          fileAfter = source.name;
+          const conversationId = conversationIdFromSourceName(source.name);
+          if (!conversationId) {
+            continue;
+          }
+          let opened;
+          try {
+            opened = await openSource(transcriptPath(root, conversationId));
+          } catch {
+            signal.throwIfAborted();
+            db.prepare(
+              "UPDATE native_sources SET incomplete=1,offset=size,identity=CASE WHEN identity='' THEN 'unsafe' ELSE identity END WHERE name=?",
+            ).run(source.name);
+            continue;
+          }
+          const workspace = workspaces.lookup(conversationId);
+          const now = options.now?.() ?? Date.now();
+          await readBoundedNativeFile({
+            budget,
+            db,
+            handleLine: (decoded, _context, facts) => {
+              if (decoded.trim().length === 0) {
+                return true;
+              }
+              const row = object(JSON.parse(decoded));
+              const result = decodeAntigravityLine(db, row, conversationId, workspace, now);
+              if (result.kind === "fact") {
+                facts.push(result.fact);
+              }
+              return result.kind !== "invalid";
+            },
+            loadContext: () => undefined,
+            now: () => now,
+            opened,
+            read: options.read,
+            resetContext: () => undefined,
+            serializeContext: (_context, stop) =>
+              JSON.stringify({
+                ...(stop.awaitingGrowth ? { awaitingGrowth: 1 } : {}),
+                ...(stop.oversizedLine ? { oversizedLine: 1 } : {}),
+              }),
+            signal,
+            source,
+          });
+        }
+      } finally {
+        workspaces.close();
+      }
+
+      signal.throwIfAborted();
+      const pending =
+        !!brainDir ||
+        !!db.prepare(`SELECT name FROM native_sources WHERE ${PENDING_FILTER} LIMIT 1`).get();
+      const progress = db
+        .prepare(
+          `SELECT name,identity,size,offset,incomplete FROM native_sources WHERE ${ANTIGRAVITY_SCOPE} ORDER BY name LIMIT 128`,
+        )
+        .all();
+      return {
+        pending,
+        progress: hash(JSON.stringify([pending, scannedEntries, fileAfter, progress])),
+      };
+    } catch (error) {
+      await close();
+      throw error;
+    }
+  };
+
+  return { available, dispose: close, prepare: prepareAntigravityUsage };
+};

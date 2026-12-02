@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { dashboardQuotaViewSchema, quotaViewSchema } from "../quota/contract.js";
+import { PROVIDER_ORDER, quotaProviderSchema } from "../quota/provider.js";
 import { activityViewSchema } from "../activity/activity-contract.js";
 import {
   calendarQuerySchema,
@@ -33,7 +34,15 @@ export const legacyAccountsSchema = z.strictObject({
   truncated: z.boolean(),
 });
 export const accountsSchema = legacyAccountsSchema.extend({
-  accounts: z.array(accountSchema.extend({ quota: dashboardQuotaViewSchema })).max(MAX_MACHINES),
+  accounts: z
+    .array(
+      accountSchema.extend({
+        identity: z.enum(["verified", "local", "unknown"]),
+        provider: quotaProviderSchema.default("codex"),
+        quota: dashboardQuotaViewSchema,
+      }),
+    )
+    .max(MAX_MACHINES * PROVIDER_ORDER.length),
 });
 export type MachineAccounts = z.infer<typeof accountsSchema>;
 export const reportsRequestSchema = z

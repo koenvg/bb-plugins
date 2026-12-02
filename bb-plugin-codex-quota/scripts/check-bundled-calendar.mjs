@@ -45,9 +45,11 @@ const event = function event(
   };
 };
 const previousCodexHome = process.env.CODEX_HOME;
+const previousAntigravityHome = process.env.ANTIGRAVITY_CLI_HOME;
 try {
   // Native input is absent unless this check creates its own fixture.
   process.env.CODEX_HOME = join(root, "absent-codex");
+  process.env.ANTIGRAVITY_CLI_HOME = join(root, "absent-antigravity");
   globalThis.Date = FixtureDate;
   globalThis.fetch = async () => {
     throw new Error("Network forbidden");
@@ -307,6 +309,11 @@ try {
     delete process.env.CODEX_HOME;
   } else {
     process.env.CODEX_HOME = previousCodexHome;
+  }
+  if (previousAntigravityHome === undefined) {
+    delete process.env.ANTIGRAVITY_CLI_HOME;
+  } else {
+    process.env.ANTIGRAVITY_CLI_HOME = previousAntigravityHome;
   }
   rmSync(root, { force: true, recursive: true });
 }

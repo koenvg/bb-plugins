@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 
 const root = await realpath(await mkdtemp(join(tmpdir(), "codex-native-usage-bundle-")));
 const priorHome = process.env.CODEX_HOME;
+const previousAntigravityHome = process.env.ANTIGRAVITY_CLI_HOME;
 const originalDate = Date;
 const originalFetch = globalThis.fetch;
 const now = Date.parse("2026-10-01T12:00:00Z");
@@ -23,6 +24,7 @@ try {
     throw new Error("Network forbidden");
   };
   process.env.CODEX_HOME = join(root, "codex");
+  process.env.ANTIGRAVITY_CLI_HOME = join(root, "absent-antigravity");
   await mkdir(join(process.env.CODEX_HOME, "sessions"), { recursive: true });
   await mkdir(join(process.env.CODEX_HOME, "archived_sessions"));
   const source = await readFile(new URL("../fixtures/native-legacy-usage.jsonl", import.meta.url));
@@ -149,6 +151,11 @@ try {
     delete process.env.CODEX_HOME;
   } else {
     process.env.CODEX_HOME = priorHome;
+  }
+  if (previousAntigravityHome === undefined) {
+    delete process.env.ANTIGRAVITY_CLI_HOME;
+  } else {
+    process.env.ANTIGRAVITY_CLI_HOME = previousAntigravityHome;
   }
   await rm(root, { force: true, recursive: true });
 }

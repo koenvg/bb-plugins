@@ -131,7 +131,7 @@ for (const coarse of [true, false]) {
           const metrics = panel.getByRole("group", { name: "Chart metric" });
           await metrics.getByRole("button", { exact: true, name: "Tokens" }).focus();
           await page.keyboard.press("Tab");
-          const cost = metrics.getByRole("button", { exact: true, name: "Estimated cost" });
+          const cost = metrics.getByRole("button", { exact: true, name: "Cost" });
           await expect(cost).toBeFocused();
           await page.keyboard.press("Enter");
           await expect(cost).toHaveAttribute("aria-pressed", "true");

@@ -10,6 +10,55 @@ import { useMachineReport } from "./use-report.js";
 import type { SnapshotReader } from "./use-report.js";
 
 const allMachines = { generation: 0, hostId: "all-machines" };
+
+const shortDayFormat = new Intl.DateTimeFormat("en-US", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+const shortDayWithYearFormat = new Intl.DateTimeFormat("en-US", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+  year: "numeric",
+});
+
+const formatDateRange = function formatDateRange(startIso: string, endIso: string): string {
+  const startDate = new Date(`${startIso}T00:00:00Z`);
+  const endDate = new Date(`${endIso}T00:00:00Z`);
+  const sameYear = startDate.getUTCFullYear() === endDate.getUTCFullYear();
+  const fmt = sameYear ? shortDayFormat : shortDayWithYearFormat;
+  return `${fmt.format(startDate)} – ${fmt.format(endDate)}`;
+};
+
+const ChevronLeftIcon = () => (
+  <svg
+    width="14"
+    height="14"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.75"
+    aria-hidden="true"
+  >
+    <path d="m15 18-6-6 6-6" />
+  </svg>
+);
+
+const ChevronRightIcon = () => (
+  <svg
+    width="14"
+    height="14"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.75"
+    aria-hidden="true"
+  >
+    <path d="m9 18 6-6-6-6" />
+  </svg>
+);
+
 interface Props {
   now: number;
   read: (input: { query: CalendarQuery; prepare: boolean; refresh: boolean }) => Promise<unknown>;
@@ -18,33 +67,138 @@ interface Props {
 }
 type MachineReport = ReturnType<typeof useMachineReport>;
 
-const ReportTotals = ({ view }: Pick<MachineReport, "view">) => {
+const formatPricingTitle = (view: MachineReport["view"]): string | undefined => {
+  if (!view || view.summary.records <= 0) {
+    return undefined;
+  }
+  const { pricedRecords, records } = view.summary;
+  return pricedRecords === records
+    ? `${pricedRecords} of ${records} records priced`
+    : `Partial pricing: ${pricedRecords} of ${records} records priced`;
+};
+
+const ReportHeader = ({
+  view,
+  metric,
+  setMetric,
+  start,
+  end,
+  timezone,
+  loading,
+  selectStart,
+}: {
+  view: MachineReport["view"];
+  metric: "tokens" | "cost";
+  setMetric: (next: "tokens" | "cost") => void;
+  start: string;
+  end: string;
+  timezone: string;
+  loading: boolean;
+  selectStart: (next: string) => void;
+}) => {
   const tokenSubtotal =
     view && (view.summary.totalTokens > 0 || view.days.every((day) => day.coverage.zero))
       ? tokenCountText(view.summary.totalTokens)
       : null;
+  const pricingTitle = formatPricingTitle(view);
+  const capturedCost = view?.summary.capturedCost;
+  const hasCost = typeof capturedCost === "number";
   return (
-    <div className="mt-5 flex flex-wrap gap-x-10 gap-y-3">
-      <div>
-        <p className="text-xs text-muted-foreground">Recorded tokens</p>
-        <p
-          className="mt-1 text-2xl font-semibold tabular-nums"
-          aria-label="Recorded token subtotal"
-          title={tokenSubtotal ? `${tokenSubtotal.exact} tokens` : undefined}
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+        <h2 className="text-sm font-semibold">Recorded usage</h2>
+        <span
+          className={`text-sm tabular-nums ${
+            metric === "tokens"
+              ? "font-semibold text-foreground"
+              : "font-medium text-muted-foreground"
+          }`}
         >
-          {view ? (tokenSubtotal?.readable ?? "Unknown") : "—"}
-        </p>
+          <span
+            aria-label="Recorded token subtotal"
+            title={tokenSubtotal ? `${tokenSubtotal.exact} tokens` : undefined}
+          >
+            {view ? (tokenSubtotal?.readable ?? "Unknown") : "—"}
+          </span>
+          {tokenSubtotal ? " tokens" : ""}
+        </span>
+        <span className="text-xs text-muted-foreground" aria-hidden="true">
+          ·
+        </span>
+        <span
+          className={`min-w-0 max-w-full text-sm tabular-nums [overflow-wrap:anywhere] ${
+            metric === "cost"
+              ? "font-semibold text-foreground"
+              : "font-medium text-muted-foreground"
+          }`}
+        >
+          <span aria-label="Captured cost subtotal" title={pricingTitle}>
+            {hasCost ? compactEstimate(capturedCost) : "Unknown"}
+          </span>
+          {hasCost ? " est." : ""}
+        </span>
+        {metric === "cost" && (
+          <span
+            className="hidden text-xs text-muted-foreground @min-[36rem]:inline"
+            title={pricingTitle}
+          >
+            Codex Pi est.
+          </span>
+        )}
       </div>
-      <div className="min-w-0 max-w-full">
-        <p className="text-xs text-muted-foreground">Estimated cost</p>
-        <p
-          className="mt-1 text-2xl font-semibold tabular-nums [overflow-wrap:anywhere]"
-          aria-label="Captured cost subtotal"
+
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs text-muted-foreground tabular-nums" title={`${start} – ${end}`}>
+          {formatDateRange(start, end)}
+        </span>
+        <div className="inline-flex flex-wrap items-center gap-1">
+          <button
+            type="button"
+            aria-label="Previous 30 days"
+            disabled={loading || !view?.previous}
+            onClick={() => selectStart(shiftDate(start, -30))}
+            className="inline-flex size-7 pointer-coarse:min-h-[44px] pointer-coarse:min-w-[44px] shrink-0 items-center justify-center rounded-md border border-border text-xs text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40"
+          >
+            <ChevronLeftIcon />
+          </button>
+          <button
+            type="button"
+            aria-label="Next 30 days"
+            disabled={loading || !view?.next}
+            onClick={() => selectStart(shiftDate(start, 30))}
+            className="inline-flex size-7 pointer-coarse:min-h-[44px] pointer-coarse:min-w-[44px] shrink-0 items-center justify-center rounded-md border border-border text-xs text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40"
+          >
+            <ChevronRightIcon />
+          </button>
+          <button
+            type="button"
+            onClick={() => selectStart(latestStart(Date.now(), timezone))}
+            className="inline-flex min-h-7 pointer-coarse:min-h-[44px] pointer-coarse:min-w-[44px] shrink-0 items-center justify-center rounded-md border border-border px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40"
+          >
+            Latest
+          </button>
+        </div>
+        <fieldset
+          className="m-0 inline-flex min-w-0 max-w-full flex-wrap rounded-md border-0 bg-muted p-0.5"
+          aria-label="Chart metric"
         >
-          {view?.summary.capturedCost === null || view?.summary.capturedCost === undefined
-            ? "Unknown"
-            : compactEstimate(view.summary.capturedCost)}
-        </p>
+          {(
+            [
+              ["tokens", "Tokens"],
+              ["cost", "Cost"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              type="button"
+              key={value}
+              className="min-h-7 pointer-coarse:min-h-[44px] pointer-coarse:min-w-[44px] rounded px-2.5 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-background aria-pressed:font-medium aria-pressed:text-foreground"
+              aria-pressed={metric === value}
+              onClick={() => setMetric(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </fieldset>
       </div>
     </div>
   );
@@ -161,6 +315,8 @@ export const MachineReportPanel = ({ now, read, snapshot, prepare }: Props) => {
   const report = useMachineReport(timezone ? query : null, preparation.revision, read, snapshot);
   const { view, loading, refreshing, failed } = report;
   const stale = failed || (!!view && now - Date.parse(view.observedAt) > 5 * 60_000);
+  const end = shiftDate(start, 29);
+
   if (!timezone) {
     return (
       <section
@@ -177,56 +333,19 @@ export const MachineReportPanel = ({ now, read, snapshot, prepare }: Props) => {
       aria-label="All-machine recorded usage"
       aria-busy={loading || refreshing}
     >
-      <div className="flex flex-col items-start gap-3 @sm:flex-row @sm:flex-wrap @sm:items-center @sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="basis-full text-xs tabular-nums text-muted-foreground @sm:mr-2 @sm:basis-auto">
-            {start} – {shiftDate(start, 29)}
-          </span>
-          <button
-            type="button"
-            className={reportButton}
-            aria-label="Previous 30 days"
-            disabled={loading || !view?.previous}
-            onClick={() => selectStart(shiftDate(start, -30))}
-          >
-            Previous
-          </button>
-          <button
-            type="button"
-            className={reportButton}
-            aria-label="Next 30 days"
-            disabled={loading || !view?.next}
-            onClick={() => selectStart(shiftDate(start, 30))}
-          >
-            Next
-          </button>
-          <button
-            type="button"
-            className={reportButton}
-            onClick={() => selectStart(latestStart(Date.now(), timezone))}
-          >
-            Latest
-          </button>
-        </div>
-        <fieldset
-          className="m-0 inline-flex min-w-0 max-w-full flex-wrap rounded-md border-0 bg-muted p-1"
-          aria-label="Chart metric"
-        >
-          {(["tokens", "cost"] as const).map((value) => (
-            <button
-              type="button"
-              key={value}
-              className="min-h-8 pointer-coarse:min-h-11 rounded px-3 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-background aria-pressed:text-foreground"
-              aria-pressed={metric === value}
-              onClick={() => setMetric(value)}
-            >
-              {value === "tokens" ? "Tokens" : "Estimated cost"}
-            </button>
-          ))}
-        </fieldset>
+      <ReportHeader
+        view={view}
+        metric={metric}
+        setMetric={setMetric}
+        start={start}
+        end={end}
+        timezone={timezone}
+        loading={loading}
+        selectStart={selectStart}
+      />
+      <div className="mt-2 min-h-[240px]">
+        {view && <CalendarValues view={view} metric={metric} />}
       </div>
-      <ReportTotals view={view} />
-      <div className="min-h-[280px]">{view && <CalendarValues view={view} metric={metric} />}</div>
       <ReportStatus report={report} stale={stale} />
       <ReportActions report={report} stale={stale} preparation={preparation} />
     </section>

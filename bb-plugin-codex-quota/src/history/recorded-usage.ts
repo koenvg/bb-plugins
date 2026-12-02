@@ -21,5 +21,10 @@ export interface RecordedUsageFact {
         responseId: string;
         providerThreadId: string;
         rootSessionId: string | null;
+      }
+    | {
+        kind: "antigravity-native";
+        responseId: string;
+        conversationId: string;
       };
 }

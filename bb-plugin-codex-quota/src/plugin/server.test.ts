@@ -60,13 +60,18 @@ it.each(["missing method", "offline", "malformed reply"])(
   },
 );
 
-it("keeps paid credits on the versioned dashboard route only", async () => {
+it("keeps paid credits and Antigravity accounts on the versioned dashboard route only", async () => {
   const quota = quotaFixture(Date.now(), 63);
+  const antigravity = {
+    ...quotaFixture(Date.now(), 91),
+    snapshot: { ...quotaFixture(Date.now(), 91).snapshot, bankedResets: null, plan: null },
+  };
   const credits = { balance: "740.25", kind: "balance" };
   const host = makeHostResponse({ id: "host_one", status: "connected" });
   const { bb, harness } = createFakePluginHost({
     experimental_callHostRpc: async () => ({
       activity: emptyActivity("unavailable"),
+      antigravity,
       proof: "a".repeat(64),
       quota: { ...quota, snapshot: { ...quota.snapshot, credits } },
     }),
@@ -79,9 +84,28 @@ it("keeps paid credits on the versioned dashboard route only", async () => {
     const dashboard = await harness.behavior.callRpc("machineAccountsV2", request);
     const legacy = await harness.behavior.callRpc("machineAccounts", request);
     expect(dashboard).toMatchObject({
-      accounts: [{ identity: "verified", quota: { snapshot: { ...quota.snapshot, credits } } }],
+      accounts: [
+        {
+          identity: "verified",
+          provider: "codex",
+          quota: { snapshot: { ...quota.snapshot, credits } },
+        },
+        {
+          identity: "local",
+          key: "antigravity-host_one",
+          machines: ["host_one"],
+          provider: "antigravity",
+          quota: antigravity,
+        },
+      ],
     });
-    expect(legacy).toHaveProperty("accounts.0.quota", quota);
+    expect(legacy).toMatchObject({
+      accounts: [{ identity: "verified", quota }],
+    });
+    expect(legacy).toHaveProperty("accounts.length", 1);
+    expect("provider" in (legacy as { accounts: Record<string, unknown>[] }).accounts[0]!).toBe(
+      false,
+    );
   } finally {
     await harness.lifecycle.dispose();
   }

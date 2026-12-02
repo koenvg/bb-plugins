@@ -20,7 +20,7 @@ for (const theme of ["light", "dark"] as const) {
           await reportTheme(page, theme);
           await chart(page);
           if (metric === "cost") {
-            await page.getByRole("button", { exact: true, name: "Estimated cost" }).click();
+            await page.getByRole("button", { exact: true, name: "Cost" }).click();
             await chart(page);
           }
           await page.evaluate(() => {

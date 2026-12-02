@@ -5,15 +5,10 @@ import { join, resolve, isAbsolute } from "node:path";
 import { z } from "zod";
 import type { HistoryDatabase } from "../storage/history-storage.js";
 import type { RecordedUsageFact } from "../recorded-usage.js";
-import { insertCompact, effectiveRetentionState } from "../storage/history-retention.js";
-import {
-  hash,
-  responseId,
-  responseKey,
-  recordSourceMetadata,
-  excludeNative,
-} from "../storage/usage-metadata.js";
+import { hash, responseId, responseKey } from "../storage/usage-metadata.js";
 import { missing, openSource, proveDirectory, stamp } from "./native-source.js";
+import { count, object, readBoundedNativeFile, scalar, uuid } from "./native-common.js";
+import type { NativeSourceReader, NativeSourceRow } from "./native-common.js";
 
 const sourcePath = function sourcePath(home: string, relative: string) {
   const parts = relative.split("/");
@@ -29,23 +24,7 @@ const sourcePath = function sourcePath(home: string, relative: string) {
   }
   return join(home, relative);
 };
-const MAX_LINE = 1024 * 1024;
-const scalar = function scalar(raw: unknown, max = 256): string | null {
-  if (typeof raw !== "string" || raw.length === 0 || raw.length > max) {
-    return null;
-  }
-  for (let index = 0; index < raw.length; index += 1) {
-    const code = raw.charCodeAt(index);
-    if (code < 32 || code === 127) {
-      return null;
-    }
-  }
-  return raw;
-};
-const object = (raw: unknown): Record<string, unknown> =>
-  raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
-const count = (raw: unknown): raw is number =>
-  typeof raw === "number" && Number.isSafeInteger(raw) && raw >= 0;
+
 interface Context {
   thread: string | null;
   root: string | null;
@@ -54,6 +33,7 @@ interface Context {
   model: string | null;
   blocked: boolean;
 }
+
 const emptyContext = (): Context => ({
   blocked: false,
   model: null,
@@ -62,16 +42,7 @@ const emptyContext = (): Context => ({
   turn: null,
   workspace: null,
 });
-interface Source {
-  name: string;
-  identity: string;
-  size: number;
-  stamp: string;
-  offset: number;
-  edge: string;
-  context: string;
-  incomplete: number;
-}
+
 interface Discovery {
   home: string;
   directories: string[];
@@ -79,142 +50,13 @@ interface Discovery {
   entry: number;
   fileAfter?: string;
 }
+
 interface Options {
   home?: () => string;
   now?: () => number;
   read?: () => void;
   lines?: number;
 }
-const uuid = function uuid(key: string) {
-  return `${key.slice(0, 8)}-${key.slice(8, 12)}-5${key.slice(13, 16)}-8${key.slice(17, 20)}-${key.slice(20, 32)}`;
-};
-
-const admitNative = function admitNative(
-  db: HistoryDatabase,
-  fact: RecordedUsageFact,
-  now: number,
-) {
-  if (fact.source.kind !== "codex-native") {
-    throw new Error("Native admission unavailable");
-  }
-  const key = responseKey(db, fact.source.responseId);
-  const retention = effectiveRetentionState(db, now);
-  // Match the stored proof's field order and omit the root session ID.
-  const proof = hash(
-    JSON.stringify(fact, [
-      "eventId",
-      "occurredAt",
-      "workspace",
-      "model",
-      "totalTokens",
-      "capturedCost",
-      "classes",
-      "input",
-      "cacheRead",
-      "cacheWrite",
-      "output",
-      "reasoning",
-      "source",
-      "kind",
-      "responseId",
-      "providerThreadId",
-    ]),
-  );
-  const owner = db.prepare("SELECT * FROM usage_response_owners WHERE response_key=?").get(key) as
-    | {
-        pi_event: string | null;
-        native_event: string | null;
-        native_evidence: string | null;
-        native_conflicted: number;
-      }
-    | undefined;
-  if (owner?.native_evidence && owner.native_evidence !== proof) {
-    if (owner.native_event) {
-      excludeNative(db, owner.native_event);
-    }
-    db.prepare("UPDATE usage_response_owners SET native_conflicted=1 WHERE response_key=?").run(
-      key,
-    );
-    return;
-  }
-  if (owner?.native_event || owner?.pi_event) {
-    return;
-  }
-  if (
-    fact.occurredAt < retention.compact_cutoff ||
-    db.prepare("SELECT event_id FROM usage_expired WHERE event_id=?").get(fact.eventId)
-  ) {
-    return;
-  }
-  const classes = fact.classes ?? {
-    cacheRead: 0,
-    cacheWrite: 0,
-    input: 0,
-    output: 0,
-    reasoning: 0,
-  };
-  const payload = JSON.stringify(
-    Object.fromEntries([
-      ["version", 1],
-      ["eventId", fact.eventId],
-      ["provenance", "imported"],
-      ["occurredAt", fact.occurredAt],
-      ["sessionId", `codex-native:${fact.source.providerThreadId}`],
-      ["workspace", fact.workspace],
-      ["providerSessionKey", null],
-      ["claimedThreadId", null],
-      ["provider", "openai-codex"],
-      ["model", fact.model ?? "unavailable"],
-      ["inputTokens", classes.input],
-      ["outputTokens", classes.output],
-      ["reasoningTokens", classes.reasoning],
-      ["cacheReadTokens", classes.cacheRead],
-      ["cacheWriteTokens", classes.cacheWrite],
-      ["totalTokens", fact.totalTokens],
-      ["capturedCost", null],
-    ]),
-  );
-  insertCompact(db, payload, 1, 1);
-  if (fact.classes && fact.occurredAt >= retention.detail_cutoff) {
-    db.prepare("INSERT INTO usage_events VALUES (?,?,?,?,?,1,1)").run(
-      fact.eventId,
-      `codex-native:${fact.source.providerThreadId}`,
-      fact.workspace,
-      fact.totalTokens,
-      payload,
-    );
-  } else {
-    db.prepare("UPDATE usage_compact SET detail_available=0 WHERE event_id=?").run(fact.eventId);
-  }
-  db.prepare(
-    "INSERT INTO workspace_totals VALUES (?,?,1) ON CONFLICT(workspace) DO UPDATE SET total_tokens=total_tokens+excluded.total_tokens,events=events+1",
-  ).run(fact.workspace, fact.totalTokens);
-  const totals = db
-    .prepare("SELECT total_tokens,events FROM workspace_totals WHERE workspace=?")
-    .get(fact.workspace) as { total_tokens: number; events: number };
-  if (![totals.total_tokens, totals.events].every(count)) {
-    throw new Error("Native total unavailable");
-  }
-  recordSourceMetadata(
-    db,
-    fact.eventId,
-    "codex-native",
-    fact.source.providerThreadId,
-    !!fact.classes,
-  );
-  db.prepare("INSERT INTO usage_response_owners VALUES (?,NULL,?,?,0)").run(
-    key,
-    fact.eventId,
-    proof,
-  );
-  // Provider-qualified identity cannot collide with legacy Pi identities or claims.
-  db.prepare("INSERT OR IGNORE INTO identity_imports VALUES (?,?,?)").run(
-    `codex-native:${fact.source.providerThreadId}`,
-    `codex-native:${fact.source.providerThreadId}`,
-    fact.workspace,
-  );
-  db.prepare("UPDATE identity_receipt SET revision=revision+1 WHERE id=1").run();
-};
 
 const decodeFact = function decodeFact(
   db: HistoryDatabase,
@@ -281,13 +123,16 @@ const decodeFact = function decodeFact(
 };
 
 /** Private source reader. The host queue owns admission and cursor acknowledgement. No report scans. */
-export const createNativeUsage = function createNativeUsage(options: Options = {}) {
+export const createNativeUsage = function createNativeUsage(
+  options: Options = {},
+): NativeSourceReader {
   let directory: Dir | null = null;
   let directoryPath = "";
   let directoryProof = "";
   let entry = 0;
   const home = () =>
     resolve((options.home ?? (() => process.env.CODEX_HOME || join(homedir(), ".codex")))());
+  const now = () => options.now?.() ?? Date.now();
   const close = async function close() {
     const held = directory;
     directory = null;
@@ -408,23 +253,27 @@ export const createNativeUsage = function createNativeUsage(options: Options = {
           JSON.stringify(emptyContext()),
         );
       }
-      let bytes = 2 * 1024 * 1024;
-      let lines = Math.min(options.lines ?? 256, 256);
+      const budget = {
+        bytes: 2 * 1024 * 1024,
+        deadline,
+        lines: Math.min(options.lines ?? 256, 256),
+      };
       // Small reads rotate by acknowledged progress; a large active file cannot monopolize the pass.
+      const codexScope = "(name LIKE 'sessions/%' OR name LIKE 'archived_sessions/%')";
       let sources = db
         .prepare(
-          "SELECT * FROM native_sources WHERE (offset<size OR identity='') AND name>? ORDER BY name LIMIT 128",
+          `SELECT * FROM native_sources WHERE ${codexScope} AND (offset<size OR identity='') AND name>? ORDER BY name LIMIT 128`,
         )
-        .all(discovery.fileAfter ?? "") as Source[];
+        .all(discovery.fileAfter ?? "") as NativeSourceRow[];
       if (!sources.length) {
         sources = db
           .prepare(
-            "SELECT * FROM native_sources WHERE offset<size OR identity='' ORDER BY name LIMIT 128",
+            `SELECT * FROM native_sources WHERE ${codexScope} AND (offset<size OR identity='') ORDER BY name LIMIT 128`,
           )
-          .all() as Source[];
+          .all() as NativeSourceRow[];
       }
       for (const source of sources) {
-        if (bytes <= 0 || lines <= 0 || performance.now() >= deadline) {
+        if (budget.bytes <= 0 || budget.lines <= 0 || performance.now() >= deadline) {
           break;
         }
         signal.throwIfAborted();
@@ -438,131 +287,78 @@ export const createNativeUsage = function createNativeUsage(options: Options = {
           incomplete = 1;
           continue;
         }
-        try {
-          let offset = source.offset;
-          let context: Context = JSON.parse(source.context);
-          let bad = source.incomplete;
-          delete (context as Context & { tier?: unknown }).tier;
-          if (
-            source.identity !== opened.identity ||
-            opened.size < offset ||
-            (opened.size === offset && opened.stamp !== source.stamp)
-          ) {
-            offset = 0;
-            context = emptyContext();
-          }
-          if (offset) {
-            const edge = Buffer.alloc(Math.min(64, offset));
-            await opened.file.read(edge, 0, edge.length, offset - edge.length);
-            bytes -= edge.length;
-            if (hash(edge.toString("hex")) !== source.edge) {
-              offset = 0;
-              context = emptyContext();
-            }
-          }
-          const chunk = Buffer.alloc(
-            Math.max(0, Math.min(MAX_LINE + 1, bytes, opened.size - offset)),
-          );
-          options.read?.();
-          const { bytesRead } = await opened.file.read(chunk, 0, chunk.length, offset);
-          bytes -= bytesRead;
-          signal.throwIfAborted();
-          const facts: RecordedUsageFact[] = [];
-          let consumed = 0;
-          while (consumed < bytesRead && lines > 0 && performance.now() < deadline) {
-            signal.throwIfAborted();
-            const end = chunk.indexOf(10, consumed);
-            if (end < 0 || end >= bytesRead) {
-              if (bytesRead - consumed >= MAX_LINE) {
-                bad = 1;
-              }
-              break;
-            }
-            lines -= 1;
-            if (end - consumed > MAX_LINE) {
-              bad = 1;
-              break;
-            }
-            try {
-              const row = object(
-                JSON.parse(
-                  new TextDecoder("utf-8", { fatal: true }).decode(chunk.subarray(consumed, end)),
-                ),
-              );
-              const payload = object(row.payload);
-              if (row.type === "session_meta") {
-                const thread = scalar(payload.id);
-                const workspace = scalar(payload.cwd, 16384);
-                if (!context.thread) {
-                  if (!thread || !workspace || !isAbsolute(workspace)) {
-                    context.blocked = true;
-                    bad = 1;
-                  } else {
-                    context.thread = thread;
-                    context.root = scalar(payload.session_id);
-                    context.workspace = workspace;
-                  }
-                } else if (thread !== context.thread) {
-                  context.turn = null;
-                  bad = 1;
+        await readBoundedNativeFile({
+          budget,
+          db,
+          handleLine: (decoded, context, facts) => {
+            const row = object(JSON.parse(decoded));
+            const payload = object(row.payload);
+            if (row.type === "session_meta") {
+              const thread = scalar(payload.id);
+              const workspace = scalar(payload.cwd, 16384);
+              if (!context.thread) {
+                if (!thread || !workspace || !isAbsolute(workspace)) {
+                  context.blocked = true;
+                  return false;
                 }
-              } else if (row.type === "turn_context") {
-                context.turn = scalar(payload.turn_id);
-                context.model = scalar(payload.model, 128);
-              } else if (row.type === "token_usage_record") {
-                const fact = decodeFact(db, row, context, options.now?.() ?? Date.now());
-                if (fact) {
-                  facts.push(fact);
-                } else {
-                  bad = 1;
-                }
-              } else if (
-                row.type === "event_msg" &&
-                payload.type === "token_count" &&
-                payload.info != null
-              ) {
-                // Snapshots have no stable request identity. Never admit them, including legacy-only segments.
-                bad = 1;
+                context.thread = thread;
+                context.root = scalar(payload.session_id);
+                context.workspace = workspace;
+                return true;
               }
-            } catch {
-              context.turn = null;
-              bad = 1;
+              if (thread !== context.thread) {
+                context.turn = null;
+                return false;
+              }
+              return true;
             }
-            consumed = end + 1;
-          }
-          await opened.verify();
-          signal.throwIfAborted();
-          const next = offset + consumed;
-          const edge = Buffer.alloc(Math.min(64, next));
-          await opened.file.read(edge, 0, edge.length, next - edge.length);
-          await opened.verify();
-          signal.throwIfAborted();
-          db.transaction(() => {
-            for (const fact of facts) {
-              signal.throwIfAborted();
-              admitNative(db, fact, options.now?.() ?? Date.now());
+            if (row.type === "turn_context") {
+              context.turn = scalar(payload.turn_id);
+              context.model = scalar(payload.model, 128);
+              return true;
             }
-            db.prepare("INSERT OR REPLACE INTO native_sources VALUES (?,?,?,?,?,?,?,?)").run(
-              source.name,
-              opened.identity,
-              opened.size,
-              opened.stamp,
-              next,
-              hash(edge.toString("hex")),
-              JSON.stringify(context),
-              bad,
-            );
-            signal.throwIfAborted();
-          });
-        } finally {
-          await opened.file.close();
-        }
+            if (row.type === "token_usage_record") {
+              const fact = decodeFact(db, row, context, now());
+              if (!fact) {
+                return false;
+              }
+              facts.push(fact);
+              return true;
+            }
+            if (
+              row.type === "event_msg" &&
+              payload.type === "token_count" &&
+              payload.info != null
+            ) {
+              // Snapshots have no stable request identity. Never admit them, including legacy-only segments.
+              return false;
+            }
+            return true;
+          },
+          loadContext: (raw) => {
+            const parsed = JSON.parse(raw) as Context & { tier?: unknown };
+            delete parsed.tier;
+            return parsed;
+          },
+          now,
+          onMalformedLine: (context) => {
+            context.turn = null;
+          },
+          opened,
+          read: options.read,
+          resetContext: emptyContext,
+          serializeContext: (context) => JSON.stringify(context),
+          signal,
+          source,
+        });
       }
       signal.throwIfAborted();
       const pending =
         !!discovery.reading ||
         discovery.directories.length > 0 ||
-        !!db.prepare("SELECT name FROM native_sources WHERE offset<size LIMIT 1").get();
+        !!db
+          .prepare(`SELECT name FROM native_sources WHERE ${codexScope} AND offset<size LIMIT 1`)
+          .get();
       db.prepare("INSERT OR REPLACE INTO native_discovery VALUES (1,?,?,?)").run(
         JSON.stringify(discovery),
         pending ? 1 : 0,
@@ -570,7 +366,7 @@ export const createNativeUsage = function createNativeUsage(options: Options = {
       );
       const progress = db
         .prepare(
-          "SELECT name,identity,size,offset,incomplete FROM native_sources ORDER BY name LIMIT 128",
+          `SELECT name,identity,size,offset,incomplete FROM native_sources WHERE ${codexScope} ORDER BY name LIMIT 128`,
         )
         .all();
       return {

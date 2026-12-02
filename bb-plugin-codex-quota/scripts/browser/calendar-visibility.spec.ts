@@ -102,7 +102,7 @@ for (const width of [375, 1280]) {
       await chart(page);
       await page
         .getByRole("group", { name: "Chart metric" })
-        .getByRole("button", { exact: true, name: "Estimated cost" })
+        .getByRole("button", { exact: true, name: "Cost" })
         .click();
       const daily = await rows(page);
       expect(daily[14][1]).toBe("$9,007,199,254,740,991.00");

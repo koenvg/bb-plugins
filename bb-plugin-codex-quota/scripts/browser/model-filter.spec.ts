@@ -102,7 +102,7 @@ for (const width of [375, 1280]) {
       const fullTip = await tooltip(page, "tokens", daily);
       const requests = await calls(page);
       const stored = [...writes];
-      const allowance = await page.getByLabel("Shared account allowance").textContent();
+      const allowance = await page.getByLabel("Codex allowance").textContent();
       const summary = await page.getByLabel("Recorded token subtotal").textContent();
       const legend = page.getByRole("group", { exact: true, name: "Models" });
       expect(
@@ -238,7 +238,7 @@ for (const width of [375, 1280]) {
       await expect(fast).toBeFocused();
       await page
         .getByRole("group", { name: "Chart metric" })
-        .getByRole("button", { exact: true, name: "Estimated cost" })
+        .getByRole("button", { exact: true, name: "Cost" })
         .click();
       const cost = await bars(page);
       const costFacts = await rows(page);
@@ -250,7 +250,7 @@ for (const width of [375, 1280]) {
       await restore(page).click();
       await page
         .getByRole("group", { name: "Chart metric" })
-        .getByRole("button", { exact: true, name: "Estimated cost" })
+        .getByRole("button", { exact: true, name: "Cost" })
         .click();
       expect(await bars(page)).toEqual(cost);
       expect(await rows(page)).toEqual(costFacts);
@@ -288,10 +288,10 @@ for (const width of [375, 1280]) {
       }
       expect(await calls(page)).toEqual(requests);
       expect(writes).toEqual(stored);
-      expect(await page.getByLabel("Shared account allowance").textContent()).toBe(allowance);
+      expect(await page.getByLabel("Codex allowance").textContent()).toBe(allowance);
       expect(await page.getByLabel("Recorded token subtotal").textContent()).toBe(summary);
       await series(page, names[1]).click();
-      await page.getByRole("button", { exact: true, name: "Estimated cost" }).click();
+      await page.getByRole("button", { exact: true, name: "Cost" }).click();
       await page.getByRole("button", { exact: true, name: "Tokens" }).click();
       await expect(series(page, names[1])).toHaveAttribute("aria-pressed", "false");
       await noOverflow(page);
