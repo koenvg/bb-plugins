@@ -76,6 +76,7 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
   const lifetime = new AbortController();
   const cache = createReportCache(deps.storage, deps.now);
   const aliases = new Map<string, string>();
+  const antigravitySeen = new Set<string>();
   const labels = new Map<string, string>();
   const revisions = new Map<string, number>();
   const mutations = new Map<string, number>();
@@ -153,6 +154,11 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
             aliases.delete(id);
           }
         }
+        for (const id of antigravitySeen) {
+          if (!ids.has(id)) {
+            antigravitySeen.delete(id);
+          }
+        }
         try {
           for (const key of await deps.storage.list(aliasPrefix)) {
             if (key !== `${aliasPrefix}challenge` && !ids.has(key.slice(aliasPrefix.length))) {
@@ -171,13 +177,14 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
     schema: z.ZodType<T>,
     work: (signal: AbortSignal) => Promise<unknown>,
     deadline?: AbortSignal,
+    timeoutMs = 12_000,
   ): Promise<T | null> {
     if (machine.status !== "connected" || lifetime.signal.aborted || deadline?.aborted) {
       return null;
     }
     const signal = AbortSignal.any([
       lifetime.signal,
-      AbortSignal.timeout(12_000),
+      AbortSignal.timeout(timeoutMs),
       ...(deadline ? [deadline] : []),
     ]);
     return abortable(
@@ -225,13 +232,68 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
     await cache.remove(hostId);
     blocked.delete(hostId);
   };
+  const recordAntigravityAccount = (
+    antigravityByMachine: Map<string, MachineAccounts["accounts"][number]>,
+    machine: Machine,
+    observation: z.infer<typeof dashboardObservationSchema> | null,
+    now: number,
+  ) => {
+    const antigravityQuota = observation?.antigravity;
+    if (antigravityQuota) {
+      if (antigravityQuota.snapshot !== null) {
+        antigravitySeen.add(machine.id);
+      }
+      const omitUninstalled =
+        antigravityQuota.state === "unavailable" &&
+        antigravityQuota.reason === "runtime-unavailable" &&
+        !antigravitySeen.has(machine.id);
+      if (!omitUninstalled) {
+        antigravityByMachine.set(machine.id, {
+          activity: emptyActivity("unsupported"),
+          identity: "local",
+          key: `antigravity-${machine.id}`,
+          machines: [machine.id],
+          provider: "antigravity",
+          quota: visibleView(antigravityQuota, now),
+        });
+      }
+      return;
+    }
+    if (antigravitySeen.has(machine.id) && observation === null) {
+      antigravityByMachine.set(machine.id, {
+        activity: emptyActivity("unsupported"),
+        identity: "local",
+        key: `antigravity-${machine.id}`,
+        machines: [machine.id],
+        provider: "antigravity",
+        quota: noQuota(machine.status === "connected" ? "unsupported" : "host-offline"),
+      });
+    }
+  };
+  const interleaveAccounts = (
+    groups: Map<string, MachineAccounts["accounts"][number]>,
+    antigravityByMachine: Map<string, MachineAccounts["accounts"][number]>,
+  ) => {
+    const accounts: MachineAccounts["accounts"] = [];
+    for (const codex of groups.values()) {
+      accounts.push(codex);
+      for (const machineId of codex.machines) {
+        const antigravity = antigravityByMachine.get(machineId);
+        if (antigravity) {
+          antigravityByMachine.delete(machineId);
+          accounts.push(antigravity);
+        }
+      }
+    }
+    return accounts;
+  };
   return {
     async accounts(input: {
       refresh: boolean;
       includeActivity: boolean;
     }): Promise<MachineAccounts> {
       const { machines, truncated } = await catalog();
-      const deadline = AbortSignal.timeout(25_000);
+      const deadline = AbortSignal.timeout(35_000);
       const nonce = await challenge();
       const rows = await batch(machines, async (machine) => {
         const observation = await onMachine(
@@ -239,6 +301,7 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
           dashboardObservationSchema,
           (signal) => deps.observe(machine.id, { ...input, challenge: nonce }, signal),
           deadline,
+          25_000,
         );
         let proof = observation?.proof ?? null;
         if (machine.status !== "connected") {
@@ -265,6 +328,7 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
         return current ? { machine: current, observation, proof } : null;
       });
       const groups = new Map<string, MachineAccounts["accounts"][number]>();
+      const antigravityByMachine = new Map<string, MachineAccounts["accounts"][number]>();
       const now = deps.now?.() ?? Date.now();
       for (const { machine, proof, observation } of rows.filter((row) => row !== null)) {
         const key = proof ? label(proof) : `unknown-${machine.id}`;
@@ -294,13 +358,17 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
             identity: proof ? "verified" : "unknown",
             key,
             machines: [machine.id],
+            provider: "codex",
             quota,
           });
         }
+
+        recordAntigravityAccount(antigravityByMachine, machine, observation, now);
       }
+      const accounts = interleaveAccounts(groups, antigravityByMachine);
       lifetime.signal.throwIfAborted();
       return {
-        accounts: [...groups.values()],
+        accounts,
         machines: rows.flatMap((row) => (row ? [row.machine] : [])),
         truncated: truncated || rows.some((row) => !row),
       };

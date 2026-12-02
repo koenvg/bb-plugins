@@ -225,4 +225,57 @@ describe("Codex Quota host entry", () => {
     await h.experimental_dispose();
     expect(captured?.signal.aborted).toBe(true);
   });
+
+  it("includes concurrent Antigravity readings on accountObservationV2 while keeping legacy accountObservation Codex-only", async () => {
+    const now = Date.UTC(2026, 9, 15, 14, 30, 0);
+    let antigravityCalls = 0;
+    const entry = createQuotaHostEntry({
+      antigravityRead: async () => {
+        antigravityCalls += 1;
+        return {
+          snapshot: {
+            additional: [],
+            bankedResets: null,
+            bindingRemainingPercent: 94,
+            bindingWindowId: "primary_window",
+            general: [
+              { id: "primary_window", name: "5 hours", remainingPercent: 94, resetAt: null },
+            ],
+            observedAt: new Date(now).toISOString(),
+            plan: null,
+          },
+          status: "ok",
+        };
+      },
+      auth: async () => ({ identity: "account-a", status: "ok", token: "secret" }),
+      now: () => now,
+      read: async () => ({
+        snapshot: {
+          additional: [],
+          bankedResets: 0,
+          bindingRemainingPercent: 60,
+          bindingWindowId: "primary_window",
+          general: [{ id: "primary_window", name: "5 hours", remainingPercent: 60, resetAt: null }],
+          observedAt: new Date(now).toISOString(),
+          plan: "pro",
+        },
+        status: "ok",
+      }),
+    });
+    const harness = experimental_createHostEntryHarness(entry);
+    try {
+      const request = { challenge: "c".repeat(64), includeActivity: false, refresh: false };
+      const legacy = await harness.experimental_call("accountObservation", request);
+      expect(legacy.quota.snapshot?.bindingRemainingPercent).toBe(60);
+      expect("antigravity" in legacy).toBe(false);
+      expect(antigravityCalls).toBe(0);
+
+      const v2 = await harness.experimental_call("accountObservationV2", request);
+      expect(v2.quota.snapshot?.bindingRemainingPercent).toBe(60);
+      expect(v2.antigravity?.snapshot?.bindingRemainingPercent).toBe(94);
+      expect(antigravityCalls).toBe(1);
+    } finally {
+      await harness.experimental_dispose();
+    }
+  });
 });

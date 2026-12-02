@@ -100,6 +100,14 @@ describe("footer allowance selection", () => {
     expect(footerAllowance(data, now)).toEqual({
       known: false,
       label: "—",
+      providers: [
+        {
+          provider: "codex",
+          remaining: null,
+          state: "unavailable",
+          view: { reason: "unavailable", snapshot: null, state: "unavailable" },
+        },
+      ],
       view: { reason: "unavailable", snapshot: null, state: "unavailable" },
     });
   });
@@ -114,6 +122,7 @@ describe("footer allowance selection", () => {
     expect(footerAllowance(data, now)).toEqual({
       known: false,
       label: "—",
+      providers: [],
       view: { reason: "unavailable", snapshot: null, state: "unavailable" },
     });
   });
@@ -125,8 +134,29 @@ describe("footer allowance selection", () => {
     expect(footerAllowance(data, now, false)).toEqual({
       known: false,
       label: "—",
+      providers: [],
       view: { reason: "unavailable", snapshot: null, state: "unavailable" },
     });
+  });
+
+  it("summarizes distinct providers in PROVIDER_ORDER while keeping overall minimum", () => {
+    const data = accountsFixture(now);
+    data.accounts.push({
+      activity: emptyActivity("unavailable"),
+      identity: "local",
+      key: "antigravity-host_one",
+      machines: ["host_one"],
+      provider: "antigravity",
+      quota: quotaFixture(now, 99),
+    });
+    const summary = footerAllowance(data, now);
+    expect(summary).toMatchObject({ known: false, label: "63%" });
+    expect(
+      summary.providers.map(({ provider, remaining, state }) => ({ provider, remaining, state })),
+    ).toEqual([
+      { provider: "codex", remaining: 63, state: "fresh" },
+      { provider: "antigravity", remaining: 99, state: "fresh" },
+    ]);
   });
 });
 
@@ -324,6 +354,190 @@ describe("all-machine public reports", () => {
     };
     input.machines[0].report.days[14].totalTokens = Number.MAX_SAFE_INTEGER;
     expect(() => combineReports(input, query)).toThrow();
+  });
+
+  it("interleaves Antigravity accounts with their host Codex accounts and omits uninstalled machines", async () => {
+    const f = fixture();
+    const geminiOne = {
+      ...quotaFixture(now, 88),
+      snapshot: { ...quotaFixture(now, 88).snapshot, bankedResets: null, plan: null },
+    };
+    const geminiTwo = {
+      ...quotaFixture(now, 41),
+      snapshot: { ...quotaFixture(now, 41).snapshot, bankedResets: null, plan: null },
+    };
+    f.observe.mockImplementation(async (id) => ({
+      activity: emptyActivity("unavailable"),
+      antigravity:
+        id === "host_one"
+          ? geminiOne
+          : { reason: "runtime-unavailable", snapshot: null, state: "unavailable" },
+      proof: (id === "host_one" ? "a" : "b").repeat(64),
+      quota: quotaFixture(now, id === "host_one" ? 63 : 38),
+    }));
+    const service = f.create();
+    const first = accountsSchema.parse(
+      await service.accounts({ includeActivity: false, refresh: false }),
+    );
+    expect(
+      first.accounts.map((account) => ({
+        key: account.key,
+        machines: account.machines,
+        provider: account.provider,
+        remaining: account.quota.snapshot?.bindingRemainingPercent ?? null,
+      })),
+    ).toEqual([
+      { key: first.accounts[0]?.key, machines: ["host_one"], provider: "codex", remaining: 63 },
+      {
+        key: "antigravity-host_one",
+        machines: ["host_one"],
+        provider: "antigravity",
+        remaining: 88,
+      },
+      { key: first.accounts[2]?.key, machines: ["host_two"], provider: "codex", remaining: 38 },
+    ]);
+
+    f.observe.mockImplementation(async (id) => ({
+      activity: emptyActivity("unavailable"),
+      antigravity: id === "host_one" ? geminiOne : geminiTwo,
+      proof: (id === "host_one" ? "a" : "b").repeat(64),
+      quota: quotaFixture(now, id === "host_one" ? 63 : 38),
+    }));
+    const second = accountsSchema.parse(
+      await service.accounts({ includeActivity: false, refresh: false }),
+    );
+    expect(
+      second.accounts.map((account) => `${account.provider}:${account.machines.join(",")}`),
+    ).toEqual(["codex:host_one", "antigravity:host_one", "codex:host_two", "antigravity:host_two"]);
+    service.dispose();
+  });
+
+  it("surfaces Antigravity auth-required alongside healthy Codex and retains offline Antigravity until unenrollment", async () => {
+    const f = fixture();
+    const gemini = {
+      ...quotaFixture(now, 95),
+      snapshot: { ...quotaFixture(now, 95).snapshot, bankedResets: null, plan: null },
+    };
+    f.observe.mockImplementation(async (id) => ({
+      activity: emptyActivity("unavailable"),
+      antigravity:
+        id === "host_one"
+          ? gemini
+          : { reason: "auth-required", snapshot: null, state: "unavailable" },
+      proof: "a".repeat(64),
+      quota: quotaFixture(now, 63),
+    }));
+    const service = f.create();
+    const online = accountsSchema.parse(
+      await service.accounts({ includeActivity: false, refresh: false }),
+    );
+    expect(
+      online.accounts.map((account) => ({
+        identity: account.identity,
+        machines: account.machines,
+        provider: account.provider,
+        reason: account.quota.reason,
+        state: account.quota.state,
+      })),
+    ).toEqual([
+      {
+        identity: "verified",
+        machines: ["host_one", "host_two"],
+        provider: "codex",
+        reason: "ok",
+        state: "fresh",
+      },
+      {
+        identity: "local",
+        machines: ["host_one"],
+        provider: "antigravity",
+        reason: "ok",
+        state: "fresh",
+      },
+      {
+        identity: "local",
+        machines: ["host_two"],
+        provider: "antigravity",
+        reason: "auth-required",
+        state: "unavailable",
+      },
+    ]);
+
+    f.setMachines([
+      machineFixture("host_one", "disconnected"),
+      machineFixture("host_two", "disconnected"),
+    ]);
+    const offline = accountsSchema.parse(
+      await service.accounts({ includeActivity: false, refresh: false }),
+    );
+    expect(
+      offline.accounts.map((account) => ({
+        identity: account.identity,
+        machines: account.machines,
+        provider: account.provider,
+        reason: account.quota.reason,
+        state: account.quota.state,
+      })),
+    ).toEqual([
+      {
+        identity: "verified",
+        machines: ["host_one", "host_two"],
+        provider: "codex",
+        reason: "host-offline",
+        state: "unavailable",
+      },
+      {
+        identity: "local",
+        machines: ["host_one"],
+        provider: "antigravity",
+        reason: "host-offline",
+        state: "unavailable",
+      },
+    ]);
+
+    f.setMachines([machineFixture("host_two", "disconnected")]);
+    await service.accounts({ includeActivity: false, refresh: false });
+    f.setMachines([machineFixture("host_one", "disconnected")]);
+    const reenrolled = accountsSchema.parse(
+      await service.accounts({ includeActivity: false, refresh: false }),
+    );
+    expect(reenrolled.accounts.map((account) => account.provider)).toEqual(["codex"]);
+    service.dispose();
+  });
+
+  it("reports complete footer coverage for a healthy Codex and Antigravity machine from real server output", async () => {
+    const f = fixture();
+    f.setMachines([machineFixture("host_one")]);
+    const gemini = {
+      ...quotaFixture(now, 91),
+      snapshot: { ...quotaFixture(now, 91).snapshot, bankedResets: null, plan: null },
+    };
+    f.observe.mockResolvedValue({
+      activity: emptyActivity("unavailable"),
+      antigravity: gemini,
+      proof: "a".repeat(64),
+      quota: quotaFixture(now, 63),
+    });
+    const service = f.create();
+    const result = accountsSchema.parse(
+      await service.accounts({ includeActivity: false, refresh: false }),
+    );
+    expect(
+      result.accounts.map(({ identity, key, provider }) => ({ identity, key, provider })),
+    ).toEqual([
+      { identity: "verified", key: result.accounts[0]?.key, provider: "codex" },
+      { identity: "local", key: "antigravity-host_one", provider: "antigravity" },
+    ]);
+    const summary = footerAllowance(result, now);
+    expect(summary.known).toBe(false);
+    expect(summary.label).toBe("63%");
+    expect(
+      summary.providers.map(({ provider, remaining, state }) => ({ provider, remaining, state })),
+    ).toEqual([
+      { provider: "codex", remaining: 63, state: "fresh" },
+      { provider: "antigravity", remaining: 91, state: "fresh" },
+    ]);
+    service.dispose();
   });
 });
 

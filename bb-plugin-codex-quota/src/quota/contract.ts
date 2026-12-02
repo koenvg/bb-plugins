@@ -125,6 +125,7 @@ export const accountObservationSchema = z
   .strict();
 
 export const dashboardObservationSchema = accountObservationSchema.extend({
+  antigravity: dashboardQuotaViewSchema.optional(),
   quota: dashboardQuotaViewSchema,
 });
 export const hostContract = defineRpcContract({

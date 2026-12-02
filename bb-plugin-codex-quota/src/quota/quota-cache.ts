@@ -31,7 +31,16 @@ export interface QuotaView {
 }
 export type QuotaRead =
   | { status: "ok"; snapshot: QuotaSnapshot }
-  | { status: "auth-expired" | "network" | "service" | "unsupported"; snapshot: null };
+  | {
+      status:
+        | "auth-expired"
+        | "auth-required"
+        | "network"
+        | "runtime-unavailable"
+        | "service"
+        | "unsupported";
+      snapshot: null;
+    };
 
 // Reserve 150s for the 60s poll and two RPCs with an 8s catalog + 25s accounts budget each.
 const RENEW_AFTER_MS = FRESH_MS - 150_000;
@@ -66,8 +75,11 @@ export class QuotaCache {
   }
 
   peek(identity: string): QuotaView {
-    if (this.identity !== identity || !this.snapshot) {
+    if (this.identity !== identity) {
       return empty("unavailable");
+    }
+    if (!this.snapshot) {
+      return empty(this.lastFailure ?? "unavailable");
     }
     const age = this.now() - Date.parse(this.snapshot.observedAt);
     if (!Number.isFinite(age) || age < 0 || age >= MAX_AGE_MS) {
@@ -156,11 +168,17 @@ export class QuotaCache {
         this.snapshot = result.snapshot;
         return this.peek(identity);
       }
+      if (result.status === "auth-required" || result.status === "runtime-unavailable") {
+        this.snapshot = null;
+        this.lastFailure = result.status;
+        return empty(result.status);
+      }
       const retained = this.peek(identity);
       if (retained.snapshot) {
         this.lastFailure = result.status;
         return { ...retained, reason: result.status, state: "stale" };
       }
+      this.lastFailure = result.status;
       return empty(result.status);
     })();
     this.pending = task;

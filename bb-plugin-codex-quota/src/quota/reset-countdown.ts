@@ -33,3 +33,37 @@ export const resetCountdown = function resetCountdown(resetAt: string | null, no
     .map(([value, unit]) => unitText(value, unit))
     .join(", ")} left`;
 };
+
+export const formatCompactCountdown = function formatCompactCountdown(
+  resetAt: string | null,
+  remainingPercent: number,
+  now: number,
+): string {
+  if (remainingPercent === 100 && resetAt === null) {
+    return "Full";
+  }
+  if (resetAt === null) {
+    return "Unknown";
+  }
+  const remaining = Date.parse(resetAt) - now;
+  if (!Number.isFinite(remaining)) {
+    return "Unknown";
+  }
+  if (remaining <= 0) {
+    return "Reset due";
+  }
+  if (remaining < MINUTE) {
+    return "<1m";
+  }
+  if (remaining >= DAY) {
+    const days = Math.floor(remaining / DAY);
+    const hours = Math.floor((remaining % DAY) / HOUR);
+    return hours > 0 ? `${days}d ${hours}h` : `${days}d`;
+  }
+  if (remaining >= HOUR) {
+    const hours = Math.floor(remaining / HOUR);
+    const minutes = Math.floor((remaining % HOUR) / MINUTE);
+    return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
+  }
+  return `${Math.floor(remaining / MINUTE)}m`;
+};
