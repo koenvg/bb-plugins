@@ -1,0 +1,126 @@
+.review-viewed {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  user-select: none;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    transform 100ms ease;
+}
+
+.review-viewed:hover:not([data-disabled="true"]) {
+  background: var(--state-hover, var(--muted));
+  border-color: color-mix(in oklab, var(--foreground) 18%, var(--border));
+  color: var(--foreground);
+}
+
+.review-viewed:active:not([data-disabled="true"]) {
+  transform: scale(0.97);
+}
+
+.review-viewed[data-checked="true"] {
+  background: color-mix(in oklab, var(--primary) 8%, transparent);
+  border-color: color-mix(in oklab, var(--primary) 28%, var(--border));
+  color: var(--foreground);
+}
+
+.review-viewed[data-checked="true"]:hover:not([data-disabled="true"]) {
+  background: color-mix(in oklab, var(--primary) 13%, transparent);
+  border-color: color-mix(in oklab, var(--primary) 40%, var(--border));
+}
+
+.review-viewed:has(.review-viewed-input:focus-visible) {
+  outline: 2px solid color-mix(in oklab, var(--ring) 55%, transparent);
+  outline-offset: 1px;
+}
+
+.review-viewed[data-disabled="true"] {
+  cursor: default;
+  opacity: 0.48;
+}
+
+.review-viewed-box {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border: 1.25px solid color-mix(in oklab, var(--foreground) 26%, var(--border));
+  border-radius: 4px;
+  background: transparent;
+  color: var(--primary-foreground);
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.review-viewed:hover:not([data-disabled="true"]) .review-viewed-box {
+  border-color: color-mix(in oklab, var(--foreground) 44%, var(--border));
+}
+
+.review-viewed[data-checked="true"] .review-viewed-box {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+.review-viewed-input {
+  appearance: none;
+  -webkit-appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.review-viewed-input:focus {
+  outline: none;
+}
+
+.review-viewed-check {
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.75);
+  transition:
+    opacity 120ms ease,
+    transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.review-viewed[data-checked="true"] .review-viewed-check {
+  opacity: 1;
+  transform: scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .review-viewed,
+  .review-viewed-box,
+  .review-viewed-check {
+    transition: none;
+  }
+
+  .review-viewed:active:not([data-disabled="true"]) {
+    transform: none;
+  }
+}

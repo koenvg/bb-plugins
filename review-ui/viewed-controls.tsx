@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import "./viewed-controls.css";
 
 export interface CollapseButtonProps {
   path: string;
@@ -35,15 +36,31 @@ export const ViewedCheckbox = ({
   onToggle,
 }: ViewedCheckboxProps) => {
   return (
-    <label className="ml-2 inline-flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground has-[:disabled]:cursor-default has-[:disabled]:opacity-50">
-      <input
-        type="checkbox"
-        aria-label={`Viewed ${path}`}
-        checked={checked}
-        disabled={disabled}
-        onChange={onToggle}
-      />
-      Viewed
+    <label
+      className="review-viewed"
+      data-checked={checked ? "true" : "false"}
+      data-disabled={disabled ? "true" : "false"}
+    >
+      <span className="review-viewed-box">
+        <input
+          type="checkbox"
+          className="review-viewed-input"
+          aria-label={`Viewed ${path}`}
+          checked={checked}
+          disabled={disabled}
+          onChange={onToggle}
+        />
+        <svg aria-hidden="true" viewBox="0 0 12 12" fill="none" className="review-viewed-check">
+          <path
+            d="M2.5 6.2 4.9 8.6 9.5 3.6"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </span>
+      <span>Viewed</span>
     </label>
   );
 };

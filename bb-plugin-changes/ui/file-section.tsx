@@ -160,7 +160,7 @@ const FileHeaderRow = ({
       </Filename>
       {openFileButton}
       {contextAction}
-      <span className="ml-auto flex shrink-0 items-center whitespace-nowrap">
+      <span className="ml-auto flex shrink-0 items-center gap-3 whitespace-nowrap">
         <DiffStat additions={file.additions} deletions={file.deletions} />
         {viewed !== undefined && (
           <ViewedCheckbox
