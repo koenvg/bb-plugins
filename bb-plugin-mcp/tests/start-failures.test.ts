@@ -187,33 +187,33 @@ describe("authenticated start safety", () => {
   });
 
   it("rechecks token expiry while defaults are pending", async () => {
-    const { spawn, readDefaults } = await setup({ limits: { sdkDeadlineMs: 3000 } });
+    const { spawn, readDefaults } = await setup({ limits: { sdkDeadlineMs: 60_000 } });
     const ready = deferred<typeof defaults>();
     readDefaults.mockImplementation(() => ready.promise);
     const token = await f.token({
-      exp: Math.floor(Date.now() / 1000) + 1,
+      exp: Math.floor(Date.now() / 1000) + 30,
       scope: "bb.read bb.control",
     });
-    await start(token);
-    await (() => {
-      const { promise: pendingPromise2, resolve, reject: fail2 } = Promise.withResolvers();
-      try {
-        setTimeout(resolve, 1100);
-      } catch (error) {
-        fail2(error);
-      }
-      return pendingPromise2;
-    })();
-    ready.resolve(defaults);
-    await (() => {
-      const { promise: pendingPromise3, resolve, reject: fail3 } = Promise.withResolvers();
-      try {
-        setTimeout(resolve, 10);
-      } catch (error) {
-        fail3(error);
-      }
-      return pendingPromise3;
-    })();
+    const pending = await start(token);
+    expect(pending.structuredContent.state).toBe("pending");
+    await expect.poll(() => readDefaults.mock.calls.length).toBe(1);
+    const realNow = Date.now;
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => realNow() + 31_000);
+    try {
+      ready.resolve(defaults);
+      await expect
+        .poll(async () => {
+          const result = await poll(pending.structuredContent.operationId);
+          return result.structuredContent;
+        })
+        .toMatchObject({
+          code: "START_NOT_DISPATCHED",
+          state: "failed",
+          threadId: null,
+        });
+    } finally {
+      clock.mockRestore();
+    }
     expect(spawn).not.toHaveBeenCalled();
   });
 
