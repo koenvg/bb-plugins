@@ -1,7 +1,17 @@
-import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
+import type { PluginSidebarThread, PluginSidebarThreadRowStatus } from "@get-bb/plugin-sdk/app";
 
-export const isBusy = (thread: PluginSidebarThread) =>
-  thread.status === "starting" || thread.status === "active" || thread.status === "stopping";
+export const isRunningRowStatus = (
+  rowStatus?: PluginSidebarThreadRowStatus | null,
+): rowStatus is PluginSidebarThreadRowStatus => rowStatus?.tone === "running";
+
+export const isBusy = (
+  thread: PluginSidebarThread,
+  rowStatus: PluginSidebarThreadRowStatus | null = null,
+) =>
+  thread.status === "starting" ||
+  thread.status === "active" ||
+  thread.status === "stopping" ||
+  isRunningRowStatus(rowStatus);
 
 export const hasActivity = ({ activity }: PluginSidebarThread) =>
   activity.workflows + activity.backgroundAgents + activity.backgroundCommands + activity.planMode >
@@ -17,14 +27,23 @@ export const needsAttention = function needsAttention(thread: PluginSidebarThrea
   );
 };
 
-export const isActive = (thread: PluginSidebarThread) =>
-  needsAttention(thread) || isBusy(thread) || hasActivity(thread) || thread.queuedWork !== "none";
+export const isActive = (
+  thread: PluginSidebarThread,
+  rowStatus: PluginSidebarThreadRowStatus | null = null,
+) =>
+  needsAttention(thread) ||
+  isBusy(thread, rowStatus) ||
+  hasActivity(thread) ||
+  thread.queuedWork !== "none";
 
-export const isSettled = function isSettled(thread: PluginSidebarThread): boolean {
+export const isSettled = function isSettled(
+  thread: PluginSidebarThread,
+  rowStatus: PluginSidebarThreadRowStatus | null = null,
+): boolean {
   return (
     !thread.isPinned &&
     !thread.isUnread &&
-    !isBusy(thread) &&
+    !isBusy(thread, rowStatus) &&
     !hasActivity(thread) &&
     thread.indicator === "none" &&
     thread.queuedWork === "none" &&
@@ -164,10 +183,7 @@ const LIVE_INDICATORS: Partial<Record<PluginSidebarThread["indicator"], string>>
   "working-draft": "Drafting",
 };
 
-const baseState = function baseState(
-  thread: PluginSidebarThread,
-  hasDraft: boolean,
-): RowState | null {
+const threadState = function threadState(thread: PluginSidebarThread): RowState | null {
   const state = (label: string, title: string, tone: RowState["tone"]): RowState => ({
     label,
     title,
@@ -192,16 +208,27 @@ const baseState = function baseState(
   if (hasActivity(thread)) {
     return state("Background", "Background work running", "live");
   }
-  if (thread.indicator === "draft" || hasDraft) {
-    return state("Draft", "Unsent draft", "muted");
-  }
   return null;
 };
 
 export const rowState = function rowState(
   thread: PluginSidebarThread,
   hasDraft: boolean,
+  rowStatus: PluginSidebarThreadRowStatus | null = null,
 ): RowState | null {
-  const state = baseState(thread, hasDraft);
-  return state && { ...state, title: describeIndicator(thread) ?? state.title };
+  const own = threadState(thread);
+  if (own) {
+    return { ...own, title: describeIndicator(thread) ?? own.title };
+  }
+  if (isRunningRowStatus(rowStatus)) {
+    return { label: "Working", title: rowStatus.label, tone: "live" };
+  }
+  if (thread.indicator === "draft" || hasDraft) {
+    return {
+      label: "Draft",
+      title: describeIndicator(thread) ?? "Unsent draft",
+      tone: "muted",
+    };
+  }
+  return null;
 };

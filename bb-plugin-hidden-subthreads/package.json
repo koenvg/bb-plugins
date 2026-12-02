@@ -1,0 +1,45 @@
+{
+  "name": "bb-plugin-hidden-subthreads",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.4",
+  "engines": {
+    "bb": ">=0.49.0",
+    "bbPluginSdk": ">=0.6.132 <0.7"
+  },
+  "bb": {
+    "name": "Hidden Subthreads",
+    "description": "Reflects active hidden child subthreads in parent sidebar status and a collapsible stack card above the parent composer.",
+    "branding": {
+      "icon": "Bot"
+    },
+    "server": "./server.ts",
+    "app": "./app.tsx",
+    "skills": []
+  },
+  "scripts": {
+    "lint": "bun run --cwd .. lint bb-plugin-hidden-subthreads",
+    "lint:fix": "bun run --cwd .. lint:fix bb-plugin-hidden-subthreads",
+    "format": "bun run --cwd .. format bb-plugin-hidden-subthreads",
+    "format:check": "bun run --cwd .. format:check bb-plugin-hidden-subthreads",
+    "test": "vitest run",
+    "typecheck": "bun --bun tsc --noEmit",
+    "build": "bb plugin build"
+  },
+  "dependencies": {
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@get-bb/plugin-sdk": "0.6.157",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "jsdom": "^29.1.1",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "typescript": "^5.7.0",
+    "vitest": "^5.0.3"
+  }
+}

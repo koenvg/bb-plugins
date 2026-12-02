@@ -19,6 +19,7 @@ import "../bb-plugin-code-cleanup/dialog-test-support";
 // The SDK harness ignores query options. Supply host-shaped snapshots for lifecycle regressions.
 const lifecycleViews = vi.hoisted(() => ({
   copyThreadsOnRead: false,
+  rowStatuses: undefined as ReadonlyMap<string, AppSdk.PluginSidebarThreadRowStatus> | undefined,
   snapshots: undefined as Record<string, AppSdk.PluginSidebarThread[]> | undefined,
   splitStarts: [] as string[],
 }));
@@ -52,6 +53,16 @@ vi.mock("@get-bb/plugin-sdk/app", async (importOriginal) => {
       }
       return threads ? { ...state, threads } : state;
     },
+    useSidebarThreadRowStatus(threadId: string) {
+      const current = sdk.useSidebarThreadRowStatus(threadId);
+      return lifecycleViews.rowStatuses
+        ? (lifecycleViews.rowStatuses.get(threadId) ?? null)
+        : current;
+    },
+    useSidebarThreadRowStatuses() {
+      const current = sdk.useSidebarThreadRowStatuses();
+      return lifecycleViews.rowStatuses ?? current;
+    },
   };
 });
 
@@ -61,6 +72,7 @@ const receivers: (() => void)[] = [];
 afterEach(() => {
   mounted?.lifecycle.unmount();
   mounted = undefined;
+  lifecycleViews.rowStatuses = undefined;
   lifecycleViews.snapshots = undefined;
   lifecycleViews.copyThreadsOnRead = false;
   lifecycleViews.splitStarts.length = 0;
@@ -157,9 +169,16 @@ const mount = function mount(
   });
   const result = mounted;
   return Object.assign(result, {
-    update(changes: { threads?: AppSdk.PluginSidebarThread[]; activeThreadId?: string | null }) {
+    update(changes: {
+      threads?: AppSdk.PluginSidebarThread[];
+      activeThreadId?: string | null;
+      rowStatuses?: ReadonlyMap<string, AppSdk.PluginSidebarThreadRowStatus>;
+    }) {
       if (changes.threads) {
         observed.threads = changes.threads;
+      }
+      if (changes.rowStatuses !== undefined) {
+        lifecycleViews.rowStatuses = changes.rowStatuses;
       }
       if (changes.activeThreadId !== undefined) {
         currentProps = {
@@ -1552,6 +1571,47 @@ describe("thread list slot", () => {
       slot.getByTitle("Background work running").querySelector("[data-running-glyph]"),
     ).toBeTruthy();
     expect(slot.container.querySelector("[data-icon=Spinner]")).toBeNull();
+  });
+
+  it("places an idle parent with a running rowStatus in flight with its tooltip, then clears back to Needs attention and relative age", () => {
+    const slot = mount(
+      [
+        thread({ displayTitle: "Parent", id: "parent", updatedAt: Date.now() - 5 * 60_000 }),
+        thread({
+          displayTitle: "Hidden worker",
+          id: "hidden",
+          isHidden: true,
+          parentThreadId: "parent",
+          status: "active",
+        }),
+      ],
+      {},
+      {
+        sidebarRowStatuses: {
+          parent: { icon: "Bot", label: "1 hidden subthread running", tone: "running" },
+        },
+      },
+    );
+
+    expect(slot.queryByRole("link", { name: "Parent" })).toBeNull();
+    expect(slot.queryByRole("link", { name: "Hidden worker" })).toBeNull();
+
+    showTab(slot, "In flight");
+    const link = slot.getByRole("link", { name: "Parent" });
+    expect(link.className).toContain("text-foreground");
+    expect(link.className).not.toContain("text-muted-foreground");
+    const status = slot.getByTitle("1 hidden subthread running");
+    expect(status.querySelector("[data-running-glyph]")).toBeTruthy();
+    expect(slot.container.querySelector("time")).toBeNull();
+
+    slot.update({ rowStatuses: new Map() });
+    expect(slot.queryByRole("link", { name: "Parent" })).toBeNull();
+
+    showTab(slot, "Needs attention");
+    const settled = slot.getByRole("link", { name: "Parent" });
+    expect(settled.className).toContain("text-muted-foreground");
+    expect(slot.container.querySelector("[data-running-glyph]")).toBeNull();
+    expect(slot.container.querySelector("time")?.textContent).toBe("5m");
   });
 
   describe("snooze", () => {
