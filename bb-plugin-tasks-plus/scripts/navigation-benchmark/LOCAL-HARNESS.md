@@ -36,6 +36,10 @@ Warmup movements and the warmup probe export are saved before replacing the prob
 BBP-198 changes the executable runner identity. The archived measurements and commit bindings below remain historical evidence for the old runner. They are not rebound to these modules. No new measurement or installed acceptance is claimed.
 All recorded benchmark resources are closed and their removal is independently checked. One earlier timed-out quota test did not reach SDK disposal; its temporary directory identity is not in the log. Cleanup of that unidentified test directory is not proved. No broad deletion was attempted.
 
+## Current SDK requirement
+
+The harness checks that Tasks Plus and Codex Quota each resolve SDK `0.6.157` before starting the backend or browser. Verify the owned preview whenever you update this guard for a new workspace SDK pin. See [Production protocol](#production-protocol) for the preview command.
+
 ## Setup and checks
 
 This section records the historical Node 24 / SDK 0.6.37 baseline setup and its results. For current Node 26 setup and validation, follow [Development checks](../../README.md#development-checks). Do not use the archived header paths or SDK pins below for a new checkout.

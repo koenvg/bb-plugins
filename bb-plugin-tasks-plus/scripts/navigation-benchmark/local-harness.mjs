@@ -50,8 +50,13 @@ try {
           ]),
         ),
       );
-      if (Object.values(versions).some((version) => version !== "0.6.37")) {
-        throw new Error("Actual SDK mismatch");
+      const supportedSdkVersion = "0.6.157";
+      for (const [root, version] of Object.entries(versions)) {
+        if (version !== supportedSdkVersion) {
+          throw new Error(
+            `Actual SDK mismatch in ${root}: expected ${supportedSdkVersion}, got ${version}`,
+          );
+        }
       }
       await mkdir(join(output, "data"), { mode: 0o700 });
       process.env.TMPDIR = join(output, "data");
