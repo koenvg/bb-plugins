@@ -197,7 +197,10 @@ describe("Annotate control", () => {
       text: "Review 1 · button",
     };
     const view = renderSlot(toolbar, props({ experimental_page: page }), {
-      composer: { ...draft, scope: { kind: "thread", threadId: "thr" } },
+      composer: {
+        ...draft,
+        scope: { environmentId: null, kind: "thread", projectId: "proj", threadId: "thr" },
+      },
       rpc: rpc(),
     });
     await act(async () => {});
