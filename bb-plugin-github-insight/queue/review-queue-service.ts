@@ -72,7 +72,7 @@ export interface ReviewQueueServiceDeps {
   readPluginMetadata: (threadId: string) => Promise<unknown>;
   spawnReviewThread: (pr: ReviewPr, request: NewThreadRequest) => Promise<string>;
   archiveThread: (threadId: string) => Promise<void>;
-  resolveEnvironmentPr: (environmentId: string) => Promise<PrResolution>;
+  resolveEnvironmentPrs: (environmentIds: readonly string[]) => Promise<Map<string, PrResolution>>;
   kv: Pick<PluginKvStorage, "get" | "set" | "delete" | "list">;
   publish: (result: LoadedReviewQueue) => void;
   warn: (message: string) => void;
@@ -355,24 +355,14 @@ export const createReviewQueueService = function createReviewQueueService(
           : [],
       )
       .toSorted((a, b) => b.thread.updatedAt - a.thread.updatedAt);
-    const resolutions = new Map<string, Promise<PrResolution>>();
-    const resolve = (environmentId: string) => {
-      const cached = resolutions.get(environmentId);
-      if (cached) {
-        return cached;
-      }
-      const resolution = deps
-        .resolveEnvironmentPr(environmentId)
-        .catch((): PrResolution => ({ kind: "no_pr" }));
-      resolutions.set(environmentId, resolution);
-      return resolution;
-    };
-    const linked = await Promise.all(
-      threads.map(async ({ thread, environmentId }) => ({
-        resolution: await resolve(environmentId),
-        thread,
-      })),
-    );
+    const uniqueEnvironmentIds = [...new Set(threads.map(({ environmentId }) => environmentId))];
+    const resolutionsByEnv = await deps
+      .resolveEnvironmentPrs(uniqueEnvironmentIds)
+      .catch(() => new Map<string, PrResolution>());
+    const linked = threads.map(({ thread, environmentId }) => ({
+      resolution: resolutionsByEnv.get(environmentId) ?? { kind: "no_pr" as const },
+      thread,
+    }));
     const links = [
       ...linked.flatMap(({ thread, resolution }) =>
         resolution.kind === "pr" ? [{ key: refKey(resolution.target.ref), thread }] : [],

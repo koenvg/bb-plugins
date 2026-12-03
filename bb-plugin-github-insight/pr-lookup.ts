@@ -3,8 +3,8 @@ import { parsePullRequestUrl } from "./core/pr-ref";
 import type { PullRequestRef } from "./core/pr-ref";
 import { isRateLimitMessage, RATE_LIMITED_TEXT } from "./github/gh-failure";
 import type { RateLimitPause } from "./github/rate-limit-pause";
-import { lookupPullRequest } from "./pr-status";
-import type { PullRequestResult } from "./pr-status";
+import { lookupPullRequests } from "./pr-status";
+import type { PullRequestOutcome, PullRequestResult } from "./pr-status";
 
 export interface PrTarget {
   ref: PullRequestRef;
@@ -13,13 +13,15 @@ export interface PrTarget {
 }
 
 export type PrResolution =
-  | { kind: "no_pr" }
+  | { kind: "no_pr"; noGitRemote?: true }
   | { kind: "error"; message: string }
   | { kind: "pr"; target: PrTarget };
 
 export interface LookupOptions {
+  forceRefresh?: boolean;
   fresh?: boolean;
   recheckNoPr?: boolean;
+  recheckSettled?: boolean;
 }
 
 export const RECHECK_NO_PR: LookupOptions = { recheckNoPr: true };
@@ -27,6 +29,7 @@ export const RECHECK_NO_PR: LookupOptions = { recheckNoPr: true };
 type LinkedPrState = "open" | "draft" | "closed" | "merged";
 
 const MINUTE = 60_000;
+// A lookup through a disconnected host can hang; stop sharing its promise after this window.
 export const LOOKUP_SHARE_MS = 30_000;
 const NO_PR_TTL_MS = 5 * MINUTE;
 const PR_TTL_MS: Record<LinkedPrState, number> = {
@@ -38,9 +41,22 @@ const PR_TTL_MS: Record<LinkedPrState, number> = {
 
 const RATE_LIMITED: PrResolution = { kind: "error", message: RATE_LIMITED_TEXT };
 
+const unwrapOutcome = function unwrapOutcome(
+  environmentId: string,
+  outcome: PullRequestOutcome | undefined,
+): Promise<PullRequestResult> {
+  if (outcome === undefined) {
+    return Promise.resolve({
+      message: `No pull request status returned for environment ${environmentId}`,
+      outcome: "unavailable",
+    });
+  }
+  return outcome.ok ? Promise.resolve(outcome.value) : Promise.reject(outcome.error);
+};
+
 interface StoredLookup {
-  resolution: PrResolution;
   expiresAt: number;
+  resolution: PrResolution;
 }
 
 export interface PrLookupDeps {
@@ -62,7 +78,10 @@ export const createPrLookup = function createPrLookup({
     resolution: PrResolution,
     ttlMs: number,
   ): PrResolution {
-    stored.set(environmentId, { expiresAt: Date.now() + ttlMs, resolution });
+    stored.set(environmentId, {
+      expiresAt: Date.now() + ttlMs,
+      resolution,
+    });
     return resolution;
   };
 
@@ -71,17 +90,15 @@ export const createPrLookup = function createPrLookup({
     pause.pauseUntilReset(resetAt);
   };
 
-  const lookUp = async function lookUp(
+  const settleLookup = async function settleLookup(
     environmentId: string,
-    forceRefresh: boolean,
+    linkedPromise: Promise<PullRequestResult>,
   ): Promise<PrResolution> {
     let linked: PullRequestResult;
     let environment: Awaited<ReturnType<typeof sdk.environments.get>>;
     try {
       [linked, environment] = await Promise.all([
-        forceRefresh
-          ? lookupPullRequest(sdk.plugins, environmentId, { forceRefresh: true })
-          : lookupPullRequest(sdk.plugins, environmentId),
+        linkedPromise,
         sdk.environments.get({ environmentId }),
       ]);
     } catch (error) {
@@ -93,7 +110,7 @@ export const createPrLookup = function createPrLookup({
     }
     if (linked.outcome === "unavailable") {
       if (linked.message.includes("no git remotes found")) {
-        return store(environmentId, { kind: "no_pr" }, NO_PR_TTL_MS);
+        return store(environmentId, { kind: "no_pr", noGitRemote: true }, NO_PR_TTL_MS);
       }
       if (isRateLimitMessage(linked.message)) {
         await pauseForRateLimit(environment.hostId);
@@ -117,10 +134,9 @@ export const createPrLookup = function createPrLookup({
     return store(environmentId, { kind: "pr", target }, PR_TTL_MS[state]);
   };
 
-  // A lookup through a disconnected host can hang. Later callers stop waiting on it after a while.
-  const lookUpOnce = function lookUpOnce(
+  const registerRunning = function registerRunning(
     environmentId: string,
-    forceRefresh: boolean,
+    start: () => Promise<PrResolution>,
   ): Promise<PrResolution> {
     const current = running.get(environmentId);
     if (current !== undefined) {
@@ -137,39 +153,116 @@ export const createPrLookup = function createPrLookup({
       release();
     };
     timer = setTimeout(forget, LOOKUP_SHARE_MS);
-    done = lookUp(environmentId, forceRefresh).finally(forget);
+    done = start().finally(forget);
     running.set(environmentId, { done, released });
     return done;
   };
 
-  const lookUpAfterRunning = async function lookUpAfterRunning(
-    environmentId: string,
-  ): Promise<PrResolution> {
-    await running.get(environmentId)?.released;
-    return lookUpOnce(environmentId, true);
+  const startBatch = function startBatch(
+    environmentIds: readonly string[],
+    forceRefresh: boolean,
+  ): Map<string, Promise<PrResolution>> {
+    const promises = new Map<string, Promise<PrResolution>>();
+    const toFetch: string[] = [];
+    for (const environmentId of environmentIds) {
+      const existing = running.get(environmentId);
+      if (existing !== undefined) {
+        promises.set(environmentId, existing.done);
+      } else {
+        toFetch.push(environmentId);
+      }
+    }
+    if (toFetch.length > 0) {
+      const batchPromise = lookupPullRequests(sdk.plugins, toFetch, { forceRefresh });
+      for (const environmentId of toFetch) {
+        const linkedPromise = batchPromise.then((outcomes) =>
+          unwrapOutcome(environmentId, outcomes.get(environmentId)),
+        );
+        promises.set(
+          environmentId,
+          registerRunning(environmentId, () => settleLookup(environmentId, linkedPromise)),
+        );
+      }
+    }
+    return promises;
   };
 
-  const resolveEnvironmentPr = function resolveEnvironmentPr(
+  const reusableResolution = function reusableResolution(
     environmentId: string,
-    { fresh = false, recheckNoPr = false }: LookupOptions = {},
-  ): Promise<PrResolution> {
-    return Promise.try(() => {
-      if (!fresh) {
-        const known = stored.get(environmentId);
-        if (pause.isPaused()) {
-          return known?.resolution ?? RATE_LIMITED;
-        }
-        const reusable =
-          known !== undefined &&
-          Date.now() < known.expiresAt &&
-          !(recheckNoPr && known.resolution.kind === "no_pr");
-        if (reusable) {
-          return known.resolution;
-        }
-        return lookUpOnce(environmentId, false);
+    recheckNoPr: boolean,
+    recheckSettled: boolean,
+  ): PrResolution | undefined {
+    const known = stored.get(environmentId);
+    if (pause.isPaused()) {
+      return known?.resolution ?? RATE_LIMITED;
+    }
+    if (known === undefined || Date.now() >= known.expiresAt) {
+      return undefined;
+    }
+    if (recheckNoPr && known.resolution.kind === "no_pr" && known.resolution.noGitRemote !== true) {
+      return undefined;
+    }
+    if (recheckSettled && known.resolution.kind === "pr" && !known.resolution.target.openOnBb) {
+      return undefined;
+    }
+    return known.resolution;
+  };
+
+  const resolveEnvironmentPrs = async function resolveEnvironmentPrs(
+    environmentIds: readonly string[],
+    {
+      forceRefresh = false,
+      fresh = false,
+      recheckNoPr = false,
+      recheckSettled = false,
+    }: LookupOptions = {},
+  ): Promise<Map<string, PrResolution>> {
+    const unique = [...new Set(environmentIds)];
+    if (unique.length === 0) {
+      return new Map();
+    }
+    if (fresh) {
+      await Promise.all(unique.map((environmentId) => running.get(environmentId)?.released));
+      const promises = startBatch(unique, true);
+      const entries = await Promise.all(
+        [...promises].map(
+          async ([environmentId, pending]) => [environmentId, await pending] as const,
+        ),
+      );
+      return new Map(entries);
+    }
+
+    const promises = new Map<string, Promise<PrResolution>>();
+    const uncached: string[] = [];
+    for (const environmentId of unique) {
+      const cached = reusableResolution(environmentId, recheckNoPr, recheckSettled);
+      if (cached !== undefined) {
+        promises.set(environmentId, Promise.resolve(cached));
+      } else {
+        uncached.push(environmentId);
       }
-      return lookUpAfterRunning(environmentId);
-    });
+    }
+
+    if (uncached.length > 0) {
+      for (const [environmentId, pending] of startBatch(uncached, forceRefresh)) {
+        promises.set(environmentId, pending);
+      }
+    }
+
+    const entries = await Promise.all(
+      [...promises].map(
+        async ([environmentId, pending]) => [environmentId, await pending] as const,
+      ),
+    );
+    return new Map(entries);
+  };
+
+  const resolveEnvironmentPr = async function resolveEnvironmentPr(
+    environmentId: string,
+    options?: LookupOptions,
+  ): Promise<PrResolution> {
+    const results = await resolveEnvironmentPrs([environmentId], options);
+    return results.get(environmentId) ?? { kind: "no_pr" };
   };
 
   const resolvePr = async function resolvePr(
@@ -183,5 +276,9 @@ export const createPrLookup = function createPrLookup({
     return resolveEnvironmentPr(environmentId, options);
   };
 
-  return { resolveEnvironmentPr, resolvePr };
+  return {
+    resolveEnvironmentPr,
+    resolveEnvironmentPrs,
+    resolvePr,
+  };
 };

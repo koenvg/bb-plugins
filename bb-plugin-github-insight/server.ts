@@ -51,7 +51,11 @@ export default function plugin(bb: BbPluginApi) {
       const result2 = await bb.sdk.system.config();
       return result2.primaryHostId;
     };
-    const { resolvePr, resolveEnvironmentPr } = createPrLookup({
+    const environmentIdOf = async (threadId: string) => {
+      const result = await bb.sdk.threads.get({ threadId });
+      return result.environmentId;
+    };
+    const { resolveEnvironmentPr, resolveEnvironmentPrs, resolvePr } = createPrLookup({
       pause,
       readRateLimitReset: async (hostId) => {
         const result3 = await host.call("readRateLimitReset", {}, { hostId });
@@ -61,6 +65,7 @@ export default function plugin(bb: BbPluginApi) {
     });
 
     const service = createInsightService({
+      environmentIdOf,
       fetchInsight: ({ ref, hostId }) =>
         collectInsight({
           fetchCheckRunDetails: async (ids) =>
@@ -80,6 +85,7 @@ export default function plugin(bb: BbPluginApi) {
         await bb.sdk.threads.updatePluginMetadata({ remove: [SUMMARY_METADATA_KEY], threadId });
       },
       resolveEnvironmentPr,
+      resolveEnvironmentPrs,
       resolvePr,
       warn: (message) => bb.log.warn(message),
       writeSummary: async (threadId, summary) => {
@@ -117,7 +123,7 @@ export default function plugin(bb: BbPluginApi) {
       primaryHostId,
       publish: (result) => bb.realtime.publish(REVIEW_QUEUE_UPDATED_CHANNEL, result),
       readPluginMetadata: (threadId) => bb.sdk.threads.getPluginMetadata({ threadId }),
-      resolveEnvironmentPr,
+      resolveEnvironmentPrs,
       scanTeamPrs: (hostId, request) =>
         scanTeamPrs(
           {
@@ -227,10 +233,7 @@ export default function plugin(bb: BbPluginApi) {
         const { hostId, path } = await bb.sdk.environments.get({ environmentId });
         return { hostId, path: path ?? null };
       },
-      environmentIdOf: async (threadId) => {
-        const result5 = await bb.sdk.threads.get({ threadId });
-        return result5.environmentId;
-      },
+      environmentIdOf,
       warn: (message) => bb.log.warn(message),
     });
 

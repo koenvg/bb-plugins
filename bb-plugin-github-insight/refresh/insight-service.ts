@@ -19,6 +19,17 @@ export const IDLE_RETRY_MS = 10_000;
 export const STORED_READING_PREFIX = "insight:";
 export const NO_PRIMARY_HOST_TEXT = "No host to read GitHub from";
 const FRESH: LookupOptions = { fresh: true };
+const IDLE_LOOKUP: LookupOptions = {
+  forceRefresh: true,
+  recheckNoPr: true,
+  recheckSettled: true,
+};
+
+const nonPrResult = function nonPrResult(
+  resolution: Exclude<PrResolution, { kind: "pr" }>,
+): { kind: "no_pr" } | { kind: "error"; message: string } {
+  return resolution.kind === "no_pr" ? { kind: "no_pr" } : resolution;
+};
 
 const storedReadingSchema = z.object({
   reading: z.object({ insight: prInsightSchema, pullRequestId: z.string() }),
@@ -33,8 +44,13 @@ export interface ThreadRef {
 
 export interface InsightServiceDeps {
   listThreads: () => Promise<ThreadRef[]>;
+  environmentIdOf: (threadId: string) => Promise<string | null>;
   resolvePr: (threadId: string, options?: LookupOptions) => Promise<PrResolution>;
-  resolveEnvironmentPr: (environmentId: string) => Promise<PrResolution>;
+  resolveEnvironmentPr: (environmentId: string, options?: LookupOptions) => Promise<PrResolution>;
+  resolveEnvironmentPrs: (
+    environmentIds: readonly string[],
+    options?: LookupOptions,
+  ) => Promise<Map<string, PrResolution>>;
   fetchInsight: (target: PrTarget) => Promise<PrReading>;
   primaryHostId: () => Promise<string | null>;
   publish: (update: InsightUpdated) => void;
@@ -139,6 +155,7 @@ const forEachLimited = async function forEachLimited<T>(
 export const createInsightService = function createInsightService(deps: InsightServiceDeps) {
   const entries = new Map<string, CacheEntry>();
   const running = new Map<string, { group: PrGroup; done: Promise<CacheEntry> }>();
+  const idleRefreshes = new Map<string, { done: Promise<void>; threadIds: Set<string> }>();
   const writtenSummaries = new Map<string, WrittenSummary>();
   const removedSummaries = new Set<string>();
   const { isPaused } = deps.pause;
@@ -311,27 +328,26 @@ export const createInsightService = function createInsightService(deps: InsightS
     }
     const groups = new Map<string, PrGroup>();
     let everyPrResolved = true;
-    await Promise.all(
-      [...threadsByEnvironment].map(async ([environmentId, threadIds]) => {
-        const resolution = await deps.resolveEnvironmentPr(environmentId);
-        if (resolution.kind === "no_pr") {
-          threadIdsWithoutPr.push(...threadIds);
-        }
-        if (resolution.kind === "error") {
-          everyPrResolved = false;
-          deps.warn(`PR lookup for environment ${environmentId} failed: ${resolution.message}`);
-        }
-        if (resolution.kind !== "pr") {
-          return;
-        }
-        const key = prKey(resolution.target.ref);
-        const group = groups.get(key) ?? { target: resolution.target, threadIds: new Set() };
-        for (const threadId of threadIds) {
-          group.threadIds.add(threadId);
-        }
-        groups.set(key, group);
-      }),
-    );
+    const resolutions = await deps.resolveEnvironmentPrs([...threadsByEnvironment.keys()]);
+    for (const [environmentId, threadIds] of threadsByEnvironment) {
+      const resolution = resolutions.get(environmentId) ?? { kind: "no_pr" as const };
+      if (resolution.kind === "no_pr") {
+        threadIdsWithoutPr.push(...threadIds);
+      }
+      if (resolution.kind === "error") {
+        everyPrResolved = false;
+        deps.warn(`PR lookup for environment ${environmentId} failed: ${resolution.message}`);
+      }
+      if (resolution.kind !== "pr") {
+        continue;
+      }
+      const key = prKey(resolution.target.ref);
+      const group = groups.get(key) ?? { target: resolution.target, threadIds: new Set() };
+      for (const threadId of threadIds) {
+        group.threadIds.add(threadId);
+      }
+      groups.set(key, group);
+    }
     return { everyPrResolved, groups: [...groups.values()], threadIdsWithoutPr };
   };
 
@@ -352,14 +368,21 @@ export const createInsightService = function createInsightService(deps: InsightS
     ]);
   };
 
+  const refreshThreads = function refreshThreads(
+    threadIds: Iterable<string>,
+    target: PrTarget,
+  ): Promise<CacheEntry> {
+    return Promise.try(() => {
+      const merged = new Set([...(entries.get(prKey(target.ref))?.threadIds ?? []), ...threadIds]);
+      return refreshPr({ target, threadIds: merged });
+    });
+  };
+
   const refreshThread = function refreshThread(
     threadId: string,
     target: PrTarget,
   ): Promise<CacheEntry> {
-    return Promise.try(() => {
-      const threadIds = new Set([...(entries.get(prKey(target.ref))?.threadIds ?? []), threadId]);
-      return refreshPr({ target, threadIds });
-    });
+    return refreshThreads([threadId], target);
   };
 
   const refreshLinkedThreads = function refreshLinkedThreads(
@@ -395,7 +418,7 @@ export const createInsightService = function createInsightService(deps: InsightS
     async cachedPr(threadId: string): Promise<CachedPr> {
       const resolution = await deps.resolvePr(threadId);
       if (resolution.kind !== "pr") {
-        return resolution;
+        return nonPrResult(resolution);
       }
       const entry = entries.get(prKey(resolution.target.ref));
       if (entry === undefined || entry.good === null) {
@@ -412,7 +435,7 @@ export const createInsightService = function createInsightService(deps: InsightS
     async getInsight(threadId: string): Promise<InsightResult> {
       const resolution = await deps.resolvePr(threadId, RECHECK_NO_PR);
       if (resolution.kind !== "pr") {
-        return resolution;
+        return nonPrResult(resolution);
       }
       const key = prKey(resolution.target.ref);
       const entry = entries.get(key);
@@ -464,7 +487,7 @@ export const createInsightService = function createInsightService(deps: InsightS
     async refresh(threadId: string): Promise<InsightResult> {
       const resolution = await deps.resolvePr(threadId, FRESH);
       if (resolution.kind !== "pr") {
-        return resolution;
+        return nonPrResult(resolution);
       }
       return toResult(await refreshThread(threadId, resolution.target));
     },
@@ -483,14 +506,39 @@ export const createInsightService = function createInsightService(deps: InsightS
         if (isPaused()) {
           return;
         }
-        let resolution = await deps.resolvePr(threadId, FRESH);
-        // BB can link a PR that the agent just opened a few seconds after the turn ends.
-        if (resolution.kind === "no_pr") {
-          await sleep(IDLE_RETRY_MS, signal);
-          if (signal.aborted || isPaused()) {
-            return;
+        const environmentId = await deps.environmentIdOf(threadId);
+        if (environmentId === null || signal.aborted || isPaused()) {
+          return;
+        }
+        const existing = idleRefreshes.get(environmentId);
+        if (existing !== undefined) {
+          existing.threadIds.add(threadId);
+          await existing.done;
+          return;
+        }
+        const threadIds = new Set([threadId]);
+        let resolution: PrResolution;
+        const resolveIdle = async () => {
+          let current = await deps.resolveEnvironmentPr(environmentId, IDLE_LOOKUP);
+          // BB can link a PR that the agent just opened a few seconds after the turn ends.
+          if (current.kind === "no_pr" && current.noGitRemote !== true) {
+            await sleep(IDLE_RETRY_MS, signal);
+            if (signal.aborted || isPaused()) {
+              return { kind: "no_pr" as const };
+            }
+            current = await deps.resolveEnvironmentPr(environmentId, IDLE_LOOKUP);
           }
-          resolution = await deps.resolvePr(threadId, FRESH);
+          return current;
+        };
+        const lookupPromise = resolveIdle();
+        const done = lookupPromise.then(() => undefined);
+        idleRefreshes.set(environmentId, { done, threadIds });
+        try {
+          resolution = await lookupPromise;
+        } finally {
+          if (idleRefreshes.get(environmentId)?.done === done) {
+            idleRefreshes.delete(environmentId);
+          }
         }
         if (resolution.kind === "error") {
           throw new Error(resolution.message);
@@ -498,7 +546,7 @@ export const createInsightService = function createInsightService(deps: InsightS
         if (resolution.kind !== "pr" || isSettled(resolution.target) || isPaused()) {
           return;
         }
-        await refreshThread(threadId, resolution.target);
+        await refreshThreads(threadIds, resolution.target);
       } catch (error) {
         deps.warn(`PR refresh on idle for thread ${threadId} failed: ${errorText(error)}`);
       }
