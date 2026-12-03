@@ -54,7 +54,7 @@ export const restoreViewHistory = function restoreViewHistory(
   }
   const rows = new Map<string, ViewRow>();
   for (const state of states) {
-    for (const original of state.rows) {
+    for (const original of state.rows.toReversed()) {
       const previousRow = rows.get(original.id);
       if (!previousRow) {
         const olderLive =
@@ -70,9 +70,26 @@ export const restoreViewHistory = function restoreViewHistory(
       }
     }
   }
-  // Replay captures in live-store order; row identity and ordering remain newest first.
+  const latestIds = new Set(latest.rows.map((row) => row.id));
+  const anchor = states.reduce(
+    (best, state) =>
+      state.rows.length > best.rows.length ||
+      (state.rows.length === best.rows.length && state.rows.some((row) => !latestIds.has(row.id)))
+        ? state
+        : best,
+    latest,
+  );
+  const chronologicalOrder = new Map<string, number>();
+  for (const original of anchor.rows) {
+    if (!chronologicalOrder.has(original.id)) {
+      chronologicalOrder.set(original.id, chronologicalOrder.size);
+    }
+  }
   for (const state of [...states].toReversed()) {
     for (const original of state.rows) {
+      if (!chronologicalOrder.has(original.id)) {
+        chronologicalOrder.set(original.id, chronologicalOrder.size);
+      }
       const row = rows.get(original.id);
       if (!row) {
         throw new Error(`Missing archived row ${original.id}`);
@@ -81,7 +98,10 @@ export const restoreViewHistory = function restoreViewHistory(
     }
   }
   retainPriorAttribution(rows.values(), previous);
-  return parseViewState(
-    fitViewState({ ...latest, omitted: latest.omitted, rows: [...rows.values()] }),
+  const fitted = fitViewState({ ...latest, omitted: latest.omitted, rows: [...rows.values()] });
+  fitted.rows.sort(
+    (left, right) =>
+      (chronologicalOrder.get(left.id) ?? 0) - (chronologicalOrder.get(right.id) ?? 0),
   );
+  return parseViewState(fitted);
 };
