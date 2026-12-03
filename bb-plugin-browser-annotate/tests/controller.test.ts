@@ -7,16 +7,7 @@ import {
   OFF_SCREEN_MESSAGE,
 } from "../lib/controller";
 import type { PillWriter } from "../lib/controller";
-
-const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
-  return (...args: Args): Promise<Awaited<T>> => {
-    try {
-      return Promise.resolve(build(...args));
-    } catch (error) {
-      return Promise.reject(error);
-    }
-  };
-};
+import { fixtureReply } from "../fixture-reply.test-support.js";
 
 const fakePage = function fakePage() {
   const scripts: string[] = [];

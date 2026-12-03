@@ -3,7 +3,8 @@ import { createFakePluginHost, makeHostResponse } from "@get-bb/plugin-sdk/testi
 import { experimental_createHostEntryHarness } from "@get-bb/plugin-sdk/testing/host";
 import { createQuotaHostEntry } from "../plugin/host.js";
 import plugin from "../plugin/server.js";
-import { quotaFixture, resolveSyncFixture } from "../machines/machines.test-support.js";
+import { quotaFixture } from "../machines/machines.test-support.js";
+import { resolveSyncFixture } from "../fixture-reply.test-support.js";
 import { normalizeActivity } from "./activity.js";
 import type { ActivityView } from "./activity-contract.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";

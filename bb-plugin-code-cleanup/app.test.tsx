@@ -9,16 +9,7 @@ import type { PluginRpcTestHandlers } from "@get-bb/plugin-sdk/testing/app";
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import plugin from "./server";
 import type { ProjectState, ProjectSummary, PromptResult, SettingsContract } from "./rpc";
-
-const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
-  return (...args: Args): Promise<Awaited<T>> => {
-    try {
-      return Promise.resolve(build(...args));
-    } catch (error) {
-      return Promise.reject(error);
-    }
-  };
-};
+import { fixtureReply } from "./fixture-reply.test-support.js";
 
 afterEach(cleanup);
 const choices = [

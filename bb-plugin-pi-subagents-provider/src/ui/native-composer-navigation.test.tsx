@@ -156,7 +156,7 @@ const threadScope = function threadScope(threadId: string) {
   return {
     environmentId: null,
     kind: "thread" as const,
-    projectId: "proj-1",
+    projectId: "project-1",
     threadId,
   };
 };

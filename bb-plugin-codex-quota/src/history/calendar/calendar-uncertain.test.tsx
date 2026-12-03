@@ -7,16 +7,7 @@ import { chartData } from "./calendar-chart-data.js";
 import { ImportPanel } from "../import/import-view.js";
 import type { CalendarQuery } from "./calendar-contract.js";
 import type { ImportCommand, ImportView } from "../import/import-contract.js";
-
-const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
-  return (...args: Args): Promise<Awaited<T>> => {
-    try {
-      return Promise.resolve(build(...args));
-    } catch (error) {
-      return Promise.reject(error);
-    }
-  };
-};
+import { fixtureReply } from "../../fixture-reply.test-support.js";
 
 afterEach(cleanup);
 const now = Date.parse("2026-10-01T12:00:00Z");

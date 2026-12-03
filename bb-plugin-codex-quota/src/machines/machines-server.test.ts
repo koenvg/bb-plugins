@@ -10,8 +10,8 @@ import {
   machineFixture,
   quotaFixture,
   recordedFixture,
-  resolveSyncFixture,
 } from "./machines.test-support.js";
+import { resolveSyncFixture } from "../fixture-reply.test-support.js";
 import { emptyActivity } from "../activity/activity-contract.js";
 import { calendarUnavailable } from "../history/calendar/calendar-contract.js";
 import type { CalendarQuery } from "../history/calendar/calendar-contract.js";

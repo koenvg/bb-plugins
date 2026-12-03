@@ -7,16 +7,7 @@ import { normalizeActivity } from "../src/activity/activity.js";
 import type { ActivityApi } from "../src/activity/activity-request-state.js";
 import { HistoryReadinessPanel } from "../src/history/history-view.js";
 import { requireFixtureValue } from "../src/require-fixture-value.test-support.js";
-
-const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
-  return (...args: Args): Promise<Awaited<T>> => {
-    try {
-      return Promise.resolve(build(...args));
-    } catch (error) {
-      return Promise.reject(error);
-    }
-  };
-};
+import { fixtureReply } from "../src/fixture-reply.test-support.js";
 
 const now = Date.now();
 let activityCalls = 0;

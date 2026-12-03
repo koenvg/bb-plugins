@@ -5,16 +5,7 @@ import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import type { RenderSlotOptions } from "@get-bb/plugin-sdk/testing/app";
 import definition from "../app";
 import type { rpcContract } from "../lib/contract";
-
-const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
-  return (...args: Args): Promise<Awaited<T>> => {
-    try {
-      return Promise.resolve(build(...args));
-    } catch (error) {
-      return Promise.reject(error);
-    }
-  };
-};
+import { fixtureReply } from "../fixture-reply.test-support.js";
 
 const app = await loadPluginApp(definition);
 const toolbar = app.browserToolbarActions[0];

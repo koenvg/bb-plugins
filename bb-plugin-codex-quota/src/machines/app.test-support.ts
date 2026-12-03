@@ -1,11 +1,7 @@
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import { vi } from "vitest";
-import {
-  accountsFixture,
-  machineFixture,
-  reportsFixture,
-  resolveSyncFixture,
-} from "./machines.test-support.js";
+import { accountsFixture, machineFixture, reportsFixture } from "./machines.test-support.js";
+import { resolveSyncFixture } from "../fixture-reply.test-support.js";
 import type { MachineAccounts, MachineReports } from "./machines-contract.js";
 import type { CalendarQuery, CalendarReport } from "../history/calendar/calendar-contract.js";
 import type { QuotaStatus } from "../quota/contract.js";

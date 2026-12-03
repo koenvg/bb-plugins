@@ -4,16 +4,7 @@ import { act, cleanup, render, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { mountFooterAdapter } from "./footer-adapter.js";
 import { footerFixture } from "./footer-fixture.test-support.js";
-
-const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
-  return (...args: Args): Promise<Awaited<T>> => {
-    try {
-      return Promise.resolve(build(...args));
-    } catch (error) {
-      return Promise.reject(error);
-    }
-  };
-};
+import { fixtureReply } from "../fixture-reply.test-support.js";
 
 let dispose: (() => void) | undefined;
 afterEach(() => {

@@ -3,16 +3,7 @@ import { setImmediate } from "node:timers/promises";
 import { createFakePluginHost, makeHostResponse } from "@get-bb/plugin-sdk/testing";
 import plugin from "../../plugin/server.js";
 import { importRequestSchema, importUnavailable } from "./import-contract.js";
-
-const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
-  return (...args: Args): Promise<Awaited<T>> => {
-    try {
-      return Promise.resolve(build(...args));
-    } catch (error) {
-      return Promise.reject(error);
-    }
-  };
-};
+import { fixtureReply } from "../../fixture-reply.test-support.js";
 
 const readiness = {
   collector: "missing",

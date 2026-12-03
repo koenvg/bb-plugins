@@ -4,7 +4,7 @@
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | Node         | 26.0.0 or newer within Node 26                                                                                                           |
 | BB           | Manifest accepts `0.49.x`, `0.50.1`, and `0.51.0`. Build tooling stays pinned to `0.50.1`.                                               |
-| Public SDK   | 0.6.132; manifest accepts 0.6.132 through 0.6.x; development and runtime alias pins match                                                |
+| Public SDK   | 0.6.157; manifest accepts 0.6.132 through 0.6.x; development and runtime alias pins match                                                |
 | Pi           | Inherited Default install gate: 0.84.0 or newer. Shared speed integration and development type contracts: 1.5.2.                         |
 | pi-subagents | Not installed/enabled by this provider. Public RPC v1 and inspection contracts were statically checked at 0.75.0; no live certification. |
 
@@ -16,7 +16,7 @@ The normal CI suite uses the committed dependency pins. The [latest-release work
 
 On PR #403, BB `0.50.1` with SDK `0.6.157` passed the CLI version, official `types --check`, TypeScript, package tests, and build checks. Only declared BB version admission failed. The manifest now admits that BB release, but the source checks did not verify installed lifecycle acceptance.
 
-On PR #517, BB `0.51.0` with SDK `0.6.216` passed the CLI version, official `types --check`, package tests, and build checks; declared BB version admission and five thread composer scope fixtures in `src/ui/native-composer-navigation.test.tsx` failed until aligned with the `projectId` and `environmentId` thread scope fields. The manifest now admits `0.51.0`, and source checks still do not verify installed lifecycle acceptance.
+The manifest also admits BB `0.51.0` after local build and runtime activation checks against BB `0.51.0` (SDK `0.6.216`). Package build tooling and SDK pins remain on `0.50.1` and `0.6.157` until a dedicated SDK alignment update. This does not establish full installed lifecycle acceptance on BB `0.51.0`.
 
 A newer release outside the declared ranges requires a support review, even when the source checks pass. A separate metadata query records the independently latest published SDK without installing it. A version mismatch or lookup failure is advisory and does not affect the blocking checks. The always-run summary and retained artifacts show the candidate SDK, latest published SDK when available, exact query exit code, and `matched`, `different`, or `unavailable` status. The workflow never changes source pins or engine ranges, promotes dependencies, installs the plugin into a running BB instance, or starts model sessions. A successful source check does not establish installed lifecycle acceptance. Scheduled checks begin only after the workflow reaches the repository's default branch.
 

@@ -11,7 +11,7 @@ import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { createCollectorMaintenance } from "./collector-maintenance-routing.js";
 import { createMachineCoordinator } from "../machines/machines-server.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
-import { resolveSyncFixture } from "../machines/machines.test-support.js";
+import { resolveSyncFixture } from "../fixture-reply.test-support.js";
 
 const hostById = (input: { hostId: string }) =>
   resolveSyncFixture(() => makeHostResponse({ id: input.hostId }));

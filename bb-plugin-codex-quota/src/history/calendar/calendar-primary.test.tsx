@@ -6,16 +6,7 @@ import { calendarSnapshot } from "./calendar-test-support.js";
 import type { CalendarQuery } from "./calendar-contract.js";
 import { QuotaDashboard } from "../../quota/quota-view.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
-
-function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
-  return (...args: Args): Promise<Awaited<T>> => {
-    try {
-      return Promise.resolve(build(...args));
-    } catch (error) {
-      return Promise.reject(error);
-    }
-  };
-}
+import { fixtureReply } from "../../fixture-reply.test-support.js";
 
 const now = Date.parse("2026-10-01T12:00:00Z");
 afterEach(cleanup);

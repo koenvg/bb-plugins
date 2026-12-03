@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { experimental_createHostEntryHarness } from "@get-bb/plugin-sdk/testing/host";
 import { createQuotaHostEntry } from "../plugin/host.js";
-import { quotaFixture, resolveSyncFixture } from "../machines/machines.test-support.js";
+import { quotaFixture } from "../machines/machines.test-support.js";
+import { resolveSyncFixture } from "../fixture-reply.test-support.js";
 import { z } from "zod";
 import { fetchNormalizedQuota } from "./feasibility.js";
 const legacyWindow = z.strictObject({

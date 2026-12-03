@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { resolveSyncFixture } from "../machines/machines.test-support.js";
+import { resolveSyncFixture } from "../fixture-reply.test-support.js";
 import { dashboardFixture } from "../machines/app.test-support.js";
 import { AccountActivity, ActivityPanel } from "./activity-view.js";
 import { normalizeActivity } from "./activity.js";

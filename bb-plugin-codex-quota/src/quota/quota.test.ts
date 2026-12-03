@@ -1,16 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { normalizeQuota } from "./quota.js";
 import { fetchNormalizedQuota } from "../account/feasibility.js";
-
-function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
-  return (...args: Args): Promise<Awaited<T>> => {
-    try {
-      return Promise.resolve(build(...args));
-    } catch (error) {
-      return Promise.reject(error);
-    }
-  };
-}
+import { fixtureReply } from "../fixture-reply.test-support.js";
 
 const observedAt = Date.UTC(2026, 3, 23, 12);
 const { signal } = new AbortController();
