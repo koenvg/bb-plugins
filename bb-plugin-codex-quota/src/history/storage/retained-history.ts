@@ -2,7 +2,11 @@ import { initializeHistory } from "./history-projection.js";
 import { safeDirectory, readHistoryControl } from "../collection/collector-control.js";
 import { lstat, readdir } from "node:fs/promises";
 import nodePath from "node:path";
-import { inspectHistoryStorage, loadHistoryStorage } from "./history-storage.js";
+import {
+  inspectHistoryStorage,
+  loadHistoryStorage,
+  readHistoryVersionStamp,
+} from "./history-storage.js";
 import type { HistoryDatabase, HistoryDatabaseFactory } from "./history-storage.js";
 import { validHostDataDir } from "../collection/collector-compatibility.js";
 
@@ -37,11 +41,14 @@ export const retainedHistoryReason = function retainedHistoryReason(
   }
   return "storage-unavailable";
 };
+export interface RetainedHistoryMeta {
+  snapshotStamp: () => Promise<string | null>;
+}
 export const withRetainedHistory = async function withRetainedHistory<T>(
   context: { signal: AbortSignal; dataDir: string },
   deps: { storage?: () => Promise<HistoryDatabaseFactory | null> },
   readOnly: boolean,
-  work: (db: HistoryDatabase) => T | Promise<T>,
+  work: (db: HistoryDatabase, meta: RetainedHistoryMeta) => T | Promise<T>,
   createAt?: number,
 ): Promise<T> {
   const { signal, dataDir } = context;
@@ -91,6 +98,9 @@ export const withRetainedHistory = async function withRetainedHistory<T>(
       state === "incompatible" ? "storage-incompatible" : "storage-unavailable",
     );
   }
+  const meta: RetainedHistoryMeta = {
+    snapshotStamp: () => readHistoryVersionStamp(path),
+  };
   // Validate schema and control on a read-only connection before permitting identity writes.
   const checked = factory(path, true);
   try {
@@ -102,7 +112,7 @@ export const withRetainedHistory = async function withRetainedHistory<T>(
     await readHistoryControl(checked, directory);
     signal.throwIfAborted();
     if (readOnly) {
-      return await work(checked);
+      return await work(checked, meta);
     }
   } finally {
     checked.close();
@@ -111,7 +121,7 @@ export const withRetainedHistory = async function withRetainedHistory<T>(
   const writable = factory(path);
   try {
     initializeHistory(writable, new Date(createAt ?? Date.now()).toISOString(), false);
-    return await work(writable);
+    return await work(writable, meta);
   } finally {
     writable.close();
   }

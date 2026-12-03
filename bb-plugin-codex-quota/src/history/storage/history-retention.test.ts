@@ -96,15 +96,14 @@ it("expires details but keeps original instant, tokens, cost and replay ownershi
     timezone: "UTC",
     workspace: "/original",
   };
-  expect(readCalendarTotals(db, query)).toMatchObject({
+  expect(await readCalendarTotals(db, query)).toMatchObject({
     days: [
       { capturedCost: 0.123, date: "2026-08-01", events: 2, pricedEvents: 1, totalTokens: 10 },
     ],
     detail: "unavailable",
   });
-  expect(readCalendarTotals(db, { ...query, timezone: "America/Los_Angeles" }).days[0].date).toBe(
-    "2026-07-31",
-  );
+  const pacific = await readCalendarTotals(db, { ...query, timezone: "America/Los_Angeles" });
+  expect(pacific.days[0].date).toBe("2026-07-31");
   put(db, event(1));
   put(db, event(3), `entry-${event(1).eventId}`);
   expect(collectionView(db, true, false).workspaces).toEqual([
@@ -169,10 +168,10 @@ it("keeps verified links separate from original host/workspace and claims after 
     start: "2026-07-31T00:00:00.000Z",
     timezone: "UTC",
   };
-  expect(
-    readCalendarTotals(db, { ...query, verifiedThread: "thr_verified" }).days[0].totalTokens,
-  ).toBe(5);
-  expect(readCalendarTotals(db, { ...query, verifiedThread: "thr_claim" }).days).toEqual([]);
+  const verified = await readCalendarTotals(db, { ...query, verifiedThread: "thr_verified" });
+  expect(verified.days[0].totalTokens).toBe(5);
+  const claimed = await readCalendarTotals(db, { ...query, verifiedThread: "thr_claim" });
+  expect(claimed.days).toEqual([]);
   expect(db.prepare("SELECT recorded_host,workspace FROM usage_compact").get()).toMatchObject({
     recorded_host: (original as { recorded_host: string }).recorded_host,
     workspace: "/original",

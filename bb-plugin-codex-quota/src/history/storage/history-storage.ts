@@ -8,6 +8,7 @@ export interface HistoryDatabase {
   prepare: (sql: string) => {
     get: (...values: SqlValue[]) => unknown;
     all: (...values: SqlValue[]) => unknown[];
+    iterate?: (...values: SqlValue[]) => Iterable<unknown>;
     run: (...values: SqlValue[]) => unknown;
   };
   close: () => void;
@@ -20,21 +21,44 @@ export const supportedHistoryVersion = (version: number) =>
 
 export { supportedHistoryLayout } from "./history-layout.js";
 // Read only the SQLite header before runtime access. A newer database must not open its WAL/SHM.
-const readHistoryHeader = async function readHistoryHeader(
-  path: string,
-): Promise<{ version: number; rollback: boolean } | null> {
+const readHistoryHeader = async function readHistoryHeader(path: string): Promise<{
+  changeCounter: number;
+  dev: number;
+  ino: number;
+  rollback: boolean;
+  schemaCookie: number;
+  version: number;
+} | null> {
   const { open } = await import("node:fs/promises");
   const { constants } = await import("node:fs");
   const file = await open(path, constants.O_RDONLY + (constants.O_NOFOLLOW ?? 0));
   try {
+    const stat = await file.stat();
     const bytes = Buffer.alloc(100);
     const { bytesRead } = await file.read(bytes, 0, 100, 0);
     return bytesRead === 100 && bytes.subarray(0, 16).toString("ascii") === "SQLite format 3\u0000"
-      ? { rollback: bytes[18] === 1 && bytes[19] === 1, version: bytes.readUInt32BE(60) }
+      ? {
+          changeCounter: bytes.readUInt32BE(24),
+          dev: stat.dev,
+          ino: stat.ino,
+          rollback: bytes[18] === 1 && bytes[19] === 1,
+          schemaCookie: bytes.readUInt32BE(40),
+          version: bytes.readUInt32BE(60),
+        }
       : null;
   } finally {
     await file.close();
   }
+};
+
+/** Snapshot version stamp for read-only caches; callers must hold a SQLite SHARED read lock first. */
+export const readHistoryVersionStamp = async function readHistoryVersionStamp(
+  path: string,
+): Promise<string | null> {
+  const header = await readHistoryHeader(path);
+  return header
+    ? `${path}:${header.dev}:${header.ino}:${header.changeCounter}:${header.schemaCookie}`
+    : null;
 };
 
 /** Shared read-only guard. Unsupported headers and healthy files with unsettled WAL never reach SQLite. */
@@ -89,6 +113,9 @@ export const loadHistoryStorage =
       const factory: HistoryDatabaseFactory = (path, readonly = false) => {
         const raw = new Constructor(path, { readOnly: readonly });
         raw.exec("PRAGMA busy_timeout = 1000");
+        if (readonly) {
+          raw.exec("PRAGMA cache_size = -65536");
+        }
         return {
           close: () => raw.close(),
           exec: (sql) => raw.exec(sql),

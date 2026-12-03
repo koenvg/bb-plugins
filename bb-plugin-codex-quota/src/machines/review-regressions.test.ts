@@ -3,7 +3,7 @@ import { reportsSchema } from "./machines-contract.js";
 import { createFakePluginHost, makeHostResponse } from "@get-bb/plugin-sdk/testing";
 import plugin from "../plugin/server.js";
 import { createReportCache } from "./report-cache.js";
-import { combineReports } from "./combined-report.js";
+import { combineReports, navigationBounds } from "./combined-report.js";
 import { memorySummaries, recordedFixture, reportsFixture } from "./machines.test-support.js";
 import { resolveSyncFixture } from "../fixture-reply.test-support.js";
 import { latestStart } from "../history/calendar/calendar-time.js";
@@ -390,4 +390,73 @@ it("exposes a strict saved-only report RPC without host dispatch", async () => {
   } finally {
     await harness.lifecycle.dispose();
   }
+});
+
+it("recomputes previous and next for cached overlapping reports against the requested range", () => {
+  const dec2 = Date.UTC(2026, 11, 2, 18);
+  const dec3 = Date.UTC(2026, 11, 3, 12);
+  const bounds = navigationBounds(dec3, "UTC");
+  const yesterdayQuery: CalendarQuery = { ...query, startDate: "2026-11-03" };
+  const previousQuery: CalendarQuery = { ...query, startDate: "2026-10-05" };
+  const yesterday = recordedFixture(yesterdayQuery, dec2);
+  yesterday.next = false;
+  yesterday.previous = true;
+  yesterday.compactFrom = "2026-09-20T00:00:00.000Z";
+  const cachedFromYesterday = {
+    cache: "saved" as const,
+    machines: [
+      {
+        cached: true,
+        machine: { id: "host_one", name: "MacBook", status: "disconnected" as const },
+        preparation: { progress: "ready", state: "settled" as const },
+        report: yesterday,
+      },
+    ],
+    truncated: false,
+  };
+  const fromYesterday = combineReports(cachedFromYesterday, previousQuery, bounds);
+  expect(fromYesterday?.next).toBe(true);
+  expect(fromYesterday?.previous).toBe(false);
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(dec3);
+    const withDefaultBounds = combineReports(cachedFromYesterday, previousQuery);
+    expect(withDefaultBounds?.next).toBe(true);
+    expect(withDefaultBounds?.previous).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+
+  const latestQuery: CalendarQuery = { ...query, startDate: "2026-11-04" };
+  const olderCached = recordedFixture({ ...query, startDate: "2026-10-06" }, dec2);
+  olderCached.next = true;
+  olderCached.previous = false;
+  olderCached.compactFrom = "2026-08-25T00:00:00.000Z";
+  const liveLatest = recordedFixture(latestQuery, dec3);
+  liveLatest.next = false;
+  liveLatest.previous = true;
+  const onLatest = combineReports(
+    {
+      cache: "saved",
+      machines: [
+        {
+          cached: false,
+          machine: { id: "host_one", name: "MacBook", status: "connected" },
+          preparation: { progress: "ready", state: "settled" },
+          report: liveLatest,
+        },
+        {
+          cached: true,
+          machine: { id: "host_two", name: "Build server", status: "disconnected" },
+          preparation: { progress: "ready", state: "settled" },
+          report: olderCached,
+        },
+      ],
+      truncated: false,
+    },
+    latestQuery,
+    bounds,
+  );
+  expect(onLatest?.next).toBe(false);
+  expect(onLatest?.previous).toBe(true);
 });

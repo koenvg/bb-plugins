@@ -5,7 +5,8 @@ import type {
 } from "../history/calendar/calendar-contract.js";
 import { checkedCount } from "../history/calendar/calendar-contract.js";
 import { safeCapturedSum } from "../history/calendar/calendar-money.js";
-import { shiftDate } from "../history/calendar/calendar-time.js";
+import { dayBoundary, latestStart, shiftDate } from "../history/calendar/calendar-time.js";
+import { compactRetentionCutoff } from "../history/storage/retention-policy.js";
 import type { MachineReports } from "./machines-contract.js";
 import { mergeDayModels } from "../history/calendar/calendar-models.js";
 import { mergeModelCosts } from "../history/calendar/calendar-model-costs.js";
@@ -76,6 +77,31 @@ const coverage = function coverage(
     zero,
   };
 };
+export interface NavigationBounds {
+  compactCutoff: string;
+  latest: string;
+}
+export const navigationBounds = function navigationBounds(
+  now: number,
+  timezone: string,
+): NavigationBounds {
+  return {
+    compactCutoff: compactRetentionCutoff(now),
+    latest: latestStart(now, timezone),
+  };
+};
+const cachedNavigation = function cachedNavigation(
+  report: CalendarSnapshot,
+  query: CalendarQuery,
+  bounds: NavigationBounds,
+): { next: boolean; previous: boolean } {
+  const compactFrom =
+    report.compactFrom > bounds.compactCutoff ? report.compactFrom : bounds.compactCutoff;
+  return {
+    next: shiftDate(query.startDate, 30) <= bounds.latest,
+    previous: dayBoundary(shiftDate(query.startDate, -30), query.timezone) >= compactFrom,
+  };
+};
 export interface CombinedReport {
   query: CalendarQuery;
   days: Day[];
@@ -98,6 +124,7 @@ export interface CombinedReport {
 export const combineReports = function combineReports(
   input: MachineReports,
   query: CalendarQuery,
+  bounds?: NavigationBounds,
 ): CombinedReport | null {
   for (const row of input.machines) {
     if (row.report.state === "unavailable") {
@@ -211,12 +238,18 @@ export const combineReports = function combineReports(
       observedAt = report.observedAt;
     }
   }
+  const resolvedBounds = bounds ?? navigationBounds(Date.now(), query.timezone);
+  const navigation = available.map((row) =>
+    row.cached
+      ? cachedNavigation(row.report, query, resolvedBounds)
+      : { next: row.report.next, previous: row.report.previous },
+  );
   return {
     days,
     incomplete,
-    next: available.some((row) => row.report.next),
+    next: navigation.some((entry) => entry.next),
     observedAt,
-    previous: available.some((row) => row.report.previous),
+    previous: navigation.some((entry) => entry.previous),
     query,
     summary: {
       capturedCost: totalMoney.capturedCost,

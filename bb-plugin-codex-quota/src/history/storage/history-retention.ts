@@ -7,7 +7,8 @@ import { retireIdentityUsage } from "../identity/identity-storage.js";
 import { canonicalInterval, readCoverage } from "../collection/history-coverage.js";
 
 import { aggregateDays } from "../calendar/calendar-aggregation.js";
-import type { CalendarAggregate } from "../calendar/calendar-aggregation.js";
+import type { CalendarAggregate, CalendarDayCache } from "../calendar/calendar-aggregation.js";
+import { retentionCutoffs } from "./retention-policy.js";
 
 export const HISTORY_VERSION = 5;
 export interface CompactRow {
@@ -97,14 +98,7 @@ export const insertCompact = function insertCompact(
     "UPDATE usage_entry_owners SET evidence=? WHERE event_id=? AND substr(evidence,1,1)='{' ",
   ).run(usageEvidence(normalizedPayload), value.eventId);
 };
-export const retentionCutoffs = function retentionCutoffs(now: number) {
-  const today = new Date(now);
-  const day = today.getUTCDate();
-  const month = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 3, 1));
-  const last = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 0)).getUTCDate();
-  month.setUTCDate(Math.min(day, last) - 9);
-  return { compact: month.toISOString(), detail: new Date(now - 45 * 86_400_000).toISOString() };
-};
+export { retentionCutoffs } from "./retention-policy.js";
 interface Retention {
   detail_cutoff: string;
   compact_cutoff: string;
@@ -223,7 +217,7 @@ export interface CalendarQuery {
   timezone: string;
   group?: "workspace" | "thread";
 }
-/** Internal bounded storage-side aggregation. No accepted-record cap. */
+/** Internal bounded streaming per-day aggregation. No event array or accepted-record cap. */
 interface CalendarTotalsState {
   coverage: ReturnType<typeof readCoverage>;
   truncated: boolean;
@@ -231,35 +225,59 @@ interface CalendarTotalsState {
   expired: boolean;
   pending: boolean;
 }
-export function readCalendarTotals(
+export async function readCalendarTotals(
   db: HistoryDatabase,
   query: CalendarQuery & { group: "workspace" | "thread" },
   now?: number,
-): CalendarTotalsState & {
-  days: CalendarAggregate[];
-};
-export function readCalendarTotals(
+  options?: {
+    signal?: AbortSignal;
+    cache?: CalendarDayCache;
+    observedAt?: string;
+  },
+): Promise<CalendarTotalsState & { days: CalendarAggregate[] }>;
+export async function readCalendarTotals(
   db: HistoryDatabase,
   query: CalendarQuery,
   now?: number,
-): CalendarTotalsState & {
-  days: {
-    date: string;
-    totalTokens: number;
-    capturedCost: number | null;
-    pricedEvents: number;
-    events: number;
-  }[];
-};
-export function readCalendarTotals(db: HistoryDatabase, query: CalendarQuery, now?: number) {
+  options?: {
+    signal?: AbortSignal;
+    cache?: CalendarDayCache;
+    observedAt?: string;
+  },
+): Promise<
+  CalendarTotalsState & {
+    days: {
+      date: string;
+      totalTokens: number;
+      capturedCost: number | null;
+      pricedEvents: number;
+      events: number;
+    }[];
+  }
+>;
+export async function readCalendarTotals(
+  db: HistoryDatabase,
+  query: CalendarQuery,
+  now?: number,
+  options?: {
+    signal?: AbortSignal;
+    cache?: CalendarDayCache;
+    observedAt?: string;
+  },
+) {
   const interval = canonicalInterval(query.start, query.end, 32);
   const state = now === undefined ? retentionState(db) : effectiveRetentionState(db, now);
   const start = interval.start < state.compact_cutoff ? state.compact_cutoff : interval.start;
   const days =
     start < interval.end
-      ? aggregateDays(db, { ...query, end: interval.end, start }, state.detail_cutoff).filter(
-          (day) => day.events > 0,
-        )
+      ? (
+          await aggregateDays(
+            db,
+            { ...query, end: interval.end, start },
+            state.detail_cutoff,
+            options,
+          )
+        ).filter((day) => day.events > 0)
       : [];
   return {
     coverage: readCoverage(db, { ...query, ...interval }),

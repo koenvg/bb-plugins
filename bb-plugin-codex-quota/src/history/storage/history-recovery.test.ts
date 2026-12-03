@@ -97,14 +97,13 @@ it("quarantines only confirmed corrupt owned storage, preserves sidecars and rec
     expect(db.prepare("SELECT recorded_host FROM usage_compact").get()).toMatchObject({
       recorded_host: originalOwner,
     });
-    expect(
-      readCalendarTotals(db, {
-        end: "2026-10-01T00:00:00.000Z",
-        start: "2026-09-30T00:00:00.000Z",
-        timezone: "UTC",
-        workspace: "/kept",
-      }).coverage,
-    ).toMatchObject({ recoveryGap: true, state: "incomplete", zero: false });
+    const totals = await readCalendarTotals(db, {
+      end: "2026-10-01T00:00:00.000Z",
+      start: "2026-09-30T00:00:00.000Z",
+      timezone: "UTC",
+      workspace: "/kept",
+    });
+    expect(totals.coverage).toMatchObject({ recoveryGap: true, state: "incomplete", zero: false });
   } finally {
     db.close();
   }

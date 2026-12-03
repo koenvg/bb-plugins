@@ -84,7 +84,7 @@ const ReportHeader = ({
   setMetric,
   start,
   end,
-  timezone,
+  latest,
   loading,
   selectStart,
 }: {
@@ -93,7 +93,7 @@ const ReportHeader = ({
   setMetric: (next: "tokens" | "cost") => void;
   start: string;
   end: string;
-  timezone: string;
+  latest: string;
   loading: boolean;
   selectStart: (next: string) => void;
 }) => {
@@ -104,6 +104,7 @@ const ReportHeader = ({
   const pricingTitle = formatPricingTitle(view);
   const capturedCost = view?.summary.capturedCost;
   const hasCost = typeof capturedCost === "number";
+  const canNext = view ? view.next : shiftDate(start, 30) <= latest;
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
@@ -157,7 +158,7 @@ const ReportHeader = ({
           <button
             type="button"
             aria-label="Next 30 days"
-            disabled={loading || !view?.next}
+            disabled={loading || !canNext}
             onClick={() => selectStart(shiftDate(start, 30))}
             className="inline-flex size-7 pointer-coarse:min-h-[44px] pointer-coarse:min-w-[44px] shrink-0 items-center justify-center rounded-md border border-border text-xs text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40"
           >
@@ -165,7 +166,7 @@ const ReportHeader = ({
           </button>
           <button
             type="button"
-            onClick={() => selectStart(latestStart(Date.now(), timezone))}
+            onClick={() => selectStart(latest)}
             className="inline-flex min-h-7 pointer-coarse:min-h-[44px] pointer-coarse:min-w-[44px] shrink-0 items-center justify-center rounded-md border border-border px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40"
           >
             Latest
@@ -280,16 +281,18 @@ export const MachineReportPanel = ({
     }),
     [start, timezone],
   );
+  const latest = timezone ? latestStart(now, timezone) : null;
   const report = useMachineReport(
     timezone ? query : null,
     preparation.revision + refreshRevision,
     read,
     snapshot,
+    now,
   );
   const { view, loading, refreshing } = report;
   const end = shiftDate(start, 29);
 
-  if (!timezone) {
+  if (!timezone || !latest) {
     return (
       <section
         aria-label="All-machine recorded usage"
@@ -311,7 +314,7 @@ export const MachineReportPanel = ({
         setMetric={setMetric}
         start={start}
         end={end}
-        timezone={timezone}
+        latest={latest}
         loading={loading}
         selectStart={selectStart}
       />

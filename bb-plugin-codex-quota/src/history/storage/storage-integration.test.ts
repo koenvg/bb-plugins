@@ -161,14 +161,13 @@ it("upgrades collector-only version 1 to schema 5 and resumes bounded ownership 
   await reopened.read(f.context);
   const stored = requireFixtureValue(await openHistoryDatabase(f.path));
   try {
-    expect(
-      readCalendarTotals(stored, {
-        end: "2026-10-01T00:00:00Z",
-        start: "2026-09-30T00:00:00Z",
-        timezone: "UTC",
-        workspace: "/original",
-      }).days,
-    ).toEqual([
+    const totals = await readCalendarTotals(stored, {
+      end: "2026-10-01T00:00:00Z",
+      start: "2026-09-30T00:00:00Z",
+      timezone: "UTC",
+      workspace: "/original",
+    });
+    expect(totals.days).toEqual([
       { capturedCost: 0.25, date: "2026-09-30", events: 1, pricedEvents: 1, totalTokens: 5 },
     ]);
     expect(
@@ -371,7 +370,7 @@ it("keeps first imported ownership through observed overlap and detailed expiry,
     accepted: true,
     eventId: imported.eventId,
   });
-  const calendar = readCalendarTotals(f.db, {
+  const calendar = await readCalendarTotals(f.db, {
     end: "2026-08-02T00:00:00Z",
     start: "2026-08-01T00:00:00Z",
     timezone: "UTC",
@@ -436,7 +435,7 @@ it("resolves late verified attribution for compact-only rows and removes numeric
   ]);
   const db = requireFixtureValue(await openHistoryDatabase(f.path));
   try {
-    const report = readCalendarTotals(db, {
+    const report = await readCalendarTotals(db, {
       end: "2026-08-02T00:00:00Z",
       start: "2026-08-01T00:00:00Z",
       timezone: "UTC",
@@ -544,7 +543,7 @@ test.each(
           ?.accepted,
       ).toBe(true);
       expect(
-        readCalendarTotals(db, {
+        await readCalendarTotals(db, {
           end: "2026-08-02T00:00:00Z",
           start: "2026-08-01T00:00:00Z",
           timezone: "UTC",
