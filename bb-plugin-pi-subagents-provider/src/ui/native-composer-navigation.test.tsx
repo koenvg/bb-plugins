@@ -152,6 +152,14 @@ const panelHandlers = function panelHandlers(open: (request: HostTabRequest) => 
     },
   };
 };
+const threadScope = function threadScope(threadId: string) {
+  return {
+    environmentId: null,
+    kind: "thread" as const,
+    projectId: "proj-1",
+    threadId,
+  };
+};
 const mount = async function mount(
   rows = roots,
   openTab = vi.fn<(request: HostTabRequest) => boolean>(() => true),
@@ -174,7 +182,7 @@ const mount = async function mount(
   const handlers = panelHandlers(openTab);
   const options = {
     composer: {
-      scope: { kind: "thread", threadId: "thread-1" },
+      scope: threadScope("thread-1"),
       selection: { providerId },
       text: "Unsent parent draft",
     },
@@ -462,7 +470,7 @@ describe("native composer navigation", () => {
       list,
     );
     const [{ signal }] = list.mock.calls[0] as unknown as [{ signal: AbortSignal }];
-    await view.behavior.setComposerScope({ kind: "thread", threadId: "thread-2" });
+    await view.behavior.setComposerScope(threadScope("thread-2"));
     expect(signal.aborted).toBe(true);
     await act(async () => {
       finish(events() as never);
@@ -492,7 +500,7 @@ describe("native composer navigation", () => {
       missingValue("Expected a non-null value");
     const options = {
       composer: {
-        scope: { kind: "thread", threadId: "thread-2" },
+        scope: threadScope("thread-2"),
         selection: { providerId: "pi-subagents" },
       },
       sdk: { threads: { events: { list: () => Promise.try(() => events() as never) } } },
