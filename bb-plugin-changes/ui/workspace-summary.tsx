@@ -1,8 +1,4 @@
-import {
-  experimental_useAppPanel,
-  experimental_useRpcKeyedQuery,
-  experimental_useThreadContextKind,
-} from "@get-bb/plugin-sdk/app";
+import { experimental_useAppPanel, experimental_useRpcKeyedQuery } from "@get-bb/plugin-sdk/app";
 import type {
   ExperimentalThreadContextSegmentInput,
   ExperimentalThreadContextSegmentProps,
@@ -69,8 +65,7 @@ function useWorkspaceChanges(environmentId: string | undefined) {
 }
 
 export function useWorkspaceSummaryVisible({ environment }: ExperimentalThreadContextSegmentInput) {
-  const kind = experimental_useThreadContextKind();
-  return useWorkspaceChanges(kind === "banner" ? environment?.id : undefined) !== null;
+  return useWorkspaceChanges(environment?.id) !== null;
 }
 
 const BUTTON =
