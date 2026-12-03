@@ -18,7 +18,22 @@ export const mockPrStatusRpc = function mockPrStatusRpc(
     }
     const { keys } = z.object({ keys: z.array(z.string()) }).parse(input);
     const results = await Promise.all(
-      keys.map(async (environmentId) => [environmentId, await lookup({ environmentId })]),
+      keys.map(async (environmentId) => {
+        if (keys.length === 1) {
+          return [environmentId, await lookup({ environmentId })] as const;
+        }
+        try {
+          return [environmentId, await lookup({ environmentId })] as const;
+        } catch (error) {
+          return [
+            environmentId,
+            {
+              message: error instanceof Error ? error.message : String(error),
+              outcome: "unavailable",
+            },
+          ] as const;
+        }
+      }),
     );
     return outputSchema.parse(Object.fromEntries(results));
   };

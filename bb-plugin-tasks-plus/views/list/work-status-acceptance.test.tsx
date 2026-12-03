@@ -662,7 +662,7 @@ it("integrates mixed attachments, multiple/shared PRs, archive/removal/failures 
     ).toContain("Conflicts"),
   );
   expect(counts).toEqual({
-    environments: 12,
+    environments: 6,
     metadata: 20,
     plugins: 2,
     threads: 20,

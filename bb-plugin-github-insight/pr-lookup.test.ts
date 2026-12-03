@@ -21,39 +21,40 @@ const setup = function setup(initial: PullRequestResult = linkedPr(7), rpcResult
     Promise.try(() => ({ hostId: "host-1" })),
   );
   const pause = createRateLimitPause();
+  const callRpc = vi.fn(
+    async ({
+      input,
+      method,
+      outputSchema,
+    }: {
+      input: unknown;
+      method: string;
+      outputSchema: z.ZodType;
+    }) => {
+      if (method === "refresh") {
+        const request = z.object({ environmentId: z.string() }).parse(input);
+        return outputSchema.parse(await refresh(request));
+      }
+      const { keys } = z.object({ keys: z.array(z.string()) }).parse(input);
+      return outputSchema.parse(
+        rpcResult ??
+          Object.fromEntries(
+            await Promise.all(
+              keys.map(async (environmentId) => [
+                environmentId,
+                await pullRequest({ environmentId }),
+              ]),
+            ),
+          ),
+      );
+    },
+  );
   const lookup = createPrLookup({
     pause,
     readRateLimitReset,
     sdk: {
       environments: { get },
-      plugins: {
-        callRpc: async ({
-          input,
-          method,
-          outputSchema,
-        }: {
-          input: unknown;
-          method: string;
-          outputSchema: z.ZodType;
-        }) => {
-          if (method === "refresh") {
-            const request = z.object({ environmentId: z.string() }).parse(input);
-            return outputSchema.parse(await refresh(request));
-          }
-          const { keys } = z.object({ keys: z.array(z.string()) }).parse(input);
-          return outputSchema.parse(
-            rpcResult ??
-              Object.fromEntries(
-                await Promise.all(
-                  keys.map(async (environmentId) => [
-                    environmentId,
-                    await pullRequest({ environmentId }),
-                  ]),
-                ),
-              ),
-          );
-        },
-      },
+      plugins: { callRpc },
       threads: { get: () => Promise.try(() => ({ environmentId: "env_1" })) },
     } as unknown as Parameters<typeof createPrLookup>[0]["sdk"],
   });
@@ -62,6 +63,7 @@ const setup = function setup(initial: PullRequestResult = linkedPr(7), rpcResult
     answer(next: PullRequestResult | (() => Promise<PullRequestResult>)) {
       answer = typeof next === "function" ? next : () => Promise.try(() => next);
     },
+    callRpc,
     get,
     pause,
     pullRequest,
@@ -119,8 +121,14 @@ describe("createPrLookup", () => {
 
   it("reuses a lookup without git remotes as no PR", async () => {
     const lookup = setup(unavailable("gh pr view failed: no git remotes found"));
-    expect(await lookup.resolveEnvironmentPr("env_1")).toEqual({ kind: "no_pr" });
-    expect(await lookup.resolveEnvironmentPr("env_1")).toEqual({ kind: "no_pr" });
+    expect(await lookup.resolveEnvironmentPr("env_1")).toEqual({
+      kind: "no_pr",
+      noGitRemote: true,
+    });
+    expect(await lookup.resolveEnvironmentPr("env_1")).toEqual({
+      kind: "no_pr",
+      noGitRemote: true,
+    });
     expect(lookup.pullRequest).toHaveBeenCalledTimes(1);
   });
 
@@ -402,6 +410,65 @@ describe("createPrLookup", () => {
       const result6 = await lookup.resolveEnvironmentPr("env_1", { fresh: true });
       expect(result6.kind).toBe("pr");
       expect(lookup.pullRequest).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("batched lookups", () => {
+    it("batches uncached environments into one RPC and skips cached ones", async () => {
+      const lookup = setup();
+      await lookup.resolveEnvironmentPr("env_1");
+      expect(lookup.callRpc).toHaveBeenCalledTimes(1);
+
+      const results = await lookup.resolveEnvironmentPrs(["env_1", "env_2", "env_3", "env_2"]);
+      expect(lookup.callRpc).toHaveBeenCalledTimes(2);
+      const secondInput = lookup.callRpc.mock.calls[1]?.[0]?.input as
+        | { keys: string[] }
+        | undefined;
+      expect(secondInput?.keys).toEqual(["env_2", "env_3"]);
+      expect(results.get("env_1")?.kind).toBe("pr");
+      expect(results.get("env_2")?.kind).toBe("pr");
+      expect(results.get("env_3")?.kind).toBe("pr");
+    });
+
+    it("keeps a no-git-remotes result cached on recheckNoPr until TTL or fresh lookup", async () => {
+      const lookup = setup(unavailable("gh pr view failed: no git remotes found"));
+      expect(await lookup.resolveEnvironmentPr("env_1")).toEqual({
+        kind: "no_pr",
+        noGitRemote: true,
+      });
+
+      expect(await lookup.resolveEnvironmentPr("env_1", { recheckNoPr: true })).toEqual({
+        kind: "no_pr",
+        noGitRemote: true,
+      });
+      expect(lookup.callRpc).toHaveBeenCalledTimes(1);
+
+      lookup.answer(linkedPr(9));
+      expect(await lookup.resolveEnvironmentPr("env_1", { fresh: true })).toMatchObject({
+        kind: "pr",
+      });
+    });
+
+    it("batches fresh multi-environment lookups into one pullRequests RPC", async () => {
+      const lookup = setup();
+      await lookup.resolveEnvironmentPrs(["env_1", "env_2"], { fresh: true });
+      expect(lookup.refresh).toHaveBeenCalledTimes(2);
+      const pullRequestCalls = lookup.callRpc.mock.calls.filter(
+        ([request]) => request.method === "pullRequests",
+      );
+      expect(pullRequestCalls).toHaveLength(1);
+      const firstInput = pullRequestCalls[0]?.[0]?.input as { keys: string[] } | undefined;
+      expect(firstInput?.keys).toEqual(["env_1", "env_2"]);
+    });
+
+    it("rechecks a cached merged PR when recheckSettled is requested", async () => {
+      const lookup = setup(linkedPr(7, "merged"));
+      await lookup.resolveEnvironmentPr("env_1");
+      lookup.answer(linkedPr(8, "open"));
+
+      const rechecked = await lookup.resolveEnvironmentPr("env_1", { recheckSettled: true });
+      expect(rechecked).toMatchObject({ kind: "pr", target: { ref: { number: 8 } } });
+      expect(lookup.callRpc).toHaveBeenCalledTimes(2);
     });
   });
 });

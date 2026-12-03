@@ -132,7 +132,12 @@ const mark = function mark(repo: string, number: number, headOid: string, marked
   ] as const;
 };
 
-const serviceWith = function serviceWith(overrides: Partial<ReviewQueueServiceDeps> = {}) {
+const serviceWith = function serviceWith(
+  overrides: Partial<ReviewQueueServiceDeps> & {
+    resolveEnvironmentPr?: (environmentId: string) => Promise<PrResolution>;
+  } = {},
+) {
+  const { resolveEnvironmentPr, ...rest } = overrides;
   const hostIds: string[] = [];
   const trackedCalls: PullRequestRef[][] = [];
   const archived: string[] = [];
@@ -157,11 +162,26 @@ const serviceWith = function serviceWith(overrides: Partial<ReviewQueueServiceDe
     primaryHostId: () => Promise.resolve("host-1"),
     publish: (result) => published.push(result),
     readPluginMetadata: () => Promise.try(() => ({})),
-    resolveEnvironmentPr: () => Promise.try(() => ({ kind: "no_pr" })),
+    resolveEnvironmentPrs: async (environmentIds) =>
+      new Map(
+        await Promise.all(
+          environmentIds.map(
+            async (environmentId) =>
+              [
+                environmentId,
+                resolveEnvironmentPr
+                  ? await resolveEnvironmentPr(environmentId).catch((): PrResolution => ({
+                      kind: "no_pr",
+                    }))
+                  : ({ kind: "no_pr" } as const),
+              ] as const,
+          ),
+        ),
+      ),
     scanTeamPrs: () => Promise.try(() => ({ refs: [], scannedThrough: {} })),
     spawnReviewThread: () => Promise.resolve("thr_spawned"),
     warn: () => {},
-    ...overrides,
+    ...rest,
   });
   return { archived, hostIds, kv, published, service, trackedCalls };
 };

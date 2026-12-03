@@ -4,7 +4,8 @@ import type { TaskWorkStatus, ThreadExecution, WorkStatusRefresh } from "../shar
 import { normalizeHostPr, taskPullRequests } from "./work-status-pr.js";
 import type { PrObservation } from "./work-status-pr.js";
 import { projectThreadActivity } from "../shared/thread-activity.js";
-import { lookupPullRequest } from "./pr-status.js";
+import { createPrStatusLookup } from "./pr-status.js";
+import type { PrStatusLookup } from "./pr-status.js";
 
 import { normalizeRichMetadata } from "./work-status-rich.js";
 import type { RichObservation, RichReason } from "./work-status-rich.js";
@@ -34,16 +35,22 @@ export const createWorkStatusReader = function createWorkStatusReader({
   store,
   threads,
   plugins,
+  prStatus,
   metadata,
   now,
 }: {
   store: Pick<TasksStore, "getTask" | "listTaskThreads">;
   threads: Pick<BbPluginApi["sdk"]["threads"], "get">;
   plugins?: Pick<BbPluginApi["sdk"]["plugins"], "list" | "callRpc">;
+  prStatus?: PrStatusLookup;
   metadata?: Pick<BbPluginApi["sdk"]["threads"], "getPluginMetadata">;
   now: () => Date;
 }) {
-  // Legacy single-batch callers share unsettled reads, never settled results.
+  const ownedPrStatus =
+    !prStatus && plugins
+      ? createPrStatusLookup(plugins, { now: () => now().getTime() })
+      : undefined;
+  const prStatusLookup = prStatus ?? ownedPrStatus;
   const inFlight = new Map<string, Promise<ThreadObservation>>();
   const environmentsInFlight = new Map<string, Promise<PrObservation>>();
   const metadataInFlight = new Map<string, Promise<RichObservation>>();
@@ -111,7 +118,6 @@ export const createWorkStatusReader = function createWorkStatusReader({
       active += 1;
     }
     try {
-      // Both thread and environment reads share one global eight-read budget.
       if (
         disposed ||
         (session && (sessions.get(session.id) !== session || now().getTime() >= session.expiresAt))
@@ -199,42 +205,66 @@ export const createWorkStatusReader = function createWorkStatusReader({
     }
     return result;
   };
-  const readEnvironment = (
-    environmentId: string,
+  const readEnvironments = (
+    environmentIds: readonly string[],
     session: RefreshSession | null | undefined,
-  ): Promise<PrObservation> => {
+  ): Map<string, Promise<PrObservation>> => {
     const unavailable: PrObservation = { outcome: "unavailable" };
-    if (disposed || session === null || !plugins) {
-      return Promise.resolve(unavailable);
+    const resolved = new Map<string, Promise<PrObservation>>();
+    const unique = [...new Set(environmentIds)];
+    if (disposed || session === null || !prStatusLookup) {
+      for (const environmentId of unique) {
+        resolved.set(environmentId, Promise.resolve(unavailable));
+      }
+      return resolved;
     }
     const reads = session?.environmentReads ?? environmentsInFlight;
-    const existing = reads.get(environmentId);
-    if (existing) {
-      return existing;
+    const missing: string[] = [];
+    for (const environmentId of unique) {
+      const existing = reads.get(environmentId);
+      if (existing) {
+        resolved.set(environmentId, existing);
+        continue;
+      }
+      if (
+        session &&
+        session.reads.size + reads.size + missing.length >=
+          WORK_STATUS_REFRESH_THREAD_LIMIT - session.metadataReads.size
+      ) {
+        resolved.set(environmentId, Promise.resolve(unavailable));
+        continue;
+      }
+      missing.push(environmentId);
     }
-    if (
-      session &&
-      session.reads.size + reads.size >=
-        WORK_STATUS_REFRESH_THREAD_LIMIT - session.metadataReads.size
-    ) {
-      return Promise.resolve(unavailable);
+    if (missing.length === 0) {
+      return resolved;
     }
-    const result = schedule(
+    const batchPromise = schedule(
       async () => {
         try {
-          return normalizeHostPr(await lookupPullRequest(plugins, environmentId));
+          const results = await prStatusLookup.lookupMany(missing, { fresh: Boolean(session) });
+          const normalized = new Map<string, PrObservation>();
+          for (const environmentId of missing) {
+            const result = results.get(environmentId);
+            normalized.set(environmentId, result ? normalizeHostPr(result) : unavailable);
+          }
+          return normalized;
         } catch {
-          return unavailable;
+          return new Map<string, PrObservation>();
         }
       },
-      unavailable,
+      new Map<string, PrObservation>(),
       session,
     );
-    reads.set(environmentId, result);
-    if (!session) {
-      void result.finally(() => reads.delete(environmentId));
+    for (const environmentId of missing) {
+      const entryPromise = batchPromise.then((batch) => batch.get(environmentId) ?? unavailable);
+      reads.set(environmentId, entryPromise);
+      resolved.set(environmentId, entryPromise);
+      if (!session) {
+        void entryPromise.finally(() => reads.delete(environmentId));
+      }
     }
-    return result;
+    return resolved;
   };
 
   const detectIntegration = (
@@ -366,16 +396,21 @@ export const createWorkStatusReader = function createWorkStatusReader({
         ),
       );
       const prReads = new Map<string, Promise<PrObservation>>();
-      // Keep settled promises locally too: fast host reads must not duplicate within a batch.
-      const environmentReads = new Map<string, Promise<PrObservation>>();
+      const environmentIds: string[] = [];
       for (const [threadId, observation] of observations) {
         if (observation?.environmentId === null) {
           prReads.set(threadId, Promise.resolve({ outcome: "absent" }));
         } else if (observation?.environmentId) {
-          const id = observation.environmentId;
-          const pendingRead = environmentReads.get(id) ?? readEnvironment(id, session);
-          environmentReads.set(id, pendingRead);
-          prReads.set(threadId, pendingRead);
+          environmentIds.push(observation.environmentId);
+        }
+      }
+      const environmentReads = readEnvironments(environmentIds, session);
+      for (const [threadId, observation] of observations) {
+        if (observation?.environmentId) {
+          const pendingRead = environmentReads.get(observation.environmentId);
+          if (pendingRead) {
+            prReads.set(threadId, pendingRead);
+          }
         }
       }
       const prObservations = new Map(
@@ -437,6 +472,7 @@ export const createWorkStatusReader = function createWorkStatusReader({
       environmentsInFlight.clear();
       metadataInFlight.clear();
       integrationInFlight = undefined;
+      ownedPrStatus?.dispose();
     },
   });
 };

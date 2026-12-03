@@ -1001,10 +1001,11 @@ describe("Tasks RPC domain API", () => {
       },
     ]);
     expect(result.unavailableThreadIds).toEqual(["thr_deleted00"]);
+    expect(harness.sdk.callsTo("plugins.callRpc")).toHaveLength(1);
     expect(
       harness.sdk
         .callsTo("plugins.callRpc")
-        .map(([args]) => (args as { input: { keys: string[] } }).input.keys[0])
+        .flatMap(([args]) => (args as { input: { keys: string[] } }).input.keys)
         .toSorted(),
     ).toEqual(["env_merged", "env_no_pr", "env_shared"]);
 
@@ -1142,7 +1143,7 @@ describe("Tasks RPC domain API", () => {
     await vi.waitFor(() => {
       expect([...resolvers.keys()].toSorted()).toEqual(["env_a", "env_b"]);
     });
-    expect(harness.sdk.callsTo("plugins.callRpc")).toHaveLength(2);
+    expect(harness.sdk.callsTo("plugins.callRpc")).toHaveLength(1);
 
     (resolvers.get("env_a") ?? missingValue('Expected resolvers.get("env_a")'))({
       outcome: "available",
@@ -1163,7 +1164,7 @@ describe("Tasks RPC domain API", () => {
         ...(result.pullRequests[0] ?? missingValue("Expected result.pullRequests[0]")).threadIds,
       ].toSorted(),
     ).toEqual(["thr_alpha0000", "thr_alpha0001"]);
-    expect(harness.sdk.callsTo("plugins.callRpc")).toHaveLength(2);
+    expect(harness.sdk.callsTo("plugins.callRpc")).toHaveLength(1);
 
     await harness.dispose();
   });

@@ -821,7 +821,26 @@ describe("pr-poller", () => {
           ({ input, outputSchema }: { input: unknown; outputSchema: z.ZodType }) =>
             Promise.try(() => {
               const { keys } = z.object({ keys: z.array(z.string()) }).parse(input);
-              return outputSchema.parse(Object.fromEntries(keys.map((key) => [key, read(key)])));
+              return outputSchema.parse(
+                Object.fromEntries(
+                  keys.map((key) => {
+                    if (keys.length === 1) {
+                      return [key, read(key)] as const;
+                    }
+                    try {
+                      return [key, read(key)] as const;
+                    } catch (error) {
+                      return [
+                        key,
+                        {
+                          message: error instanceof Error ? error.message : String(error),
+                          outcome: "unavailable",
+                        },
+                      ] as const;
+                    }
+                  }),
+                ),
+              );
             }),
         );
       } else {
@@ -1540,6 +1559,160 @@ describe("refresh on idle", () => {
 
     expect(prRpcCalls(harness, "refresh")).toHaveLength(1);
     expect(prRpcCalls(harness, "pullRequests")).toHaveLength(1);
+  });
+
+  it("batches multi-environment polls into one pullRequests RPC per cycle", async () => {
+    const harness = await setup({
+      host: pages(),
+      pullRequests: {
+        env_1: linkedPr(101),
+        env_2: linkedPr(102),
+        env_3: { outcome: "absent" },
+      },
+      threads: [
+        { environmentId: "env_1", id: "thr_1" },
+        { environmentId: "env_2", id: "thr_2" },
+        { environmentId: "env_3", id: "thr_3" },
+      ],
+    });
+    const run = harness.behavior.runService("pr-poller");
+    await settle();
+
+    expect(harness.sdk.callsTo("plugins.callRpc")).toHaveLength(1);
+    const firstCall = harness.sdk.callsTo("plugins.callRpc")[0]?.[0] as
+      | { input: { keys: string[] } }
+      | undefined;
+    expect(firstCall?.input.keys.toSorted()).toEqual(["env_1", "env_2", "env_3"]);
+    run.controller.abort();
+  });
+
+  it("reuses a cached PR lookup on idle without re-querying bb--github-pr-status", async () => {
+    const harness = await setup({
+      host: pages(),
+      pullRequests: { env_1: linkedPr(25_337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
+    });
+    await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
+    expect(harness.sdk.callsTo("plugins.callRpc")).toHaveLength(1);
+
+    await goIdle(harness, "thr_1");
+
+    expect(harness.sdk.callsTo("plugins.callRpc")).toHaveLength(1);
+    expect(overviewRefreshes(harness)).toHaveLength(2);
+  });
+
+  it("skips the idle retry when an environment has no git remotes", async () => {
+    const harness = await setup({
+      host: pages(),
+      pullRequests: {
+        env_1: { message: "gh pr view failed: no git remotes found", outcome: "unavailable" },
+      },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
+    });
+
+    await goIdle(harness, "thr_1");
+    await advance(60_000);
+    await goIdle(harness, "thr_1");
+
+    expect(prRpcCalls(harness, "refresh")).toHaveLength(1);
+    expect(prRpcCalls(harness, "pullRequests")).toHaveLength(1);
+  });
+
+  it("deduplicates concurrent idle retries on the same environment and updates both threads", async () => {
+    const pullRequests: Record<string, PullRequestResult> = {};
+    const harness = await setup({
+      host: pages(),
+      pullRequests,
+      threads: [
+        { environmentId: "env_1", id: "thr_1" },
+        { environmentId: "env_1", id: "thr_2" },
+      ],
+    });
+
+    await goIdle(harness, "thr_1");
+    await advance(2000);
+    await goIdle(harness, "thr_2");
+    expect(prRpcCalls(harness, "refresh")).toHaveLength(1);
+    expect(prRpcCalls(harness, "pullRequests")).toHaveLength(1);
+
+    pullRequests.env_1 = linkedPr(25_337);
+    await advance(8000);
+
+    expect(prRpcCalls(harness, "refresh")).toHaveLength(2);
+    expect(prRpcCalls(harness, "pullRequests")).toHaveLength(2);
+    expect(overviewRefreshes(harness)).toHaveLength(1);
+    expect(
+      metadataUpdates(harness)
+        .map((update) => update.threadId)
+        .toSorted(),
+    ).toEqual(["thr_1", "thr_2"]);
+  });
+
+  it("writes the summary for a second thread that goes idle while an idle GraphQL fetch is already running", async () => {
+    let release: () => void = noop;
+    const answer = pages();
+    const harness = await setup({
+      host: (call) => {
+        if (
+          call.method !== "fetchOverviewPage" ||
+          (call.input as { after: string | null }).after !== null
+        ) {
+          return answer(call);
+        }
+        return (() => {
+          const { promise, resolve, reject } = Promise.withResolvers();
+          try {
+            release = () => resolve(answer(call));
+          } catch (error) {
+            reject(error);
+          }
+          return promise;
+        })();
+      },
+      pullRequests: { env_1: linkedPr(25_337) },
+      threads: [
+        { environmentId: "env_1", id: "thr_1" },
+        { environmentId: "env_1", id: "thr_2" },
+      ],
+    });
+
+    await goIdle(harness, "thr_1");
+    await goIdle(harness, "thr_2");
+    release();
+    await settle();
+
+    expect(overviewRefreshes(harness)).toHaveLength(1);
+    expect(
+      metadataUpdates(harness)
+        .map((update) => update.threadId)
+        .toSorted(),
+    ).toEqual(["thr_1", "thr_2"]);
+  });
+
+  it("discovers a new PR on idle when a worktree previously had a cached merged PR", async () => {
+    const pullRequests: Record<string, PullRequestResult> = {
+      env_1: linkedPr(1, "merged"),
+    };
+    const harness = await setup({
+      host: (call) =>
+        (call.input as { number?: number }).number === 1
+          ? pages(withPrState("MERGED"))(call)
+          : pages()(call),
+      pullRequests,
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
+    });
+    const run = harness.behavior.runService("pr-poller");
+    await settle();
+    run.controller.abort();
+
+    pullRequests.env_1 = linkedPr(2, "open");
+    await goIdle(harness, "thr_1");
+
+    expect(overviewRefreshes(harness)).toHaveLength(2);
+    expect(await harness.behavior.callRpc("getInsight", { threadId: "thr_1" })).toMatchObject({
+      insight: { pr: { number: 25_337, state: "open" } },
+      kind: "ok",
+    });
   });
 });
 
