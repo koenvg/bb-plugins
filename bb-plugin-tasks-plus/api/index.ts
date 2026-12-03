@@ -22,8 +22,8 @@ import type { Webhooks } from "../webhooks";
 import { aggregateTaskStats } from "../shared/task-stats.js";
 
 import { createWorkStatusReader } from "./work-status.js";
-import { lookupPullRequest } from "./pr-status.js";
-import type { PullRequestResult } from "./pr-status.js";
+import { createPrStatusLookup } from "./pr-status.js";
+import type { LookupPullRequestOptions, PrStatusLookup } from "./pr-status.js";
 import { normalizeRichMetadata } from "./work-status-rich.js";
 
 interface TaskLabelIdRow {
@@ -179,9 +179,7 @@ export const createStore = function createStore(bb: BbPluginApi): TasksApiStore 
       return labelsByTask;
     },
     tasks,
-    transaction<T>(operation: () => T): T {
-      return database.transaction(operation)();
-    },
+    transaction: tasks.transaction,
   };
 };
 
@@ -366,27 +364,6 @@ interface TaskPullRequestsResult {
   unavailableThreadIds: string[];
 }
 
-const PULL_REQUEST_LOOKUP_CONCURRENCY = 4;
-
-const forEachWithConcurrency = async function forEachWithConcurrency<T>(
-  items: readonly T[],
-  limit: number,
-  work: (item: T) => Promise<void>,
-): Promise<void> {
-  const pending = items.values();
-  const lookups = async function* lookups() {
-    for (const item of pending) {
-      yield work(item);
-    }
-  };
-  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    for await (const _ of lookups()) {
-      continue;
-    }
-  });
-  await Promise.all(workers);
-};
-
 const recordedMergedPullRequest = async function recordedMergedPullRequest(
   bb: BbPluginApi,
   threadId: string,
@@ -414,6 +391,8 @@ const listTaskPullRequests = async function listTaskPullRequests(
   bb: BbPluginApi,
   store: TasksApiStore,
   taskId: string,
+  prStatus: PrStatusLookup,
+  options?: LookupPullRequestOptions,
 ): Promise<TaskPullRequestsResult> {
   const taskThreads = store.tasks.listTaskThreads(taskId);
 
@@ -471,18 +450,11 @@ const listTaskPullRequests = async function listTaskPullRequests(
         }
       }),
     );
-  await forEachWithConcurrency(
-    [...threadIdsByEnvironment.entries()],
-    PULL_REQUEST_LOOKUP_CONCURRENCY,
-    async ([environmentId, threadIds]) => {
-      let result: PullRequestResult;
-      try {
-        result = await lookupPullRequest(bb.sdk.plugins, environmentId);
-      } catch {
-        await resolveLookupFailure(threadIds);
-        return;
-      }
-      if (result.outcome === "unavailable") {
+  const lookupResults = await prStatus.lookupMany([...threadIdsByEnvironment.keys()], options);
+  await Promise.all(
+    [...threadIdsByEnvironment.entries()].map(async ([environmentId, threadIds]) => {
+      const result = lookupResults.get(environmentId);
+      if (!result || result.outcome === "unavailable") {
         await resolveLookupFailure(threadIds);
         return;
       }
@@ -491,7 +463,7 @@ const listTaskPullRequests = async function listTaskPullRequests(
       }
       const { url, number, title, state, updatedAt } = result.pullRequest;
       addPullRequest({ number, state, title, updatedAt, url }, threadIds);
-    },
+    }),
   );
 
   const threadOrder = new Map(taskThreads.map((taskThread, index) => [taskThread.threadId, index]));
@@ -517,11 +489,12 @@ const prepareTaskCompletion = async function prepareTaskCompletion(
   bb: BbPluginApi,
   store: TasksApiStore,
   task: StoredTask,
+  prStatus: PrStatusLookup,
 ) {
   const inspectedThreadIds = new Set(
     store.tasks.listTaskThreads(task.id).map((link) => link.threadId),
   );
-  const result = await listTaskPullRequests(bb, store, task.id);
+  const result = await listTaskPullRequests(bb, store, task.id, prStatus, { fresh: true });
   const open = result.pullRequests.filter((pr) => pr.state === "open" || pr.state === "draft");
   if (open.length) {
     fail(
@@ -548,10 +521,13 @@ export const registerHandlers = function registerHandlers(
   store: TasksApiStore,
   webhooks?: Pick<Webhooks, "taskCreated">,
 ): PluginRpcHandlers<typeof tasksRpcContract> {
+  const prStatus = createPrStatusLookup(bb.sdk.plugins);
+  bb.onDispose(prStatus.dispose);
   const readWorkStatus = createWorkStatusReader({
     metadata: bb.sdk.threads,
     now: () => new Date(),
     plugins: bb.sdk.plugins,
+    prStatus,
     store: store.tasks,
     threads: bb.sdk.threads,
   });
@@ -589,7 +565,9 @@ export const registerHandlers = function registerHandlers(
           throw new Error(`Task not found: ${input.taskId}`);
         }
         const assertAttachmentsUnchanged =
-          input.status === "done" ? await prepareTaskCompletion(bb, store, current) : undefined;
+          input.status === "done"
+            ? await prepareTaskCompletion(bb, store, current, prStatus)
+            : undefined;
         const result = store.transaction(() => {
           assertAttachmentsUnchanged?.();
           const moved = store.tasks.updatePosition(current.id, {
@@ -801,7 +779,7 @@ export const registerHandlers = function registerHandlers(
     },
     listTaskPullRequests(input) {
       return Promise.try(() => {
-        return listTaskPullRequests(bb, store, input.taskId);
+        return listTaskPullRequests(bb, store, input.taskId, prStatus);
       });
     },
     listTaskThreads(input) {
@@ -946,7 +924,9 @@ export const registerHandlers = function registerHandlers(
           throw new Error(`Task not found: ${input.taskId}`);
         }
         const assertAttachmentsUnchanged =
-          input.status === "done" ? await prepareTaskCompletion(bb, store, current) : undefined;
+          input.status === "done"
+            ? await prepareTaskCompletion(bb, store, current, prStatus)
+            : undefined;
         const parentTaskId =
           input.parentTaskId === undefined ? current.parentTaskId : input.parentTaskId;
         validateTaskParent(store, current.projectId, parentTaskId, current.id);

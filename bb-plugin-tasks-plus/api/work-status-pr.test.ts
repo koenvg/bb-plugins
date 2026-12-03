@@ -369,17 +369,24 @@ describe("basic list PR lifecycle without optional plugins", () => {
         id: threadId,
       });
     });
-    const pullRequest = vi.fn(async () => {
-      await pause();
-      return pr();
-    });
+    const pullRequest = vi.fn(() => Promise.try(() => pr()));
     const { bb, store, task, attach } = setup(get, pullRequest);
+    let rpcCalls = 0;
+    const baseCallRpc = bb.sdk.plugins.callRpc;
+    const plugins: Pick<typeof bb.sdk.plugins, "callRpc" | "list"> = {
+      async callRpc(args) {
+        rpcCalls += 1;
+        await pause();
+        return baseCallRpc(args);
+      },
+      list: bb.sdk.plugins.list,
+    };
     for (let i = 0; i < 12; i += 1) {
       attach(`thr_${i}`);
     }
     const reader = createWorkStatusReader({
       now: () => new Date(),
-      plugins: bb.sdk.plugins,
+      plugins,
       store: store.tasks,
       threads: bb.sdk.threads,
     });
@@ -400,7 +407,10 @@ describe("basic list PR lifecycle without optional plugins", () => {
         })();
       };
       for await (const _ of (async function* () {
-        while (pullRequest.mock.calls.length < 8) {
+        for (;;) {
+          if (rpcCalls >= 1) {
+            return;
+          }
           yield runStep();
         }
       })()) {
@@ -441,6 +451,7 @@ describe("basic list PR lifecycle without optional plugins", () => {
     }
     await both;
     expect(peak).toBe(8);
+    expect(rpcCalls).toBe(2);
     expect(get).toHaveBeenCalledTimes(24);
     expect(pullRequest).toHaveBeenCalledTimes(24);
     reader.dispose();

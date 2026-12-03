@@ -118,7 +118,7 @@ describe("lifecycle SQL scope", () => {
     [200, 200],
     [501, 501],
   ])(
-    "uses one lookup per unrelated event with %i tasks and %i mappings",
+    "runs zero SQL lookups per unrelated event with %i tasks and %i mappings",
     async (tasks, mappings) => {
       const f = fixture(tasks, mappings);
       try {
@@ -136,8 +136,7 @@ describe("lifecycle SQL scope", () => {
           }),
         );
         expect(f.harness.realtimeSignals).toEqual([]);
-        expect(f.queries).toHaveLength(6);
-        expect(f.queries.every((q) => q.sql.includes("WHERE thread_id = ?"))).toBe(true);
+        expect(f.queries).toHaveLength(0);
         expect(f.harness.sdk.callsTo("threads.get")).toHaveLength(readsBefore);
       } finally {
         await f.dispose();
@@ -197,7 +196,9 @@ describe("lifecycle SQL scope", () => {
               status,
             }),
           );
-          expect(f.queries).toHaveLength(1 + count * statementsPerMapping);
+          expect(f.queries).toHaveLength(
+            statementsPerMapping === 0 ? 0 : 1 + count * statementsPerMapping,
+          );
           expect(f.harness.realtimeSignals.length - signalsBefore).toBe(
             statementsPerMapping === 0 ? 0 : count,
           );
@@ -248,8 +249,8 @@ describe("lifecycle SQL scope", () => {
   it.each([
     ["pending", null, "starting", 4],
     ["starting", null, "starting", 4],
-    ["active", null, "working", 1],
-    ["stopping", null, "working", 1],
+    ["active", null, "working", 0],
+    ["stopping", null, "working", 0],
     ["idle", null, "idle", 4],
     ["error", null, "failed", 4],
     ["idle", 1, "completed", 4],
@@ -290,7 +291,7 @@ describe("lifecycle SQL scope", () => {
             lastAssistantText: null,
             thread: makeThreadResponse({ id: "thr_worker_0", status: "idle" }),
           });
-          expect(f.queries).toHaveLength(status === "todo" ? 4 : 1);
+          expect(f.queries).toHaveLength(status === "todo" ? 4 : 0);
           expect(
             f.store.tasks.getTaskThread(
               (f.mappings[0] ?? missingValue("Expected f.mappings[0]")).id,
@@ -333,8 +334,76 @@ describe("lifecycle SQL scope", () => {
       await registerLifecycle(f.bb, f.store);
       f.queries.length = 0;
       await emitAllEvents(f, "thr_worker_0");
-      expect(f.queries).toHaveLength(6);
+      expect(f.queries).toHaveLength(0);
       expect(f.harness.realtimeSignals).toEqual([]);
+    } finally {
+      await f.dispose();
+    }
+  });
+
+  it("refreshes the tracked-thread index across post-startup attaches, detaches, and rolled-back writes", async () => {
+    const f = fixture(2, 0);
+    try {
+      await registerLifecycle(f.bb, f.store);
+      const task = f.tasks[0] ?? missingValue("Expected f.tasks[0]");
+      f.queries.length = 0;
+      await f.harness.emitThreadEvent("experimental_thread.events", {
+        sequence: 1,
+        thread: makeThreadResponse({
+          activeBackgroundAgentCount: 1,
+          id: "thr_dynamic",
+          status: "idle",
+        }),
+      });
+      expect(f.queries).toHaveLength(0);
+
+      const attached = f.store.tasks.upsertTaskThread({
+        liveStatus: "idle",
+        presetName: "Default",
+        taskId: task.id,
+        threadId: "thr_dynamic",
+        title: "Dynamic",
+      });
+      f.queries.length = 0;
+      await f.harness.emitThreadEvent("experimental_thread.events", {
+        sequence: 2,
+        thread: makeThreadResponse({
+          activeBackgroundAgentCount: 1,
+          id: "thr_dynamic",
+          status: "idle",
+        }),
+      });
+      expect(f.store.tasks.getTaskThread(attached.id)?.liveStatus).toBe("working");
+      expect(f.queries.length).toBeGreaterThan(0);
+
+      expect(() =>
+        f.store.transaction(() => {
+          f.store.tasks.updateTaskThreadStatus(attached.id, "idle");
+          throw new Error("abort transaction");
+        }),
+      ).toThrow("abort transaction");
+      expect(f.store.tasks.getTaskThread(attached.id)?.liveStatus).toBe("working");
+      await f.harness.emitThreadEvent("experimental_thread.events", {
+        sequence: 3,
+        thread: makeThreadResponse({
+          activeBackgroundAgentCount: 0,
+          id: "thr_dynamic",
+          status: "idle",
+        }),
+      });
+      expect(f.store.tasks.getTaskThread(attached.id)?.liveStatus).toBe("idle");
+
+      f.store.tasks.deleteTaskThread(attached.id);
+      f.queries.length = 0;
+      await f.harness.emitThreadEvent("experimental_thread.events", {
+        sequence: 4,
+        thread: makeThreadResponse({
+          activeBackgroundAgentCount: 1,
+          id: "thr_dynamic",
+          status: "idle",
+        }),
+      });
+      expect(f.queries).toHaveLength(0);
     } finally {
       await f.dispose();
     }

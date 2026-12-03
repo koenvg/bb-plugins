@@ -44,6 +44,7 @@ const setup = function setup(
     plugins?: () => Promise<unknown>;
     getMetadata?: (id: string) => Promise<unknown>;
     host?: (id: string) => Promise<unknown>;
+    onCallRpc?: () => Promise<void>;
   } = {},
 ) {
   const metadata = providedMetadata ?? { thr_a: summary() };
@@ -81,10 +82,17 @@ const setup = function setup(
       input,
     ),
   );
+  const prStatusRpc = mockPrStatusRpc(host);
+  const callRpc: typeof prStatusRpc = options.onCallRpc
+    ? async (args) => {
+        await options.onCallRpc?.();
+        return prStatusRpc(args);
+      }
+    : prStatusRpc;
   const { bb, harness } = createFakePluginHost({
     pluginId: "tasks",
     sdk: {
-      plugins: { callRpc: mockPrStatusRpc(host), list: plugins },
+      plugins: { callRpc, list: plugins },
       threads: {
         get: (input: { threadId: string }) =>
           Promise.try(
@@ -979,19 +987,7 @@ it("shares the global eight-read SDK concurrency limit with optional detection a
         await pause();
         return { prSummary: summary() };
       },
-      host: async () => {
-        await pause();
-        return {
-          outcome: "available",
-          pullRequest: {
-            number: 42,
-            state: "open",
-            title: "Work",
-            updatedAt: "2026-10-02T11:00:00Z",
-            url: URL,
-          },
-        };
-      },
+      onCallRpc: pause,
       plugins: async () => {
         await pause();
         return {
@@ -1027,6 +1023,6 @@ it("shares the global eight-read SDK concurrency limit with optional detection a
     }
   }
   await both;
-  expect(calls).toBe(50);
+  expect(calls).toBe(28);
   expect(peak).toBe(8);
 });

@@ -16,6 +16,7 @@ import {
 } from "../shared/contract.js";
 import type { Attachment as AttachmentMetadata, PresetServiceTier } from "../shared/contract.js";
 import type { StatsProject, StatsTaskInput } from "../shared/task-stats.js";
+import { createTrackedThreadIndex } from "./tracked-thread-index";
 import type {
   Attachment,
   CreateAttachmentInput,
@@ -823,8 +824,23 @@ export const createTasksStore = function createTasksStore(
     return requireProject(id);
   };
 
+  const trackedThreads = createTrackedThreadIndex(db);
+
+  const transaction = function transaction<T>(operation: () => T): T {
+    try {
+      return db.transaction(operation)();
+    } catch (error) {
+      trackedThreads.invalidate();
+      throw error;
+    }
+  };
+
   const deleteProject = function deleteProject(id: string): boolean {
-    return db.prepare<[string]>("DELETE FROM projects WHERE id = ?").run(id).changes > 0;
+    const deleted = db.prepare<[string]>("DELETE FROM projects WHERE id = ?").run(id).changes > 0;
+    if (deleted) {
+      trackedThreads.invalidate();
+    }
+    return deleted;
   };
 
   const getTask = function getTask(id: string): Task | undefined {
@@ -1352,7 +1368,11 @@ export const createTasksStore = function createTasksStore(
   };
 
   const deleteTask = function deleteTask(id: string): boolean {
-    return db.prepare<[string]>("DELETE FROM tasks WHERE id = ?").run(id).changes > 0;
+    const deleted = db.prepare<[string]>("DELETE FROM tasks WHERE id = ?").run(id).changes > 0;
+    if (deleted) {
+      trackedThreads.invalidate();
+    }
+    return deleted;
   };
 
   const findBlockerChain = db.prepare<{ blocker: string; blocked: string }, { path: string }>(
@@ -1729,6 +1749,32 @@ export const createTasksStore = function createTasksStore(
     return row ? taskThreadFromRow(row) : undefined;
   };
 
+  const listNonTerminalTaskThreads = function listNonTerminalTaskThreads(): TaskThread[] {
+    const threads = db
+      .prepare<[], TaskThreadRow>(
+        `
+        SELECT * FROM task_threads
+        WHERE live_status != 'completed'
+        ORDER BY task_id, id
+      `,
+      )
+      .all()
+      .map(taskThreadFromRow);
+    trackedThreads.populate(threads);
+    return threads;
+  };
+
+  const hasNonTerminalTaskThreads = function hasNonTerminalTaskThreads(): boolean {
+    return trackedThreads.hasAny();
+  };
+
+  const hasPendingThreadStatusTransition = function hasPendingThreadStatusTransition(
+    threadId: string,
+    liveStatus: TaskThreadLiveStatus,
+  ): boolean {
+    return trackedThreads.hasPendingTransition(threadId, liveStatus);
+  };
+
   const listTaskThreadsByThreadId = function listTaskThreadsByThreadId(
     threadId: string,
   ): TaskThread[] {
@@ -1795,6 +1841,7 @@ export const createTasksStore = function createTasksStore(
     if (!thread) {
       throw new Error("Task thread upsert failed");
     }
+    trackedThreads.setRow(thread);
     return thread;
   };
 
@@ -1826,11 +1873,18 @@ export const createTasksStore = function createTasksStore(
       WHERE id = ?
     `,
     ).run(current.presetName, current.title, liveStatus, nowIso(), id);
-    return requireTaskThread(id);
+    const updated = requireTaskThread(id);
+    trackedThreads.setRow(updated);
+    return updated;
   };
 
   const deleteTaskThread = function deleteTaskThread(id: string): boolean {
-    return db.prepare<[string]>("DELETE FROM task_threads WHERE id = ?").run(id).changes > 0;
+    const deleted =
+      db.prepare<[string]>("DELETE FROM task_threads WHERE id = ?").run(id).changes > 0;
+    if (deleted) {
+      trackedThreads.removeRow(id);
+    }
+    return deleted;
   };
 
   const getPreset = function getPreset(id: string): Preset | undefined {
@@ -1986,12 +2040,15 @@ export const createTasksStore = function createTasksStore(
     getTaskByKey,
     getTaskThread,
     getTaskThreadByThreadId,
+    hasNonTerminalTaskThreads,
+    hasPendingThreadStatusTransition,
     listAttachmentsForTask,
     listBlockedTasks,
     listBlockers,
     listFolders,
     listLabels,
     listLabelsForTask,
+    listNonTerminalTaskThreads,
     listPresets,
     listProjects,
     listSubtasks,
@@ -2006,6 +2063,7 @@ export const createTasksStore = function createTasksStore(
     readTaskStatsInputs,
     removeTaskDependency,
     removeTaskLabel,
+    transaction,
     updateAttachment,
     updateFolder,
     updateLabel,
