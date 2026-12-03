@@ -11,6 +11,9 @@ const RATE_LIMIT_MESSAGE = "gh pr view failed: GraphQL: API rate limit already e
 const setup = function setup(initial: PullRequestResult = linkedPr(7), rpcResult?: unknown) {
   let answer: () => Promise<PullRequestResult> = () => Promise.try(() => initial);
   const pullRequest = vi.fn((_request: { environmentId: string }) => answer());
+  const refresh = vi.fn((_request: { environmentId: string }) =>
+    Promise.try(() => ({ ok: true as const })),
+  );
   const readRateLimitReset = vi.fn((_hostId: string): Promise<number | null> =>
     Promise.resolve(null),
   );
@@ -24,7 +27,19 @@ const setup = function setup(initial: PullRequestResult = linkedPr(7), rpcResult
     sdk: {
       environments: { get },
       plugins: {
-        callRpc: async ({ input, outputSchema }: { input: unknown; outputSchema: z.ZodType }) => {
+        callRpc: async ({
+          input,
+          method,
+          outputSchema,
+        }: {
+          input: unknown;
+          method: string;
+          outputSchema: z.ZodType;
+        }) => {
+          if (method === "refresh") {
+            const request = z.object({ environmentId: z.string() }).parse(input);
+            return outputSchema.parse(await refresh(request));
+          }
           const { keys } = z.object({ keys: z.array(z.string()) }).parse(input);
           return outputSchema.parse(
             rpcResult ??
@@ -51,6 +66,7 @@ const setup = function setup(initial: PullRequestResult = linkedPr(7), rpcResult
     pause,
     pullRequest,
     readRateLimitReset,
+    refresh,
   };
 };
 
@@ -266,6 +282,44 @@ describe("createPrLookup", () => {
         lookup.resolveEnvironmentPr("env_1", { fresh: true }),
         lookup.resolveEnvironmentPr("env_1", { fresh: true }),
       ]);
+      expect(lookup.refresh).toHaveBeenCalledTimes(1);
+      expect(lookup.pullRequest).toHaveBeenCalledTimes(1);
+    });
+
+    it("call refresh before pullRequests only for fresh lookups", async () => {
+      const lookup = setup({ outcome: "absent" });
+      await lookup.resolveEnvironmentPr("env_1");
+      await lookup.resolveEnvironmentPr("env_1", { recheckNoPr: true });
+      expect(lookup.refresh).not.toHaveBeenCalled();
+
+      lookup.refresh.mockImplementationOnce(() => {
+        lookup.answer(linkedPr(8));
+        return Promise.try(() => ({ ok: true as const }));
+      });
+      const fresh = await lookup.resolveEnvironmentPr("env_1", { fresh: true });
+      expect(fresh).toEqual({
+        kind: "pr",
+        target: {
+          hostId: "host-1",
+          openOnBb: true,
+          ref: { number: 8, owner: "collibra", repo: "frontend" },
+        },
+      });
+      expect(lookup.refresh).toHaveBeenCalledExactlyOnceWith({ environmentId: "env_1" });
+    });
+
+    it("fall back to pullRequests when refresh rejects", async () => {
+      const lookup = setup(linkedPr(7));
+      lookup.refresh.mockRejectedValueOnce(new Error("unknown_method"));
+
+      expect(await lookup.resolveEnvironmentPr("env_1", { fresh: true })).toEqual({
+        kind: "pr",
+        target: {
+          hostId: "host-1",
+          openOnBb: true,
+          ref: { number: 7, owner: "collibra", repo: "frontend" },
+        },
+      });
       expect(lookup.pullRequest).toHaveBeenCalledTimes(1);
     });
   });

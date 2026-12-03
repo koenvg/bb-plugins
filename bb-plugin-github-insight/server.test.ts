@@ -55,6 +55,16 @@ const overviewRefreshes = function overviewRefreshes(harness: Awaited<ReturnType
   );
 };
 
+const prRpcCalls = function prRpcCalls(
+  harness: Awaited<ReturnType<typeof setup>>,
+  method: "pullRequests" | "refresh",
+) {
+  return harness.sdk
+    .callsTo("plugins.callRpc")
+    .map(([args]) => args as { input: unknown; method: string; pluginId: string })
+    .filter((call) => call.pluginId === "bb--github-pr-status" && call.method === method);
+};
+
 interface MetadataUpdate {
   threadId: string;
   pluginId: string;
@@ -198,6 +208,33 @@ describe("getInsight", () => {
     await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
     await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
 
+    expect(overviewRefreshes(harness)).toHaveLength(1);
+  });
+
+  it("rechecks a cached no_pr result immediately while reusing a known PR", async () => {
+    const pullRequests: Record<string, PullRequestResult> = {};
+    const harness = await setup({
+      host: pages(),
+      pullRequests,
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
+    });
+    expect(await harness.behavior.callRpc("getInsight", { threadId: "thr_1" })).toEqual({
+      kind: "no_pr",
+    });
+
+    pullRequests.env_1 = linkedPr(25_337);
+    expect(await harness.behavior.callRpc("getInsight", { threadId: "thr_1" })).toMatchObject({
+      insight: { pr: { number: 25_337 } },
+      kind: "ok",
+    });
+    expect(prRpcCalls(harness, "refresh")).toHaveLength(0);
+    expect(prRpcCalls(harness, "pullRequests")).toHaveLength(2);
+
+    expect(await harness.behavior.callRpc("getInsight", { threadId: "thr_1" })).toMatchObject({
+      insight: { pr: { number: 25_337 } },
+      kind: "ok",
+    });
+    expect(prRpcCalls(harness, "pullRequests")).toHaveLength(2);
     expect(overviewRefreshes(harness)).toHaveLength(1);
   });
 
@@ -1370,6 +1407,61 @@ describe("refresh on idle", () => {
     expect(overviewRefreshes(harness)).toHaveLength(1);
   });
 
+  it("forces a bb PR refresh on idle so a newly opened PR shows up without waiting 10 seconds", async () => {
+    const pullRequests: Record<string, PullRequestResult> = {};
+    const harness = await setup({
+      host: pages(),
+      onRefreshPullRequest: (environmentId) => {
+        if (environmentId === "env_1") {
+          pullRequests.env_1 = linkedPr(25_337);
+        }
+      },
+      pullRequests,
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
+    });
+
+    await goIdle(harness, "thr_1");
+
+    expect(prRpcCalls(harness, "refresh")).toEqual([
+      expect.objectContaining({ input: { environmentId: "env_1" } }),
+    ]);
+    expect(overviewRefreshes(harness)).toHaveLength(1);
+    expect(await harness.behavior.callRpc("getInsight", { threadId: "thr_1" })).toMatchObject({
+      insight: { pr: { number: 25_337 } },
+      kind: "ok",
+    });
+  });
+
+  it("publishes insight.updated when a newly linked thread joins a cached PR with identical data", async () => {
+    const pullRequests: Record<string, PullRequestResult> = { env_1: linkedPr(25_337) };
+    const harness = await setup({
+      host: pages(),
+      pullRequests,
+      threads: [
+        { environmentId: "env_1", id: "thr_1" },
+        { environmentId: "env_2", id: "thr_2" },
+      ],
+    });
+    await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
+    const initialStored = await harness.kv.get("insight:collibra/frontend#25337");
+
+    vi.advanceTimersByTime(5000);
+    pullRequests.env_2 = linkedPr(25_337);
+    await goIdle(harness, "thr_2");
+
+    expect(harness.realtimeSignals).toEqual([
+      {
+        channel: "insight.updated",
+        payload: { prKeys: ["collibra/frontend#25337"], threadIds: ["thr_1"] },
+      },
+      {
+        channel: "insight.updated",
+        payload: { prKeys: ["collibra/frontend#25337"], threadIds: ["thr_1", "thr_2"] },
+      },
+    ]);
+    expect(await harness.kv.get("insight:collibra/frontend#25337")).toEqual(initialStored);
+  });
+
   it("stops after the second try when bb still links no PR", async () => {
     const harness = await setup({
       host: pages(),
@@ -1379,7 +1471,8 @@ describe("refresh on idle", () => {
     await goIdle(harness, "thr_1");
     await advance(60_000);
 
-    expect(harness.sdk.callsTo("plugins.callRpc")).toHaveLength(2);
+    expect(prRpcCalls(harness, "refresh")).toHaveLength(2);
+    expect(prRpcCalls(harness, "pullRequests")).toHaveLength(2);
     expect(harness.experimental_hostRpcCalls).toHaveLength(0);
   });
 
@@ -1445,7 +1538,8 @@ describe("refresh on idle", () => {
     await harness.dispose();
     await advance(10_000);
 
-    expect(harness.sdk.callsTo("plugins.callRpc")).toHaveLength(1);
+    expect(prRpcCalls(harness, "refresh")).toHaveLength(1);
+    expect(prRpcCalls(harness, "pullRequests")).toHaveLength(1);
   });
 });
 
