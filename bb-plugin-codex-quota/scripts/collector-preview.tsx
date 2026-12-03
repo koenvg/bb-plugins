@@ -5,17 +5,8 @@ import { QuotaDashboard } from "../src/quota/quota-view.js";
 import { AccountActivity } from "../src/activity/activity-view.js";
 import { HistoryReadinessPanel } from "../src/history/history-view.js";
 import type { CollectorAction, HistoryReadiness } from "../src/history/history-contract.js";
+import { fixtureReply, resolveSyncFixture } from "../src/fixture-reply.test-support.js";
 import { requireFixtureValue } from "../src/require-fixture-value.test-support.js";
-
-const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
-  return (...args: Args): Promise<Awaited<T>> => {
-    try {
-      return Promise.resolve(build(...args));
-    } catch (error) {
-      return Promise.reject(error);
-    }
-  };
-};
 
 const missing: HistoryReadiness = {
   collector: "missing",
@@ -152,8 +143,8 @@ const Preview = () => {
                 reason: "ok",
               };
             })}
-            control={({ action, confirmation }) => {
-              try {
+            control={({ action, confirmation }) =>
+              resolveSyncFixture(() => {
                 if (confirmation) {
                   document.body.dataset.legacyConfirmation = JSON.stringify(confirmation);
                 }
@@ -234,11 +225,9 @@ const Preview = () => {
                     writer: "unconfirmed",
                   };
                 }
-                return Promise.resolve(history);
-              } catch (error) {
-                return Promise.reject(error);
-              }
-            }}
+                return history;
+              })
+            }
           />
         }
       >

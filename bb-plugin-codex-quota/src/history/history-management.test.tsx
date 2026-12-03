@@ -8,13 +8,7 @@ import { importUnavailable } from "./import/import-contract.js";
 import { setHistoryManagementOpen } from "./history-test-support.js";
 import { metadataFixture, dashboardFixture } from "../machines/app.test-support.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
-import { resolveSyncFixture } from "../machines/machines.test-support.js";
-
-const promiseFixture = function promiseFixture<Args extends unknown[], T>(
-  build: (...args: Args) => T,
-) {
-  return (...args: Args) => resolveSyncFixture(() => build(...args));
-};
+import { fixtureReply } from "../fixture-reply.test-support.js";
 
 const app = await loadPluginApp(() => import("../plugin/app.js"));
 afterEach(cleanup);
@@ -54,10 +48,10 @@ const fixture = function fixture() {
       collectorControl: (input: unknown) => request("collectorControl", input),
       historicalImport: (input: unknown) => request("historicalImport", input),
       historyReadiness: (input: unknown) => request("historyReadiness", input),
-      machineAccountsV2: promiseFixture(() => metadataFixture()),
+      machineAccountsV2: fixtureReply(() => metadataFixture()),
       read: () =>
         Promise.resolve({ reason: "auth-required", snapshot: null, state: "unavailable" }),
-      selectHost: promiseFixture((input: unknown) => ({
+      selectHost: fixtureReply((input: unknown) => ({
         generation: 2,
         hostId: (input as { hostId: string }).hostId,
       })),
@@ -65,7 +59,7 @@ const fixture = function fixture() {
     },
     sdk: {
       hosts: {
-        list: promiseFixture(() => [
+        list: fixtureReply(() => [
           makeHostResponse({ id: "host_a", name: "Host A" }),
           makeHostResponse({ id: "host_b", name: "Host B" }),
         ]),
@@ -86,7 +80,7 @@ const fixture = function fixture() {
     q,
     settle: () =>
       act(
-        promiseFixture(() => {
+        fixtureReply(() => {
           for (const call of pending) {
             call.resolve(
               call.method === "historicalImport" ? importUnavailable("not-configured") : missing,
@@ -107,7 +101,7 @@ it.each(["close", "unmount"])(
     const f = fixture();
     await f.q.findAllByText("Host A");
     await act(
-      promiseFixture(() => {
+      fixtureReply(() => {
         const details = requireFixtureValue(
           f.q.getByText("Machine status and collection settings").closest("details"),
         );
@@ -149,7 +143,7 @@ it("discards closed-host results and refreshes readiness and import status on re
     ]),
   );
   await act(
-    promiseFixture(() => {
+    fixtureReply(() => {
       old[0].resolve({
         ...f.missing,
         collector: "incompatible",
@@ -184,7 +178,7 @@ it.each(["close", "unmount"])(
     const imports = requireFixtureValue(f.q.getByText(/^Historical import$/u).closest("details"));
     imports.open = true;
     await act(
-      promiseFixture(() => {
+      fixtureReply(() => {
         fireEvent.click(f.q.getByRole("button", { name: "Install collector" }));
         fireEvent.click(f.q.getByRole("button", { name: "Check import status" }));
         if (action === "unmount") {
@@ -220,7 +214,7 @@ it("does not publish a late collector or import result after closing and reopeni
   await setHistoryManagementOpen(f.page.container);
   await waitFor(() => expect(f.pending).toHaveLength(6));
   await act(
-    promiseFixture(() => {
+    fixtureReply(() => {
       f.pending[2].resolve({
         ...f.missing,
         collector: "incompatible",

@@ -2,7 +2,8 @@
 import { act, cleanup, fireEvent, renderHook, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { dashboardFixture } from "./app.test-support.js";
-import { reportsFixture, resolveSyncFixture } from "./machines.test-support.js";
+import { reportsFixture } from "./machines.test-support.js";
+import { resolveSyncFixture } from "../fixture-reply.test-support.js";
 import { useMachineReport } from "./use-report.js";
 import type { CalendarQuery } from "../history/calendar/calendar-contract.js";
 import { calendarEmptySnapshot } from "../history/calendar/calendar-test-support.js";

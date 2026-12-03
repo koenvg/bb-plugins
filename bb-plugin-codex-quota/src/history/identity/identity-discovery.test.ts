@@ -15,18 +15,10 @@ import {
   identityView,
 } from "./identity-storage.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
+import { fixtureReply } from "../../fixture-reply.test-support.js";
 
 const { join } = nodePath;
 
-const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
-  return (...args: Args): Promise<Awaited<T>> => {
-    try {
-      return Promise.resolve(build(...args));
-    } catch (error) {
-      return Promise.reject(error);
-    }
-  };
-};
 const fixtures: { root: string; db: HistoryDatabase }[] = [];
 afterEach(async () => {
   await fixtures.splice(0).reduce(async (previous, { root, db }) => {

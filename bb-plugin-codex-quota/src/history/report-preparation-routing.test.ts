@@ -19,17 +19,8 @@ import { tmpdir } from "node:os";
 import nodePath from "node:path";
 import type { Preparation } from "./report-preparation-contract.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
+import { fixtureReply } from "../fixture-reply.test-support.js";
 const { join } = nodePath;
-
-function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
-  return (...args: Args): Promise<Awaited<T>> => {
-    try {
-      return Promise.resolve(build(...args));
-    } catch (error) {
-      return Promise.reject(error);
-    }
-  };
-}
 
 const hostById = fixtureReply(({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }));
 

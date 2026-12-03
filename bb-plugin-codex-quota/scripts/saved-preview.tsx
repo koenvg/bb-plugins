@@ -3,16 +3,7 @@ import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import type { CalendarQuery } from "../src/history/calendar/calendar-contract.js";
 import { accountsFixture, reportsFixture } from "../src/machines/machines.test-support.js";
 import { requireFixtureValue } from "../src/require-fixture-value.test-support.js";
-
-const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
-  return (...args: Args): Promise<Awaited<T>> => {
-    try {
-      return Promise.resolve(build(...args));
-    } catch (error) {
-      return Promise.reject(error);
-    }
-  };
-};
+import { fixtureReply } from "../src/fixture-reply.test-support.js";
 
 const now = Date.parse("2026-10-01T12:00:00Z");
 const RealDate = Date;

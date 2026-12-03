@@ -8,17 +8,8 @@ import { annotatorCallScript, annotatorInstallScript } from "../lib/page/script"
 import type { Annotation, CreateInput } from "../lib/annotation";
 import { createHiddenPins } from "../lib/hidden-pins";
 import { createPillTracker } from "../lib/pill-tracker";
+import { fixtureReply } from "../fixture-reply.test-support.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
-
-const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
-  return (...args: Args): Promise<Awaited<T>> => {
-    try {
-      return Promise.resolve(build(...args));
-    } catch (error) {
-      return Promise.reject(error);
-    }
-  };
-};
 
 type TestWindow = Window & { __bbBrowserAnnotate?: AnnotatorApi };
 const win = window as TestWindow;

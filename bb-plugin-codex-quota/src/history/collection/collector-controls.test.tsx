@@ -4,16 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { HistoryReadinessPanel } from "../history-view.js";
 import type { CollectorRequest, HistoryReadiness } from "../history-contract.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
-
-function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
-  return (...args: Args): Promise<Awaited<T>> => {
-    try {
-      return Promise.resolve(build(...args));
-    } catch (error) {
-      return Promise.reject(error);
-    }
-  };
-}
+import { fixtureReply } from "../../fixture-reply.test-support.js";
 
 afterEach(cleanup);
 const missing: HistoryReadiness = {

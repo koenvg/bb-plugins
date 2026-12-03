@@ -11,18 +11,9 @@ import { createIdentityHistoryCall } from "../identity/identity-server.js";
 import { historyReadinessSchema } from "../history-contract.js";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
+import { fixtureReply } from "../../fixture-reply.test-support.js";
 
 const { join } = nodePath;
-
-function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
-  return (...args: Args): Promise<Awaited<T>> => {
-    try {
-      return Promise.resolve(build(...args));
-    } catch (error) {
-      return Promise.reject(error);
-    }
-  };
-}
 
 it("redelivers an unchanged cached catalog after host recovery without changing its fingerprint or generation", async () => {
   const root = await mkdtemp(join(tmpdir(), "bbp16-delivery-"));

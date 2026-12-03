@@ -2,16 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ActivityRequestState } from "./activity-request-state.js";
 import { normalizeActivity } from "./activity.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
-
-function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
-  return (...args: Args): Promise<Awaited<T>> => {
-    try {
-      return Promise.resolve(build(...args));
-    } catch (error) {
-      return Promise.reject(error);
-    }
-  };
-}
+import { fixtureReply } from "../fixture-reply.test-support.js";
 
 const time = Date.UTC(2026, 3, 23, 12);
 const snapshot = requireFixtureValue(normalizeActivity({ stats: { lifetime_tokens: 12 } }, time));

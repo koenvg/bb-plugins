@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createFakePluginHost, makeHostResponse } from "@get-bb/plugin-sdk/testing";
 import plugin from "./server.js";
-import { quotaFixture, resolveSyncFixture } from "../machines/machines.test-support.js";
+import { quotaFixture } from "../machines/machines.test-support.js";
+import { resolveSyncFixture } from "../fixture-reply.test-support.js";
 import { emptyActivity } from "../activity/activity-contract.js";
 
 const hostById = (input: { hostId: string }) =>

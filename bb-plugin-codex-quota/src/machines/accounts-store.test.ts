@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { MachineAccountsStore } from "./accounts-store.js";
-import { accountsFixture, resolveSyncFixture } from "./machines.test-support.js";
+import { accountsFixture } from "./machines.test-support.js";
+import { resolveSyncFixture } from "../fixture-reply.test-support.js";
 
 describe("account refresh ownership", () => {
   it("returns refresh ownership to a remaining pane when the newest pane closes", async () => {

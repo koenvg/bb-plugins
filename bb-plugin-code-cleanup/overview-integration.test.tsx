@@ -9,17 +9,8 @@ import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import type { PluginRpcTestHandlers } from "@get-bb/plugin-sdk/testing/app";
 import type { ProjectState, ProjectSummary, PromptResult, SettingsContract } from "./rpc";
 import plugin from "./server";
+import { fixtureReply } from "./fixture-reply.test-support.js";
 import { requireFixtureValue } from "./require-fixture-value.test-support.js";
-
-const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
-  return (...args: Args): Promise<Awaited<T>> => {
-    try {
-      return Promise.resolve(build(...args));
-    } catch (error) {
-      return Promise.reject(error);
-    }
-  };
-};
 
 afterEach(cleanup);
 const choices = [

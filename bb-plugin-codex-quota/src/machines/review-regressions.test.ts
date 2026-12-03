@@ -4,12 +4,8 @@ import { createFakePluginHost, makeHostResponse } from "@get-bb/plugin-sdk/testi
 import plugin from "../plugin/server.js";
 import { createReportCache } from "./report-cache.js";
 import { combineReports } from "./combined-report.js";
-import {
-  memorySummaries,
-  recordedFixture,
-  reportsFixture,
-  resolveSyncFixture,
-} from "./machines.test-support.js";
+import { memorySummaries, recordedFixture, reportsFixture } from "./machines.test-support.js";
+import { resolveSyncFixture } from "../fixture-reply.test-support.js";
 import { latestStart } from "../history/calendar/calendar-time.js";
 import { calendarReportSchema } from "../history/calendar/calendar-contract.js";
 import type { CalendarQuery } from "../history/calendar/calendar-contract.js";

@@ -2,7 +2,8 @@
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { dashboardFixture } from "../../machines/app.test-support.js";
-import { reportsFixture, resolveSyncFixture } from "../../machines/machines.test-support.js";
+import { reportsFixture } from "../../machines/machines.test-support.js";
+import { resolveSyncFixture } from "../../fixture-reply.test-support.js";
 import type { CalendarQuery } from "./calendar-contract.js";
 
 const flush = async () => {

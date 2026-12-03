@@ -4,16 +4,7 @@ import { afterEach, expect, it } from "vitest";
 import { dashboardFixture } from "../machines/app.test-support.js";
 import { setHistoryManagementOpen } from "./history-test-support.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
-
-function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
-  return (...args: Args): Promise<Awaited<T>> => {
-    try {
-      return Promise.resolve(build(...args));
-    } catch (error) {
-      return Promise.reject(error);
-    }
-  };
-}
+import { fixtureReply } from "../fixture-reply.test-support.js";
 
 afterEach(cleanup);
 it("keeps one account owner and the official link while history is unconfigured", async () => {

@@ -5,16 +5,7 @@ import { ImportPanel } from "./import-view.js";
 import { importUnavailable } from "./import-contract.js";
 import type { ImportCommand, ImportView } from "./import-contract.js";
 import type { HistoryRequest } from "../history-contract.js";
-
-const fixtureReply = function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
-  return (...args: Args): Promise<Awaited<T>> => {
-    try {
-      return Promise.resolve(build(...args));
-    } catch (error) {
-      return Promise.reject(error);
-    }
-  };
-};
+import { fixtureReply } from "../../fixture-reply.test-support.js";
 
 afterEach(cleanup);
 type Input = HistoryRequest & {

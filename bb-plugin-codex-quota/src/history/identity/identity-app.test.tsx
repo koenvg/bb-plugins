@@ -8,11 +8,7 @@ import { makeHostResponse } from "@get-bb/plugin-sdk/testing";
 import { setHistoryManagementOpen } from "../history-test-support.js";
 import { metadataFixture } from "../../machines/app.test-support.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
-import { resolveSyncFixture } from "../../machines/machines.test-support.js";
-
-function promiseFixture<Args extends unknown[], T>(build: (...args: Args) => T) {
-  return (...args: Args) => resolveSyncFixture(() => build(...args));
-}
+import { fixtureReply } from "../../fixture-reply.test-support.js";
 
 const app = await loadPluginApp(() => import("../../plugin/app.js"));
 
@@ -27,7 +23,7 @@ it("uses public BB navigation and clears verified totals during a host switch", 
     >
   > = {
     rpc: {
-      historyReadiness: promiseFixture(({ hostId }) => ({
+      historyReadiness: fixtureReply(({ hostId }) => ({
         collection: {
           attribution:
             hostId === "host_a"
@@ -63,12 +59,12 @@ it("uses public BB navigation and clears verified totals during a host switch", 
         storage: "compatible",
         writer: "observed",
       })),
-      machineAccountsV2: promiseFixture(() => metadataFixture()),
-      read: promiseFixture(() => {
+      machineAccountsV2: fixtureReply(() => metadataFixture()),
+      read: fixtureReply(() => {
         quotaReads += 1;
         return { reason: "auth-required", snapshot: null, state: "unavailable" };
       }),
-      selectHost: promiseFixture(({ hostId }) => {
+      selectHost: fixtureReply(({ hostId }) => {
         selected = { generation: 2, hostId };
         return selected;
       }),
@@ -76,7 +72,7 @@ it("uses public BB navigation and clears verified totals during a host switch", 
     },
     sdk: {
       hosts: {
-        list: promiseFixture(() => [
+        list: fixtureReply(() => [
           makeHostResponse({ id: "host_a" }),
           makeHostResponse({ id: "host_b" }),
         ]),

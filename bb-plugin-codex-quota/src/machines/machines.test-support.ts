@@ -3,16 +3,7 @@ import { calendarSnapshot } from "../history/calendar/calendar-test-support.js";
 import type { CalendarQuery } from "../history/calendar/calendar-contract.js";
 import type { MachineAccounts, Machine, MachineReports } from "./machines-contract.js";
 import type { SummaryStorage } from "./report-cache.js";
-
-export const resolveSyncFixture = function resolveSyncFixture<T>(
-  compute: () => T,
-): Promise<Awaited<T>> {
-  try {
-    return Promise.resolve(compute());
-  } catch (error) {
-    return Promise.reject(error);
-  }
-};
+import { resolveSyncFixture } from "../fixture-reply.test-support.js";
 
 export const memorySummaries = function memorySummaries(): SummaryStorage {
   const rows = new Map<string, unknown>();

@@ -5,29 +5,14 @@ import { CalendarReportPanel } from "./calendar-panel.js";
 import { calendarSnapshot } from "./calendar-test-support.js";
 import type { PreparationRequest } from "../report-preparation-contract.js";
 import type { CalendarQuery } from "./calendar-contract.js";
+import { fixtureReply } from "../../fixture-reply.test-support.js";
 
 const now = Date.parse("2026-10-01T12:00:00Z");
 const selection = { generation: 1, hostId: "host_a" };
 const pending = (progress: string) => ({ progress, state: "pending" });
 const settled = { progress: "done", state: "settled" };
 
-function fixtureReply<Args extends unknown[], T>(build: (...args: Args) => T) {
-  return (...args: Args): Promise<Awaited<T>> => {
-    try {
-      return Promise.resolve(build(...args));
-    } catch (error) {
-      return Promise.reject(error);
-    }
-  };
-}
-
-function readReport(input: { query: CalendarQuery }) {
-  try {
-    return Promise.resolve(calendarSnapshot(input.query));
-  } catch (error) {
-    return Promise.reject(error);
-  }
-}
+const readReport = fixtureReply((input: { query: CalendarQuery }) => calendarSnapshot(input.query));
 const flush = async () => {
   await act(async () => {
     await Promise.resolve();

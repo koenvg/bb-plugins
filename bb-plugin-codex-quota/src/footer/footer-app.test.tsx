@@ -9,7 +9,8 @@ import {
 } from "@get-bb/plugin-sdk/testing/app";
 import { footerFixture } from "./footer-fixture.test-support.js";
 import { makeHostResponse } from "@get-bb/plugin-sdk/testing";
-import { accountsFixture, resolveSyncFixture } from "../machines/machines.test-support.js";
+import { accountsFixture } from "../machines/machines.test-support.js";
+import { resolveSyncFixture } from "../fixture-reply.test-support.js";
 import type { QuotaStatus } from "../quota/contract.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 const app = await loadPluginApp(() => import("../plugin/app.js"));
