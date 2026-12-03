@@ -538,7 +538,7 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
     }): Promise<MachineReports> {
       const { machines, truncated } = await catalog();
       let persistence = true;
-      const deadline = AbortSignal.timeout(25_000);
+      const deadline = AbortSignal.timeout(35_000);
       const reportRevisions = new Map<string, number>();
       const rows = await batch(machines, async (machine) => {
         let revision = revisionOf(machine.id);
@@ -560,6 +560,7 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
             calendarReportSchema,
             (signal) => deps.report(machine.id, input.query, signal),
             deadline,
+            28_000,
           )) ??
           calendarUnavailable(machine.status === "connected" ? "unsupported" : "host-offline");
         let cached = false;
@@ -597,7 +598,7 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
             persistence = false;
           }
         }
-        const current = await verified(machine.id, deadline);
+        const current = await verified(machine.id);
         if (blocked.has(machine.id)) {
           persistence = false;
         }

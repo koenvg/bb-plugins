@@ -1,6 +1,6 @@
 import { createNativeUsage } from "./native/native-usage.js";
 import { createAntigravityUsage } from "./native/antigravity-usage.js";
-import { readHostCalendar } from "./calendar/calendar-host.js";
+import { createHostDayCache, readHostCalendar } from "./calendar/calendar-host.js";
 import { calendarUnavailable } from "./calendar/calendar-contract.js";
 import type { CalendarQuery, CalendarReport } from "./calendar/calendar-contract.js";
 import { historyUnavailable } from "./history-contract.js";
@@ -40,6 +40,7 @@ export const createHostHistory = function createHostHistory(
 ): HostHistory {
   let queue = Promise.resolve<unknown>(null);
   const lifecycle = new AbortController();
+  const dayCache = createHostDayCache();
   const nativeSources = [
     createNativeUsage({
       home: deps.codexHome,
@@ -113,6 +114,7 @@ export const createHostHistory = function createHostHistory(
       );
     },
     dispose() {
+      dayCache.clear();
       lifecycle.abort();
       void queue
         .finally(async () => {
@@ -141,7 +143,7 @@ export const createHostHistory = function createHostHistory(
     report: (query, context) =>
       serialize(
         context,
-        (scoped) => readHostCalendar({ ...scoped, calendar: query }, deps),
+        (scoped) => readHostCalendar({ ...scoped, calendar: query }, { ...deps, dayCache }),
         calendarUnavailable("selection-changed"),
       ),
   };

@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CalendarQuery } from "../history/calendar/calendar-contract.js";
+import { latestStart } from "../history/calendar/calendar-time.js";
+import { compactRetentionCutoff } from "../history/storage/retention-policy.js";
 import { reportsSchema } from "./machines-contract.js";
 import type { MachineReports } from "./machines-contract.js";
 import { combineReports } from "./combined-report.js";
@@ -20,6 +22,7 @@ export const useMachineReport = function useMachineReport(
   revision: number,
   read: ReportReader,
   snapshot?: SnapshotReader,
+  now?: number,
 ) {
   const key = JSON.stringify(query);
   const [source, setSource] = useState<{ key: string; value: MachineReports } | null>(null);
@@ -121,10 +124,16 @@ export const useMachineReport = function useMachineReport(
     scheduled.current = trigger;
     schedule.current?.();
   }, [trigger]);
+  const latest = query && now !== undefined ? latestStart(now, query.timezone) : undefined;
+  const compactCutoff = now !== undefined ? compactRetentionCutoff(now) : undefined;
+  const bounds = useMemo(
+    () => (latest && compactCutoff ? { compactCutoff, latest } : undefined),
+    [compactCutoff, latest],
+  );
   const current = source?.key === key && query ? source.value : null;
   const view = useMemo(
-    () => (current && query ? combineReports(current, query) : null),
-    [current, query],
+    () => (current && query ? combineReports(current, query, bounds) : null),
+    [bounds, current, query],
   );
   return {
     current,

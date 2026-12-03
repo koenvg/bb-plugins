@@ -7,6 +7,7 @@ import { resolveSyncFixture } from "../fixture-reply.test-support.js";
 import { useMachineReport } from "./use-report.js";
 import type { CalendarQuery } from "../history/calendar/calendar-contract.js";
 import { calendarEmptySnapshot } from "../history/calendar/calendar-test-support.js";
+import { latestStart, shiftDate } from "../history/calendar/calendar-time.js";
 
 const now = Date.parse("2026-10-01T12:00:00Z");
 const query: CalendarQuery = {
@@ -217,4 +218,65 @@ it("preserves a certified zero while its live reread is pending", async () => {
   expect(hook.result.current.refreshing).toBe(true);
   expect(hook.result.current.view?.days.every((day) => day.coverage.zero)).toBe(true);
   expect(hook.result.current.current?.machines.map((row) => row.cached)).toEqual([false, false]);
+});
+
+it("keeps Next enabled when Previous loads an overlapping latest snapshot or an unavailable range", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const yesterday = Date.parse("2026-09-30T18:00:00Z");
+  vi.setSystemTime(now);
+  const f = await dashboardFixture();
+  const livePrev = deferred<unknown>();
+  f.machineReportSnapshot.mockImplementation((input) => {
+    const q = (input as { query: CalendarQuery }).query;
+    const latest = latestStart(now, q.timezone);
+    if (q.startDate === shiftDate(latest, -30)) {
+      const yesterdaySnapshot = observation({ ...q, startDate: shiftDate(latest, -1) }, 1200, true);
+      for (const row of yesterdaySnapshot.machines) {
+        if (row.report.state !== "unavailable") {
+          row.report.observedAt = new Date(yesterday).toISOString();
+          row.report.next = false;
+          row.report.previous = true;
+        }
+      }
+      return Promise.resolve(yesterdaySnapshot);
+    }
+    return Promise.resolve(observation(q, 1200, true));
+  });
+  f.machineReports.mockImplementation((input) => {
+    const q = (input as { query: CalendarQuery }).query;
+    const latest = latestStart(now, q.timezone);
+    if (q.startDate === shiftDate(latest, -30)) {
+      return livePrev.promise;
+    }
+    const result = observation(q, 1800, false);
+    for (const row of result.machines) {
+      if (row.report.state !== "unavailable") {
+        row.report.next = q.startDate < latest;
+        row.report.previous = true;
+      }
+    }
+    return Promise.resolve(result);
+  });
+  const page = f.page();
+  const q = within(page.container);
+  await waitFor(() =>
+    expect(q.getByLabelText("Recorded token subtotal").textContent).toBe("1.8 thousand"),
+  );
+  const previous = q.getByRole("button", { name: "Previous 30 days" }) as HTMLButtonElement;
+  const next = q.getByRole("button", { name: "Next 30 days" }) as HTMLButtonElement;
+  expect(next.disabled).toBe(true);
+  fireEvent.click(previous);
+  await waitFor(() => expect(q.getByText("Refreshing…")).toBeTruthy());
+  expect(next.disabled).toBe(false);
+  await act(() =>
+    resolveSyncFixture(() => livePrev.resolve({ cache: "saved", machines: [], truncated: false })),
+  );
+  await waitFor(() => expect(q.getByText(/No usable recorded history/u)).toBeTruthy());
+  expect(next.disabled).toBe(false);
+  fireEvent.click(next);
+  await waitFor(() =>
+    expect(q.getByLabelText("Recorded token subtotal").textContent).toBe("1.8 thousand"),
+  );
+  expect(next.disabled).toBe(true);
+  page.lifecycle.unmount();
 });

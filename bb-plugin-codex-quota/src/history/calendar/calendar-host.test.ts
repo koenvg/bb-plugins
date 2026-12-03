@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, rm, readFile, writeFile, symlink, lstat } from "node:fs/promises";
+import { mkdtemp, mkdir, rm, readFile, writeFile, symlink, lstat, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
 import { afterEach, expect, it } from "vitest";
@@ -864,5 +864,34 @@ it("bounds model attribution without losing unknown totals or including excluded
   });
   expect(day.classes.state).toBe("unavailable");
   expect(view.summary.totalTokens).toBe(105);
+  await f.harness.experimental_dispose();
+});
+it("invalidates cached completed days on same-size in-place updates even when mtime is unchanged", async () => {
+  const f = await calendarFixture();
+  put(f.db, 1, "2026-09-15T12:00:00.000Z", "/original", 10);
+  f.db.close();
+  const pinned = new Date(Date.UTC(2026, 8, 20, 0, 0, 0));
+  await utimes(f.path, pinned, pinned);
+  const query = {
+    group: "workspace" as const,
+    scope: { kind: "host" as const },
+    startDate: "2026-09-02",
+    timezone: "UTC",
+  };
+  const first = await f.read(query);
+  expect(first.summary.totalTokens).toBe(10);
+  const second = await f.read(query);
+  expect(second.summary.totalTokens).toBe(10);
+  const beforeStat = await lstat(f.path);
+  const reopened = requireFixtureValue(await openHistoryDatabase(f.path));
+  reopened.prepare("UPDATE usage_compact SET total=25 WHERE total=10").run();
+  reopened.close();
+  await utimes(f.path, pinned, pinned);
+  const afterStat = await lstat(f.path);
+  expect(afterStat.size).toBe(beforeStat.size);
+  expect(afterStat.mtimeMs).toBe(beforeStat.mtimeMs);
+  const updated = await f.read(query);
+  expect(updated.summary.totalTokens).toBe(25);
+  expect(updated.days[13].totalTokens).toBe(25);
   await f.harness.experimental_dispose();
 });

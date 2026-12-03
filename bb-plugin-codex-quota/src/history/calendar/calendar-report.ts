@@ -1,6 +1,8 @@
 import { uncertainTotals } from "../import/import-uncertain.js";
 import type { HistoryDatabase } from "../storage/history-storage.js";
-import { readCalendarTotals, effectiveRetentionState } from "../storage/history-retention.js";
+import { effectiveRetentionState } from "../storage/history-retention.js";
+import { aggregateDays, queryScope, scopeFilter } from "./calendar-aggregation.js";
+import type { CalendarAggregate, CalendarDayCache } from "./calendar-aggregation.js";
 import { readCoverage } from "../collection/history-coverage.js";
 import { calendarDays, dayBoundary, latestStart, shiftDate } from "./calendar-time.js";
 import {
@@ -10,7 +12,6 @@ import {
   calendarUnavailable,
 } from "./calendar-contract.js";
 import type { CalendarQuery, CalendarReport, CalendarSnapshot } from "./calendar-contract.js";
-import { queryScope, scopeFilter } from "./calendar-aggregation.js";
 import { historyObserved } from "../storage/history-projection.js";
 import { calendarMoney, moneyColumns } from "./calendar-money.js";
 import type { MoneyAggregate } from "./calendar-money.js";
@@ -32,12 +33,12 @@ const excludedUsage = function excludedUsage(db: HistoryDatabase, query: Calenda
   return { statement, values };
 };
 
-const readRange = function readRange(
+const prepareRange = function prepareRange(
   db: HistoryDatabase,
   query: CalendarQuery,
   now: number,
   retention: ReturnType<typeof effectiveRetentionState>,
-): CalendarReport {
+) {
   const latest = latestStart(now, query.timezone);
   const observedAt = new Date(now).toISOString();
   const boundaries = calendarDays(query.startDate, query.timezone);
@@ -46,10 +47,10 @@ const readRange = function readRange(
   } = boundaries;
   const end = boundaries[29].end < observedAt ? boundaries[29].end : observedAt;
   if (!retention.compact_cutoff || start < retention.compact_cutoff || query.startDate > latest) {
-    return calendarUnavailable("range-unavailable");
+    return { ok: false as const, report: calendarUnavailable("range-unavailable") };
   }
   if (!retention.backfill_done) {
-    return calendarUnavailable("storage-unavailable");
+    return { ok: false as const, report: calendarUnavailable("storage-unavailable") };
   }
   // Never expose stale exact bindings while catalog delivery or re-resolution is incomplete.
   const receipt = db
@@ -68,18 +69,33 @@ const readRange = function readRange(
     identity = receipt.complete ? "complete" : "partial";
   }
   if (query.group === "thread" && (identity !== "complete" || identityPending)) {
-    return calendarUnavailable("identity-unavailable");
+    return { ok: false as const, report: calendarUnavailable("identity-unavailable") };
   }
   const scope = queryScope(query);
+  return {
+    boundaries,
+    end,
+    identity,
+    identityPending,
+    latest,
+    observedAt,
+    ok: true as const,
+    scope,
+    start,
+  };
+};
+const buildRangeSnapshot = function buildRangeSnapshot(
+  db: HistoryDatabase,
+  query: CalendarQuery,
+  retention: ReturnType<typeof effectiveRetentionState>,
+  prepared: Extract<ReturnType<typeof prepareRange>, { ok: true }>,
+  totalsDays: CalendarAggregate[],
+): CalendarSnapshot {
+  const { boundaries, end, identity, identityPending, latest, observedAt, scope, start } = prepared;
   const filter = scopeFilter({ ...scope, group: query.group });
-  const totals = readCalendarTotals(
-    db,
-    { end, group: query.group, start, timezone: query.timezone, ...scope },
-    now,
-  );
   const { statement: excludedStatement, values: excludedValues } = excludedUsage(db, query);
   const days: CalendarSnapshot["days"] = boundaries.map((day) => {
-    const recorded = totals.days.find((row) => row.date === day.date);
+    const recorded = totalsDays.find((row) => row.date === day.date);
     const fullCoverage = readCoverage(db, { end: day.end, start: day.start, ...scope });
     const coverage =
       day.end > observedAt
@@ -179,38 +195,79 @@ const readRange = function readRange(
   };
   return value;
 };
-export const readCalendarReport = function readCalendarReport(
+const readRange = async function readRange(
+  db: HistoryDatabase,
+  query: CalendarQuery,
+  now: number,
+  retention: ReturnType<typeof effectiveRetentionState>,
+  options?: { signal?: AbortSignal; cache?: CalendarDayCache },
+): Promise<CalendarReport> {
+  const prepared = prepareRange(db, query, now, retention);
+  if (!prepared.ok) {
+    return prepared.report;
+  }
+  const totalsDays =
+    prepared.start < prepared.end
+      ? (
+          await aggregateDays(
+            db,
+            {
+              end: prepared.end,
+              group: query.group,
+              start: prepared.start,
+              timezone: query.timezone,
+              ...prepared.scope,
+            },
+            retention.detail_cutoff,
+            { ...options, observedAt: prepared.observedAt },
+          )
+        ).filter((day) => day.events > 0)
+      : [];
+  options?.signal?.throwIfAborted();
+  return buildRangeSnapshot(db, query, retention, prepared, totalsDays);
+};
+const buildPrior = function buildPrior(
+  db: HistoryDatabase,
+  priorQuery: CalendarQuery,
+  range: CalendarReport,
+): NonNullable<CalendarSnapshot["comparison"]>["prior"] {
+  if (range.state === "unavailable") {
+    return range;
+  }
+  const boundaries = calendarDays(priorQuery.startDate, priorQuery.timezone);
+  const coverage = readCoverage(db, {
+    end: boundaries[29].end,
+    start: boundaries[0].start,
+    ...queryScope(priorQuery),
+  });
+  return {
+    capture: range.capture,
+    coverage,
+    identity: range.identity,
+    identityPending: range.identityPending,
+    state: range.state === "observed-inactivity" && !coverage.zero ? "unknown" : range.state,
+    summary: range.summary,
+  };
+};
+export const readCalendarReport = async function readCalendarReport(
   db: HistoryDatabase,
   input: CalendarQuery,
   now: number,
-): CalendarReport {
+  options?: { signal?: AbortSignal; cache?: CalendarDayCache },
+): Promise<CalendarReport> {
   const query = calendarQuerySchema.parse(input);
   const retention = effectiveRetentionState(db, now);
-  const current = readRange(db, query, now, retention);
+  const current = await readRange(db, query, now, retention, options);
   if (current.state !== "unavailable" && query.comparison) {
+    options?.signal?.throwIfAborted();
     const priorQuery = { ...query, startDate: shiftDate(query.startDate, -30) };
     let prior: NonNullable<CalendarSnapshot["comparison"]>["prior"];
     try {
-      const range = readRange(db, priorQuery, now, retention);
-      if (range.state === "unavailable") {
-        prior = range;
-      } else {
-        const boundaries = calendarDays(priorQuery.startDate, priorQuery.timezone);
-        const coverage = readCoverage(db, {
-          end: boundaries[29].end,
-          start: boundaries[0].start,
-          ...queryScope(priorQuery),
-        });
-        prior = {
-          capture: range.capture,
-          coverage,
-          identity: range.identity,
-          identityPending: range.identityPending,
-          state: range.state === "observed-inactivity" && !coverage.zero ? "unknown" : range.state,
-          summary: range.summary,
-        };
+      prior = buildPrior(db, priorQuery, await readRange(db, priorQuery, now, retention, options));
+    } catch (error) {
+      if (options?.signal?.aborted) {
+        throw error;
       }
-    } catch {
       prior = { reason: "storage-unavailable", state: "unavailable" };
     }
     current.comparison = {

@@ -272,14 +272,13 @@ it("retains invalid-source uncertainty after retirement and expires sealed bodie
       threadId: null,
       workspace: "/empty",
     });
-    expect(
-      readCalendarTotals(db, {
-        end: "2026-10-01T00:00:00.000Z",
-        start: "2026-09-30T00:00:00.000Z",
-        timezone: "UTC",
-        workspace: "/empty",
-      }).coverage,
-    ).toMatchObject({ uncertain: true, zero: false });
+    const totals = await readCalendarTotals(db, {
+      end: "2026-10-01T00:00:00.000Z",
+      start: "2026-09-30T00:00:00.000Z",
+      timezone: "UTC",
+      workspace: "/empty",
+    });
+    expect(totals.coverage).toMatchObject({ uncertain: true, zero: false });
   } finally {
     db.close();
   }

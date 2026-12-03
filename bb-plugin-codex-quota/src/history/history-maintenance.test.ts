@@ -87,7 +87,7 @@ it("backfills supported v1 in durable bounded transactions before pruning; origi
   }
   expect(f.db.prepare("SELECT count(*) AS n FROM usage_events").get()).toMatchObject({ n: 0 });
   expect(f.db.prepare("SELECT count(*) AS n FROM usage_compact").get()).toMatchObject({ n: 5 });
-  const report = readCalendarTotals(f.db, {
+  const report = await readCalendarTotals(f.db, {
     end: "2026-08-11T00:00:00.000Z",
     start: "2026-08-10T00:00:00.000Z",
     timezone: "UTC",
@@ -167,7 +167,7 @@ it("regroups repeated DST instants and indexes executed compact aggregate and mo
     );
   }
   const capture = recordHistoryExecutions(f.db);
-  const view = readCalendarTotals(capture.db, {
+  const view = await readCalendarTotals(capture.db, {
     end: "2026-11-02T12:00:00.000Z",
     start: "2026-11-01T00:00:00.000Z",
     timezone: "America/Los_Angeles",

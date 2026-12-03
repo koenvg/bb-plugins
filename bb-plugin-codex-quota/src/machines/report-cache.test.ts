@@ -214,3 +214,15 @@ it.each([-1, Number.MAX_SAFE_INTEGER + 1, "600"])(
     expect(await cache.read("host_one", query)).toBeNull();
   },
 );
+
+it("prefers the cached report with more overlapping days over a more recent 1-day overlap", async () => {
+  const storage = memorySummaries();
+  const dec4 = Date.parse("2026-12-04T12:00:00Z");
+  const cache = createReportCache(storage, () => dec4);
+  const olderPrevious = { ...query, startDate: "2026-10-05" };
+  const newerLatest = { ...query, startDate: "2026-11-04" };
+  await cache.save("host_one", recordedFixture(olderPrevious, dec4));
+  await cache.save("host_one", recordedFixture(newerLatest, dec4));
+  const selected = await cache.read("host_one", { ...query, startDate: "2026-10-06" });
+  expect(selected?.query.startDate).toBe("2026-10-05");
+});

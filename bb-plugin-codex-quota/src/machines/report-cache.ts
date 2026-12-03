@@ -3,7 +3,7 @@ import { z } from "zod";
 import { calendarReportSchema } from "../history/calendar/calendar-contract.js";
 import type { CalendarQuery, CalendarSnapshot } from "../history/calendar/calendar-contract.js";
 import { dayBoundary, latestStart, shiftDate } from "../history/calendar/calendar-time.js";
-import { retentionCutoffs } from "../history/storage/history-retention.js";
+import { retentionCutoffs } from "../history/storage/retention-policy.js";
 import { forEachSerial } from "../serial.js";
 
 export interface SummaryStorage {
@@ -22,14 +22,22 @@ const sameScope = (a: CalendarQuery, b: CalendarQuery) =>
   !!a.comparison === !!b.comparison &&
   a.includeUncertain === b.includeUncertain &&
   JSON.stringify(a.scope) === JSON.stringify(b.scope);
+const overlapDays = (report: CalendarSnapshot, query: CalendarQuery): number => {
+  const end = shiftDate(query.startDate, 29);
+  let count = 0;
+  for (const day of report.days) {
+    if (day.date >= query.startDate && day.date <= end) {
+      count += 1;
+    }
+  }
+  return count;
+};
 const eligible = (report: CalendarSnapshot, query: CalendarQuery, clock: number) =>
   sameScope(report.query, query) &&
   query.startDate <= latestStart(clock, query.timezone) &&
   dayBoundary(query.startDate, query.timezone) >= retentionCutoffs(clock).compact &&
   dayBoundary(query.startDate, query.timezone) >= report.compactFrom &&
-  report.days.some(
-    (day) => day.date >= query.startDate && day.date <= shiftDate(query.startDate, 29),
-  );
+  overlapDays(report, query) > 0;
 
 const object = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value);
@@ -147,8 +155,14 @@ export const createReportCache = function createReportCache(
       return serial(async () => {
         const values = await pruneHost(hostId);
         const exact = digest(query);
-        values.sort((a, b) => Number(b.key === exact) - Number(a.key === exact));
-        return values.find(({ report }) => eligible(report, query, now()))?.report ?? null;
+        const clock = now();
+        const candidates = values.filter(({ report }) => eligible(report, query, clock));
+        candidates.sort(
+          (a, b) =>
+            Number(b.key === exact) - Number(a.key === exact) ||
+            overlapDays(b.report, query) - overlapDays(a.report, query),
+        );
+        return candidates[0]?.report ?? null;
       });
     },
     remove(hostId: string, admit = () => true) {

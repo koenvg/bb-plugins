@@ -79,7 +79,8 @@ it("persists unresolved source backlog across reopen and prevents false inactivi
   ).toBe(true);
   const reread = requireFixtureValue(await openHistoryDatabase(join(f.root, "usage.sqlite"), true));
   try {
-    expect(readCalendarTotals(reread, report).coverage).toMatchObject({
+    const totals = await readCalendarTotals(reread, report);
+    expect(totals.coverage).toMatchObject({
       backlog: true,
       state: "incomplete",
       zero: false,
@@ -105,7 +106,8 @@ it("records sources skipped when the row budget is exhausted as durable unknown-
   expect(f.db.prepare("SELECT pending FROM history_reconciliation WHERE id=1").get()).toMatchObject(
     { pending: 1 },
   );
-  expect(readCalendarTotals(f.db, report).coverage).toMatchObject({
+  const totals = await readCalendarTotals(f.db, report);
+  expect(totals.coverage).toMatchObject({
     backlog: true,
     state: "incomplete",
     zero: false,
@@ -119,16 +121,20 @@ it("clears completed ingestion backlog, but invalid unknown-scope records remain
   expect(
     await reconcileCollector(f.db, f.root, { now, rows: 0, signal: new AbortController().signal }),
   ).toBe(true);
-  expect(readCalendarTotals(f.db, report).coverage).toMatchObject({ backlog: true, zero: false });
+  const pendingTotals = await readCalendarTotals(f.db, report);
+  expect(pendingTotals.coverage).toMatchObject({ backlog: true, zero: false });
   expect(
     await reconcileCollector(f.db, f.root, { now, signal: new AbortController().signal }),
   ).toBe(false);
-  expect(readCalendarTotals(f.db, report).coverage).toMatchObject({ backlog: false, zero: true });
+  const clearedTotals = await readCalendarTotals(f.db, report);
+  expect(clearedTotals.coverage).toMatchObject({ backlog: false, zero: true });
   await writeFile(source, "invalid\n");
   await reconcileCollector(f.db, f.root, { now, signal: new AbortController().signal });
-  expect(readCalendarTotals(f.db, report).coverage).toMatchObject({ uncertain: true, zero: false });
+  const invalidTotals = await readCalendarTotals(f.db, report);
+  expect(invalidTotals.coverage).toMatchObject({ uncertain: true, zero: false });
   f.db.prepare("DELETE FROM collector_sources").run();
-  expect(readCalendarTotals(f.db, report).coverage).toMatchObject({ uncertain: true, zero: false });
+  const retainedTotals = await readCalendarTotals(f.db, report);
+  expect(retainedTotals.coverage).toMatchObject({ uncertain: true, zero: false });
   recordCoverage(f.db, {
     end: "2026-10-03T00:00:00.000Z",
     id: "later-inactivity",
@@ -163,9 +169,11 @@ it("keeps interrupted reconciliation uncertain until an explicit bounded retry c
   await expect(
     reconcileCollector(f.db, f.root, { bodyRead: () => abort.abort(), now, signal: abort.signal }),
   ).rejects.toThrow();
-  expect(readCalendarTotals(f.db, report).coverage).toMatchObject({ backlog: true, zero: false });
+  const pendingTotals = await readCalendarTotals(f.db, report);
+  expect(pendingTotals.coverage).toMatchObject({ backlog: true, zero: false });
   await reconcileCollector(f.db, f.root, { now, signal: new AbortController().signal });
-  expect(readCalendarTotals(f.db, report).coverage).toMatchObject({ backlog: false, zero: true });
+  const settledTotals = await readCalendarTotals(f.db, report);
+  expect(settledTotals.coverage).toMatchObject({ backlog: false, zero: true });
 });
 it.each(["omission", "uncertain", "backlog"] as const)(
   "includes overlapping host-wide %s without broadening positive evidence",
@@ -241,7 +249,7 @@ it("does not turn excluded observed events into certified inactivity", async () 
       ),
     );
   });
-  const actual = readCalendarTotals(f.db, report);
+  const actual = await readCalendarTotals(f.db, report);
   expect(actual.days).toEqual([]);
   expect(actual.coverage.zero).toBe(false);
 });
@@ -250,17 +258,17 @@ it("normalizes equivalent UTC precision and offsets for reports and evidence", a
   f.db.transaction(() =>
     projectCompactRecord(f.db, requireFixtureValue(parseCompact(JSON.stringify(value), false))),
   );
-  const expected = readCalendarTotals(f.db, report);
-  expect(readCalendarTotals(f.db, { ...report, workspace: undefined })).toEqual(expected);
+  const expected = await readCalendarTotals(f.db, report);
+  expect(await readCalendarTotals(f.db, { ...report, workspace: undefined })).toEqual(expected);
   expect(
-    readCalendarTotals(f.db, {
+    await readCalendarTotals(f.db, {
       ...report,
       end: "2026-10-01T00:00:00Z",
       start: "2026-09-30T00:00:00Z",
     }),
   ).toEqual(expected);
   expect(
-    readCalendarTotals(f.db, {
+    await readCalendarTotals(f.db, {
       ...report,
       end: "2026-09-30T20:00:00-04:00",
       start: "2026-09-29T20:00:00-04:00",
