@@ -47,7 +47,7 @@ const bars = (page: Page) =>
       });
       groups.set(identity, group);
     }
-    return [...groups.values()].sort((left, right) => right[0].y - left[0].y);
+    return [...groups.values()].toSorted((left, right) => right[0].y - left[0].y);
   });
 const axis = (page: Page) => page.locator("[data-ts-key^='y-tick-label:']").allTextContents();
 const paint = (value: number) => Math.round(value * 100) / 100;

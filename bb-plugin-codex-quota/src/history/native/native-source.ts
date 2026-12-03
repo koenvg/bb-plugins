@@ -41,6 +41,7 @@ export const openSource = async function openSource(path: string): Promise<{
   if (!before.isFile() || before.isSymbolicLink()) {
     throw new Error("Native source unavailable");
   }
+  // oxlint-disable-next-line no-bitwise -- Combine POSIX open flags explicitly.
   const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   const verify = async () => {
     const current = await file.stat();

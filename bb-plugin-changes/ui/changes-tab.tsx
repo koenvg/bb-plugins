@@ -366,7 +366,7 @@ const ChangesTabContent = ({ threadId }: { threadId: string }) => {
   const feedback = useSendFeedback(threadId);
   const loaded = result?.kind === "ok" ? result : null;
   const sorted = useMemo(
-    () => loaded && { ...loaded, files: [...loaded.files].sort(byPath) },
+    () => loaded && { ...loaded, files: loaded.files.toSorted(byPath) },
     [loaded],
   );
   const patches = usePatches(threadId, sorted);

@@ -36,6 +36,7 @@ export const readControlRecord = async function readControlRecord(
   try {
     file = await open(
       join(directory, "collector-control-v1.json"),
+      // oxlint-disable-next-line no-bitwise -- Combine POSIX open flags explicitly.
       constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
     );
   } catch (error) {
@@ -103,11 +104,7 @@ export const atomicWrite = async function atomicWrite(
   }
   const temporary = `${path}.${randomUUID()}.tmp`;
   try {
-    const file = await open(
-      temporary,
-      constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL,
-      0o600,
-    );
+    const file = await open(temporary, "wx", 0o600);
     try {
       await file.writeFile(value);
       await file.sync();

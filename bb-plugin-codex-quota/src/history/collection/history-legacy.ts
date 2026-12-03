@@ -90,6 +90,7 @@ const manifest = async function manifest(path: string): Promise<Manifest | null>
 const json = async function json(path: string, maximum = 32_768) {
   let file;
   try {
+    // oxlint-disable-next-line no-bitwise -- Combine POSIX open flags explicitly.
     file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
   } catch (error) {
     if (absent(error)) {
@@ -113,6 +114,7 @@ const json = async function json(path: string, maximum = 32_768) {
   }
 };
 const syncDirectory = async function syncDirectory(directory: string) {
+  // oxlint-disable-next-line no-bitwise -- Combine POSIX open flags explicitly.
   const file = await open(directory, constants.O_RDONLY | constants.O_NOFOLLOW);
   try {
     await file.sync();
@@ -131,6 +133,7 @@ const lock = async function lock(directory: string) {
   try {
     const file = await open(
       path,
+      // oxlint-disable-next-line no-bitwise -- Combine POSIX open flags explicitly.
       constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW,
       0o600,
     );
@@ -361,6 +364,7 @@ const copy = async function copy(
   const spool = join(directory, paths.spool);
   const output = await open(
     spool,
+    // oxlint-disable-next-line no-bitwise -- Combine POSIX open flags explicitly.
     constants.O_RDWR | constants.O_CREAT | constants.O_NOFOLLOW,
     0o600,
   );
@@ -412,6 +416,7 @@ const copy = async function copy(
       }
       const file = await open(
         join(directory, index === 0 ? paths.retained : paths.legacy),
+        // oxlint-disable-next-line no-bitwise -- Combine POSIX open flags explicitly.
         constants.O_RDONLY | constants.O_NOFOLLOW,
       );
       try {

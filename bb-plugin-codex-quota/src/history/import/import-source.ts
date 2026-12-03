@@ -73,6 +73,7 @@ export const confinedFile = async function confinedFile(
     throw new Error("Import source unavailable");
   }
   // Nonblocking open also rejects replacement-to-pipe races without stranding the host queue.
+  // oxlint-disable-next-line no-bitwise -- Combine POSIX open flags explicitly.
   const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
     const stat = await file.stat();

@@ -57,7 +57,7 @@ export const projectConfiguration = function projectConfiguration(
       const projects = await listProjects();
       const enableByDefault = getDefault();
       return projects
-        .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+        .toSorted((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
         .map(({ id, name }) => {
           const state = snapshot(id, enableByDefault);
           return {

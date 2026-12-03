@@ -96,7 +96,7 @@ const sum = function sum(values: readonly CapturedSubtotal[]): CapturedSubtotal 
   return capturedSubtotal(cost, records, priced);
 };
 const ranked = function ranked(rows: DayModelCosts["named"]) {
-  return rows.sort((a, b) => {
+  return rows.toSorted((a, b) => {
     const left = a.money.capturedCost;
     const right = b.money.capturedCost;
     if (left === null && right !== null) {
@@ -186,7 +186,7 @@ export const projectCostModels = function projectCostModels(days: readonly CostD
   const partitions = days.map(partition);
   const selected = mergeModelCosts(days)
     .named.map((row) => row.model)
-    .sort(compareId);
+    .toSorted(compareId);
   const colors = assignModelColors(selected);
   const usedColors = new Set(colors.values());
   const series: CostSeries[] = selected.map((model, index) => ({

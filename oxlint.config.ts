@@ -11013,5 +11013,38 @@ export default defineConfig({
         "bb-plugin-codex-quota/src/history/storage/history-ingest.ts",
       ],
     }).map(([rule, files]) => ({ files, rules: { [rule]: core.rules[rule] } })),
+    // BBP-508: enable the remaining batch-17 rules only on their assigned files.
+    ...Object.entries({
+      "no-bitwise": [
+        "bb-plugin-browser-annotate/tests/images.test.ts",
+        "bb-plugin-changes/core/patch-identity.ts",
+        "bb-plugin-changes/core/workspace-video.ts",
+        "bb-plugin-codex-quota/scripts/upgrade-identity-storage.mjs",
+        "bb-plugin-codex-quota/src/history/calendar/calendar-models.ts",
+        "bb-plugin-codex-quota/src/history/calendar/calendar-primary.test.tsx",
+        "bb-plugin-codex-quota/src/history/collection/collector-compatibility.ts",
+        "bb-plugin-codex-quota/src/history/collection/collector-control.ts",
+        "bb-plugin-codex-quota/src/history/collection/history-legacy.ts",
+        "bb-plugin-codex-quota/src/history/import/import-source.ts",
+        "bb-plugin-codex-quota/src/history/native/native-source.ts",
+        "bb-plugin-codex-quota/src/history/storage/history-ingest.ts",
+      ],
+      "unicorn/no-array-sort": [
+        "bb-plugin-browser-annotate/lib/sdk-adapter.tsx",
+        "bb-plugin-changes/core/file-tree.ts",
+        "bb-plugin-changes/core/review-prompt.ts",
+        "bb-plugin-changes/ui/changes-tab.tsx",
+        "bb-plugin-code-cleanup/configuration.ts",
+        "bb-plugin-codex-quota/scripts/browser/model-filter.spec.ts",
+        "bb-plugin-codex-quota/src/activity/activity.ts",
+        "bb-plugin-codex-quota/src/history/calendar/calendar-model-costs.ts",
+        "bb-plugin-codex-quota/src/history/calendar/calendar-models.ts",
+      ],
+      "unicorn/text-encoding-identifier-case": [
+        "bb-plugin-changes/git-rpc.ts",
+        "bb-plugin-changes/server.test.ts",
+        "bb-plugin-changes/server.ts",
+      ],
+    }).map(([rule, files]) => ({ files, rules: { [rule]: core.rules[rule] } })),
   ],
 });

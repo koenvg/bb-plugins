@@ -198,7 +198,7 @@ export const withoutAnnotationPill = function withoutAnnotationPill(
   }
   let { text } = draft;
   let mentions = draft.mentions.filter((mention) => !removed.includes(mention));
-  for (const target of [...removed].sort((a, b) => b.from - a.from)) {
+  for (const target of removed.toSorted((a, b) => b.from - a.from)) {
     const end = text[target.to] === " " ? target.to + 1 : target.to;
     const length = end - target.from;
     text = text.slice(0, target.from) + text.slice(end);

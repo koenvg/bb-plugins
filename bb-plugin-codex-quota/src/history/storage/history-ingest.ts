@@ -247,6 +247,7 @@ const reconcileSource = async function reconcileSource(
   options.signal.throwIfAborted();
   let file;
   try {
+    // oxlint-disable-next-line no-bitwise -- Combine POSIX open flags explicitly.
     file = await open(join(directory, name), constants.O_RDONLY | constants.O_NOFOLLOW);
   } catch (error) {
     if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") {

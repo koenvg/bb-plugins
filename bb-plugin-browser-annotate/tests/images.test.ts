@@ -16,6 +16,7 @@ describe("image store", () => {
     expect(path).toBe(join(root, "thr", "a.jpg"));
     expect([...(await readFile(path))]).toEqual([1, 2, 3]);
     const fileInfo = await stat(path);
+    // oxlint-disable-next-line no-bitwise -- Mask the POSIX permission bits explicitly.
     expect(fileInfo.mode & 0o777).toBe(0o600);
     expect(await images.exists(path)).toBe(true);
     await images.remove(path);

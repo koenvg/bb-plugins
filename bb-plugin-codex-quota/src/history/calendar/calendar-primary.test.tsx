@@ -36,10 +36,9 @@ it("puts the remaining allowance before the chart", () => {
     </QuotaDashboard>,
   );
   const allowance = screen.getByRole("region", { name: "Codex allowance summary" });
-  expect(
-    allowance.compareDocumentPosition(screen.getByTestId("chart")) &
-      Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
+  expect(allowance.compareDocumentPosition(screen.getByTestId("chart"))).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
   expect(screen.getByRole("heading", { name: "31% remaining" }).className).toContain("text-3xl");
 });
 it.each([true, false])(
