@@ -12,7 +12,7 @@ const CLOSING = [
 export const sortComments = function sortComments(
   comments: readonly PendingComment[],
 ): PendingComment[] {
-  return [...comments].sort((a, b) =>
+  return comments.toSorted((a, b) =>
     a.path === b.path
       ? a.line - b.line || a.side.localeCompare(b.side)
       : compareFilePaths(a.path, b.path),

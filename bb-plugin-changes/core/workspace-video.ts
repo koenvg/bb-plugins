@@ -54,6 +54,7 @@ export const readWorkspaceVideo = async function readWorkspaceVideo(
     }
     const file = await open(
       canonicalPath,
+      // oxlint-disable-next-line no-bitwise -- Combine POSIX open flags explicitly.
       constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
     );
     try {

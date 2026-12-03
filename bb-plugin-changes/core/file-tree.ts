@@ -43,7 +43,7 @@ const appendRows = function appendRows(
 
 export const buildFileTree = function buildFileTree(files: readonly ChangedFile[]): FileTreeRow[] {
   const root = emptyFolder();
-  for (const file of [...files].sort((a, b) => compareFilePaths(a.path, b.path))) {
+  for (const file of files.toSorted((a, b) => compareFilePaths(a.path, b.path))) {
     const segments = file.path.split("/");
     const name = segments.pop() ?? "";
     let folder = root;

@@ -55,6 +55,7 @@ export const inspectCollectorAsset = async function inspectCollectorAsset(
     }
     const file = await open(
       join(directory, "index.js"),
+      // oxlint-disable-next-line no-bitwise -- Combine POSIX open flags explicitly.
       constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
     );
     try {

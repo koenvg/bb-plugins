@@ -91,6 +91,7 @@ try {
       throw new Error("Backup directory changed before creation.");
     }
     const folder = await lstat(dirname(destination));
+    // oxlint-disable-next-line no-bitwise -- Mask group/other POSIX permission bits explicitly.
     if (!folder.isDirectory() || folder.isSymbolicLink() || folder.mode & 0o077) {
       throw new Error("Backup directory must be private and not a symbolic link.");
     }
@@ -110,6 +111,7 @@ try {
         saved.isSymbolicLink() ||
         saved.ino !== original.ino ||
         saved.dev !== original.dev ||
+        // oxlint-disable-next-line no-bitwise -- Mask group/other POSIX permission bits explicitly.
         saved.mode & 0o077
       ) {
         throw new Error("Backup file changed or is not private.");

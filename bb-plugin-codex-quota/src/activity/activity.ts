@@ -42,7 +42,7 @@ const dailyBuckets = function dailyBuckets(value: unknown): Bucket[] | null {
     dates.add(date);
     rows.push({ date, tokens });
   }
-  return rows.sort((a, b) => a.date.localeCompare(b.date));
+  return rows.toSorted((a, b) => a.date.localeCompare(b.date));
 };
 const weeklyBuckets = function weeklyBuckets(daily: Bucket[]): Bucket[] | null {
   const weeks = new Map<string, number>();

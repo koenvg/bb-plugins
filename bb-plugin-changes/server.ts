@@ -210,6 +210,7 @@ const getTextContext = async function getTextContext(
         throw new ContextError("too_large", "Context exceeds the 1 MiB or 20,000 line limit.");
       }
       let contents: string;
+      // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The bb--git wire contract uses the literal "utf8".
       if (result.contentEncoding === "utf8") {
         contents = result.content;
       } else if (result.contentEncoding === "base64") {

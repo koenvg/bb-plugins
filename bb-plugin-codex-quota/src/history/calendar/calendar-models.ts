@@ -66,7 +66,7 @@ export const mergeDayModels = function mergeDayModels(days: readonly ModelDay[])
       totals.set(row.model, safeTotal((totals.get(row.model) ?? 0) + row.totalTokens));
     }
   }
-  const ranked = [...totals].sort((a, b) => b[1] - a[1] || compareId(a[0], b[0]));
+  const ranked = [...totals].toSorted((a, b) => b[1] - a[1] || compareId(a[0], b[0]));
   for (const [, tokens] of ranked.slice(MODEL_LIMIT)) {
     otherTokens = safeTotal(otherTokens + tokens);
   }
@@ -88,8 +88,10 @@ const palette = [
 const modelHash = function modelHash(model: string): number {
   let hash = 2_166_136_261;
   for (const byte of new TextEncoder().encode(model)) {
+    // oxlint-disable-next-line no-bitwise -- FNV-1a requires XOR to preserve existing model colors.
     hash = Math.imul(hash ^ byte, 16_777_619);
   }
+  // oxlint-disable-next-line no-bitwise -- Preserve the existing 32-bit hash avalanche mix.
   const mixed = hash ^ (hash >>> 16);
   return mixed < 0 ? mixed + 2 ** 32 : mixed;
 };
@@ -143,7 +145,7 @@ export const projectTokenModels = function projectTokenModels(days: readonly Mod
     }
   }
   const selected = [...totals]
-    .sort((a, b) => {
+    .toSorted((a, b) => {
       if (a[1] === b[1]) {
         return compareId(a[0], b[0]);
       }
@@ -151,7 +153,7 @@ export const projectTokenModels = function projectTokenModels(days: readonly Mod
     })
     .slice(0, MODEL_LIMIT)
     .map(([model]) => model)
-    .sort(compareId);
+    .toSorted(compareId);
   const colors = assignModelColors(selected);
   const usedColors = new Set(colors.values());
   const series: ModelSeries[] = selected.map((model, index) => ({

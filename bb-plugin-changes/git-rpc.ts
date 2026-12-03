@@ -73,6 +73,7 @@ export const gitFileSideSchema = z.discriminatedUnion("outcome", [
   z.object({
     file: z.object({
       content: z.string(),
+      // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The bb--git wire contract uses the literal "utf8".
       contentEncoding: z.enum(["base64", "utf8"]),
       mimeType: z.string().optional(),
       path: z.string(),

@@ -117,6 +117,7 @@ const setup = async function setup(
     diffPatch?: DiffPatchResult;
     diffFile?: (args: unknown) => Promise<{
       content: string;
+      // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The bb--git wire contract uses the literal "utf8".
       contentEncoding: "base64" | "utf8";
       sizeBytes: number;
       path?: string;
@@ -310,6 +311,7 @@ describe("getTextContext", () => {
       const content = input.target === "commit" ? "prefix\nold\nsuffix\n" : "prefix\nnew\nsuffix\n";
       return {
         content,
+        // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The bb--git wire contract uses the literal "utf8".
         contentEncoding: "utf8" as const,
         path: String(input.path),
         sizeBytes: Buffer.byteLength(content),
@@ -393,6 +395,7 @@ describe("getTextContext", () => {
         diffFile: (args) =>
           Promise.try(() => {
             readArgs.push(args as Record<string, unknown>);
+            // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- The bb--git wire contract uses the literal "utf8".
             return { content, contentEncoding: "utf8", path: "a.txt", sizeBytes: 4 };
           }),
       });
