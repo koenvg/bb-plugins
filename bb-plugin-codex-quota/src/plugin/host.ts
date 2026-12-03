@@ -1,5 +1,4 @@
 import { experimental_defineHostEntry } from "@get-bb/plugin-sdk";
-import type { ExperimentalHostRpcHandlers } from "@get-bb/plugin-sdk";
 import { hostContract, legacyQuotaView } from "../quota/contract.js";
 import type { QuotaRead } from "../quota/quota-cache.js";
 import { fetchNormalizedQuota } from "../account/feasibility.js";
@@ -29,20 +28,6 @@ export const createQuotaHostEntry = function createQuotaHostEntry(deps: Dependen
     ? createAntigravityAccount({ now: deps.now, read: deps.antigravityRead })
     : null;
   const history = deps.history ?? createHostHistory();
-  const observe: ExperimentalHostRpcHandlers<typeof hostContract>["accountObservationV2"] = async (
-    { challenge, refresh, includeActivity },
-    context,
-  ) => {
-    const signal = AbortSignal.any([context.signal, context.lifecycle.signal]);
-    if (!antigravity) {
-      return account.observation(challenge, refresh, includeActivity, signal);
-    }
-    const [codex, antigravityView] = await Promise.all([
-      account.observation(challenge, refresh, includeActivity, signal),
-      antigravity.quota(refresh, signal),
-    ]);
-    return { ...codex, antigravity: antigravityView };
-  };
   return experimental_defineHostEntry({
     contract: hostContract,
     dispose: () => {
@@ -60,12 +45,29 @@ export const createQuotaHostEntry = function createQuotaHostEntry(deps: Dependen
         );
         return { ...observation, quota: legacyQuotaView(observation.quota) };
       },
-      accountObservationV2: observe,
+      accountObservationV2: ({ challenge, refresh, includeActivity }, context) =>
+        account.observation(
+          challenge,
+          refresh,
+          includeActivity,
+          AbortSignal.any([context.signal, context.lifecycle.signal]),
+        ),
       activity: ({ refresh }, context) =>
         account.activity(
           refresh === true,
           AbortSignal.any([context.signal, context.lifecycle.signal]),
         ),
+      antigravityQuota: ({ refresh }, context) => {
+        const signal = AbortSignal.any([context.signal, context.lifecycle.signal]);
+        if (!antigravity) {
+          return Promise.resolve({
+            reason: "runtime-unavailable" as const,
+            snapshot: null,
+            state: "unavailable" as const,
+          });
+        }
+        return antigravity.quota(refresh === true, signal);
+      },
       calendarReport: (calendar, context) =>
         history.report(calendar, {
           dataDir: context.experimental_paths.dataDir,

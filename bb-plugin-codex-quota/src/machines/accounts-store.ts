@@ -17,25 +17,130 @@ export type AccountsApi = (input: {
   refresh: boolean;
   includeActivity: boolean;
 }) => Promise<unknown>;
+export type AntigravityAccountsApi = (input: { refresh: boolean }) => Promise<unknown>;
+export interface FeedSnapshot {
+  readonly data: MachineAccounts;
+  readonly updatedSeq: number;
+}
+interface FeedState {
+  data: MachineAccounts | null;
+  failed: boolean;
+  failures: number;
+  inFlight: Promise<void> | null;
+  loading: boolean;
+  nextReadAt: number;
+  timer?: ReturnType<typeof setTimeout>;
+  updatedSeq: number;
+}
 interface State {
+  codexLoading: boolean;
   data: MachineAccounts | null;
   loading: boolean;
   failed: boolean;
   now: number;
   owners: number;
 }
+const emptyFeed = (): FeedState => ({
+  data: null,
+  failed: false,
+  failures: 0,
+  inFlight: null,
+  loading: false,
+  nextReadAt: 0,
+  updatedSeq: 0,
+});
+const isUnknownMethodError = (error: unknown) =>
+  typeof error === "object" && error !== null && "code" in error && error.code === "unknown_method";
+const staleAccounts = (data: MachineAccounts): MachineAccounts => ({
+  ...data,
+  accounts: data.accounts.map((account) => ({
+    ...account,
+    activity: account.activity.snapshot
+      ? { ...account.activity, reason: "network", state: "stale" }
+      : account.activity,
+    quota: account.quota.snapshot
+      ? { ...account.quota, reason: "network", state: "stale" }
+      : account.quota,
+  })),
+});
+export const mergeMachineAccounts = function mergeMachineAccounts(
+  codex: FeedSnapshot | null,
+  antigravity: FeedSnapshot | null,
+): MachineAccounts | null {
+  if (!codex && !antigravity) {
+    return null;
+  }
+  if (!antigravity) {
+    return codex?.data ?? null;
+  }
+  if (!codex) {
+    return antigravity.data;
+  }
+  const fresher = codex.updatedSeq >= antigravity.updatedSeq ? codex.data : antigravity.data;
+  const machines = [...fresher.machines];
+  const activeMachineIds = new Set(machines.map((machine) => machine.id));
+  const codexAccounts: MachineAccounts["accounts"] = [];
+  const antigravityByMachine = new Map<string, MachineAccounts["accounts"][number]>();
+  for (const account of codex.data.accounts) {
+    const keptMachines = account.machines.filter((id) => activeMachineIds.has(id));
+    if (!keptMachines.length) {
+      continue;
+    }
+    const filtered = { ...account, machines: keptMachines };
+    if (filtered.provider === "antigravity") {
+      antigravityByMachine.set(keptMachines[0], filtered);
+    } else {
+      codexAccounts.push(filtered);
+    }
+  }
+  for (const account of antigravity.data.accounts) {
+    const keptMachines = account.machines.filter((id) => activeMachineIds.has(id));
+    if (!keptMachines.length) {
+      continue;
+    }
+    antigravityByMachine.set(keptMachines[0], { ...account, machines: keptMachines });
+  }
+  const accounts: MachineAccounts["accounts"] = [];
+  for (const account of codexAccounts) {
+    accounts.push(account);
+    for (const machineId of account.machines) {
+      const antigravityAccount = antigravityByMachine.get(machineId);
+      if (antigravityAccount) {
+        antigravityByMachine.delete(machineId);
+        accounts.push(antigravityAccount);
+      }
+    }
+  }
+  for (const remaining of antigravityByMachine.values()) {
+    accounts.push(remaining);
+  }
+  return {
+    accounts,
+    machines,
+    truncated: codex.data.truncated || antigravity.data.truncated,
+  };
+};
 /** One app-window owner for account refresh; footer and icon subscribers are passive. */
 export class MachineAccountsStore {
-  private state: State = { data: null, failed: false, loading: false, now: Date.now(), owners: 0 };
+  private state: State = {
+    codexLoading: false,
+    data: null,
+    failed: false,
+    loading: false,
+    now: Date.now(),
+    owners: 0,
+  };
   private listeners = new Set<() => void>();
-  private api: AccountsApi | null = null;
-  private apis = new Set<{ api: AccountsApi }>();
+  private apis = new Set<{ antigravityApi: AntigravityAccountsApi | null; api: AccountsApi }>();
   private generation = 0;
-  private nextReadAt = 0;
-  private failures = 0;
-  private timer?: ReturnType<typeof setTimeout>;
+  private sequence = 0;
+  private codexFeed: FeedState = emptyFeed();
+  private antigravityFeed: FeedState = emptyFeed();
+  private antigravityUnsupported = false;
   private clock?: ReturnType<typeof setInterval>;
-  private inFlight: Promise<void> | null = null;
+  private activeOwner() {
+    return [...this.apis].at(-1) ?? null;
+  }
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => {
@@ -49,14 +154,31 @@ export class MachineAccountsStore {
       listener();
     }
   }
-  start(api: AccountsApi) {
-    this.api = api;
-    const owner = { api };
+  private publish(now?: number) {
+    const data = mergeMachineAccounts(
+      this.codexFeed.data
+        ? { data: this.codexFeed.data, updatedSeq: this.codexFeed.updatedSeq }
+        : null,
+      this.antigravityFeed.data
+        ? { data: this.antigravityFeed.data, updatedSeq: this.antigravityFeed.updatedSeq }
+        : null,
+    );
+    this.set({
+      codexLoading: this.codexFeed.loading,
+      data,
+      failed: this.codexFeed.failed || this.antigravityFeed.failed,
+      loading: this.codexFeed.loading || this.antigravityFeed.loading,
+      ...(now === undefined ? {} : { now }),
+    });
+  }
+  start(api: AccountsApi, antigravityApi?: AntigravityAccountsApi) {
+    const owner = { antigravityApi: antigravityApi ?? null, api };
     this.apis.add(owner);
     this.set({ owners: this.state.owners + 1 });
     if (this.state.owners === 1) {
-      this.nextReadAt = 0;
-      this.failures = 0;
+      this.codexFeed = emptyFeed();
+      this.antigravityFeed = emptyFeed();
+      this.antigravityUnsupported = false;
       this.clock = setInterval(() => {
         this.set({ now: Date.now() });
       }, 1000);
@@ -69,99 +191,181 @@ export class MachineAccountsStore {
       }
       active = false;
       this.apis.delete(owner);
-      this.api = [...this.apis].at(-1)?.api ?? null;
       this.set({ owners: this.state.owners - 1 });
       if (!this.state.owners) {
         this.generation += 1;
-        clearTimeout(this.timer);
+        clearTimeout(this.codexFeed.timer);
+        clearTimeout(this.antigravityFeed.timer);
         clearInterval(this.clock);
-        this.api = null;
-        this.inFlight = null;
-        this.set({ data: null, failed: false, loading: false });
+        this.codexFeed = emptyFeed();
+        this.antigravityFeed = emptyFeed();
+        this.antigravityUnsupported = false;
+        this.set({ codexLoading: false, data: null, failed: false, loading: false });
       }
     };
   }
-  refresh = (force = true, includeActivity = false): Promise<void> => {
-    if (this.inFlight) {
-      const pending = this.inFlight;
-      return includeActivity ? pending.then(() => this.refresh(force, true)) : pending;
-    }
-    if (!this.api || !this.state.owners) {
-      return Promise.resolve();
-    }
-    if (!force && !includeActivity && Date.now() < this.nextReadAt) {
-      return Promise.resolve();
-    }
-    const { api } = this;
+  private runFeed(
+    feed: FeedState,
+    call: () => Promise<unknown>,
+    options: {
+      onSuccess?: (parsed: MachineAccounts) => void;
+      onUnsupported?: (error: unknown) => boolean;
+      publishStart?: boolean;
+      scheduleNext: () => void;
+    },
+  ): Promise<void> {
     const { generation } = this;
-    clearTimeout(this.timer);
-    this.set({ loading: true, now: Date.now() });
+    clearTimeout(feed.timer);
+    feed.loading = true;
+    if (options.publishStart !== false) {
+      this.publish(Date.now());
+    }
     const valid = () => generation === this.generation && this.state.owners > 0;
-    const run = Promise.resolve()
-      .then(() => (valid() ? api({ includeActivity, refresh: force }) : null))
-      .then((raw) => {
+    const run = (async () => {
+      // Defer past synchronous React StrictMode mount/cleanup replay before calling RPCs.
+      await Promise.resolve();
+      let unsupported = false;
+      try {
+        const raw = valid() ? await call() : null;
         if (!valid()) {
           return;
         }
         const parsed = accountsSchema.parse(raw);
-        // An allowance-only refresh must not overwrite an independently loaded activity observation.
-        const old = this.state.data;
-        if (!includeActivity && old) {
-          for (const account of parsed.accounts) {
-            const previous = old.accounts.find((value) => value.key === account.key);
-            if (previous) {
-              account.activity = previous.activity;
-            }
+        options.onSuccess?.(parsed);
+        feed.data = parsed;
+        feed.failed = false;
+        feed.updatedSeq = this.sequence += 1;
+      } catch (error) {
+        if (!valid()) {
+          return;
+        }
+        if (options.onUnsupported?.(error)) {
+          unsupported = true;
+          feed.failed = false;
+        } else {
+          feed.data = feed.data ? staleAccounts(feed.data) : null;
+          feed.failed = true;
+        }
+      } finally {
+        if (valid()) {
+          feed.inFlight = null;
+          feed.loading = false;
+          const now = Date.now();
+          this.publish(now);
+          if (!unsupported) {
+            const success =
+              !feed.failed &&
+              (!feed.data?.accounts.length ||
+                feed.data.accounts.some(
+                  (account) => visibleView(account.quota, now).state === "fresh",
+                ));
+            feed.failures = success ? 0 : feed.failures + 1;
+            const delay = success
+              ? 60_000
+              : Math.min(60_000 * 2 ** Math.min(feed.failures - 1, 3), 300_000);
+            feed.nextReadAt = now + delay;
+            feed.timer = setTimeout(() => {
+              options.scheduleNext();
+            }, delay);
           }
         }
-        return this.set({ data: parsed, failed: false });
-      })
-      .catch(() => {
-        if (!valid()) {
-          return;
-        }
-        const { data } = this.state;
-        this.set({
-          data: data
-            ? {
-                ...data,
-                accounts: data.accounts.map((account) => ({
-                  ...account,
-                  activity: account.activity.snapshot
-                    ? { ...account.activity, reason: "network", state: "stale" }
-                    : account.activity,
-                  quota: account.quota.snapshot
-                    ? { ...account.quota, reason: "network", state: "stale" }
-                    : account.quota,
-                })),
-              }
-            : null,
-          failed: true,
-        });
-      })
-      .finally(() => {
-        if (!valid()) {
-          return;
-        }
-        this.inFlight = null;
-        this.set({ loading: false, now: Date.now() });
-        const success =
-          !this.state.failed &&
-          (!this.state.data?.accounts.length ||
-            this.state.data.accounts.some(
-              (account) => visibleView(account.quota, Date.now()).state === "fresh",
-            ));
-        this.failures = success ? 0 : this.failures + 1;
-        const delay = success
-          ? 60_000
-          : Math.min(60_000 * 2 ** Math.min(this.failures - 1, 3), 300_000);
-        this.nextReadAt = Date.now() + delay;
-        this.timer = setTimeout(() => {
-          void this.refresh(false);
-        }, delay);
-      });
-    this.inFlight = run;
+      }
+    })();
+    feed.inFlight = run;
     return run;
+  }
+  private refreshCodex(
+    force: boolean,
+    includeActivity: boolean,
+    publishStart = true,
+  ): { promise: Promise<void>; started: boolean } {
+    const feed = this.codexFeed;
+    if (feed.inFlight) {
+      const pending = feed.inFlight;
+      return {
+        promise: includeActivity
+          ? pending.then(() => this.refreshCodex(force, true).promise)
+          : pending,
+        started: false,
+      };
+    }
+    const owner = this.activeOwner();
+    if (!owner || !this.state.owners) {
+      return { promise: Promise.resolve(), started: false };
+    }
+    if (!force && !includeActivity && Date.now() < feed.nextReadAt) {
+      return { promise: Promise.resolve(), started: false };
+    }
+    const { api } = owner;
+    return {
+      promise: this.runFeed(feed, () => api({ includeActivity, refresh: force }), {
+        onSuccess: (parsed) => {
+          // An allowance-only refresh must not overwrite an independently loaded activity observation.
+          const old = feed.data;
+          if (!includeActivity && old) {
+            for (const account of parsed.accounts) {
+              const previous = old.accounts.find((value) => value.key === account.key);
+              if (previous) {
+                account.activity = previous.activity;
+              }
+            }
+          }
+        },
+        publishStart,
+        scheduleNext: () => {
+          void this.refreshCodex(false, false).promise;
+        },
+      }),
+      started: true,
+    };
+  }
+  private refreshAntigravity(
+    force: boolean,
+    publishStart = true,
+  ): { promise: Promise<void>; started: boolean } {
+    const feed = this.antigravityFeed;
+    if (feed.inFlight) {
+      return { promise: feed.inFlight, started: false };
+    }
+    const owner = this.activeOwner();
+    if (!owner?.antigravityApi || this.antigravityUnsupported || !this.state.owners) {
+      return { promise: Promise.resolve(), started: false };
+    }
+    if (!force && Date.now() < feed.nextReadAt) {
+      return { promise: Promise.resolve(), started: false };
+    }
+    const { antigravityApi } = owner;
+    return {
+      promise: this.runFeed(feed, () => antigravityApi({ refresh: force }), {
+        onUnsupported: (error) => {
+          if (!isUnknownMethodError(error)) {
+            return false;
+          }
+          this.antigravityUnsupported = true;
+          return true;
+        },
+        publishStart,
+        scheduleNext: () => {
+          void this.refreshAntigravity(false).promise;
+        },
+      }),
+      started: true,
+    };
+  }
+  refresh = (force = true, includeActivity = false): Promise<void> => {
+    const codex = this.refreshCodex(force, includeActivity, false);
+    const runAntigravity =
+      !includeActivity &&
+      Boolean(this.activeOwner()?.antigravityApi) &&
+      !this.antigravityUnsupported;
+    const antigravity = runAntigravity ? this.refreshAntigravity(force, false) : null;
+    if (codex.started || antigravity?.started) {
+      this.publish(Date.now());
+    }
+    if (!antigravity) {
+      return codex.promise;
+    }
+    return Promise.all([codex.promise, antigravity.promise]).then(() => undefined);
   };
 }
 const pickLowest = (views: readonly QuotaStatus[]) => {

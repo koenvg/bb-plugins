@@ -135,6 +135,10 @@ export const hostContract = defineRpcContract({
     input: z.object({ refresh: z.boolean().optional() }).strict(),
     output: activityViewSchema,
   },
+  antigravityQuota: {
+    input: z.object({ refresh: z.boolean().optional() }).strict(),
+    output: dashboardQuotaViewSchema,
+  },
   calendarReport: { input: calendarQuerySchema, output: calendarReportSchema },
   collectorControl: { input: collectorCommandSchema, output: historyReadinessSchema },
   collectorMaintenance: { input: maintenanceCommandSchema, output: repairResultSchema },

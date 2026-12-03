@@ -34,6 +34,7 @@ import { createMachineCoordinator } from "../machines/machines-server.js";
 import {
   accountsRequestSchema,
   accountsSchema,
+  antigravityAccountsRequestSchema,
   legacyAccountsSchema,
   reportsRequestSchema,
   reportsSchema,
@@ -67,6 +68,7 @@ export const rpcContract = defineRpcContract({
   historyReadiness: { input: historyRequestSchema, output: historyReadinessSchema },
   machineAccounts: { input: accountsRequestSchema, output: legacyAccountsSchema },
   machineAccountsV2: { input: accountsRequestSchema, output: accountsSchema },
+  machineAntigravityAccounts: { input: antigravityAccountsRequestSchema, output: accountsSchema },
   machinePreparation: {
     input: z.object({ refresh: z.boolean() }).strict(),
     output: preparationSchema,
@@ -102,6 +104,17 @@ const unavailable = (
   reason: "no-selection" | "foreign-host" | "selection-changed" | "host-offline" | "unsupported",
 ) => ({ reason, snapshot: null, state: "unavailable" as const });
 
+const isUnknownHostMethod = (error: unknown, method: string): boolean =>
+  error instanceof Error &&
+  "status" in error &&
+  error.status === 502 &&
+  "body" in error &&
+  typeof error.body === "object" &&
+  error.body !== null &&
+  "code" in error.body &&
+  error.body.code === "command_failed" &&
+  error.message === `unknown host method "${method}"`;
+
 export default function plugin(bb: BbPluginApi) {
   const hostClient = bb.hosts.experimental_client({ contract: hostContract });
   const session = createSelectedHost({
@@ -129,6 +142,19 @@ export default function plugin(bb: BbPluginApi) {
     }
   };
   const machines = createMachineCoordinator({
+    antigravity: async (hostId, input, signal) => {
+      try {
+        return {
+          quota: await hostClient.call("antigravityQuota", input, { hostId, signal }),
+          supported: true as const,
+        };
+      } catch (error) {
+        if (signal.aborted || !isUnknownHostMethod(error, "antigravityQuota")) {
+          throw error;
+        }
+        return { supported: false as const };
+      }
+    },
     get: enrolledMachine,
     list: async () => {
       const hosts = await bb.sdk.hosts.list();
@@ -146,18 +172,7 @@ export default function plugin(bb: BbPluginApi) {
         return await hostClient.call("accountObservationV2", input, options);
       } catch (error) {
         // BB rejects an unknown method before running a host handler or reading quota.
-        if (
-          signal.aborted ||
-          !(error instanceof Error) ||
-          !("status" in error) ||
-          error.status !== 502 ||
-          !("body" in error) ||
-          typeof error.body !== "object" ||
-          error.body === null ||
-          !("code" in error.body) ||
-          error.body.code !== "command_failed" ||
-          error.message !== 'unknown host method "accountObservationV2"'
-        ) {
+        if (signal.aborted || !isUnknownHostMethod(error, "accountObservationV2")) {
           throw error;
         }
         return hostClient.call("accountObservation", input, options);
@@ -261,6 +276,7 @@ export default function plugin(bb: BbPluginApi) {
       };
     },
     machineAccountsV2: (input) => machines.accounts(input),
+    machineAntigravityAccounts: (input) => machines.antigravityAccounts(input),
     machinePreparation: ({ refresh }) => machines.preparation(refresh),
     machineReportSnapshot: ({ query }) => machines.lastKnown(query),
     machineReports: (input) => machines.reports(input),

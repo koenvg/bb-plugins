@@ -21,6 +21,7 @@ export { accountObservationInput, accountObservationSchema } from "../quota/cont
 export const accountsRequestSchema = z
   .object({ includeActivity: z.boolean(), refresh: z.boolean() })
   .strict();
+export const antigravityAccountsRequestSchema = z.object({ refresh: z.boolean() }).strict();
 const accountSchema = z.strictObject({
   activity: activityViewSchema,
   identity: z.enum(["verified", "unknown"]),

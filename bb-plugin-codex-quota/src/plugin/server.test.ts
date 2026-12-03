@@ -124,6 +124,111 @@ it("keeps paid credits and Antigravity accounts on the versioned dashboard route
   }
 });
 
+it("routes machineAccountsV2 and machineAntigravityAccounts to separate host RPCs and degrades unknown antigravityQuota cleanly", async () => {
+  const now = Date.now();
+  const codexQuota = quotaFixture(now, 63);
+  const antigravityQuota = {
+    ...quotaFixture(now, 88),
+    snapshot: { ...quotaFixture(now, 88).snapshot, bankedResets: null, plan: null },
+  };
+  const hostOne = makeHostResponse({ id: "host_one", status: "connected" });
+  const hostOld = makeHostResponse({ id: "host_old", status: "connected" });
+  const oldInlineAntigravity = {
+    ...quotaFixture(now, 79),
+    snapshot: { ...quotaFixture(now, 79).snapshot, bankedResets: null, plan: null },
+  };
+  const { bb, harness } = createFakePluginHost({
+    experimental_callHostRpc: (input) =>
+      resolveSyncFixture(() => {
+        if (input.method === "accountObservationV2") {
+          return {
+            activity: emptyActivity("unavailable"),
+            ...(input.hostId === "host_old" ? { antigravity: oldInlineAntigravity } : {}),
+            proof: "a".repeat(64),
+            quota: codexQuota,
+          };
+        }
+        if (input.method === "antigravityQuota") {
+          if (input.hostId === "host_old") {
+            const message = 'unknown host method "antigravityQuota"';
+            throw Object.assign(new Error(message), {
+              body: { code: "command_failed", message },
+              status: 502,
+            });
+          }
+          return antigravityQuota;
+        }
+        throw new Error(`Unexpected host method ${input.method}`);
+      }),
+    pluginId: "codex-quota",
+    sdk: {
+      hosts: {
+        get: ({ hostId }) => resolveSyncFixture(() => (hostId === "host_one" ? hostOne : hostOld)),
+        list: () => resolveSyncFixture(() => [hostOne, hostOld]),
+      },
+    },
+  });
+  await plugin(bb);
+  try {
+    const codex = await harness.behavior.callRpc("machineAccountsV2", {
+      includeActivity: false,
+      refresh: false,
+    });
+    expect(codex).toMatchObject({
+      accounts: [
+        { identity: "verified", machines: ["host_one", "host_old"], provider: "codex" },
+        {
+          identity: "local",
+          key: "antigravity-host_old",
+          machines: ["host_old"],
+          provider: "antigravity",
+          quota: oldInlineAntigravity,
+        },
+      ],
+    });
+    expect(harness.experimental_hostRpcCalls.map(({ method }) => method)).toEqual([
+      "accountObservationV2",
+      "accountObservationV2",
+    ]);
+
+    const antigravity = await harness.behavior.callRpc("machineAntigravityAccounts", {
+      refresh: true,
+    });
+    expect(antigravity).toEqual({
+      accounts: [
+        {
+          activity: emptyActivity("unsupported"),
+          identity: "local",
+          key: "antigravity-host_one",
+          machines: ["host_one"],
+          provider: "antigravity",
+          quota: antigravityQuota,
+        },
+      ],
+      machines: [
+        { id: "host_one", name: hostOne.name, status: "connected" },
+        { id: "host_old", name: hostOld.name, status: "connected" },
+      ],
+      truncated: false,
+    });
+    expect(harness.experimental_hostRpcCalls.slice(2)).toMatchObject([
+      { hostId: "host_one", input: { refresh: true }, method: "antigravityQuota" },
+      { hostId: "host_old", input: { refresh: true }, method: "antigravityQuota" },
+    ]);
+
+    const legacy = await harness.behavior.callRpc("machineAccounts", {
+      includeActivity: false,
+      refresh: false,
+    });
+    expect(legacy).toMatchObject({
+      accounts: [{ identity: "verified", quota: codexQuota }],
+    });
+    expect(legacy).toHaveProperty("accounts.length", 1);
+  } finally {
+    await harness.lifecycle.dispose();
+  }
+});
+
 describe("Codex Quota scaffold", () => {
   it("only calls the selected enrolled host through the typed host RPC", async () => {
     const { bb, harness } = createFakePluginHost({
