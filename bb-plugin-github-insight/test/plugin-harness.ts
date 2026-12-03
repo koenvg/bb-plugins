@@ -79,6 +79,7 @@ export const prHeadResponse = function prHeadResponse({
 export const setup = async function setup(options: {
   threads: ThreadOptions[];
   pullRequests?: Record<string, PullRequestResult>;
+  onRefreshPullRequest?: (environmentId: string) => void;
   host?: (call: HostCall) => unknown;
   projects?: Pick<ProjectListItem, "id" | "kind" | "gitRemoteUrl" | "updatedAt">[];
   primaryHostId?: string | null;
@@ -109,7 +110,15 @@ export const setup = async function setup(options: {
       plugins: {
         callRpc: ({ pluginId, method, input, outputSchema }) =>
           Promise.try(() => {
-            if (pluginId !== "bb--github-pr-status" || method !== "pullRequests") {
+            if (pluginId !== "bb--github-pr-status") {
+              throw new Error(`Unexpected plugin RPC ${pluginId}.${method}`);
+            }
+            if (method === "refresh") {
+              const { environmentId } = z.object({ environmentId: z.string() }).parse(input);
+              options.onRefreshPullRequest?.(environmentId);
+              return outputSchema.parse({ ok: true });
+            }
+            if (method !== "pullRequests") {
               throw new Error(`Unexpected plugin RPC ${pluginId}.${method}`);
             }
             const { keys } = z.object({ keys: z.array(z.string()) }).parse(input);

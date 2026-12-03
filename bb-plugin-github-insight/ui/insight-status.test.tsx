@@ -318,6 +318,20 @@ describe("PR insight availability in both views", () => {
     expect(f.refresh).not.toHaveBeenCalled();
   });
 
+  it("keeps the composer PR banner visible in wide card-mode panes", async () => {
+    const slot = renderSlot<object, ReadMethods>(
+      banner,
+      {},
+      {
+        composer: { scope: { kind: "thread", threadId: "a" } },
+        rpc: { getInsight: () => Promise.try(() => ok()), refresh: () => Promise.try(() => ok()) },
+        threadContextKind: "card",
+      },
+    );
+
+    await within(slot.container).findByText("Draft");
+  });
+
   it("does not show retained A data or its late read after navigating to B", async () => {
     const f = fixture();
     await within(f.chat.container).findByText("Draft");

@@ -1,8 +1,4 @@
-import {
-  experimental_useAppPanel,
-  experimental_useThreadContextKind,
-  useComposer,
-} from "@get-bb/plugin-sdk/app";
+import { experimental_useAppPanel, useComposer } from "@get-bb/plugin-sdk/app";
 import type { ExperimentalThreadContextSegmentInput } from "@get-bb/plugin-sdk/app";
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { Icon } from "@/components/ui/icon";
@@ -78,10 +74,8 @@ export const ComposerPrController = () => {
 export const usePrSummaryVisible = function usePrSummaryVisible({
   threadId,
 }: ExperimentalThreadContextSegmentInput) {
-  const kind = experimental_useThreadContextKind();
   const state = useComposerPrState(threadId);
   return (
-    kind === "banner" &&
     state !== undefined &&
     (state.insight.result?.kind !== "no_pr" ||
       state.palette.state.kind !== "idle" ||

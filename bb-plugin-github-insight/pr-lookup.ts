@@ -71,12 +71,17 @@ export const createPrLookup = function createPrLookup({
     pause.pauseUntilReset(resetAt);
   };
 
-  const lookUp = async function lookUp(environmentId: string): Promise<PrResolution> {
+  const lookUp = async function lookUp(
+    environmentId: string,
+    forceRefresh: boolean,
+  ): Promise<PrResolution> {
     let linked: PullRequestResult;
     let environment: Awaited<ReturnType<typeof sdk.environments.get>>;
     try {
       [linked, environment] = await Promise.all([
-        lookupPullRequest(sdk.plugins, environmentId),
+        forceRefresh
+          ? lookupPullRequest(sdk.plugins, environmentId, { forceRefresh: true })
+          : lookupPullRequest(sdk.plugins, environmentId),
         sdk.environments.get({ environmentId }),
       ]);
     } catch (error) {
@@ -113,7 +118,10 @@ export const createPrLookup = function createPrLookup({
   };
 
   // A lookup through a disconnected host can hang. Later callers stop waiting on it after a while.
-  const lookUpOnce = function lookUpOnce(environmentId: string): Promise<PrResolution> {
+  const lookUpOnce = function lookUpOnce(
+    environmentId: string,
+    forceRefresh: boolean,
+  ): Promise<PrResolution> {
     const current = running.get(environmentId);
     if (current !== undefined) {
       return current.done;
@@ -129,7 +137,7 @@ export const createPrLookup = function createPrLookup({
       release();
     };
     timer = setTimeout(forget, LOOKUP_SHARE_MS);
-    done = lookUp(environmentId).finally(forget);
+    done = lookUp(environmentId, forceRefresh).finally(forget);
     running.set(environmentId, { done, released });
     return done;
   };
@@ -138,7 +146,7 @@ export const createPrLookup = function createPrLookup({
     environmentId: string,
   ): Promise<PrResolution> {
     await running.get(environmentId)?.released;
-    return lookUpOnce(environmentId);
+    return lookUpOnce(environmentId, true);
   };
 
   const resolveEnvironmentPr = function resolveEnvironmentPr(
@@ -158,7 +166,7 @@ export const createPrLookup = function createPrLookup({
         if (reusable) {
           return known.resolution;
         }
-        return lookUpOnce(environmentId);
+        return lookUpOnce(environmentId, false);
       }
       return lookUpAfterRunning(environmentId);
     });

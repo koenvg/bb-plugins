@@ -8,6 +8,7 @@ import type { PullRequestRef } from "../core/pr-ref";
 import { buildSummary, shouldWriteSummary } from "../core/summary";
 import type { PrSummary, WrittenSummary } from "../core/summary";
 import { GhFailureError, RATE_LIMITED_TEXT } from "../github/gh-failure";
+import { RECHECK_NO_PR } from "../pr-lookup";
 import type { LookupOptions, PrResolution, PrTarget } from "../pr-lookup";
 import type { RateLimitPause } from "../github/rate-limit-pause";
 import type { InsightUpdated } from "../core/insight-updated";
@@ -265,8 +266,12 @@ export const createInsightService = function createInsightService(deps: InsightS
         : { error: message, good: null, ...failure };
     }
     entries.set(key, next);
-    if (previous?.fromStorage === true || !sameData(previous, next)) {
+    const linkedNewThread = [...next.threadIds].some((id) => !previous?.threadIds.has(id));
+    const dataChanged = previous?.fromStorage === true || !sameData(previous, next);
+    if (dataChanged || linkedNewThread) {
       deps.publish({ prKeys: [key], threadIds: [...next.threadIds] });
+    }
+    if (dataChanged) {
       await storeReading(key, next);
     }
     await syncSummaries(next);
@@ -405,7 +410,7 @@ export const createInsightService = function createInsightService(deps: InsightS
     },
 
     async getInsight(threadId: string): Promise<InsightResult> {
-      const resolution = await deps.resolvePr(threadId);
+      const resolution = await deps.resolvePr(threadId, RECHECK_NO_PR);
       if (resolution.kind !== "pr") {
         return resolution;
       }
