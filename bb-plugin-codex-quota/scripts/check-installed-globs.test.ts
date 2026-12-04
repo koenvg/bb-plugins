@@ -30,6 +30,7 @@ const balancedSource = dirname(
   createRequire(join(braceSource, "package.json")).resolve("balanced-match/package.json"),
 );
 let fixture: string;
+let minimatchDir: string;
 let braceDir: string;
 const json = function json(path: string, value: unknown) {
   mkdirSync(dirname(path), { recursive: true });
@@ -55,7 +56,7 @@ beforeEach(() => {
   writeFileSync(join(piDir, "index.js"), 'throw new Error("The guard must not load Pi");');
   // Small offline fixture. Reuse real glob code, but synthesize package versions
   // and nested placement. A separate clean-install probe verifies actual 5.0.9.
-  const minimatchDir = join(piDir, "node_modules/minimatch");
+  minimatchDir = join(piDir, "node_modules/minimatch");
   cpSync(minimatchSource, minimatchDir, { recursive: true });
   cpSync(matcherSource, join(minimatchDir, "node_modules/@isaacs/nonrecursive-glob-match"), {
     recursive: true,
@@ -63,6 +64,18 @@ beforeEach(() => {
   braceDir = join(minimatchDir, "node_modules/brace-expansion");
   cpSync(braceSource, braceDir, { recursive: true });
   cpSync(balancedSource, join(braceDir, "node_modules/balanced-match"), { recursive: true });
+  // Fixed root minimatch decoy must not mask Pi's nested copy.
+  const rootMinimatchDecoy = join(fixture, "node_modules/minimatch");
+  json(join(rootMinimatchDecoy, "package.json"), {
+    exports: { ".": "./index.js", "./package.json": "./package.json" },
+    name: "minimatch",
+    type: "module",
+    version: "11.0.10",
+  });
+  writeFileSync(
+    join(rootMinimatchDecoy, "index.js"),
+    'throw new Error("Wrong minimatch instance");',
+  );
   // Fixed decoys at both Quota and Pi roots must not mask minimatch's nested copy.
   for (const parent of [fixture, piDir]) {
     const decoy = join(parent, "node_modules/brace-expansion");
@@ -100,6 +113,20 @@ it("follows Pi's nested minimatch copy rather than either fixed root decoy", () 
   expect(result.status, result.stderr).toBe(0);
   expect(result.stdout).toContain(pathToFileURL(braceDir).href);
 });
+it.each(["10.2.6", "11.0.3", "11.0.6", "11.0.7", "11.0.8-rc.1", "unknown"])(
+  "rejects installed minimatch %s even when a fixed root decoy exists",
+  (version) => {
+    const path = join(minimatchDir, "package.json");
+    json(path, { ...JSON.parse(readFileSync(path, "utf-8")), version });
+    const result = run(fixture);
+    expect(result.error).toBeUndefined();
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(`installed ${version} at ${pathToFileURL(path).href}`);
+    expect(result.stderr).toContain("requires stable >=11.0.8");
+    expect(result.stderr).toContain("Parent lockfile edits or audit output are not proof");
+    expect(result.stdout).toBe("");
+  },
+);
 it.each(["5.0.9", "5.0.10", "5.0.11", "5.0.12-rc.1", "unknown"])(
   "rejects installed %s even when the parent lockfile claims 5.0.12",
   (version) => {
