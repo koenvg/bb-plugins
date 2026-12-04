@@ -25,33 +25,31 @@ export const ConfirmDialog = ({
   open,
   onOpenChange,
   confirm,
-}: ConfirmDialogProps) => {
-  return (
-    <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
-      {trigger && <AlertDialog.Trigger asChild>{trigger}</AlertDialog.Trigger>}
-      <AlertDialog.Portal>
-        <AlertDialog.Overlay className="fixed inset-0 z-50 bg-black/40" />
-        <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 flex w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-lg border border-border bg-background p-6 shadow-sm">
-          <AlertDialog.Title className="text-base font-semibold">{title}</AlertDialog.Title>
-          <AlertDialog.Description className="flex flex-col gap-1 text-sm text-muted-foreground">
-            {description}
-          </AlertDialog.Description>
-          <div className="flex justify-end gap-2">
-            <AlertDialog.Cancel
-              className={cn(BUTTON_CLASS, "border border-input hover:bg-state-hover")}
-            >
-              Cancel
-            </AlertDialog.Cancel>
-            <AlertDialog.Action
-              className={cn(BUTTON_CLASS, "bg-foreground text-background hover:bg-foreground/90")}
-              onClick={confirm}
-              disabled={running}
-            >
-              {confirmLabel}
-            </AlertDialog.Action>
-          </div>
-        </AlertDialog.Content>
-      </AlertDialog.Portal>
-    </AlertDialog.Root>
-  );
-};
+}: ConfirmDialogProps) => (
+  <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
+    {trigger && <AlertDialog.Trigger asChild>{trigger}</AlertDialog.Trigger>}
+    <AlertDialog.Portal>
+      <AlertDialog.Overlay className="fixed inset-0 z-50 bg-black/40" />
+      <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 flex w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-lg border border-border bg-background p-6 shadow-sm">
+        <AlertDialog.Title className="text-base font-semibold">{title}</AlertDialog.Title>
+        <AlertDialog.Description className="flex flex-col gap-1 text-sm text-muted-foreground">
+          {description}
+        </AlertDialog.Description>
+        <div className="flex justify-end gap-2">
+          <AlertDialog.Cancel
+            className={cn(BUTTON_CLASS, "border border-input hover:bg-state-hover")}
+          >
+            Cancel
+          </AlertDialog.Cancel>
+          <AlertDialog.Action
+            className={cn(BUTTON_CLASS, "bg-foreground text-background hover:bg-foreground/90")}
+            onClick={confirm}
+            disabled={running}
+          >
+            {confirmLabel}
+          </AlertDialog.Action>
+        </div>
+      </AlertDialog.Content>
+    </AlertDialog.Portal>
+  </AlertDialog.Root>
+);

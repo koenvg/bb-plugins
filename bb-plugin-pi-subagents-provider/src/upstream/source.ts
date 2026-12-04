@@ -114,7 +114,7 @@ export const inspectStableSource = async function inspectStableSource(
           } as const;
         }
       };
-      for await (const stepResult of (async function* () {
+      for await (const stepResult of (async function* prerequisiteChecks() {
         for (const stepInput of stepItems) {
           yield runStep(stepInput);
         }

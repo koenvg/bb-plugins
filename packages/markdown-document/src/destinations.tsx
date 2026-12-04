@@ -38,8 +38,15 @@ type DestinationScope = Readonly<{
   resources: RemoteImages | null;
   navigate?: (id: string) => void;
 }>;
+export const DestinationContext = createContext<DestinationScope>({
+  policy: denyDestinations,
+  requests: new Set(),
+  resources: null,
+});
+
 export const HeadingLink = ({
   target,
+  children,
   ...props
 }: Omit<ComponentProps<"a">, "target"> & { target: string }) => {
   const { navigate } = useContext(DestinationContext);
@@ -56,15 +63,28 @@ export const HeadingLink = ({
       data-heading-target={target}
       onClick={handleActivate}
       onAuxClick={handleActivate}
-    />
+    >
+      {children}
+    </a>
   );
 };
 
-export const DestinationContext = createContext<DestinationScope>({
-  policy: denyDestinations,
-  requests: new Set(),
-  resources: null,
-});
+const remoteDestinationAllowed = function remoteDestinationAllowed(url: string, image: boolean) {
+  try {
+    const parsed = new URL(url);
+    return (
+      !!parsed.hostname &&
+      !parsed.username &&
+      !parsed.password &&
+      (!image ||
+        !/\.(?:[Ss][Vv][Gg]|[Hh][Tt][Mm][Ll]?|[Pp][Dd][Ff]|[Tt][Ii][Ff][Ff]?)$/u.test(
+          parsed.pathname,
+        ))
+    );
+  } catch {
+    return false;
+  }
+};
 
 export const checkedDestination = function checkedDestination(
   url: string,
@@ -118,23 +138,6 @@ export const checkedDestination = function checkedDestination(
     return false;
   }
   return remote ? remoteDestinationAllowed(url, image) : !decodeURIComponent(path).includes(":");
-};
-
-const remoteDestinationAllowed = function remoteDestinationAllowed(url: string, image: boolean) {
-  try {
-    const parsed = new URL(url);
-    return (
-      !!parsed.hostname &&
-      !parsed.username &&
-      !parsed.password &&
-      (!image ||
-        !/\.(?:[Ss][Vv][Gg]|[Hh][Tt][Mm][Ll]?|[Pp][Dd][Ff]|[Tt][Ii][Ff][Ff]?)$/u.test(
-          parsed.pathname,
-        ))
-    );
-  } catch {
-    return false;
-  }
 };
 
 const grant = function grant(scope: DestinationScope, url: string, image: boolean) {

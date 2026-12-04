@@ -110,7 +110,11 @@ describe("Manage folders", () => {
   });
 
   it("withholds the delete impact until the project list has loaded", async () => {
-    const { promise: projectsLoaded, resolve: releaseProjects } = Promise.withResolvers<void>();
+    const { promise: projectsLoaded, resolve: resolveProjects } =
+      Promise.withResolvers<undefined>();
+    const releaseProjects = () => {
+      resolveProjects(undefined);
+    };
     const deleteCalls: Record<string, unknown>[] = [];
     const slot = renderFolders({
       deleteFolder: (input: Record<string, unknown>) => {

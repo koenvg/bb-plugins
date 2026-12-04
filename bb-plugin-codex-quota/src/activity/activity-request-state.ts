@@ -91,7 +91,8 @@ export class ActivityRequestState {
       return Promise.resolve();
     }
     this.lastAttempt = now;
-    const sequence = (this.sequence += 1);
+    this.sequence += 1;
+    const { sequence } = this;
     const input = {
       generation: this.selection.generation,
       hostId: this.selection.hostId,

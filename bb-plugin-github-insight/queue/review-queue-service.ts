@@ -268,16 +268,16 @@ const sectionOf = function sectionOf(prs: LinkedQueuePr[]): QueueSection {
 };
 
 const sleep = function sleep(ms: number, signal: AbortSignal): Promise<void> {
-  const { promise, resolve, reject } = Promise.withResolvers<void>();
+  const { promise, resolve, reject } = Promise.withResolvers<undefined>();
   try {
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    const state: { timer?: ReturnType<typeof setTimeout> } = {};
     const done = function done() {
-      clearTimeout(timer);
+      clearTimeout(state.timer);
       signal.removeEventListener("abort", done);
-      resolve();
+      resolve(undefined);
     };
 
-    timer = setTimeout(done, ms);
+    state.timer = setTimeout(done, ms);
     signal.addEventListener("abort", done, { once: true });
   } catch (error) {
     reject(error);
@@ -795,8 +795,8 @@ export const createReviewQueueService = function createReviewQueueService(
     if (signal.aborted) {
       return;
     }
-    const { promise: aborted, resolve } = Promise.withResolvers<void>();
-    signal.addEventListener("abort", () => resolve(), { once: true });
+    const { promise: aborted, resolve } = Promise.withResolvers<undefined>();
+    signal.addEventListener("abort", () => resolve(undefined), { once: true });
     const refresh = () => Promise.race([refreshReviewQueue(), aborted]);
     await refresh();
 

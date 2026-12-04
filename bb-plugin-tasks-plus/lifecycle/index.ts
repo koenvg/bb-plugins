@@ -59,30 +59,27 @@ const transitionTrackedThread = function transitionTrackedThread(
   }
 };
 
-const waitForNextReconciliation = function waitForNextReconciliation(
+const waitForNextReconciliation = async function waitForNextReconciliation(
   signal: AbortSignal,
   intervalMs: number,
 ): Promise<void> {
   if (signal.aborted) {
-    return Promise.resolve();
+    return;
   }
-  {
-    const { promise, resolve, reject } = Promise.withResolvers<void>();
-    try {
-      let timer: ReturnType<typeof setTimeout>;
-      const onAbort = () => {
-        clearTimeout(timer);
-        resolve();
-      };
-      timer = setTimeout(() => {
-        signal.removeEventListener("abort", onAbort);
-        resolve();
-      }, intervalMs);
-      signal.addEventListener("abort", onAbort, { once: true });
-    } catch (setupError) {
-      reject(setupError);
-    }
-    return promise;
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  const done = () => {
+    resolve(undefined);
+  };
+  const timer = setTimeout(() => {
+    signal.removeEventListener("abort", done);
+    done();
+  }, intervalMs);
+  signal.addEventListener("abort", done, { once: true });
+  try {
+    await promise;
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", done);
   }
 };
 
@@ -144,7 +141,7 @@ export const registerLifecycle = async function registerLifecycle(
         }
         await reconcileTrackedThread(trackedThread);
       };
-      for await (const stepResult of (async function* () {
+      for await (const stepResult of (async function* reconcileSteps() {
         for (const stepInput of stepItems) {
           yield runStep(stepInput);
         }
@@ -187,7 +184,7 @@ export const registerLifecycle = async function registerLifecycle(
           }
           await reconcileTrackedThreads();
         };
-        for await (const stepResult of (async function* () {
+        for await (const stepResult of (async function* start() {
           while (!signal.aborted) {
             yield runStep();
           }

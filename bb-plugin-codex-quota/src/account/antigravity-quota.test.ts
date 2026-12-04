@@ -2,9 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { quotaSnapshotSchema } from "../quota/contract.js";
 import { formatCompactCountdown } from "../quota/reset-countdown.js";
 import { normalizeAntigravityQuota, readAntigravityQuota } from "./antigravity-quota.js";
+import { forEachSerial } from "../serial.js";
 
 const observedAt = Date.UTC(2026, 9, 15, 14, 30, 0);
-const signal = new AbortController().signal;
+const { signal } = new AbortController();
 
 const capturedPayload = () => ({
   command: {
@@ -239,10 +240,12 @@ describe("Antigravity quota normalization", () => {
 
 describe("Antigravity CLI reader", () => {
   it("runs the CLI with fixed json arguments and normalizes the returned payload", async () => {
-    const exec = vi.fn(async () => ({
-      stderr: "",
-      stdout: JSON.stringify(capturedPayload()),
-    }));
+    const exec = vi.fn(() =>
+      Promise.resolve({
+        stderr: "",
+        stdout: JSON.stringify(capturedPayload()),
+      }),
+    );
     const result = await readAntigravityQuota(signal, {
       binary: "/custom/bin/antigravity",
       exec,
@@ -261,51 +264,53 @@ describe("Antigravity CLI reader", () => {
     const secret = "bearer-secret-never-leak";
     const cases: [() => Promise<{ stderr: string; stdout: string }>, string][] = [
       [
-        async () => {
-          throw Object.assign(new Error("spawn ENOENT"), { code: "ENOENT" });
-        },
+        () => Promise.reject(Object.assign(new Error("spawn ENOENT"), { code: "ENOENT" })),
         "runtime-unavailable",
       ],
       [
-        async () => {
-          throw Object.assign(new Error("exit 1"), {
-            code: 1,
-            stderr: `Authentication required for ${secret}`,
-            stdout: "",
-          });
-        },
+        () =>
+          Promise.reject(
+            Object.assign(new Error("exit 1"), {
+              code: 1,
+              stderr: `Authentication required for ${secret}`,
+              stdout: "",
+            }),
+          ),
         "auth-required",
       ],
       [
-        async () => ({
-          stderr: "",
-          stdout: JSON.stringify({
-            error: { message: `Please sign in (${secret})` },
-            status: "ERROR",
+        () =>
+          Promise.resolve({
+            stderr: "",
+            stdout: JSON.stringify({
+              error: { message: `Please sign in (${secret})` },
+              status: "ERROR",
+            }),
           }),
-        }),
         "auth-required",
       ],
       [
-        async () => {
-          throw Object.assign(new Error("killed"), { killed: true, stderr: "", stdout: "" });
-        },
+        () =>
+          Promise.reject(
+            Object.assign(new Error("killed"), { killed: true, stderr: "", stdout: "" }),
+          ),
         "network",
       ],
       [
-        async () => {
-          throw Object.assign(new Error("exit 1"), {
-            code: 1,
-            stderr: `backend 503 ${secret}`,
-            stdout: "",
-          });
-        },
+        () =>
+          Promise.reject(
+            Object.assign(new Error("exit 1"), {
+              code: 1,
+              stderr: `backend 503 ${secret}`,
+              stdout: "",
+            }),
+          ),
         "service",
       ],
-      [async () => ({ stderr: "", stdout: "not json" }), "unsupported"],
+      [() => Promise.resolve({ stderr: "", stdout: "not json" }), "unsupported"],
     ];
 
-    for (const [execImpl, expectedStatus] of cases) {
+    await forEachSerial(cases, async ([execImpl, expectedStatus]) => {
       const result = await readAntigravityQuota(signal, {
         binary: "antigravity",
         exec: execImpl,
@@ -313,7 +318,7 @@ describe("Antigravity CLI reader", () => {
       });
       expect(result).toEqual({ snapshot: null, status: expectedStatus });
       expect(JSON.stringify(result)).not.toContain(secret);
-    }
+    });
   });
 });
 

@@ -164,15 +164,17 @@ const pickListStatus = async function pickListStatus(slot: Slot, key: string) {
   fireEvent.click(await slot.findByRole("menuitem", { name: /In Progress/u }));
 };
 
+const boardColumnRect = function boardColumnRect(this: Element) {
+  const columns = [...document.querySelectorAll("[data-board-column]")];
+  const index = columns.indexOf(this);
+  const left = index === -1 ? 0 : index * 300;
+  const width = index === -1 ? 3000 : 230;
+  return DOMRect.fromRect({ height: 1000, width, x: left, y: 0 });
+};
+
 const layOutBoardColumns = function layOutBoardColumns() {
   const original = Element.prototype.getBoundingClientRect;
-  Element.prototype.getBoundingClientRect = function getBoundingClientRect(this: Element) {
-    const columns = [...document.querySelectorAll("[data-board-column]")];
-    const index = columns.indexOf(this);
-    const left = index !== -1 ? index * 300 : 0;
-    const width = index !== -1 ? 230 : 3000;
-    return DOMRect.fromRect({ height: 1000, width, x: left, y: 0 });
-  };
+  Element.prototype.getBoundingClientRect = boardColumnRect;
   return () => {
     Element.prototype.getBoundingClientRect = original;
   };

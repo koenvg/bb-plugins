@@ -127,13 +127,13 @@ it("redelivers an unchanged cached catalog after host recovery without changing 
     const read = async () =>
       historyReadinessSchema.parse(await call("host-one", new AbortController().signal));
     let before = await read();
-    async function readUntilComplete(remaining: number): Promise<void> {
+    const readUntilComplete = async function readUntilComplete(remaining: number): Promise<void> {
       if (remaining === 0 || before.collection?.attribution?.discovery === "complete") {
         return;
       }
       before = await read();
       await readUntilComplete(remaining - 1);
-    }
+    };
     await readUntilComplete(12);
     expect(before.collection?.attribution?.threads).toMatchObject([
       { threadId: "thr_owned", totalTokens: 5 },
@@ -144,13 +144,13 @@ it("redelivers an unchanged cached catalog after host recovery without changing 
     const calls = sdkCalls;
     await writeFile(join(directory, "usage-v1.sqlite"), "owned-confirmed-corruption");
     let recovered = await read();
-    async function readUntilRecovered(remaining: number): Promise<void> {
+    const readUntilRecovered = async function readUntilRecovered(remaining: number): Promise<void> {
       if (remaining === 0 || recovered.collection?.attribution?.discovery === "complete") {
         return;
       }
       recovered = await read();
       await readUntilRecovered(remaining - 1);
-    }
+    };
     await readUntilRecovered(5);
     expect(recovered.health?.state).toBe("recovered");
     expect(recovered.collection?.enabled).toBe(false);

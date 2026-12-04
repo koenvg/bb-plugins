@@ -15,6 +15,17 @@ const disposeNext = async function disposeNext(): Promise<void> {
   await requireFixtureValue(hosts.pop()).lifecycle.dispose();
   await disposeNext();
 };
+const runSequentially = async <T>(
+  items: readonly T[],
+  run: (item: T) => Promise<void>,
+  index = 0,
+): Promise<void> => {
+  if (index >= items.length) {
+    return;
+  }
+  await run(items[index]);
+  await runSequentially(items, run, index + 1);
+};
 afterEach(disposeNext);
 const projects = ["enabled", "disabled", "prompt_only", "absent", "new_prompt"].map((id) => ({
   id,
@@ -117,35 +128,35 @@ describe("enablement inheritance through the official host", () => {
     expect(
       await host.harness.behavior.callRpc("getProject", { projectId: "absent" }),
     ).toMatchObject({ enableByDefault: false, enabled: false, enabledOverride: null });
-    await (
+    await runSequentially(
       [
         ["enabled", true],
         ["disabled", false],
         ["prompt_only", false],
-      ] as const
-    ).reduce(async (previous, [projectId, enabled]) => {
-      await previous;
-      expect(await host.harness.behavior.callRpc("getProject", { projectId })).toMatchObject({
-        enableByDefault: false,
-        enabled,
-        enabledOverride: enabled,
-      });
-    }, Promise.resolve());
+      ] as const,
+      async ([projectId, enabled]) => {
+        expect(await host.harness.behavior.callRpc("getProject", { projectId })).toMatchObject({
+          enableByDefault: false,
+          enabled,
+          enabledOverride: enabled,
+        });
+      },
+    );
     await host.harness.behavior.setSettings({ enableByDefault: true });
-    await (
+    await runSequentially(
       [
         ["enabled", true, exact],
         ["disabled", false, null],
         ["prompt_only", false, exact],
-      ] as const
-    ).reduce(async (previous, [projectId, enabled, prompt]) => {
-      await previous;
-      expect(await host.harness.behavior.callRpc("getProject", { projectId })).toMatchObject({
-        enabled,
-        enabledOverride: enabled,
-        prompt,
-      });
-    }, Promise.resolve());
+      ] as const,
+      async ([projectId, enabled, prompt]) => {
+        expect(await host.harness.behavior.callRpc("getProject", { projectId })).toMatchObject({
+          enabled,
+          enabledOverride: enabled,
+          prompt,
+        });
+      },
+    );
     const result = await host.harness.behavior.runCli([
       "enablement",
       "reset",
@@ -153,8 +164,7 @@ describe("enablement inheritance through the official host", () => {
       "prompt_only",
     ]);
     expect(result.exitCode).toBe(0);
-    await Array.from({ length: 2 }).reduce(async (previous) => {
-      await previous;
+    await runSequentially([0, 1], async () => {
       host = await host.harness.lifecycle.reload(plugin);
       hosts.pop();
       hosts.push(host.harness);
@@ -167,7 +177,7 @@ describe("enablement inheritance through the official host", () => {
       expect(
         await host.harness.behavior.callRpc("getProject", { projectId: "disabled" }),
       ).toMatchObject({ enabled: false, enabledOverride: false, prompt: null });
-    }, Promise.resolve());
+    });
   });
 
   it("starts off, keeps prompt writes independent, and shares CLI and RPC resolution", async () => {
@@ -180,8 +190,7 @@ describe("enablement inheritance through the official host", () => {
       enabled: false,
       enabledOverride: null,
     });
-    await [false, true].reduce(async (previous, enableByDefault) => {
-      await previous;
+    await runSequentially([false, true], async (enableByDefault) => {
       await host.harness.behavior.setSettings({ enableByDefault });
       await rpc("setPrompt", { expectedPrompt: null, projectId: "new_prompt", prompt: exact });
       expect(await rpc("getProject", { projectId: "new_prompt" })).toMatchObject({
@@ -195,7 +204,7 @@ describe("enablement inheritance through the official host", () => {
         enabledOverride: null,
         prompt: null,
       });
-    }, Promise.resolve());
+    });
     await rpc("setPrompt", { expectedPrompt: null, projectId: "absent", prompt: exact });
     await rpc("setEnablement", { enabledOverride: false, projectId: "absent" });
     const result = await cli(["show", "--project", "absent"]);
@@ -224,8 +233,7 @@ describe("enablement inheritance through the official host", () => {
       "--text",
       exact,
     ]);
-    await [true, false, true].reduce(async (previous, enableByDefault) => {
-      await previous;
+    await runSequentially([true, false, true], async (enableByDefault) => {
       await host.harness.behavior.setSettings({ enableByDefault });
       const resolve = host.harness.behavior.resolveAgentConfiguration;
       const resolvedValue = await resolve(context("absent"));
@@ -236,19 +244,21 @@ describe("enablement inheritance through the official host", () => {
       expect(resolvedValue3.instructions).toBe(defaultGuidance("enabled"));
       const resolvedValue4 = await resolve(context("disabled"));
       expect(resolvedValue4.instructions).toBeNull();
-      await [
-        context(""),
-        makePluginAgentConfigurationContext({ project: { id: "absent", kind: "personal" } }),
-        makePluginAgentConfigurationContext({
-          origin: { kind: "fork", pluginId: "side-chat" },
-          project: { id: "absent" },
-        }),
-      ].reduce(async (previous, excluded) => {
-        await previous;
-        const resolvedValue = await resolve(excluded);
-        expect(resolvedValue.instructions).toBeNull();
-      }, Promise.resolve());
-    }, Promise.resolve());
+      await runSequentially(
+        [
+          context(""),
+          makePluginAgentConfigurationContext({ project: { id: "absent", kind: "personal" } }),
+          makePluginAgentConfigurationContext({
+            origin: { kind: "fork", pluginId: "side-chat" },
+            project: { id: "absent" },
+          }),
+        ],
+        async (excluded) => {
+          const excludedResult = await resolve(excluded);
+          expect(excludedResult.instructions).toBeNull();
+        },
+      );
+    });
     expect(initial.instructions).toBeNull();
     // Atomic reload is the official stop/start seam. Stored host settings survive it.
     host = await host.harness.lifecycle.reload(plugin);

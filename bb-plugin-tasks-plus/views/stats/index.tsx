@@ -82,45 +82,43 @@ const MeasuresTable = ({
 }: {
   title: string;
   rows: (StatsMeasures & { id: string; name: string; color?: string })[];
-}) => {
-  return (
-    <section className="stats-breakdown">
-      <h2>{title}</h2>
-      <table>
-        <caption className="sr-only">{title} duration statistics</caption>
-        <thead>
-          <tr>
-            <th scope="col">{title === "By project" ? "Project" : "Priority"}</th>
-            <th scope="col">Tasks</th>
-            <th scope="col">Median</th>
-            <th scope="col">Average</th>
+}) => (
+  <section className="stats-breakdown">
+    <h2>{title}</h2>
+    <table>
+      <caption className="sr-only">{title} duration statistics</caption>
+      <thead>
+        <tr>
+          <th scope="col">{title === "By project" ? "Project" : "Priority"}</th>
+          <th scope="col">Tasks</th>
+          <th scope="col">Median</th>
+          <th scope="col">Average</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.id}>
+            <th scope="row">
+              <span className="stats-table-name">
+                {row.color ? (
+                  <span
+                    aria-hidden
+                    className="stats-project-dot"
+                    style={{ backgroundColor: row.color }}
+                  />
+                ) : null}
+                <span>{row.name}</span>
+              </span>
+            </th>
+            <td>{row.count}</td>
+            <td>{formatStatsDuration(row.medianMs)}</td>
+            <td>{formatStatsDuration(row.averageMs)}</td>
           </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.id}>
-              <th scope="row">
-                <span className="stats-table-name">
-                  {row.color ? (
-                    <span
-                      aria-hidden
-                      className="stats-project-dot"
-                      style={{ backgroundColor: row.color }}
-                    />
-                  ) : null}
-                  <span>{row.name}</span>
-                </span>
-              </th>
-              <td>{row.count}</td>
-              <td>{formatStatsDuration(row.medianMs)}</td>
-              <td>{formatStatsDuration(row.averageMs)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
-  );
-};
+        ))}
+      </tbody>
+    </table>
+  </section>
+);
 
 const TaskRows = ({
   rows,

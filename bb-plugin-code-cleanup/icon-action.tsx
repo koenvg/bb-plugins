@@ -13,6 +13,40 @@ type IconActionProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   ref?: Ref<HTMLButtonElement>;
 };
 
+const renderActionIcon = function renderActionIcon(icon: IconActionProps["icon"]) {
+  if (icon === "On" || icon === "Off") {
+    return (
+      <span className="cleanup-state-icon" aria-hidden="true">
+        <HugeiconsIcon
+          icon={Tick02Icon}
+          className="cleanup-icon"
+          aria-hidden="true"
+          data-icon="On"
+          data-active={icon === "On"}
+        />
+        <HugeiconsIcon
+          icon={Cancel01Icon}
+          className="cleanup-icon"
+          aria-hidden="true"
+          data-icon="Off"
+          data-active={icon === "Off"}
+        />
+      </span>
+    );
+  }
+  if (icon === "Save") {
+    return (
+      <HugeiconsIcon
+        icon={FloppyDiskIcon}
+        className="cleanup-icon"
+        aria-hidden="true"
+        data-icon="Save"
+      />
+    );
+  }
+  return <Icon name={icon} className="cleanup-icon" aria-hidden="true" />;
+};
+
 /** Named icon control with a keyboard-dismissible hover/focus tooltip. */
 export const IconAction = ({ icon, label, tooltip = label, ref, ...props }: IconActionProps) => {
   const id = useId();
@@ -79,38 +113,4 @@ export const IconAction = ({ icon, label, tooltip = label, ref, ...props }: Icon
       )}
     </span>
   );
-};
-
-const renderActionIcon = function renderActionIcon(icon: IconActionProps["icon"]) {
-  if (icon === "On" || icon === "Off") {
-    return (
-      <span className="cleanup-state-icon" aria-hidden="true">
-        <HugeiconsIcon
-          icon={Tick02Icon}
-          className="cleanup-icon"
-          aria-hidden="true"
-          data-icon="On"
-          data-active={icon === "On"}
-        />
-        <HugeiconsIcon
-          icon={Cancel01Icon}
-          className="cleanup-icon"
-          aria-hidden="true"
-          data-icon="Off"
-          data-active={icon === "Off"}
-        />
-      </span>
-    );
-  }
-  if (icon === "Save") {
-    return (
-      <HugeiconsIcon
-        icon={FloppyDiskIcon}
-        className="cleanup-icon"
-        aria-hidden="true"
-        data-icon="Save"
-      />
-    );
-  }
-  return <Icon name={icon} className="cleanup-icon" aria-hidden="true" />;
 };

@@ -61,7 +61,9 @@ const Preview = () => {
         selectedHostId={hostId}
         hosts={[{ id: "synthetic-host", name: "Synthetic host", status: "connected" }]}
         onHostChange={setHostId}
-        onRefresh={() => undefined}
+        onRefresh={() => {
+          // Synthetic preview has no live quota refresh.
+        }}
         history={
           <HistoryReadinessPanel
             selection={{ generation: 1, hostId }}

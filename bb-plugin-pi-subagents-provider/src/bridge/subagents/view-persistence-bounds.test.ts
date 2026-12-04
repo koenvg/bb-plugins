@@ -18,12 +18,166 @@ const runningNode = {
   state: "running",
 } as const;
 
+const createFullCaptureFixture = () => ({
+  fullMessages: Array.from({ length: 15 }, (_, index) => ({
+    kind: "text" as const,
+    role: "assistant",
+    text: `message-${index} ${"m".repeat(900)}`,
+  })),
+  fullOutput: `OUTPUT-${"o".repeat(7990)}`,
+  fullTask: `TASK-${"t".repeat(1990)}`,
+});
+
+const verifyTerminalNotCapturedReplay = (
+  fixture: ReturnType<typeof createFullCaptureFixture>,
+  clock: { value: number },
+) => {
+  const states: ViewState[] = [];
+  const view = createViewStore(
+    (state) => states.push(state),
+    () => clock.value,
+  );
+  const completedTarget =
+    view.background(
+      owner,
+      [{ id: "done-big", kind: "subagent", label: "done", state: "complete" }],
+      false,
+    )[0] ?? missingValue("Expected completed target");
+  view.captureIfCurrent(completedTarget, {
+    capturedAt: clock.value,
+    finalOutput: fixture.fullOutput,
+    messages: fixture.fullMessages,
+    status: "captured",
+    task: fixture.fullTask,
+  });
+
+  clock.value += 1000;
+  view.captureIfCurrent(completedTarget, {
+    capturedAt: clock.value,
+    reason: "Inspection queue limit reached",
+    status: "not-captured",
+  });
+  vi.advanceTimersByTime(LIVE_PUBLISH_INTERVAL_MS);
+
+  const notCapturedDelta = states.at(-1) ?? missingValue("Expected not-captured live delta");
+  expect(notCapturedDelta.rows[0]?.capture).toMatchObject({
+    reason: "Inspection queue limit reached",
+    status: "not-captured",
+  });
+  expect(notCapturedDelta.rows[0]?.capture?.finalOutput).toBeUndefined();
+
+  const replayedTerminal =
+    restoreViewHistory(states.slice(-64).toReversed()) ??
+    missingValue("Expected replayed terminal state");
+  expect(replayedTerminal.rows[0]?.capture).toMatchObject({
+    attemptedAt: clock.value,
+    capturedAt: 1000,
+    finalOutput: fixture.fullOutput,
+    reason: "Inspection queue limit reached",
+    status: "not-captured",
+    task: fixture.fullTask,
+  });
+  expect(replayedTerminal.rows[0]?.capture?.messages).toHaveLength(15);
+  expect(replayedTerminal.rows[0]?.capture?.truncated).toBeUndefined();
+  view.dispose(owner, "release");
+};
+
+const verifyRunningActivityAndTimeoutReplay = (
+  fixture: ReturnType<typeof createFullCaptureFixture>,
+  clock: { value: number },
+) => {
+  const runningStates: ViewState[] = [];
+  const runningView = createViewStore(
+    (state) => runningStates.push(state),
+    () => clock.value,
+  );
+  const liveTargets = runningView.background(
+    owner,
+    [{ id: "sibling", kind: "subagent", label: "sibling", state: "running" }, runningNode],
+    false,
+  );
+  const liveTarget =
+    liveTargets.find((target) => target.asyncId === runningNode.id) ??
+    missingValue("Expected running target");
+  runningView.captureIfCurrent(liveTarget, {
+    capturedAt: clock.value,
+    finalOutput: fixture.fullOutput,
+    messages: fixture.fullMessages,
+    status: "captured",
+    task: fixture.fullTask,
+  });
+  runningView.background(
+    owner,
+    [{ id: "sibling", kind: "subagent", label: "sibling", state: "complete" }, runningNode],
+    false,
+  );
+
+  clock.value += 1000;
+  runningView.background(
+    owner,
+    [
+      { id: "sibling", kind: "subagent", label: "sibling", state: "complete" },
+      { ...runningNode, activity: { currentTool: "bash", state: "active" } },
+    ],
+    false,
+  );
+  vi.advanceTimersByTime(LIVE_PUBLISH_INTERVAL_MS);
+
+  const activityDelta = runningStates.at(-1) ?? missingValue("Expected activity live delta");
+  expect(activityDelta.rows.find((row) => row.runId === runningNode.id)?.capture).toBeUndefined();
+
+  const replayedRunning =
+    restoreViewHistory(runningStates.slice(-64).toReversed()) ??
+    missingValue("Expected replayed running state");
+  const restoredLive =
+    replayedRunning.rows.find((row) => row.runId === runningNode.id) ??
+    missingValue("Expected restored running row");
+  expect(restoredLive.activity).toBe('Last observed activity: "active" · Reported tool: bash');
+  expect(restoredLive.capture?.finalOutput).toBe(fixture.fullOutput);
+  expect(restoredLive.capture?.task).toBe(fixture.fullTask);
+  expect(restoredLive.capture?.messages).toHaveLength(15);
+  expect(restoredLive.capture?.truncated).toBeUndefined();
+
+  clock.value += 1000;
+  runningView.captureIfCurrent(liveTarget, {
+    capturedAt: clock.value,
+    reason: "Inspection timed out",
+    status: "timeout",
+  });
+  vi.advanceTimersByTime(LIVE_PUBLISH_INTERVAL_MS);
+
+  const timeoutDelta = runningStates.at(-1) ?? missingValue("Expected timeout live delta");
+  const timeoutRow = timeoutDelta.rows.find((row) => row.runId === runningNode.id);
+  expect(timeoutRow?.capture).toMatchObject({
+    reason: "Inspection timed out",
+    status: "timeout",
+  });
+  expect(timeoutRow?.capture?.finalOutput).toBeUndefined();
+
+  const replayedAfterTimeout =
+    restoreViewHistory(runningStates.slice(-64).toReversed()) ??
+    missingValue("Expected replayed running state after timeout");
+  const restoredAfterTimeout =
+    replayedAfterTimeout.rows.find((row) => row.runId === runningNode.id) ??
+    missingValue("Expected restored running row after timeout");
+  expect(restoredAfterTimeout.capture).toMatchObject({
+    attemptedAt: clock.value,
+    finalOutput: fixture.fullOutput,
+    reason: "Inspection timed out",
+    status: "timeout",
+    task: fixture.fullTask,
+  });
+  expect(restoredAfterTimeout.capture?.messages).toHaveLength(15);
+  expect(restoredAfterTimeout.capture?.truncated).toBeUndefined();
+  runningView.dispose(owner, "release");
+};
+
 afterEach(() => vi.useRealTimers());
 
 describe("view snapshot persistence bounds", () => {
   it("bounds live cadence, payload size, and cumulative bytes while preserving reload state", () => {
     vi.useFakeTimers();
-    let clock = 1_000;
+    let clock = 1000;
     const states: ViewState[] = [];
     const view = createViewStore(
       (state) => states.push(state),
@@ -94,7 +248,7 @@ describe("view snapshot persistence bounds", () => {
 
   it("enforces the cumulative live byte ceiling, backs off cadence, refreshes periodic checkpoints, and still persists terminal settlement", () => {
     vi.useFakeTimers();
-    let clock = 1_000;
+    let clock = 1000;
     const states: ViewState[] = [];
     const view = createViewStore(
       (state) => {
@@ -124,7 +278,7 @@ describe("view snapshot persistence bounds", () => {
     const observedDelays = new Set<number>();
     for (let tick = 0; tick < 180; tick += 1) {
       const countBefore = states.length;
-      clock += 1_000;
+      clock += 1000;
       view.captureIfCurrent(runningTarget, {
         capturedAt: clock,
         messages: Array.from({ length: 7 }, (_, messageIndex) => ({
@@ -136,9 +290,9 @@ describe("view snapshot persistence bounds", () => {
         task: `task-${tick}`,
       });
       const startedAt = clock;
-      for (let elapsed = 0; elapsed < 60_000 && states.length === countBefore; elapsed += 2_000) {
-        clock += 2_000;
-        vi.advanceTimersByTime(2_000);
+      for (let elapsed = 0; elapsed < 60_000 && states.length === countBefore; elapsed += 2000) {
+        clock += 2000;
+        vi.advanceTimersByTime(2000);
       }
       if (states.length > countBefore) {
         observedDelays.add(clock - startedAt);
@@ -194,7 +348,7 @@ describe("view snapshot persistence bounds", () => {
 
   it("ignores running foreground duration ticks and timestamp-only capture churn", () => {
     vi.useFakeTimers();
-    let clock = 1_000;
+    let clock = 1000;
     const states: ViewState[] = [];
     const view = createViewStore(
       (state) => states.push(state),
@@ -202,7 +356,7 @@ describe("view snapshot persistence bounds", () => {
     );
 
     for (let second = 1; second <= 60; second += 1) {
-      clock = second * 1_000;
+      clock = second * 1000;
       view.foreground(
         owner,
         {
@@ -211,7 +365,7 @@ describe("view snapshot persistence bounds", () => {
             {
               agent: "reader",
               index: 0,
-              progress: { durationMs: second * 1_000, status: "running" },
+              progress: { durationMs: second * 1000, status: "running" },
               task: "inspect repo",
             },
           ],
@@ -219,7 +373,7 @@ describe("view snapshot persistence bounds", () => {
         },
         false,
       );
-      vi.advanceTimersByTime(1_000);
+      vi.advanceTimersByTime(1000);
     }
     expect(states).toHaveLength(1);
 
@@ -277,7 +431,7 @@ describe("view snapshot persistence bounds", () => {
 
   it("does not re-enqueue already-captured terminal rows or burst-flush when incomplete flips", () => {
     vi.useFakeTimers();
-    let clock = 1_000;
+    let clock = 1000;
     const states: ViewState[] = [];
     const view = createViewStore(
       (state) => states.push(state),
@@ -300,7 +454,7 @@ describe("view snapshot persistence bounds", () => {
     }
 
     const countBeforeFlip = states.length;
-    clock += 1_000;
+    clock += 1000;
     const flippedTargets = view.background(owner, completed, true);
     expect(flippedTargets).toEqual([]);
     expect(states.length - countBeforeFlip).toBeLessThanOrEqual(1);
@@ -329,13 +483,13 @@ describe("view snapshot persistence bounds", () => {
     const states: ViewState[] = [];
     const view = createViewStore(
       (state) => states.push(state),
-      () => 3_000,
+      () => 3000,
     );
     const observation = createSubagentObservation({
       canAttachNativeItem: () => true,
       emit: () => {},
       generation: 1,
-      now: () => 3_000,
+      now: () => 3000,
       reconcile: () =>
         Promise.resolve({
           ping: {
@@ -363,7 +517,7 @@ describe("view snapshot persistence bounds", () => {
                 maxSerializedBytes: 32_768,
                 maxStringLength: 160,
               },
-              generatedAt: 3_000,
+              generatedAt: 3000,
               kind: "pi-subagents.async-status-snapshot",
               omitted: { byteLimitExceeded: false, children: 0, runs: 0 },
               runs: [],
@@ -401,7 +555,7 @@ describe("view snapshot persistence bounds", () => {
 
   it("evicts the oldest completed row without double-counting omitted when replaying a partial live snapshot at 128 rows", () => {
     vi.useFakeTimers();
-    let clock = 1_000;
+    let clock = 1000;
     const states: ViewState[] = [];
     const view = createViewStore(
       (state) => states.push(state),
@@ -418,7 +572,7 @@ describe("view snapshot persistence bounds", () => {
     expect(states).toHaveLength(1);
     expect(states[0]?.omitted).toBe(0);
 
-    clock += 1_000;
+    clock += 1000;
     view.background(owner, [...completed, { ...runningNode, id: "live-128" }], false);
     vi.advanceTimersByTime(LIVE_PUBLISH_INTERVAL_MS);
     expect(states).toHaveLength(2);
@@ -438,7 +592,7 @@ describe("view snapshot persistence bounds", () => {
 
   it("preserves full persisted ancestor captures and keeps 30 concurrent live fan-out rows running across live replay", () => {
     vi.useFakeTimers();
-    let clock = 1_000;
+    let clock = 1000;
     const states: ViewState[] = [];
     const view = createViewStore(
       (state) => states.push(state),
@@ -473,7 +627,7 @@ describe("view snapshot persistence bounds", () => {
       task: fullTask,
     });
 
-    clock += 1_000;
+    clock += 1000;
     view.background(
       owner,
       [
@@ -526,7 +680,7 @@ describe("view snapshot persistence bounds", () => {
       state: "running" as const,
     }));
     fanOutView.background(uuidOwner, fanOut, false);
-    clock += 1_000;
+    clock += 1000;
     fanOutView.background(
       uuidOwner,
       fanOut.map((item, index) =>
@@ -549,149 +703,9 @@ describe("view snapshot persistence bounds", () => {
 
   it("preserves full checkpoint captures across queue-saturated not-captured deltas and running activity updates", () => {
     vi.useFakeTimers();
-    let clock = 1_000;
-    const states: ViewState[] = [];
-    const view = createViewStore(
-      (state) => states.push(state),
-      () => clock,
-    );
-
-    const fullOutput = `OUTPUT-${"o".repeat(7990)}`;
-    const fullTask = `TASK-${"t".repeat(1990)}`;
-    const fullMessages = Array.from({ length: 15 }, (_, index) => ({
-      kind: "text" as const,
-      role: "assistant",
-      text: `message-${index} ${"m".repeat(900)}`,
-    }));
-
-    const completedTarget =
-      view.background(
-        owner,
-        [{ id: "done-big", kind: "subagent", label: "done", state: "complete" }],
-        false,
-      )[0] ?? missingValue("Expected completed target");
-    view.captureIfCurrent(completedTarget, {
-      capturedAt: clock,
-      finalOutput: fullOutput,
-      messages: fullMessages,
-      status: "captured",
-      task: fullTask,
-    });
-
-    clock += 1_000;
-    view.captureIfCurrent(completedTarget, {
-      capturedAt: clock,
-      reason: "Inspection queue limit reached",
-      status: "not-captured",
-    });
-    vi.advanceTimersByTime(LIVE_PUBLISH_INTERVAL_MS);
-
-    const notCapturedDelta = states.at(-1) ?? missingValue("Expected not-captured live delta");
-    expect(notCapturedDelta.rows[0]?.capture).toMatchObject({
-      reason: "Inspection queue limit reached",
-      status: "not-captured",
-    });
-    expect(notCapturedDelta.rows[0]?.capture?.finalOutput).toBeUndefined();
-
-    const replayedTerminal =
-      restoreViewHistory(states.slice(-64).toReversed()) ??
-      missingValue("Expected replayed terminal state");
-    expect(replayedTerminal.rows[0]?.capture).toMatchObject({
-      attemptedAt: clock,
-      capturedAt: 1_000,
-      finalOutput: fullOutput,
-      reason: "Inspection queue limit reached",
-      status: "not-captured",
-      task: fullTask,
-    });
-    expect(replayedTerminal.rows[0]?.capture?.messages).toHaveLength(15);
-    expect(replayedTerminal.rows[0]?.capture?.truncated).toBeUndefined();
-
-    const runningStates: ViewState[] = [];
-    const runningView = createViewStore(
-      (state) => runningStates.push(state),
-      () => clock,
-    );
-    const liveTargets = runningView.background(
-      owner,
-      [{ id: "sibling", kind: "subagent", label: "sibling", state: "running" }, runningNode],
-      false,
-    );
-    const liveTarget =
-      liveTargets.find((target) => target.asyncId === runningNode.id) ??
-      missingValue("Expected running target");
-    runningView.captureIfCurrent(liveTarget, {
-      capturedAt: clock,
-      finalOutput: fullOutput,
-      messages: fullMessages,
-      status: "captured",
-      task: fullTask,
-    });
-    runningView.background(
-      owner,
-      [{ id: "sibling", kind: "subagent", label: "sibling", state: "complete" }, runningNode],
-      false,
-    );
-
-    clock += 1_000;
-    runningView.background(
-      owner,
-      [
-        { id: "sibling", kind: "subagent", label: "sibling", state: "complete" },
-        { ...runningNode, activity: { currentTool: "bash", state: "active" } },
-      ],
-      false,
-    );
-    vi.advanceTimersByTime(LIVE_PUBLISH_INTERVAL_MS);
-
-    const activityDelta = runningStates.at(-1) ?? missingValue("Expected activity live delta");
-    expect(activityDelta.rows.find((row) => row.runId === runningNode.id)?.capture).toBeUndefined();
-
-    const replayedRunning =
-      restoreViewHistory(runningStates.slice(-64).toReversed()) ??
-      missingValue("Expected replayed running state");
-    const restoredLive =
-      replayedRunning.rows.find((row) => row.runId === runningNode.id) ??
-      missingValue("Expected restored running row");
-    expect(restoredLive.activity).toBe('Last observed activity: "active" · Reported tool: bash');
-    expect(restoredLive.capture?.finalOutput).toBe(fullOutput);
-    expect(restoredLive.capture?.task).toBe(fullTask);
-    expect(restoredLive.capture?.messages).toHaveLength(15);
-    expect(restoredLive.capture?.truncated).toBeUndefined();
-
-    clock += 1_000;
-    runningView.captureIfCurrent(liveTarget, {
-      capturedAt: clock,
-      reason: "Inspection timed out",
-      status: "timeout",
-    });
-    vi.advanceTimersByTime(LIVE_PUBLISH_INTERVAL_MS);
-
-    const timeoutDelta = runningStates.at(-1) ?? missingValue("Expected timeout live delta");
-    const timeoutRow = timeoutDelta.rows.find((row) => row.runId === runningNode.id);
-    expect(timeoutRow?.capture).toMatchObject({
-      reason: "Inspection timed out",
-      status: "timeout",
-    });
-    expect(timeoutRow?.capture?.finalOutput).toBeUndefined();
-
-    const replayedAfterTimeout =
-      restoreViewHistory(runningStates.slice(-64).toReversed()) ??
-      missingValue("Expected replayed running state after timeout");
-    const restoredAfterTimeout =
-      replayedAfterTimeout.rows.find((row) => row.runId === runningNode.id) ??
-      missingValue("Expected restored running row after timeout");
-    expect(restoredAfterTimeout.capture).toMatchObject({
-      attemptedAt: clock,
-      finalOutput: fullOutput,
-      reason: "Inspection timed out",
-      status: "timeout",
-      task: fullTask,
-    });
-    expect(restoredAfterTimeout.capture?.messages).toHaveLength(15);
-    expect(restoredAfterTimeout.capture?.truncated).toBeUndefined();
-
-    view.dispose(owner, "release");
-    runningView.dispose(owner, "release");
+    const clock = { value: 1000 };
+    const fixture = createFullCaptureFixture();
+    verifyTerminalNotCapturedReplay(fixture, clock);
+    verifyRunningActivityAndTimeoutReplay(fixture, clock);
   });
 });

@@ -22,6 +22,7 @@ import {
   updateViewedResultSchema,
   viewedMarksSchema,
 } from "./core/viewed-files";
+
 export const workspaceVideoRequestSchema = z
   .object({
     path: imagePathSchema,

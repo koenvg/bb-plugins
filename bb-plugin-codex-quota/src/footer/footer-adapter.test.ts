@@ -48,7 +48,7 @@ describe("quota footer attachment", () => {
     const unsubscribe = adapter.subscribe(() => changes.push(adapter.getSnapshot().length));
     const first = footerFixture();
     await waitFor(() => expect(adapter.getSnapshot()).toHaveLength(1));
-    const target = adapter.getSnapshot()[0];
+    const [target] = adapter.getSnapshot();
     first.sidebar.append(document.createElement("div"));
     await waitFor(() => expect(first.button.children).toHaveLength(3));
     expect(adapter.getSnapshot()[0]).toBe(target);
@@ -71,7 +71,7 @@ describe("quota footer attachment", () => {
   it("suppresses navigation only after render and navigation readiness, with reversible focus and descriptions", () => {
     const { row, button } = footerFixture();
     const adapter = mount();
-    const target = adapter.getSnapshot()[0];
+    const [target] = adapter.getSnapshot();
     const uncommit = target.commit();
     expect(getComputedStyle(row).display).not.toBe("none");
     requireFixtureValue(row.querySelector("button")).focus();
@@ -97,7 +97,7 @@ describe("quota footer attachment", () => {
     const { sidebar, row, button } = footerFixture();
     const adapter = mount();
     adapter.setNavigationReady(true);
-    const target = adapter.getSnapshot()[0];
+    const [target] = adapter.getSnapshot();
     target.commit();
     const menu = document.createElement("div");
     menu.setAttribute("role", "menu");

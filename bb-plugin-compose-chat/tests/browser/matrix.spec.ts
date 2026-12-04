@@ -226,7 +226,7 @@ for (const entry of cases) {
         await page.evaluate(() => {
           scrollTo(0, 0);
           const element2 = document.querySelector(".thread");
-          if (element2 == null) {
+          if (element2 === null) {
             throw new Error('Missing browser fixture value: document.querySelector(".thread")');
           }
           element2.scrollTop = 0;

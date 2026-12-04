@@ -9,7 +9,7 @@ import { measureLocalNavigation } from "./local-measurement.mjs";
 
 const { join } = path;
 
-const noop = () => undefined;
+const noop = () => {};
 const withOutput = async function withOutput(run) {
   const root = await mkdtemp(join(tmpdir(), "bbp198-test-"));
   try {

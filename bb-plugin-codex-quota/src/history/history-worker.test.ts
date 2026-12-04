@@ -6,12 +6,12 @@ import { createHostHistory } from "./history-host.js";
 
 it("disposal settles active and queued history calls without opening queued storage", async () => {
   let opens = 0;
-  const { promise: held, resolve: release } = Promise.withResolvers<void>();
-  const { promise: started, resolve: entered } = Promise.withResolvers<void>();
+  const { promise: held, resolve: release } = Promise.withResolvers<null>();
+  const { promise: started, resolve: entered } = Promise.withResolvers<null>();
   const history = createHostHistory({
     storage: async () => {
       opens += 1;
-      entered();
+      entered(null);
       await held;
       return null;
     },
@@ -45,17 +45,17 @@ it("disposal settles active and queued history calls without opening queued stor
     expect(opens).toBe(1);
   } finally {
     deadline.abort();
-    release();
+    release(null);
     await Promise.all([active, queued]);
   }
 });
 
 it("retains an import worker until canceled storage work has actually drained", async () => {
-  const { promise: held, resolve: release } = Promise.withResolvers<void>();
-  const { promise: started, resolve: entered } = Promise.withResolvers<void>();
+  const { promise: held, resolve: release } = Promise.withResolvers<null>();
+  const { promise: started, resolve: entered } = Promise.withResolvers<null>();
   const history = createHostHistory({
     storage: async () => {
-      entered();
+      entered(null);
       await held;
       return null;
     },
@@ -83,7 +83,7 @@ it("retains an import worker until canceled storage work has actually drained", 
     await setImmediate();
     expect(harness.experimental_getRetainedWorkerLeaseCount()).toBe(1);
   } finally {
-    release();
+    release(null);
     expect(await pending).toMatchObject({ reason: "selection-changed" });
     expect(harness.experimental_getRetainedWorkerLeaseCount()).toBe(0);
     await harness.experimental_dispose();
@@ -92,12 +92,12 @@ it("retains an import worker until canceled storage work has actually drained", 
 
 it("caller cancellation does not let the next history operation enter storage early", async () => {
   let opens = 0;
-  const { promise: held, resolve: release } = Promise.withResolvers<void>();
-  const { promise: started, resolve: entered } = Promise.withResolvers<void>();
+  const { promise: held, resolve: release } = Promise.withResolvers<null>();
+  const { promise: started, resolve: entered } = Promise.withResolvers<null>();
   const history = createHostHistory({
     storage: async () => {
       if ((opens += 1) === 1) {
-        entered();
+        entered(null);
         await held;
       }
       return null;
@@ -112,11 +112,11 @@ it("caller cancellation does not let the next history operation enter storage ea
     expect(await active).toMatchObject({ reason: "selection-changed" });
     await setImmediate();
     expect(opens).toBe(1);
-    release();
+    release(null);
     expect(await queued).toMatchObject({ reason: "storage-unavailable" });
     expect(opens).toBe(2);
   } finally {
-    release();
+    release(null);
     await Promise.all([active, queued]);
     history.dispose();
   }

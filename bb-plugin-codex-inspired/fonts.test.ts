@@ -23,7 +23,7 @@ describe("Georgia reading typography and inline code", () => {
     expect(css).not.toContain("data:font/");
     expect(css).not.toMatch(/url\(["']?https?:/u);
     expect(css).not.toContain("Libron");
-    expect(css.length).toBeLessThanOrEqual(256000);
+    expect(css.length).toBeLessThanOrEqual(256_000);
     expect(existsSync(new URL("themes/libron", import.meta.url))).toBe(false);
   });
 

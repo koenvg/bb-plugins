@@ -54,10 +54,11 @@ const fixture = async function fixture() {
   const sources = join(root, "sources");
   const workspace = join(root, "workspace");
   const other = join(root, "outside-bb");
-  await [join(dataDir, "history"), sources, workspace, other].reduce(async (previous, dir) => {
-    await previous;
-    await mkdir(dir, { recursive: true });
-  }, Promise.resolve());
+  await Promise.all(
+    [join(dataDir, "history"), sources, workspace, other].map((dir) =>
+      mkdir(dir, { recursive: true }),
+    ),
+  );
   const path = join(dataDir, "history/usage-v1.sqlite");
   const db = requireFixtureValue(await openHistoryDatabase(path));
   initializeHistory(db, at, false);

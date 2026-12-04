@@ -11,6 +11,7 @@ import {
 import { chart, rows, axFacts, pointAtDate, calls } from "./calendar-driver.js";
 import { tooltipDefinitions, verifyTooltip } from "./proof.js";
 import { requireFixtureValue } from "../../src/require-fixture-value.test-support.js";
+
 for (const width of sizes) {
   for (const scope of ["all", "host"] as const) {
     test(`named keyboard chart ${scope} ${width}px`, async ({ page }, info) => {
@@ -124,11 +125,11 @@ for (const width of sizes) {
           .evaluateAll((elements) =>
             elements.map((element) => {
               const element2 = element.querySelector("dt");
-              if (element2 == null) {
+              if (element2 === null) {
                 throw new Error('Missing browser fixture value: element.querySelector("dt")');
               }
               const element3 = element.querySelector("dd");
-              if (element3 == null) {
+              if (element3 === null) {
                 throw new Error('Missing browser fixture value: element.querySelector("dd")');
               }
               return [element2.textContent, element3.textContent];
@@ -226,11 +227,11 @@ for (const width of sizes) {
             .evaluateAll((elements) =>
               elements.map((element) => {
                 const element4 = element.querySelector("dt");
-                if (element4 == null) {
+                if (element4 === null) {
                   throw new Error('Missing browser fixture value: element.querySelector("dt")');
                 }
                 const element5 = element.querySelector("dd");
-                if (element5 == null) {
+                if (element5 === null) {
                   throw new Error('Missing browser fixture value: element.querySelector("dd")');
                 }
                 return [element4.textContent, element5.textContent];

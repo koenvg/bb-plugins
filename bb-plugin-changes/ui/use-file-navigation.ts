@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { pinToTop } from "../../review-ui/pin-to-top";
+
 export interface FileNavigation {
   current: string | null;
   jumpTo: (path: string) => void;

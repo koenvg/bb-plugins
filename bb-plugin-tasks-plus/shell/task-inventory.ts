@@ -1,5 +1,9 @@
 import { errorMessage } from "../shared/errors.js";
 
+const settled = function settled(): void {
+  // Explicit void completion for promise chains.
+};
+
 export interface InventorySnapshot<T> {
   data: T | undefined;
   error: string | null;
@@ -55,7 +59,8 @@ export const createTaskInventory = function createTaskInventory<T>(
     if (pending) {
       return pending;
     }
-    const token = (revision += 1);
+    revision += 1;
+    const token = revision;
     const requestEpoch = epoch;
     const canPublish = () => !disposed && token === revision && requestEpoch === readEpoch();
     snapshot = { ...snapshot, error: null, isLoading: true };
@@ -68,7 +73,7 @@ export const createTaskInventory = function createTaskInventory<T>(
             snapshot = { current: true, data, error: null, isLoading: false };
             notify();
           }
-          return;
+          return settled();
         },
         (inventoryError: unknown) => {
           if (canPublish()) {
@@ -80,6 +85,7 @@ export const createTaskInventory = function createTaskInventory<T>(
             };
             notify();
           }
+          return settled();
         },
       )
       .finally(() => {

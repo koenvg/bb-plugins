@@ -11,17 +11,19 @@ import { reconcileCollector } from "./storage/history-ingest.js";
 import { parseCompact } from "./collection/usage-record.js";
 import { createHostHistory } from "./history-host.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
+
 const { join } = nodePath;
 const fixtures: {
   root: string;
   db?: HistoryDatabase;
 }[] = [];
 afterEach(async () => {
-  await fixtures.splice(0).reduce(async (previous, fixture) => {
-    await previous;
-    fixture.db?.close();
-    await rm(fixture.root, { force: true, recursive: true });
-  }, Promise.resolve());
+  await Promise.all(
+    fixtures.splice(0).map((fixture) => {
+      fixture.db?.close();
+      return rm(fixture.root, { force: true, recursive: true });
+    }),
+  );
 });
 const start = "2026-09-30T00:00:00.000Z";
 const end = "2026-10-01T00:00:00.000Z";

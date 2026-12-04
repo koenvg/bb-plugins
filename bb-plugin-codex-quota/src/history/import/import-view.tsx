@@ -74,7 +74,8 @@ const useImportPanel = function useImportPanel({
       if (selectionPending || !hostId) {
         return;
       }
-      const seq = (sequence.current += 1);
+      sequence.current += 1;
+      const seq = sequence.current;
       const input = { command, generation, hostId };
       const valid = () =>
         mounted.current &&

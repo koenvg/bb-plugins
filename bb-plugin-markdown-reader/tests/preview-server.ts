@@ -57,10 +57,10 @@ try {
   cancellation.signal.throwIfAborted();
   http.on("request", vite.middlewares);
   await (() => {
-    const { promise: pendingPromise, resolve, reject } = Promise.withResolvers<void>();
+    const { promise: pendingPromise, resolve, reject } = Promise.withResolvers<undefined>();
     try {
       http.once("error", reject);
-      http.listen(port, "127.0.0.1", resolve);
+      http.listen(port, "127.0.0.1", () => resolve(undefined));
     } catch (error) {
       reject(error);
     }
@@ -75,9 +75,9 @@ try {
   console.log(`Synthetic preview ready at ${origin} (${cache})`);
   reportPreviewReady(origin);
   await (() => {
-    const { promise: pendingPromise2, resolve, reject: fail } = Promise.withResolvers<void>();
+    const { promise: pendingPromise2, resolve, reject: fail } = Promise.withResolvers<undefined>();
     try {
-      cancellation.signal.addEventListener("abort", () => resolve(), { once: true });
+      cancellation.signal.addEventListener("abort", () => resolve(undefined), { once: true });
     } catch (error) {
       fail(error);
     }

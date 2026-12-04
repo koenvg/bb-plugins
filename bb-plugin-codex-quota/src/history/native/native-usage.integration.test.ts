@@ -25,6 +25,7 @@ import type { HistoryReadContext } from "../history-maintenance.js";
 import type { CalendarQuery } from "../calendar/calendar-contract.js";
 import { createHash } from "node:crypto";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
+
 const { join } = nodePath;
 const roots: string[] = [];
 const histories: HostHistory[] = [];
@@ -32,10 +33,7 @@ afterEach(async () => {
   for (const history of histories.splice(0)) {
     history.dispose();
   }
-  await roots.splice(0).reduce(async (previous, root) => {
-    await previous;
-    await rm(root, { force: true, recursive: true });
-  }, Promise.resolve());
+  await Promise.all(roots.splice(0).map((root) => rm(root, { force: true, recursive: true })));
 });
 const now = Date.parse("2026-10-01T12:00:00Z");
 const query: CalendarQuery = {
@@ -512,10 +510,9 @@ it("bounds discovery and resumes it before ingesting usage from a deferred direc
     join(deferred, "rollout.jsonl"),
     text([header(), turn(), ...Array.from({ length: 135 }, (_, i) => usage(`deferred${i}`))]),
   );
-  await Array.from({ length: 135 }).reduce(async (previous, _, i) => {
-    await previous;
-    await writeFile(join(f.sessions, `${i}.txt`), "");
-  }, Promise.resolve());
+  await Promise.all(
+    Array.from({ length: 135 }, (_, i) => writeFile(join(f.sessions, `${i}.txt`), "")),
+  );
 
   const first = await requireFixtureValue(f.history.prepare)(f.context);
   expect(first).toMatchObject({ ingestionPending: true, state: "available" });
@@ -527,10 +524,11 @@ it("bounds discovery and resumes it before ingesting usage from a deferred direc
 });
 it("bounds lines, revisits pending files, and gives native identity only to the matching provider and host", async () => {
   const f = await fixture([header(), turn(), usage("base")], { lines: 12 });
-  await Array.from({ length: 4 }).reduce(async (previous, _, i) => {
-    await previous;
-    await writeFile(join(f.sessions, `${i}.jsonl`), text([header(), turn(), usage(`file${i}`)]));
-  }, Promise.resolve());
+  await Promise.all(
+    Array.from({ length: 4 }, (_, i) =>
+      writeFile(join(f.sessions, `${i}.jsonl`), text([header(), turn(), usage(`file${i}`)])),
+    ),
+  );
   const first = await requireFixtureValue(f.history.prepare)(f.context);
   expect(first).toMatchObject({ ingestionPending: true, state: "available" });
   const result = await f.report();
@@ -560,13 +558,13 @@ it("bounds lines, revisits pending files, and gives native identity only to the 
     group: "thread",
     scope: { kind: "thread", threadId: "thr_native" },
   });
-  const pi = await f.report({
+  const piReport = await f.report({
     ...query,
     group: "thread",
     scope: { kind: "thread", threadId: "thr_pi" },
   });
   expect(native.summary.totalTokens).toBe(600);
-  expect(pi.summary.totalTokens).toBe(0);
+  expect(piReport.summary.totalTokens).toBe(0);
 });
 it("supports schema-4 read-only scalar projection and transactional writer migration", async () => {
   const f = await fixture([header(), turn()]);

@@ -154,8 +154,7 @@ try {
   assert.equal(report4.reason, "selection-changed");
   // Review regressions: established-control safety and dormant logical expiry, without readiness.
   const controlPath = join(historyDir, "collector-control-v1.json");
-  await ["{", null].reduce(async (previous, broken) => {
-    await previous;
+  const checkBrokenControl = async (broken) => {
     if (broken === null) {
       rmSync(controlPath);
     } else {
@@ -166,7 +165,9 @@ try {
       state: "unavailable",
     });
     assert.deepEqual(readFileSync(path), bytes, "Unsafe control must not trigger database writes");
-  }, Promise.resolve());
+  };
+  await checkBrokenControl("{");
+  await checkBrokenControl(null);
   writeFileSync(controlPath, control);
   clock = NativeDate.parse("2026-11-15T12:00:00Z");
   const dormant = await bundled.default.handlers.calendarReport(query, context);

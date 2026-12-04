@@ -91,7 +91,10 @@ export const mountFooterAdapter = function mountFooterAdapter(
   const key = `plugin:${encodeURIComponent(pluginId)}/quota`;
   const sidebarSelector = '[data-sidebar="sidebar"]';
   const sidebars = new Set<Element>();
-  document.querySelectorAll(sidebarSelector).forEach((sidebar) => sidebars.add(sidebar));
+  const initialSidebars = document.querySelectorAll(sidebarSelector);
+  for (let index = 0; index < initialSidebars.length; index += 1) {
+    sidebars.add(initialSidebars.item(index));
+  }
   const style = document.createElement("style");
   style.dataset.codexQuotaStyle = pluginId;
   style.textContent = styles;
@@ -156,14 +159,16 @@ export const mountFooterAdapter = function mountFooterAdapter(
       listener();
     }
   };
-  let sidebarObserver: MutationObserver;
-  let ancestorObserver: MutationObserver;
+  const observers: { ancestor: MutationObserver | null; sidebar: MutationObserver | null } = {
+    ancestor: null,
+    sidebar: null,
+  };
   const observeContext = function observeContext() {
-    sidebarObserver.disconnect();
-    ancestorObserver.disconnect();
+    observers.sidebar?.disconnect();
+    observers.ancestor?.disconnect();
     const ancestors = new Set<Element>();
     for (const sidebar of sidebars) {
-      sidebarObserver.observe(sidebar, {
+      observers.sidebar?.observe(sidebar, {
         attributeFilter: [
           "hidden",
           "inert",
@@ -186,7 +191,7 @@ export const mountFooterAdapter = function mountFooterAdapter(
       }
     }
     for (const ancestor of ancestors) {
-      ancestorObserver.observe(ancestor, {
+      observers.ancestor?.observe(ancestor, {
         attributeFilter: ["hidden", "inert", "style", "class"],
         attributes: true,
       });
@@ -306,12 +311,12 @@ export const mountFooterAdapter = function mountFooterAdapter(
     }
     return true;
   };
-  sidebarObserver = new MutationObserver((records) => {
+  observers.sidebar = new MutationObserver((records) => {
     if (records.some(relevantSidebarChange)) {
       schedule();
     }
   });
-  ancestorObserver = new MutationObserver(schedule);
+  observers.ancestor = new MutationObserver(schedule);
   // Discovery checks changed subtrees, never rescans the document.
   const lifecycleObserver = new MutationObserver((records) => {
     if (disposed) {
@@ -345,15 +350,17 @@ export const mountFooterAdapter = function mountFooterAdapter(
           continue;
         }
         const element = node as Element;
-        const addSidebar = (sidebar: Element) => {
+        const foundSidebars = element.querySelectorAll(sidebarSelector);
+        for (let foundIndex = 0; foundIndex < foundSidebars.length; foundIndex += 1) {
+          const sidebar = foundSidebars.item(foundIndex);
           if (sidebar.isConnected) {
             sidebars.add(sidebar);
             changed = true;
           }
-        };
-        element.querySelectorAll(sidebarSelector).forEach(addSidebar);
-        if (element.matches(sidebarSelector)) {
-          addSidebar(element);
+        }
+        if (element.matches(sidebarSelector) && element.isConnected) {
+          sidebars.add(element);
+          changed = true;
         }
       }
     }
@@ -419,8 +426,8 @@ export const mountFooterAdapter = function mountFooterAdapter(
       }
       disposed = true;
       lifecycleObserver.disconnect();
-      sidebarObserver.disconnect();
-      ancestorObserver.disconnect();
+      observers.sidebar?.disconnect();
+      observers.ancestor?.disconnect();
       stylesheetObserver.disconnect();
       document.removeEventListener("load", onStylesheetLoad, true);
       document.defaultView?.removeEventListener("resize", schedule);

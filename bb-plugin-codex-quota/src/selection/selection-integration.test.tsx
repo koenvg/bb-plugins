@@ -5,6 +5,7 @@ import { dashboardFixture } from "../machines/app.test-support.js";
 import { setHistoryManagementOpen } from "../history/history-test-support.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 import { fixtureReply } from "../fixture-reply.test-support.js";
+import { forEachSerial } from "../serial.js";
 
 afterEach(cleanup);
 const deferred = <T,>() => {
@@ -123,10 +124,7 @@ it("blocks a queued collector request when a same-turn machine choice starts", a
   await act(async () => {
     fireEvent.click(install);
     fireEvent.click(q.getAllByRole("button", { name: "Manage history" })[1]);
-    await Array.from({ length: 10 }).reduce(async (previous) => {
-      await previous;
-      await Promise.resolve();
-    }, Promise.resolve());
+    await forEachSerial(Array.from({ length: 10 }), () => Promise.resolve());
   });
   expect(f.collectorControl).not.toHaveBeenCalled();
   await act(

@@ -42,26 +42,24 @@ interface ListViewProps {
   scopeUnavailable?: boolean;
 }
 
-const LoadingRows = () => {
-  return (
-    <DelayedLoading>
-      <div className="px-3.5 pt-3">
-        <Skeleton className="mb-3 h-4 w-28" />
-        {Array.from({ length: 7 }, (_, index) => (
-          <div
-            key={index}
-            className="flex h-[34px] items-center gap-2 border-b border-border-hairline"
-          >
-            <Skeleton className="size-3.5 rounded-full" />
-            <Skeleton className="h-3 w-12" />
-            <Skeleton className="size-3.5 rounded-full" />
-            <Skeleton className="h-3 w-3/5" />
-          </div>
-        ))}
-      </div>
-    </DelayedLoading>
-  );
-};
+const LoadingRows = () => (
+  <DelayedLoading>
+    <div className="px-3.5 pt-3">
+      <Skeleton className="mb-3 h-4 w-28" />
+      {Array.from({ length: 7 }, (_, index) => (
+        <div
+          key={index}
+          className="flex h-[34px] items-center gap-2 border-b border-border-hairline"
+        >
+          <Skeleton className="size-3.5 rounded-full" />
+          <Skeleton className="h-3 w-12" />
+          <Skeleton className="size-3.5 rounded-full" />
+          <Skeleton className="h-3 w-3/5" />
+        </div>
+      ))}
+    </div>
+  </DelayedLoading>
+);
 
 const ListViewImpl = ({
   projectId,

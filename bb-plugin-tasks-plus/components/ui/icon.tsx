@@ -219,17 +219,20 @@ const CORE_ICON_LOOKUP: Readonly<Record<string, IconSvgElement | undefined>> = C
 
 let extendedIconsLoad: Promise<void> | null = null;
 
+const loadExtendedIcons = async function loadExtendedIcons(): Promise<void> {
+  try {
+    await import("./icon-extended");
+  } catch (iconLoadError: unknown) {
+    extendedIconsLoad = null;
+    throw iconLoadError;
+  }
+};
+
 export const preloadExtendedIcons = function preloadExtendedIcons(): Promise<void> {
   if (getExtendedIcons() !== null) {
     return Promise.resolve();
   }
-  extendedIconsLoad ??= import("./icon-extended").then(
-    () => {},
-    (iconLoadError: unknown) => {
-      extendedIconsLoad = null;
-      throw iconLoadError;
-    },
-  );
+  extendedIconsLoad ??= loadExtendedIcons();
   return extendedIconsLoad;
 };
 
@@ -251,7 +254,10 @@ export const isBuiltinIconName = function isBuiltinIconName(name: string): name 
   return ICON_NAME_SET.has(name);
 };
 
-type IconErrorBoundaryProps = { children: ReactNode; fallback: ReactNode };
+interface IconErrorBoundaryProps {
+  children: ReactNode;
+  fallback: ReactNode;
+}
 
 class IconErrorBoundary extends Component<IconErrorBoundaryProps, { failed: boolean }> {
   constructor(props: IconErrorBoundaryProps) {

@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import nodePath from "node:path";
 import { createBundleFixture } from "./bundle-fixture.mjs";
 import { experimental_createHostEntryHarness } from "@get-bb/plugin-sdk/testing/host";
+
 const { join } = nodePath;
 // Run against bb plugin build's actual self-contained host artifact. No real credentials or network.
 const agentDir = createBundleFixture("codex-quota-oauth-");
@@ -27,7 +28,7 @@ try {
     JSON.stringify({
       "openai-codex": {
         access,
-        expires: Date.now() + (refresh ? 1000 : 3600000),
+        expires: Date.now() + (refresh ? 1000 : 3_600_000),
         refresh: "synthetic-refresh-token",
         type: "oauth",
       },

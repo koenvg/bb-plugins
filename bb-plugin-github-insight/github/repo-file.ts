@@ -68,7 +68,7 @@ export const readRepoFile = async function readRepoFile(
     const stderr = "stderr" in fields ? String(fields.stderr) : "";
     if (
       /\b(?:401|403)\b|authentication|not logged/u.test(
-        stderr.replace(/[A-Z]/gu, (letter) => letter.toLowerCase()),
+        stderr.replaceAll(/[A-Z]/gu, (letter) => letter.toLowerCase()),
       )
     ) {
       return { code: "auth", ok: false };

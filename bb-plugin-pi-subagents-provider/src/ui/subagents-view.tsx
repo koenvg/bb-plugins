@@ -176,8 +176,8 @@ const transition = function transition(tabs: Tabs, event: TabEvent): Tabs {
 interface SnapshotProps<Value, Snapshot> {
   children: ReactNode;
   value: Value;
-  capture(previous: Value): Snapshot;
-  committed(previous: Value, snapshot?: Snapshot): void;
+  capture: (previous: Value) => Snapshot;
+  committed: (previous: Value, snapshot?: Snapshot) => void;
 }
 
 class CommitSnapshot<Value, Snapshot> extends Component<
@@ -667,12 +667,12 @@ export const SubagentsView = ({
     } else {
       return;
     }
-    const target = allTabs[next];
-    if (!target) {
+    const nextTab = allTabs[next];
+    if (!nextTab) {
       return;
     }
     event.preventDefault();
-    activate(target);
+    activate(nextTab);
   };
   const renderTab = function renderTab(tab: Tab) {
     const row = tab.kind === "row" ? rows.get(tab.id) : undefined;

@@ -15,11 +15,15 @@ interface SentRequest {
 
 const JSON_TYPE = { "content-type": "application/json; charset=utf-8" };
 
-function jsonResponse(body: unknown, status = 200, headers: Record<string, string> = {}) {
-  return new Response(JSON.stringify(body), { status, headers: { ...JSON_TYPE, ...headers } });
-}
+const jsonResponse = function jsonResponse(
+  body: unknown,
+  status = 200,
+  headers: Record<string, string> = {},
+) {
+  return Response.json(body, { headers: { ...JSON_TYPE, ...headers }, status });
+};
 
-function setup({
+const setup = function setup({
   responses = [],
   tokens = ["t1"],
   ghOutput = "spawned",
@@ -31,65 +35,69 @@ function setup({
   const sent: SentRequest[] = [];
   const spawned: { args: string[]; stdin: string | undefined }[] = [];
   const api = createGhApi({
-    fetch: async (url, init) => {
-      const headers = new Headers(init.headers);
-      const body = typeof init.body === "string" ? init.body : undefined;
-      sent.push({
-        url,
-        method: init.method,
-        authorization: headers.get("authorization"),
-        body: body?.startsWith("{") === true ? JSON.parse(body) : body,
-      });
-      init.signal?.throwIfAborted();
-      return responses.shift() ?? jsonResponse({ data: {} });
-    },
-    runGh: async (args, _signal, stdin) => {
-      spawned.push({ args, stdin });
-      if (args[0] !== "auth") {
-        return ghOutput;
-      }
-      const token = tokens.shift() ?? "t-last";
-      if (token instanceof Error) {
-        throw token;
-      }
-      return `${token}\n`;
-    },
+    fetch: (url, init) =>
+      Promise.try(() => {
+        const headers = new Headers(init.headers);
+        const body = typeof init.body === "string" ? init.body : undefined;
+        sent.push({
+          authorization: headers.get("authorization"),
+          body: body?.startsWith("{") === true ? JSON.parse(body) : body,
+          method: init.method,
+          url,
+        });
+        init.signal?.throwIfAborted();
+        return responses.shift() ?? jsonResponse({ data: {} });
+      }),
+    runGh: (args, _signal, stdin) =>
+      Promise.try(() => {
+        spawned.push({ args, stdin });
+        if (args[0] !== "auth") {
+          return ghOutput;
+        }
+        const token = tokens.shift() ?? "t-last";
+        if (token instanceof Error) {
+          throw token;
+        }
+        return `${token}\n`;
+      }),
   });
   const run = (args: string[], stdin?: string, signal = new AbortController().signal) =>
     api(args, signal, stdin);
   return { run, sent, spawned };
-}
+};
 
-async function failureOf(promise: Promise<unknown>) {
-  const error = await promise.then(
+const failureOf = async function failureOf(promise: Promise<unknown>) {
+  const thrown = await promise.then(
     () => expect.fail("expected the call to fail"),
     (error: unknown) => error,
   );
   const stdout =
-    typeof error === "object" && error !== null && "stdout" in error ? String(error.stdout) : "";
+    typeof thrown === "object" && thrown !== null && "stdout" in thrown
+      ? String(thrown.stdout)
+      : "";
   return {
-    failure: classifyGhFailure(ghProcessError(error)),
+    failure: classifyGhFailure(ghProcessError(thrown)),
+    resetAt: rateLimitResetOf(thrown),
     stdout,
-    resetAt: rateLimitResetOf(error),
   };
-}
+};
 
 describe("createGhApi requests", () => {
   it("sends a GraphQL query with -f strings and -F typed values as variables", async () => {
     const { run, sent } = setup();
-    const args = overviewPageArgs({ owner: "o", repo: "r", number: 5, after: null });
+    const args = overviewPageArgs({ after: null, number: 5, owner: "o", repo: "r" });
 
     await run(args);
 
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({
-      url: "https://api.github.com/graphql",
-      method: "POST",
       authorization: "bearer t1",
+      method: "POST",
+      url: "https://api.github.com/graphql",
     });
-    expect(sent[0]!.body).toEqual({
+    expect(sent[0]?.body).toEqual({
       query: expect.stringContaining("query"),
-      variables: { owner: "o", repo: "r", number: 5, firstPage: true },
+      variables: { firstPage: true, number: 5, owner: "o", repo: "r" },
     });
   });
 
@@ -103,7 +111,7 @@ describe("createGhApi requests", () => {
 
     await run(["api", "graphql", "-f", "query=q", "-F", `v=${raw}`]);
 
-    expect(sent[0]!.body).toEqual({ query: "q", variables: { v: value } });
+    expect(sent[0]?.body).toEqual({ query: "q", variables: { v: value } });
   });
 
   it("keeps a -f number as a string", async () => {
@@ -111,7 +119,7 @@ describe("createGhApi requests", () => {
 
     await run(["api", "graphql", "-f", "query=q", "-f", "v=5"]);
 
-    expect(sent[0]!.body).toEqual({ query: "q", variables: { v: "5" } });
+    expect(sent[0]?.body).toEqual({ query: "q", variables: { v: "5" } });
   });
 
   it("sends repeated key[] fields as an array", async () => {
@@ -119,7 +127,7 @@ describe("createGhApi requests", () => {
 
     await run(checkRunDetailsArgs({ ids: ["a", "b"] }));
 
-    expect(sent[0]!.body).toMatchObject({ variables: { ids: ["a", "b"] } });
+    expect(sent[0]?.body).toMatchObject({ variables: { ids: ["a", "b"] } });
   });
 
   it("puts operationName next to the query and omits empty variables", async () => {
@@ -127,20 +135,20 @@ describe("createGhApi requests", () => {
 
     await run(["api", "graphql", "-f", "query=q", "-f", "operationName=Op"]);
 
-    expect(sent[0]!.body).toEqual({ query: "q", operationName: "Op" });
+    expect(sent[0]?.body).toEqual({ operationName: "Op", query: "q" });
   });
 
   it("GETs a REST path and returns the body unchanged", async () => {
     const files = [{ filename: "a.ts", status: "added" }];
     const { run, sent } = setup({ responses: [jsonResponse(files)] });
 
-    const stdout = await run(prFilesPageArgs({ owner: "o", repo: "r", number: 1, page: 2 }));
+    const stdout = await run(prFilesPageArgs({ number: 1, owner: "o", page: 2, repo: "r" }));
 
     expect(JSON.parse(stdout)).toEqual(files);
     expect(sent[0]).toMatchObject({
-      url: "https://api.github.com/repos/o/r/pulls/1/files?per_page=100&page=2",
-      method: "GET",
       body: undefined,
+      method: "GET",
+      url: "https://api.github.com/repos/o/r/pulls/1/files?per_page=100&page=2",
     });
   });
 
@@ -149,7 +157,7 @@ describe("createGhApi requests", () => {
 
     await run(["api", "/rate_limit"]);
 
-    expect(sent[0]!.url).toBe("https://api.github.com/rate_limit");
+    expect(sent[0]?.url).toBe("https://api.github.com/rate_limit");
   });
 
   it("POSTs stdin as the body for --input -", async () => {
@@ -157,13 +165,13 @@ describe("createGhApi requests", () => {
     const { run, sent } = setup({
       responses: [new Response(html, { headers: { "content-type": "text/html" } })],
     });
-    const input = JSON.stringify({ text: "hi", mode: "gfm" });
+    const input = JSON.stringify({ mode: "gfm", text: "hi" });
 
     expect(await run(["api", "markdown", "--input", "-"], input)).toBe(html);
     expect(sent[0]).toMatchObject({
-      url: "https://api.github.com/markdown",
+      body: { mode: "gfm", text: "hi" },
       method: "POST",
-      body: { text: "hi", mode: "gfm" },
+      url: "https://api.github.com/markdown",
     });
   });
 
@@ -172,7 +180,7 @@ describe("createGhApi requests", () => {
 
     await run(["api", "graphql", "--input", "-"]);
 
-    expect(sent[0]).toMatchObject({ method: "POST", body: "" });
+    expect(sent[0]).toMatchObject({ body: "", method: "POST" });
   });
 
   it.each([
@@ -223,8 +231,8 @@ describe("createGhApi token", () => {
 
   it("reads a new token and retries once when GitHub answers 401", async () => {
     const { run, sent } = setup({
-      tokens: ["old", "new"],
       responses: [jsonResponse({ message: "Bad credentials" }, 401), jsonResponse({ ok: 1 })],
+      tokens: ["old", "new"],
     });
 
     expect(JSON.parse(await run(["api", "rate_limit"]))).toEqual({ ok: 1 });
@@ -238,11 +246,11 @@ describe("createGhApi token", () => {
 
   it("reads the token once when concurrent calls both get 401", async () => {
     const { run, spawned } = setup({
-      tokens: ["old", "new", "newer"],
       responses: [
         jsonResponse({ message: "Bad credentials" }, 401),
         jsonResponse({ message: "Bad credentials" }, 401),
       ],
+      tokens: ["old", "new", "newer"],
     });
 
     await Promise.all([run(["api", "rate_limit"]), run(["api", "rate_limit"])]);
@@ -258,7 +266,8 @@ describe("createGhApi token", () => {
       ],
     });
 
-    expect((await failureOf(run(["api", "rate_limit"]))).failure).toEqual({
+    const { failure } = await failureOf(run(["api", "rate_limit"]));
+    expect(failure).toEqual({
       kind: "gh_logged_out",
     });
   });
@@ -267,7 +276,8 @@ describe("createGhApi token", () => {
     const missing = Object.assign(new Error("spawn gh ENOENT"), { code: "ENOENT" });
     const { run } = setup({ tokens: [missing] });
 
-    expect((await failureOf(run(["api", "rate_limit"]))).failure).toEqual({ kind: "gh_missing" });
+    const { failure } = await failureOf(run(["api", "rate_limit"]));
+    expect(failure).toEqual({ kind: "gh_missing" });
   });
 
   it("reports logged out when gh has no token, and asks again on the next call", async () => {
@@ -277,7 +287,8 @@ describe("createGhApi token", () => {
     });
     const { run, sent } = setup({ tokens: [noToken, "t2"] });
 
-    expect((await failureOf(run(["api", "rate_limit"]))).failure).toEqual({
+    const { failure } = await failureOf(run(["api", "rate_limit"]));
+    expect(failure).toEqual({
       kind: "gh_logged_out",
     });
     await run(["api", "rate_limit"]);
@@ -287,7 +298,8 @@ describe("createGhApi token", () => {
   it("reports logged out when gh prints an empty token", async () => {
     const { run } = setup({ tokens: [""] });
 
-    expect((await failureOf(run(["api", "rate_limit"]))).failure).toEqual({
+    const { failure } = await failureOf(run(["api", "rate_limit"]));
+    expect(failure).toEqual({
       kind: "gh_logged_out",
     });
   });
@@ -297,7 +309,7 @@ describe("createGhApi failures", () => {
   const notFound = {
     data: { repository: { pullRequest: null } },
     errors: [
-      { type: "NOT_FOUND", path: ["repository", "pullRequest"], message: "Could not resolve" },
+      { message: "Could not resolve", path: ["repository", "pullRequest"], type: "NOT_FOUND" },
     ],
   };
 
@@ -315,7 +327,8 @@ describe("createGhApi failures", () => {
       responses: [jsonResponse({ errors: [{ message: "one" }, "two", { type: "X" }] })],
     });
 
-    expect((await failureOf(run(["api", "graphql", "-f", "query=q"]))).failure).toEqual({
+    const { failure } = await failureOf(run(["api", "graphql", "-f", "query=q"]));
+    expect(failure).toEqual({
       kind: "failed",
       message: "gh: one\ntwo",
     });
@@ -337,7 +350,8 @@ describe("createGhApi failures", () => {
   it("fails a REST error with the GitHub message and status", async () => {
     const { run } = setup({ responses: [jsonResponse({ message: "Not Found" }, 404)] });
 
-    expect((await failureOf(run(["api", "repos/o/r/pulls/9/files"]))).failure).toEqual({
+    const { failure } = await failureOf(run(["api", "repos/o/r/pulls/9/files"]));
+    expect(failure).toEqual({
       kind: "failed",
       message: "gh: Not Found (HTTP 404)",
     });
@@ -346,7 +360,7 @@ describe("createGhApi failures", () => {
   it("fails a non-JSON error with the status, which reads as a GitHub timeout", async () => {
     const { run } = setup({
       responses: [
-        new Response("<html>", { status: 504, headers: { "content-type": "text/html" } }),
+        new Response("<html>", { headers: { "content-type": "text/html" }, status: 504 }),
       ],
     });
 
@@ -392,7 +406,7 @@ describe("createGhApi failures", () => {
     const { run } = setup({
       responses: [
         jsonResponse(
-          { errors: [{ type: "RATE_LIMITED", message: "API rate limit already exceeded" }] },
+          { errors: [{ message: "API rate limit already exceeded", type: "RATE_LIMITED" }] },
           200,
           { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1790000000" },
         ),

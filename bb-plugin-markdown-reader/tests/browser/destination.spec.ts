@@ -40,7 +40,7 @@ for (const source of ["workspace", "host", "thread-storage"] as const) {
       expect(
         await local.evaluate((e) => {
           const ancestor = e.closest(".mr-prose");
-          if (ancestor == null) {
+          if (ancestor === null) {
             throw new Error('Missing browser fixture value: e.closest(".mr-prose")');
           }
           return e.clientWidth <= ancestor.clientWidth;
@@ -245,7 +245,7 @@ for (const [width, theme] of [
     const background = () =>
       page.evaluate(() => {
         const element2 = document.querySelector(".markdown-reader");
-        if (element2 == null) {
+        if (element2 === null) {
           throw new Error(
             'Missing browser fixture value: document.querySelector(".markdown-reader")',
           );
@@ -292,16 +292,20 @@ for (const [width, theme] of [
       }));
     const scrollEnd = () =>
       page.evaluate(() => {
-        const { promise: pendingPromise, resolve, reject: fail } = Promise.withResolvers<void>();
+        const {
+          promise: pendingPromise,
+          resolve,
+          reject: fail,
+        } = Promise.withResolvers<undefined>();
         try {
           (() => {
             const element3 = document.querySelector(".mr-image-dialog");
-            if (element3 == null) {
+            if (element3 === null) {
               throw new Error(
                 'Missing browser fixture value: document .querySelector(".mr-image-dialog")',
               );
             }
-            return element3.addEventListener("scrollend", () => resolve(), {
+            return element3.addEventListener("scrollend", () => resolve(undefined), {
               once: true,
             });
           })();

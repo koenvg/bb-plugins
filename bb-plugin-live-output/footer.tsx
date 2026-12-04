@@ -1,7 +1,8 @@
 import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { useBbNavigate } from "@get-bb/plugin-sdk/app";
-import { type OutputSnapshotOwner, useOutputSnapshot } from "./use-output-snapshot";
+import { useOutputSnapshot } from "./use-output-snapshot";
+import type { OutputSnapshotOwner } from "./use-output-snapshot";
 
 interface Target {
   button: HTMLButtonElement;
@@ -78,9 +79,13 @@ export const createOutputFooter = function createOutputFooter(getOwner: OutputSn
       };
       const reconcile = () => {
         const buttons = new Set<HTMLButtonElement>();
-        document.querySelectorAll<HTMLButtonElement>(triggerSelector).forEach((button) => {
-          buttons.add(button);
-        });
+        const nodes = document.querySelectorAll<HTMLButtonElement>(triggerSelector);
+        for (let index = 0; index < nodes.length; index += 1) {
+          const button = nodes.item(index);
+          if (button) {
+            buttons.add(button);
+          }
+        }
         let changed = false;
         for (const [button, target] of attached) {
           if (!buttons.has(button) || target.container.parentElement !== button) {

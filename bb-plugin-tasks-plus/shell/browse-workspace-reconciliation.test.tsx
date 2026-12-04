@@ -51,7 +51,9 @@ const child = {
 const nested = [parent, child, tasks[2] ?? missingValue("Expected tasks[2]")];
 const nestedRpc = function nestedRpc(raw: unknown) {
   const input = rpcInput(raw);
-  if (input.parentTaskId) return { nextCursor: null, tasks: [] };
+  if (input.parentTaskId) {
+    return { nextCursor: null, tasks: [] };
+  }
   return {
     nextCursor: null,
     tasks: input.statuses ? [child, tasks[2] ?? missingValue("Expected tasks[2]")] : nested,
@@ -188,7 +190,9 @@ describe("ongoing browse selection", () => {
     let canSave = false;
     const slot = setup("all?task=TSK-1", {
       listTasks: (raw) => {
-        if (rpcInput(raw).parentTaskId) return { nextCursor: null, tasks: [] };
+        if (rpcInput(raw).parentTaskId) {
+          return { nextCursor: null, tasks: [] };
+        }
         return { nextCursor: null, tasks: removed ? tasks.slice(1) : tasks };
       },
       updateTask: () =>
@@ -250,7 +254,9 @@ describe("ongoing browse selection", () => {
       getTaskByKey: () => ({ task: current }),
       listTasks: (raw) => {
         const input = rpcInput(raw);
-        if (input.parentTaskId) return { nextCursor: null, tasks: [] };
+        if (input.parentTaskId) {
+          return { nextCursor: null, tasks: [] };
+        }
         return {
           nextCursor: null,
           tasks:
@@ -314,7 +320,9 @@ describe("ongoing browse selection", () => {
     const saved = deferred<unknown>();
     const slot = setup("all?task=TSK-1", {
       listTasks: (raw) => {
-        if (rpcInput(raw).parentTaskId) return { nextCursor: null, tasks: [] };
+        if (rpcInput(raw).parentTaskId) {
+          return { nextCursor: null, tasks: [] };
+        }
         return { nextCursor: null, tasks: removed ? tasks.slice(1) : tasks };
       },
       updateTask: () => saved.promise,

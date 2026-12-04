@@ -25,14 +25,17 @@ it("marks each tiny positive day once without changing model, category, or fallb
   expect(data.rows[16].modelFacts).toEqual({ m0: 0, m1: 0, unknown: 1 });
   expect(data.rows[16].height).toBe(1e-9);
   const page = render(<CalendarValues view={view} metric="tokens" />);
-  const markers = page.container.querySelectorAll<SVGElement>(".calendar-positive-usage");
-  expect(Array.from(markers, (node) => node.dataset.tsKey?.replace("positive:", ""))).toEqual([
+  const markers = Array.from(
+    page.container.querySelectorAll<SVGElement>(".calendar-positive-usage"),
+    (node) => node,
+  );
+  expect(markers.map((node) => node.dataset.tsKey?.replace("positive:", ""))).toEqual([
     view.days[15].date,
     view.days[16].date,
   ]);
-  markers.forEach((marker) => {
+  for (const marker of markers) {
     expect(marker.getAttribute("height")).toBe("2");
-  });
+  }
   const rows = screen
     .getByRole("table", { name: "Daily recorded usage" })
     .querySelectorAll("tbody tr");

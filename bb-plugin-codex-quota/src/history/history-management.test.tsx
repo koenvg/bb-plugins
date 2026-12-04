@@ -9,6 +9,7 @@ import { setHistoryManagementOpen } from "./history-test-support.js";
 import { metadataFixture, dashboardFixture } from "../machines/app.test-support.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 import { fixtureReply } from "../fixture-reply.test-support.js";
+import { forEachSerial } from "../serial.js";
 
 const app = await loadPluginApp(() => import("../plugin/app.js"));
 afterEach(cleanup);
@@ -255,10 +256,7 @@ it.each(["commands", "host"])(
         );
       }
       // Native toggle is delivered in a later task. Let request microtasks run first.
-      await Array.from({ length: 10 }).reduce(async (previous) => {
-        await previous;
-        await Promise.resolve();
-      }, Promise.resolve());
+      await forEachSerial(Array.from({ length: 10 }), () => Promise.resolve());
     });
     expect(f.page.inspection.rpcCalls.filter((call) => call.method === "selectHost")).toHaveLength(
       1,

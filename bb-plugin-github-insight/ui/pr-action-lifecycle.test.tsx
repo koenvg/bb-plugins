@@ -45,7 +45,7 @@ afterEach(() => {
 });
 
 it("keeps an enqueue error when the RPC finishes before the button subscribes", async () => {
-  const { promise: ready, resolve: show } = Promise.withResolvers<void>();
+  const { promise: ready, resolve: show } = Promise.withResolvers<undefined>();
   const DelayedButton = () => {
     const [visible, setVisible] = useState(false);
     useEffect(() => {
@@ -66,7 +66,7 @@ it("keeps an enqueue error when the RPC finishes before the button subscribes", 
 
   // Hold the passive effect while the already visible button is clicked.
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", false);
-  show();
+  show(undefined);
   await ready;
   await Promise.resolve();
   scheduler.unstable_flushUntilNextPaint();

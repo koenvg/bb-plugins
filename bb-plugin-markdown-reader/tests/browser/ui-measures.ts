@@ -3,7 +3,9 @@ export const RESET = "ol,ul,menu { list-style:none; padding:0; margin:0; }";
 export const measure = function measure(root: HTMLElement) {
   const rect = (target: Element | string) => {
     const e = typeof target === "string" ? root.querySelector(target) : target;
-    if (!e) throw new Error("Markdown reader UI fixture is incomplete");
+    if (!e) {
+      throw new Error("Markdown reader UI fixture is incomplete");
+    }
     const r = e.getBoundingClientRect();
     return { bottom: r.bottom, height: r.height, right: r.right, width: r.width, x: r.x, y: r.y };
   };

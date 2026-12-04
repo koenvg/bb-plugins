@@ -10,8 +10,9 @@ import {
 } from "node:fs/promises";
 import { renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { pathToFileURL } from "node:url";
+import { whileAsync } from "../../serial.js";
 import { afterEach, expect, it } from "vitest";
 import { createHostHistory } from "../history-host.js";
 import type { HostHistory } from "../history-host.js";
@@ -26,6 +27,7 @@ import { projectTokenModels } from "../calendar/calendar-models.js";
 import { recordCoverage } from "../collection/history-coverage.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
 
+const { join } = nodePath;
 const roots: string[] = [];
 const histories: HostHistory[] = [];
 
@@ -33,9 +35,7 @@ afterEach(async () => {
   for (const history of histories.splice(0)) {
     history.dispose();
   }
-  for (const root of roots.splice(0)) {
-    await rm(root, { force: true, recursive: true });
-  }
+  await Promise.all(roots.splice(0).map((root) => rm(root, { force: true, recursive: true })));
 });
 
 const now = Date.parse("2026-12-02T12:00:00Z");
@@ -46,7 +46,7 @@ const query: CalendarQuery = {
   timezone: "UTC",
 };
 
-const ndjson = (rows: unknown[]) => rows.map((row) => JSON.stringify(row)).join("\n") + "\n";
+const ndjson = (rows: unknown[]) => `${rows.map((row) => JSON.stringify(row)).join("\n")}\n`;
 
 const plannerResponse = (
   stepIndex: number,
@@ -132,16 +132,27 @@ const setup = async function setup(
   const history = make();
   const dbPath = join(dataDir, "history", "usage-v1.sqlite");
   const prepare = async function prepare(h = history) {
-    for (let i = 0; i < 200; i += 1) {
+    let settled: Awaited<ReturnType<NonNullable<HostHistory["prepare"]>>> | undefined;
+    let attempts = 0;
+    await whileAsync(async () => {
+      if (attempts >= 200) {
+        return false;
+      }
+      attempts += 1;
       const result = await requireFixtureValue(h.prepare)(context);
       if (result.state !== "available") {
         throw new Error(result.reason);
       }
       if (!result.ingestionPending && !result.attribution.backlog) {
-        return result;
+        settled = result;
+        return false;
       }
+      return true;
+    });
+    if (!settled) {
+      throw new Error("Antigravity fixture did not settle");
     }
-    throw new Error("Antigravity fixture did not settle");
+    return settled;
   };
   const report = async function report(q = query, h = history) {
     const result = await h.report(q, context);
@@ -351,7 +362,8 @@ it("handles partial trailing lines, incremental appends after saved offset, and 
   );
 
   await f.prepare();
-  expect((await f.report()).summary.totalTokens).toBe(350);
+  const initialReport = await f.report();
+  expect(initialReport.summary.totalTokens).toBe(350);
 
   const readsAfterFirst = reads;
   await f.prepare();
@@ -359,10 +371,12 @@ it("handles partial trailing lines, incremental appends after saved offset, and 
 
   await appendFile(file, `${step2.slice(split)}\n`);
   await f.prepare();
-  expect((await f.report()).summary.totalTokens).toBe(1150);
+  const appendedReport = await f.report();
+  expect(appendedReport.summary.totalTokens).toBe(1150);
 
   await f.prepare(f.make());
-  expect((await f.report()).summary.totalTokens).toBe(1150);
+  const reopenedReport = await f.report();
+  expect(reopenedReport.summary.totalTokens).toBe(1150);
 
   const db = requireFixtureValue(await openHistoryDatabase(f.dbPath));
   try {
@@ -373,7 +387,8 @@ it("handles partial trailing lines, incremental appends after saved offset, and 
     db.close();
   }
   await f.prepare(f.make());
-  expect((await f.report()).summary.totalTokens).toBe(1150);
+  const replayedReport = await f.report();
+  expect(replayedReport.summary.totalTokens).toBe(1150);
 });
 
 it("rejects symlinked brain root, symlinked conversation dirs, symlinked transcripts, and mid-read replacements", async () => {
@@ -434,9 +449,11 @@ it("rejects symlinked brain root, symlinked conversation dirs, symlinked transcr
     reason: "storage-unavailable",
     state: "unavailable",
   });
-  expect((await f.report()).summary.totalTokens).toBe(175);
+  const beforeRetryReport = await f.report();
+  expect(beforeRetryReport.summary.totalTokens).toBe(175);
   await f.prepare(replacing);
-  expect((await f.report()).summary.totalTokens).toBe(725);
+  const afterRetryReport = await f.report();
+  expect(afterRetryReport.summary.totalTokens).toBe(725);
 
   const symBrainRoot = join(f.root, "sym-brain-home");
   await mkdir(symBrainRoot, { recursive: true });
@@ -458,24 +475,28 @@ it("rejects symlinked brain root, symlinked conversation dirs, symlinked transcr
 
 it("resumes bounded passes across multiple conversations until all lines are admitted", async () => {
   const f = await setup({ antigravityLines: 2 });
-  for (let conv = 0; conv < 3; conv += 1) {
-    await writeTranscript(
-      f.antigravityHome,
-      `conv-${conv}`,
-      ndjson([
-        plannerResponse(1, { cache_read_tokens: 0, input_tokens: 100, output_tokens: 20 }),
-        plannerResponse(2, { cache_read_tokens: 0, input_tokens: 100, output_tokens: 20 }),
-        plannerResponse(3, { cache_read_tokens: 0, input_tokens: 100, output_tokens: 20 }),
-      ]),
-    );
-  }
+  await Promise.all(
+    [0, 1, 2].map((conv) =>
+      writeTranscript(
+        f.antigravityHome,
+        `conv-${conv}`,
+        ndjson([
+          plannerResponse(1, { cache_read_tokens: 0, input_tokens: 100, output_tokens: 20 }),
+          plannerResponse(2, { cache_read_tokens: 0, input_tokens: 100, output_tokens: 20 }),
+          plannerResponse(3, { cache_read_tokens: 0, input_tokens: 100, output_tokens: 20 }),
+        ]),
+      ),
+    ),
+  );
 
   const first = await requireFixtureValue(f.history.prepare)(f.context);
   expect(first).toMatchObject({ ingestionPending: true, state: "available" });
-  expect((await f.report()).summary.totalTokens).toBe(240);
+  const partialReport = await f.report();
+  expect(partialReport.summary.totalTokens).toBe(240);
 
   await f.prepare();
-  expect((await f.report()).summary.totalTokens).toBe(1080);
+  const finalReport = await f.report();
+  expect(finalReport.summary.totalTokens).toBe(1080);
 });
 
 it("coexists with Codex native and Pi records in one schema-5 database and surfaces both models in reports", async () => {
@@ -551,16 +572,26 @@ it("coexists with Codex native and Pi records in one schema-5 database and surfa
     signal: new AbortController().signal,
   };
   const prepareAll = async () => {
-    for (let i = 0; i < 100; i += 1) {
+    let settled = false;
+    let attempts = 0;
+    await whileAsync(async () => {
+      if (attempts >= 100) {
+        return false;
+      }
+      attempts += 1;
       const res = await requireFixtureValue(history.prepare)(context);
       if (res.state !== "available") {
         throw new Error(res.reason);
       }
       if (!res.ingestionPending && !res.attribution.backlog) {
-        return;
+        settled = true;
+        return false;
       }
+      return true;
+    });
+    if (!settled) {
+      throw new Error("Coexistence fixture did not settle");
     }
-    throw new Error("Coexistence fixture did not settle");
   };
 
   await prepareAll();
@@ -1001,16 +1032,27 @@ it("backfills legacy unpriced Antigravity rows without repricing existing costs,
     signal: new AbortController().signal,
   };
   const settle = async (h: HostHistory) => {
-    for (let i = 0; i < 100; i += 1) {
+    let settled: Awaited<ReturnType<NonNullable<HostHistory["prepare"]>>> | undefined;
+    let attempts = 0;
+    await whileAsync(async () => {
+      if (attempts >= 100) {
+        return false;
+      }
+      attempts += 1;
       const res = await requireFixtureValue(h.prepare)(context);
       if (res.state !== "available") {
         throw new Error(res.reason);
       }
       if (!res.ingestionPending && !res.attribution.backlog) {
-        return res;
+        settled = res;
+        return false;
       }
+      return true;
+    });
+    if (!settled) {
+      throw new Error("Backfill fixture did not settle");
     }
-    throw new Error("Backfill fixture did not settle");
+    return settled;
   };
 
   await settle(makeHistory());

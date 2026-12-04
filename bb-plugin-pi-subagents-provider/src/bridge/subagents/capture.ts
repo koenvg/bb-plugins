@@ -86,6 +86,19 @@ export const normalizeCapture = function normalizeCapture(
     },
   };
 };
+const failureStatus = function failureStatus(
+  message: string,
+): "timeout" | "unsupported" | "unavailable" {
+  if (/timed out|in time/iu.test(message)) {
+    return "timeout";
+  }
+  const lowerMessage = message.toLowerCase();
+  if (lowerMessage.includes("unsupported") || lowerMessage.includes("capability")) {
+    return "unsupported";
+  }
+  return "unavailable";
+};
+
 export const createCaptureQueue = function createCaptureQueue(options: {
   inspect: (target: CaptureTarget, requestId: string) => Promise<unknown>;
   resolveModel?: (target: CaptureTarget, signal: AbortSignal) => Promise<Capture["resolvedModel"]>;
@@ -102,23 +115,22 @@ export const createCaptureQueue = function createCaptureQueue(options: {
   let inFlight: Promise<void> | undefined;
   const waiting = new Set<() => void>();
   const pause = function pause(delay: number): Promise<void> {
-    {
-      const { promise, resolve, reject } = Promise.withResolvers<void>();
-      try {
-        let timer: ReturnType<typeof setTimeout>;
-        const finish = () => {
-          clearTimeout(timer);
-          waiting.delete(finish);
-          resolve();
-        };
-        timer = setTimeout(finish, delay);
-        timer.unref?.();
-        waiting.add(finish);
-      } catch (setupError) {
-        reject(setupError);
-      }
-      return promise;
+    const { promise, resolve, reject } = Promise.withResolvers<undefined>();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const finish = () => {
+        clearTimeout(timer);
+        waiting.delete(finish);
+        resolve(undefined);
+      };
+      timer = setTimeout(finish, delay);
+      timer.unref?.();
+      waiting.add(finish);
+    } catch (setupError) {
+      clearTimeout(timer);
+      reject(setupError);
     }
+    return promise;
   };
   let activeAbort: AbortController | undefined;
   const current = (target: CaptureTarget) => !disposed && options.current?.(target) !== false;
@@ -149,27 +161,15 @@ export const createCaptureQueue = function createCaptureQueue(options: {
     }
     return undefined;
   };
-  const failureStatus = function failureStatus(
-    message: string,
-  ): "timeout" | "unsupported" | "unavailable" {
-    if (/timed out|in time/iu.test(message)) {
-      return "timeout";
-    }
-    const lowerMessage = message.toLowerCase();
-    if (lowerMessage.includes("unsupported") || lowerMessage.includes("capability")) {
-      return "unsupported";
-    }
-    return "unavailable";
-  };
 
   const start = function start() {
-    const work = Promise.withResolvers<void>();
+    const work = Promise.withResolvers<undefined>();
     inFlight = work.promise;
     const advance = async () => {
       try {
         if (disposed || queue.size === 0) {
           inFlight = undefined;
-          work.resolve();
+          work.resolve(undefined);
           return;
         }
         const remaining = nextReadAt - now();
@@ -178,14 +178,14 @@ export const createCaptureQueue = function createCaptureQueue(options: {
         }
         if (disposed) {
           inFlight = undefined;
-          work.resolve();
+          work.resolve(undefined);
           return;
         }
         nextReadAt = now() + (options.rateMs ?? 750);
         const target = [...queue.values()].find((t) => t.terminal) ?? queue.values().next().value;
         if (!target) {
           inFlight = undefined;
-          work.resolve();
+          work.resolve(undefined);
           return;
         }
         queue.delete(target.id);

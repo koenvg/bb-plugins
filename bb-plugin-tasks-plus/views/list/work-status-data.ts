@@ -254,11 +254,10 @@ const createWorkStatusReader = function createWorkStatusReader() {
       if (input === null) {
         refreshes.generation = readTasksRefreshGeneration();
       }
-      if (input?.scope !== next.scope || input.rpc !== next.rpc) {
-        byTaskId = new Map();
-      } else {
-        byTaskId = selectObservations(next.ids, byTaskId);
-      }
+      byTaskId =
+        input?.scope !== next.scope || input.rpc !== next.rpc
+          ? new Map()
+          : selectObservations(next.ids, byTaskId);
       input = next;
       version += 1;
       publish();

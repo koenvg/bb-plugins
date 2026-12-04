@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { GitStatus, GitFiles } from "./git-rpc";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import plugin from "./server";
+
 type StatusResult = GitStatus;
 type DiffFilesResult = GitFiles;
 interface DiffPatchResult {
@@ -477,7 +478,7 @@ describe("getTextContext", () => {
     ],
     [
       "too many lines",
-      { content: "x\n".repeat(20001), sizeBytes: 40002 },
+      { content: "x\n".repeat(20_001), sizeBytes: 40_002 },
       "Context exceeds the 1 MiB or 20,000 line limit.",
     ],
     [

@@ -82,24 +82,22 @@ const RowAction = ({
   target,
   icon,
   ...props
-}: ComponentProps<typeof Button> & { label: string; target: string; icon: string }) => {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          type="button"
-          size="icon"
-          variant="outline"
-          aria-label={`${label} ${target}`}
-          {...props}
-        >
-          <Icon name={icon} aria-hidden />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
-  );
-};
+}: ComponentProps<typeof Button> & { label: string; target: string; icon: string }) => (
+  <Tooltip>
+    <TooltipTrigger asChild>
+      <Button
+        type="button"
+        size="icon"
+        variant="outline"
+        aria-label={`${label} ${target}`}
+        {...props}
+      >
+        <Icon name={icon} aria-hidden />
+      </Button>
+    </TooltipTrigger>
+    <TooltipContent>{label}</TooltipContent>
+  </Tooltip>
+);
 
 export const WebhookSettingsSection = () => {
   const rpc = useRpc<typeof webhookRpcContract>();
@@ -130,7 +128,8 @@ export const WebhookSettingsSection = () => {
   const [scope, setScope] = useState("");
 
   const refresh = useCallback(async (fromSettingChange = false) => {
-    const request = (latestRead.current += 1);
+    latestRead.current += 1;
+    const request = latestRead.current;
     if (fromSettingChange && !operation.current) {
       setSelection((current) => (current?.kind === "delete" ? null : current));
     }
@@ -219,13 +218,13 @@ export const WebhookSettingsSection = () => {
         ...(name ? { name } : {}),
         ...(authorization ? { authorization } : {}),
       });
-      if (!result.ok) {
-        setAddFeedback(failed(result.code));
-      } else {
+      if (result.ok) {
         form.reset();
         setScope("");
         setAddFeedback({ message: "Webhook added.", savedId: result.endpoint.id });
         await refresh();
+      } else {
+        setAddFeedback(failed(result.code));
       }
     } catch {
       setAddFeedback(failed("storage_error"));
@@ -262,11 +261,11 @@ export const WebhookSettingsSection = () => {
     setRenameFeedback(undefined);
     try {
       const result = await rpc.call("renameWebhook", { id: renameSelection.id, name });
-      if (!result.ok) {
-        setRenameFeedback(failed(result.code));
-      } else {
+      if (result.ok) {
         await refresh();
         setSelection(null);
+      } else {
+        setRenameFeedback(failed(result.code));
       }
     } catch {
       setRenameFeedback(failed("storage_error"));
@@ -281,13 +280,13 @@ export const WebhookSettingsSection = () => {
     setDeleteFeedback(undefined);
     try {
       const result = await rpc.call("deleteWebhook", { id: selected.id });
-      if (!result.ok) {
-        setDeleteFeedback(failed(result.code));
-      } else {
+      if (result.ok) {
         afterDelete.current = healthy.endpoints.findIndex(({ id }) => id === selected.id);
         await refresh();
         setDeleteFeedback({ message: "Webhook deleted." });
         setSelection(null);
+      } else {
+        setDeleteFeedback(failed(result.code));
       }
     } catch {
       setDeleteFeedback(failed("storage_error"));

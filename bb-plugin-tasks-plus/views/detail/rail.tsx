@@ -65,18 +65,12 @@ interface TaskPropertiesProps {
   onUpdate: (update: TaskPropertyUpdate) => void;
 }
 
-const LabelChip = ({ label }: { label: Label }) => {
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2 py-0.5 text-2xs text-muted-foreground">
-      <span
-        aria-hidden
-        className="size-1.5 rounded-full"
-        style={{ backgroundColor: label.color }}
-      />
-      {label.name}
-    </span>
-  );
-};
+const LabelChip = ({ label }: { label: Label }) => (
+  <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2 py-0.5 text-2xs text-muted-foreground">
+    <span aria-hidden className="size-1.5 rounded-full" style={{ backgroundColor: label.color }} />
+    {label.name}
+  </span>
+);
 
 const StatusMenu = ({
   task,

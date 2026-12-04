@@ -49,9 +49,9 @@ const dial = function dial(
   });
   socket.on("error", () => {});
   const closed = (() => {
-    const { promise: pendingPromise, resolve, reject: fail } = Promise.withResolvers<void>();
+    const { promise: pendingPromise, resolve, reject: fail } = Promise.withResolvers<undefined>();
     try {
-      socket.once("close", resolve);
+      socket.once("close", () => resolve(undefined));
     } catch (error) {
       fail(error);
     }

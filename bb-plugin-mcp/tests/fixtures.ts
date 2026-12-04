@@ -97,9 +97,11 @@ export const loopbackFetch: typeof fetch = async (input, init) => {
 export const freePort = async function freePort() {
   const server = createServer();
   await (() => {
-    const { promise: pendingPromise2, resolve, reject: fail } = Promise.withResolvers<void>();
+    const { promise: pendingPromise2, resolve, reject: fail } = Promise.withResolvers<undefined>();
     try {
-      server.listen(0, "127.0.0.1", resolve);
+      server.listen(0, "127.0.0.1", () => {
+        resolve(undefined);
+      });
     } catch (error) {
       fail(error);
     }
@@ -110,9 +112,11 @@ export const freePort = async function freePort() {
     throw new Error("Fixture server did not bind to a TCP port");
   }
   await (() => {
-    const { promise: pendingPromise3, resolve, reject: fail2 } = Promise.withResolvers<void>();
+    const { promise: pendingPromise3, resolve, reject: fail2 } = Promise.withResolvers<undefined>();
     try {
-      server.close(() => resolve());
+      server.close(() => {
+        resolve(undefined);
+      });
     } catch (error) {
       fail2(error);
     }
@@ -175,9 +179,11 @@ export const fixture = async function fixture(
     }
   });
   await (() => {
-    const { promise: pendingPromise4, resolve, reject: fail3 } = Promise.withResolvers<void>();
+    const { promise: pendingPromise4, resolve, reject: fail3 } = Promise.withResolvers<undefined>();
     try {
-      issuer.listen(0, "127.0.0.1", resolve);
+      issuer.listen(0, "127.0.0.1", () => {
+        resolve(undefined);
+      });
     } catch (error) {
       fail3(error);
     }
@@ -255,8 +261,8 @@ export const fixture = async function fixture(
     key = pair.privateKey,
     header: Record<string, unknown> = {},
   ) {
-    return Promise.try(() => {
-      return new SignJWT({
+    return Promise.try(() =>
+      new SignJWT({
         ...(config.authMode === "cloudflare-access" ? { type: "app" } : { scope: "bb.read" }),
         ...claims,
       })
@@ -270,16 +276,16 @@ export const fixture = async function fixture(
               : `${config.publicOrigin}/mcp`),
         )
         .setExpirationTime(claims.exp ?? Math.floor(Date.now() / 1000) + 300)
-        .sign(key);
-    });
+        .sign(key),
+    );
   };
   const request = function request(path = "/mcp", init: RequestInit = {}) {
-    return Promise.try(() => {
-      return loopbackFetch(local + path, {
+    return Promise.try(() =>
+      loopbackFetch(local + path, {
         ...init,
         headers: { host: "mcp.example.org", ...Object.fromEntries(new Headers(init.headers)) },
-      });
-    });
+      }),
+    );
   };
   const rpc = async function rpc(
     method: string,
@@ -337,9 +343,15 @@ export const fixture = async function fixture(
       await host.harness.lifecycle.dispose();
       issuer.closeAllConnections();
       await (() => {
-        const { promise: pendingPromise5, resolve, reject: fail4 } = Promise.withResolvers<void>();
+        const {
+          promise: pendingPromise5,
+          resolve,
+          reject: fail4,
+        } = Promise.withResolvers<undefined>();
         try {
-          issuer.close(() => resolve());
+          issuer.close(() => {
+            resolve(undefined);
+          });
         } catch (error) {
           fail4(error);
         }

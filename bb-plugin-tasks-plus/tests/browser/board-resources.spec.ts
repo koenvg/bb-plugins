@@ -20,7 +20,11 @@ declare global {
 
 const setup = async function setup(page: Page) {
   const requests: RequestRecord[] = [];
-  const state = { completedMoves: 0, failMove: false, moveGate: null as Promise<void> | null };
+  const state = {
+    completedMoves: 0,
+    failMove: false,
+    moveGate: null as Promise<undefined> | null,
+  };
   const tasks = [
     makeTask({ id: "task-1", labelIds: ["label-1"], projectId: "project-1", title: "First card" }),
     makeTask({
@@ -321,7 +325,7 @@ test("an accepted inventory replaces the optimistic columns while a move is pend
   page,
 }) => {
   const fixture = await setup(page);
-  const moveGate = Promise.withResolvers<void>();
+  const moveGate = Promise.withResolvers<undefined>();
   fixture.state.moveGate = moveGate.promise;
   fixture.state.failMove = true;
   const first = page.getByRole("button", { exact: true, name: "Open TSK-1: First card" });
@@ -353,7 +357,7 @@ test("an accepted inventory replaces the optimistic columns while a move is pend
     await expect(refreshed).toBeVisible();
     await expect(firstDone).toHaveCount(0);
   } finally {
-    moveGate.resolve();
+    moveGate.resolve(undefined);
   }
   await expect(page.getByRole("alert")).toHaveText("Fixture move refused");
   await expect(refreshed).toBeVisible();

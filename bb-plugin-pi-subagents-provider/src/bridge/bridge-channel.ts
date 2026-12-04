@@ -89,7 +89,7 @@ export class PiBridgeChannel {
   }
 
   private accept(socket: Socket): void {
-    socket.on("error", () => {});
+    socket.on("error", () => null);
     if (this.closed || this.socket !== null) {
       socket.destroy();
       return;

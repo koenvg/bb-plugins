@@ -8,10 +8,14 @@ if (typeof window !== "undefined") {
 
 configure({ asyncUtilTimeout: 8000 });
 
+const noop = function noop() {
+  // Test environment DOM stub.
+};
+
 if (typeof Element !== "undefined" && !Element.prototype.scrollIntoView) {
   Object.defineProperty(Element.prototype, "scrollIntoView", {
     configurable: true,
-    value: () => undefined,
+    value: noop,
   });
 }
 
@@ -20,14 +24,14 @@ if (typeof window !== "undefined" && !window.matchMedia) {
     configurable: true,
     value: (query: string): MediaQueryList =>
       ({
-        addEventListener: () => undefined,
-        addListener: () => undefined,
+        addEventListener: noop,
+        addListener: noop,
         dispatchEvent: () => false,
         matches: false,
         media: query,
         onchange: null,
-        removeEventListener: () => undefined,
-        removeListener: () => undefined,
+        removeEventListener: noop,
+        removeListener: noop,
       }) as unknown as MediaQueryList,
     writable: true,
   });

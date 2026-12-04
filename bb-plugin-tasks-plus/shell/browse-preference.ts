@@ -66,7 +66,7 @@ export const createBrowsePreference = function createBrowsePreference(
           lastRaw = raw;
         }
       } catch {
-        return;
+        // Ignore storage write errors; sessionScope is still updated in finally.
       } finally {
         sessionScope = scope;
       }

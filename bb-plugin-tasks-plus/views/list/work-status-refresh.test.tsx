@@ -2,7 +2,8 @@
 import { fail as missingValue } from "node:assert/strict";
 import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { createElement, useLayoutEffect, type ComponentProps } from "react";
+import { createElement, useLayoutEffect } from "react";
+import type { ComponentProps } from "react";
 import { createFakePluginHost, makeThreadResponse } from "@get-bb/plugin-sdk/testing";
 import { renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import { createStore, registerTasksApi } from "../../api/index.js";
@@ -28,13 +29,11 @@ window.matchMedia ??= (query: string) => ({
   removeListener() {},
 });
 window.ResizeObserver ??= NoopResizeObserver;
-const List = (props: ComponentProps<typeof ListView>) => {
-  return (
-    <TasksRefreshProvider>
-      <ListView {...props} />
-    </TasksRefreshProvider>
-  );
-};
+const List = (props: ComponentProps<typeof ListView>) => (
+  <TasksRefreshProvider>
+    <ListView {...props} />
+  </TasksRefreshProvider>
+);
 afterEach(async () => {
   cleanup();
   window.localStorage.clear();

@@ -19,8 +19,8 @@ export const freeze = async function freeze(
       return;
     }
     const proof = await proveRoot(recorded);
-    const isKnown = async function isKnown(index: number): Promise<boolean> {
-      const path = known[index];
+    const isKnown = async function isKnown(knownIndex: number): Promise<boolean> {
+      const path = known[knownIndex];
       if (path === undefined) {
         return false;
       }
@@ -31,7 +31,7 @@ export const freeze = async function freeze(
       } catch {
         // An unavailable metadata path cannot confirm the workspace.
       }
-      return isKnown(index + 1);
+      return isKnown(knownIndex + 1);
     };
     const verified = await isKnown(0);
     if (!verified) {
@@ -56,18 +56,16 @@ export const freeze = async function freeze(
   return { catalog, roots, workspaces };
 };
 export const validateFrozen = async function validateFrozen(frozen: Frozen) {
-  await frozen.roots.reduce(async (previous, root) => {
-    await previous;
-    await revalidateRoot(root);
-  }, Promise.resolve());
-  await frozen.workspaces.reduce(async (previous, w) => {
-    await previous;
-    await revalidateRoot({
-      configured: w.recorded,
-      identity: w.identity,
-      resolved: w.resolved,
-    });
-  }, Promise.resolve());
+  await Promise.all(frozen.roots.map((root) => revalidateRoot(root)));
+  await Promise.all(
+    frozen.workspaces.map((w) =>
+      revalidateRoot({
+        configured: w.recorded,
+        identity: w.identity,
+        resolved: w.resolved,
+      }),
+    ),
+  );
 };
 const addCandidate = function addCandidate(
   db: HistoryDatabase,

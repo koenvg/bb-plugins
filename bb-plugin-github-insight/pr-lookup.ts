@@ -142,18 +142,18 @@ export const createPrLookup = function createPrLookup({
     if (current !== undefined) {
       return current.done;
     }
-    const { promise: released, resolve: release } = Promise.withResolvers<void>();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let done: Promise<PrResolution>;
+    const { promise: released, resolve: release } = Promise.withResolvers<undefined>();
+    const state: { done?: Promise<PrResolution>; timer?: ReturnType<typeof setTimeout> } = {};
     const forget = () => {
-      clearTimeout(timer);
-      if (running.get(environmentId)?.done === done) {
+      clearTimeout(state.timer);
+      if (running.get(environmentId)?.done === state.done) {
         running.delete(environmentId);
       }
-      release();
+      release(undefined);
     };
-    timer = setTimeout(forget, LOOKUP_SHARE_MS);
-    done = start().finally(forget);
+    state.timer = setTimeout(forget, LOOKUP_SHARE_MS);
+    const done = start().finally(forget);
+    state.done = done;
     running.set(environmentId, { done, released });
     return done;
   };
@@ -166,10 +166,10 @@ export const createPrLookup = function createPrLookup({
     const toFetch: string[] = [];
     for (const environmentId of environmentIds) {
       const existing = running.get(environmentId);
-      if (existing !== undefined) {
-        promises.set(environmentId, existing.done);
-      } else {
+      if (existing === undefined) {
         toFetch.push(environmentId);
+      } else {
+        promises.set(environmentId, existing.done);
       }
     }
     if (toFetch.length > 0) {
@@ -236,10 +236,10 @@ export const createPrLookup = function createPrLookup({
     const uncached: string[] = [];
     for (const environmentId of unique) {
       const cached = reusableResolution(environmentId, recheckNoPr, recheckSettled);
-      if (cached !== undefined) {
-        promises.set(environmentId, Promise.resolve(cached));
-      } else {
+      if (cached === undefined) {
         uncached.push(environmentId);
+      } else {
+        promises.set(environmentId, Promise.resolve(cached));
       }
     }
 

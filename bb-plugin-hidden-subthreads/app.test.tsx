@@ -3,11 +3,12 @@ import {
   loadPluginApp,
   mountPluginContentScripts,
   renderSlot,
-  type RenderedSlot,
 } from "@get-bb/plugin-sdk/testing/app";
+import type { RenderedSlot } from "@get-bb/plugin-sdk/testing/app";
 import { cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { HIDDEN_SUBTHREADS_TAG, type HiddenSubthreadsSnapshot } from "./contract";
+import { HIDDEN_SUBTHREADS_TAG } from "./contract";
+import type { HiddenSubthreadsSnapshot } from "./contract";
 
 type ProviderInfo = PluginProvidersState["providers"][number];
 
@@ -120,8 +121,8 @@ describe("hidden-subthreads composer banner", () => {
 
     const card = await slot.findByTestId("bb-collapsible-stack-card");
     expect(card.getAttribute("aria-label")).toBe("Hidden subthreads");
-    expect(card.getAttribute("data-icon")).toBe("Bot");
-    expect(card.getAttribute("data-active")).toBe("true");
+    expect(card.dataset.icon).toBe("Bot");
+    expect(card.dataset.active).toBe("true");
     expect(within(card).getByRole("heading", { level: 3 }).textContent).toBe(
       "2 hidden subthreads running · 1 failed",
     );
@@ -147,7 +148,7 @@ describe("hidden-subthreads composer banner", () => {
     expect(links[2]?.textContent).toContain("thr_fail000333");
     expect(links[2]?.textContent).toContain("Error");
 
-    const firstLink = links[0];
+    const [firstLink] = links;
     if (!firstLink) {
       throw new Error("Expected first hidden subthread link");
     }
@@ -203,7 +204,7 @@ describe("hidden-subthreads composer banner", () => {
     activeSlots.push(slot);
 
     const card = await slot.findByTestId("bb-collapsible-stack-card");
-    expect(card.getAttribute("data-active")).toBe("false");
+    expect(card.dataset.active).toBe("false");
     expect(within(card).getByRole("heading", { level: 3 }).textContent).toBe(
       "1 hidden subthread failed",
     );

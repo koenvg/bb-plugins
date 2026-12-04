@@ -8,7 +8,7 @@ import type { CaptureTarget } from "./capture.js";
 import type { RunNode } from "./protocol.js";
 import { foregroundRows } from "./foreground.js";
 
-export const LIVE_PUBLISH_INTERVAL_MS = 4_000;
+export const LIVE_PUBLISH_INTERVAL_MS = 4000;
 export const LIVE_VIEW_BYTES = 16_384;
 export const MAX_LIVE_PERSISTED_BYTES = 1024 * 1024;
 export const MAX_LIVE_SINCE_CHECKPOINT = 32;
@@ -40,7 +40,7 @@ const normalize = function normalize<T>(value: T): T {
 };
 const comparableCapture = function comparableCapture(capture: Capture | undefined) {
   if (!capture) {
-    return undefined;
+    return;
   }
   return {
     ...capture,
@@ -61,7 +61,7 @@ const comparableRow = function comparableRow(row: ViewRow) {
 };
 const comparableCaptureContent = function comparableCaptureContent(capture: Capture | undefined) {
   if (!capture) {
-    return undefined;
+    return;
   }
   return normalize({
     finalOutput: capture.finalOutput,
@@ -370,7 +370,7 @@ export const createViewStore = function createViewStore(
       try {
         flush("live");
       } catch {
-        return;
+        // Ignore live flush failures during scheduled publication.
       }
     }, liveDelayMs());
     timer.unref?.();

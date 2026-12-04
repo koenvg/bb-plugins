@@ -45,7 +45,7 @@ it("adds the gauge footer beside Codex, displays the thirty-second estimate, ope
   const captured = await loadPluginApp(app);
   expect(captured.navPanels[0].icon).toBe("live-output/gauge");
   expect(captured.experimentalSidebarFooterItems).toHaveLength(1);
-  const registration = captured.experimentalSidebarFooterItems[0];
+  const [registration] = captured.experimentalSidebarFooterItems;
   expect(registration).toMatchObject({ icon: "live-output/gauge", id: "rate", kind: "action" });
   fixture = document.createElement("div");
   fixture.innerHTML =

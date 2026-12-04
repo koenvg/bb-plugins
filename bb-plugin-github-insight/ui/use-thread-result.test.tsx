@@ -45,23 +45,20 @@ describe("thread result refresh ownership", () => {
     const fetch = vi.fn((_id: string, mode: LoadMode) =>
       mode === "refresh" ? pending.promise : Promise.resolve(current),
     );
-    const eventDelivered = deferred<void>();
+    const eventDelivered = deferred<undefined>();
     const hook = renderHook(() => {
       const thread = useThreadResult("a", fetch);
+      const { reload, result } = thread;
       useLayoutEffect(() => {
-        if (
-          !thread.result ||
-          !("head" in thread.result) ||
-          thread.result.head !== "manual snapshot"
-        ) {
+        if (!result || !("head" in result) || result.head !== "manual snapshot") {
           return;
         }
         queueMicrotask(() => {
           current = { head: "later event" };
-          thread.reload();
-          eventDelivered.resolve();
+          reload();
+          eventDelivered.resolve(undefined);
         });
-      }, [thread.result, thread.reload]);
+      }, [result, reload]);
       return thread;
     });
     await waitFor(() => expect(hook.result.current.result).toEqual({ head: "initial" }));
@@ -157,8 +154,8 @@ describe("thread result snapshot", () => {
       ),
     );
     const snapshots: Record<string, { head: string }> = { c: { head: "c-old" } };
-    const snapshot = (id: string) => snapshots[id] ?? null;
-    const hook = renderHook(({ id }) => useThreadResult(id, fetch, snapshot), {
+    const snapshotById = (id: string) => snapshots[id] ?? null;
+    const hook = renderHook(({ id }) => useThreadResult(id, fetch, snapshotById), {
       initialProps: { id: "a" },
     });
     await waitFor(() => expect(hook.result.current.result).toEqual({ head: "a" }));

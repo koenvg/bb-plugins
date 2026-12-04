@@ -205,40 +205,41 @@ it.each(["checks", "ready"])(
   },
 );
 
+const readyPrStatus = (number: number, refreshedAt: number): TaskWorkStatus => ({
+  availability: "available",
+  observedAt: new Date(refreshedAt).toISOString(),
+  pullRequests: {
+    availability: "available",
+    items: [
+      {
+        details: "available",
+        number,
+        rich: {
+          checks: { ...counts, failed: 0, failedNames: [], running: 0 },
+          conditions: [],
+          readiness: "ready",
+          refreshedAt: new Date(refreshedAt).toISOString(),
+          reviewers: { ...reviewers, approved: 1, pending: 0, pendingNames: [] },
+        },
+        state: "open",
+        threadIds: [],
+        title: `Work ${number}`,
+        updatedAt: new Date(refreshedAt).toISOString(),
+        url: `https://github.com/acme/bb/pull/${number}`,
+      },
+    ],
+    unavailableThreadIds: [],
+  },
+  threads: [],
+});
+
 it("retires both readiness claims when a second row expires during the shared timer callback", () => {
   vi.useFakeTimers();
   const observedAt = new Date("2026-10-02T11:00:00Z").getTime();
   const firstExpiry = observedAt + 60 * 60_000 + 1;
   vi.setSystemTime(firstExpiry - 1);
-  const status = (number: number, refreshedAt: number): TaskWorkStatus => ({
-    availability: "available",
-    observedAt: new Date(refreshedAt).toISOString(),
-    pullRequests: {
-      availability: "available",
-      items: [
-        {
-          details: "available",
-          number,
-          rich: {
-            checks: { ...counts, failed: 0, failedNames: [], running: 0 },
-            conditions: [],
-            readiness: "ready",
-            refreshedAt: new Date(refreshedAt).toISOString(),
-            reviewers: { ...reviewers, approved: 1, pending: 0, pendingNames: [] },
-          },
-          state: "open",
-          threadIds: [],
-          title: `Work ${number}`,
-          updatedAt: new Date(refreshedAt).toISOString(),
-          url: `https://github.com/acme/bb/pull/${number}`,
-        },
-      ],
-      unavailableThreadIds: [],
-    },
-    threads: [],
-  });
-  const first = status(42, observedAt);
-  const second = status(43, observedAt + 1);
+  const first = readyPrStatus(42, observedAt);
+  const second = readyPrStatus(43, observedAt + 1);
   const slot = renderSlot(
     {
       component: () => (

@@ -6,12 +6,16 @@ import { reportsFixture } from "../../machines/machines.test-support.js";
 import { resolveSyncFixture } from "../../fixture-reply.test-support.js";
 import type { CalendarQuery } from "./calendar-contract.js";
 
+const tickMicrotasks = async (remaining: number): Promise<void> => {
+  if (remaining <= 0) {
+    return;
+  }
+  await Promise.resolve();
+  await tickMicrotasks(remaining - 1);
+};
 const flush = async () => {
   await act(async () => {
-    await Array.from({ length: 20 }).reduce(async (previous) => {
-      await previous;
-      await Promise.resolve();
-    }, Promise.resolve());
+    await tickMicrotasks(20);
   });
 };
 afterEach(() => {

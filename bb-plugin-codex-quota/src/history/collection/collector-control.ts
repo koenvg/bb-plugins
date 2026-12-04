@@ -11,6 +11,7 @@ import {
 import type { CollectorAction } from "../history-contract.js";
 import type { HistoryDatabase } from "../storage/history-storage.js";
 import { recordPause } from "../storage/history-projection.js";
+
 const { join } = nodePath;
 export const safeDirectory = async function safeDirectory(path: string) {
   await mkdir(path, { mode: 0o700, recursive: true });
@@ -115,7 +116,7 @@ export const atomicWrite = async function atomicWrite(
     signal.throwIfAborted();
     await rename(temporary, path);
   } finally {
-    await unlink(temporary).catch(() => undefined);
+    await unlink(temporary).catch(() => null);
   }
 };
 export const publishControl = async function publishControl(
@@ -174,6 +175,12 @@ export const controlCollector = async function controlCollector(
     db.prepare("UPDATE collector_pauses SET ended=? WHERE ended IS NULL").run(now);
   }
 };
+const checkDirectory = async (path: string) => {
+  const stat = await lstat(path);
+  if (!stat.isDirectory() || stat.isSymbolicLink()) {
+    throw new Error("Collector path unavailable");
+  }
+};
 export const replaceExistingCollector = async function replaceExistingCollector(
   dataDir: string,
   agentDir: string,
@@ -187,12 +194,6 @@ export const replaceExistingCollector = async function replaceExistingCollector(
   }
   const check = async (asset: "repairable-existing" | "compatible") => {
     signal.throwIfAborted();
-    const checkDirectory = async (path: string) => {
-      const stat = await lstat(path);
-      if (!stat.isDirectory() || stat.isSymbolicLink()) {
-        throw new Error("Collector path unavailable");
-      }
-    };
     await checkDirectory(dataDir);
     await checkDirectory(directory);
     await checkDirectory(agentDir);

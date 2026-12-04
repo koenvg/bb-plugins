@@ -117,29 +117,6 @@ const hasUnsafeUrlCharacter = function hasUnsafeUrlCharacter(
   return false;
 };
 
-/** One policy, used only after the source module has selected the actual host/root. */
-const resolve = function resolve(
-  location: DocumentLocation,
-  { url, image }: DestinationRequest,
-): Resolved {
-  if (!url || url.trim() !== url || hasUnsafeUrlCharacter(url, false)) {
-    return rejected();
-  }
-  let decoded: string;
-  try {
-    decoded = decodeURIComponent(url);
-  } catch {
-    return rejected();
-  }
-  if (hasUnsafeUrlCharacter(decoded, true) || /[\uD800-\uDFFF]/u.test(decoded)) {
-    return rejected();
-  }
-  if (/^[hH][tT][tT][pP][sS]?:\/\//u.test(url)) {
-    return resolveExternal(url, decoded, image);
-  }
-  return resolveLocal(location, url, decoded, image);
-};
-
 const isDescendant = function isDescendant(relative: string, paths: typeof posix): boolean {
   return (
     !!relative &&
@@ -201,6 +178,29 @@ const resolveLocal = function resolveLocal(
   return localFile(location, absolute, relative.split(paths.sep).join("/"));
 };
 
+/** One policy, used only after the source module has selected the actual host/root. */
+const resolve = function resolve(
+  location: DocumentLocation,
+  { url, image }: DestinationRequest,
+): Resolved {
+  if (!url || url.trim() !== url || hasUnsafeUrlCharacter(url, false)) {
+    return rejected();
+  }
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(url);
+  } catch {
+    return rejected();
+  }
+  if (hasUnsafeUrlCharacter(decoded, true) || /[\uD800-\uDFFF]/u.test(decoded)) {
+    return rejected();
+  }
+  if (/^[hH][tT][tT][pP][sS]?:\/\//u.test(url)) {
+    return resolveExternal(url, decoded, image);
+  }
+  return resolveLocal(location, url, decoded, image);
+};
+
 export const resolveDestinations = function resolveDestinations(
   location: DocumentLocation,
   requests: DestinationRequest[],
@@ -238,7 +238,7 @@ export const resolveDestinations = function resolveDestinations(
                 path: paths.resolve(location.rootPath, ...result.relative.split("/")),
                 rootPath: location.rootPath,
               });
-              const asciiUrl = url.replace(/[A-Z]/gu, (letter) => letter.toLowerCase());
+              const asciiUrl = url.replaceAll(/[A-Z]/gu, (letter) => letter.toLowerCase());
               if (
                 !/^\/api\/v1\/plugins\/markdown-reader\/http\/image\?asset=[a-z\d_-]+$/u.test(
                   asciiUrl,

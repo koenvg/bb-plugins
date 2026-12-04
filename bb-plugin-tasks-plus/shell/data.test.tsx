@@ -54,13 +54,11 @@ const Probe = ({ taskKey, onFrame }: ProbeProps) => {
     </>
   );
 };
-const Root = (props: ProbeProps) => {
-  return (
-    <TasksRefreshProvider>
-      <Probe {...props} />
-    </TasksRefreshProvider>
-  );
-};
+const Root = (props: ProbeProps) => (
+  <TasksRefreshProvider>
+    <Probe {...props} />
+  </TasksRefreshProvider>
+);
 const deferred = function deferred<T>() {
   const { promise, resolve, reject } = Promise.withResolvers<T>();
   return { promise, reject, resolve };

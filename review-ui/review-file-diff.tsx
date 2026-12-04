@@ -69,34 +69,37 @@ export const ReviewFileDiff = <T,>({
         const filenames = node.shadowRoot?.querySelectorAll<HTMLElement>(
           "[data-diffs-header] [data-title], [data-diffs-header] [data-prev-name]",
         );
-        for (const filename of Array.from(filenames ?? [])) {
-          listeners.current.get(filename)?.abort();
-          if (togglable) {
-            const controller = new AbortController();
-            listeners.current.set(filename, controller);
-            const { signal } = controller;
-            filename.addEventListener("click", toggle, { signal });
-            filename.addEventListener(
-              "keydown",
-              (event) => {
-                if (event.key !== "Enter" && event.key !== " ") {
-                  return;
-                }
-                event.preventDefault();
-                if (!event.repeat) {
-                  toggle();
-                }
-              },
-              { signal },
-            );
-            filename.setAttribute("role", "button");
-            filename.tabIndex = 0;
-            filename.setAttribute("aria-expanded", String(!collapsed));
-          } else {
-            listeners.current.delete(filename);
-            filename.removeAttribute("role");
-            filename.removeAttribute("tabindex");
-            filename.removeAttribute("aria-expanded");
+        if (filenames) {
+          for (let index = 0; index < filenames.length; index += 1) {
+            const filename = filenames.item(index);
+            listeners.current.get(filename)?.abort();
+            if (togglable) {
+              const controller = new AbortController();
+              listeners.current.set(filename, controller);
+              const { signal } = controller;
+              filename.addEventListener("click", toggle, { signal });
+              filename.addEventListener(
+                "keydown",
+                (event) => {
+                  if (event.key !== "Enter" && event.key !== " ") {
+                    return;
+                  }
+                  event.preventDefault();
+                  if (!event.repeat) {
+                    toggle();
+                  }
+                },
+                { signal },
+              );
+              filename.setAttribute("role", "button");
+              filename.tabIndex = 0;
+              filename.setAttribute("aria-expanded", String(!collapsed));
+            } else {
+              listeners.current.delete(filename);
+              filename.removeAttribute("role");
+              filename.removeAttribute("tabindex");
+              filename.removeAttribute("aria-expanded");
+            }
           }
         }
         latest.current.onPostRender?.(node);

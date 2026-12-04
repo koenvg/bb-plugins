@@ -193,8 +193,12 @@ it.each([false, true])(
           .prepare("SELECT captured_cost FROM usage_compact WHERE accepted=1 ORDER BY event_id")
           .all(),
       ).toEqual(Array.from({ length: 3 }, () => ({ captured_cost: 0.02 })));
-      await [false, false, true].reduce(async (previous, estimate) => {
-        await previous;
+      const estimates = [false, false, true];
+      const runRepeat = async (index: number): Promise<void> => {
+        const estimate = estimates[index];
+        if (estimate === undefined) {
+          return;
+        }
         await f.reopen();
         const repeat = await f.completeImport(estimate);
         expect(repeat.id).not.toBe(first.id);
@@ -208,7 +212,9 @@ it.each([false, true])(
             .all(repeat.id),
         ).toEqual(inherited);
         expect(f.db.prepare("SELECT * FROM usage_uncertain").all()).toEqual([]);
-      }, Promise.resolve());
+        await runRepeat(index + 1);
+      };
+      await runRepeat(0);
     } finally {
       await f.dispose();
     }

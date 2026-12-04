@@ -134,6 +134,28 @@ const REASON_ORDER: Reason[] = [
   "draft",
 ];
 
+const checksState = function checksState(pr: PrSummary): ChecksState {
+  if (pr.state === "merged" || pr.state === "closed") {
+    return "unknown";
+  }
+  if (pr.failedChecks > 0 || pr.blockers.includes("checks_failed")) {
+    return "failed";
+  }
+  if (pr.waitingChecks > 0) {
+    return "waiting";
+  }
+  if (pr.runningChecks > 0) {
+    return "running";
+  }
+  if (pr.passedChecks > 0) {
+    return "passed";
+  }
+  if (pr.skippedChecks > 0) {
+    return "skipped";
+  }
+  return "none";
+};
+
 const reasonsFor = function reasonsFor(pr: PrSummary): Reason[] {
   if (pr.state !== "open") {
     return [pr.state];
@@ -200,28 +222,6 @@ const CHECKS_TEXT: Record<ChecksState, string | null> = {
   skipped: "Checks skipped",
   unknown: null,
   waiting: "Checks waiting for you",
-};
-
-const checksState = function checksState(pr: PrSummary): ChecksState {
-  if (pr.state === "merged" || pr.state === "closed") {
-    return "unknown";
-  }
-  if (pr.failedChecks > 0 || pr.blockers.includes("checks_failed")) {
-    return "failed";
-  }
-  if (pr.waitingChecks > 0) {
-    return "waiting";
-  }
-  if (pr.runningChecks > 0) {
-    return "running";
-  }
-  if (pr.passedChecks > 0) {
-    return "passed";
-  }
-  if (pr.skippedChecks > 0) {
-    return "skipped";
-  }
-  return "none";
 };
 
 export const presentPullRequest = function presentPullRequest(pr: PrSummary): PrView {

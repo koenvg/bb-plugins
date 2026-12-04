@@ -58,7 +58,8 @@ export const BranchUpdateButton = ({ threadId, pr, onUpdated }: BranchUpdateButt
     if (!opening) {
       return;
     }
-    const check = (latestCheck.current += 1);
+    latestCheck.current += 1;
+    const check = latestCheck.current;
     setLocalCommits({ kind: "checking" });
     const result = await rpc
       .call("localCommitsAhead", { threadId })
@@ -141,19 +142,17 @@ export const BranchUpdateButton = ({ threadId, pr, onUpdated }: BranchUpdateButt
   );
 };
 
-export const PullReminder = ({ dismiss }: { dismiss: () => void }) => {
-  return (
-    <output className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm">
-      <Icon name="Info" className="size-4 shrink-0 text-muted-foreground" />
-      <span>Branch updated on GitHub. Pull before you push.</span>
-      <button
-        type="button"
-        aria-label="Dismiss"
-        className="ml-auto rounded-sm text-muted-foreground hover:text-foreground"
-        onClick={dismiss}
-      >
-        <Icon name="X" className="size-3.5" />
-      </button>
-    </output>
-  );
-};
+export const PullReminder = ({ dismiss }: { dismiss: () => void }) => (
+  <output className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+    <Icon name="Info" className="size-4 shrink-0 text-muted-foreground" />
+    <span>Branch updated on GitHub. Pull before you push.</span>
+    <button
+      type="button"
+      aria-label="Dismiss"
+      className="ml-auto rounded-sm text-muted-foreground hover:text-foreground"
+      onClick={dismiss}
+    >
+      <Icon name="X" className="size-3.5" />
+    </button>
+  </output>
+);

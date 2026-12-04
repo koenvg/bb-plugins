@@ -11,7 +11,7 @@ export const confirmedRelationshipSchema = z
   .object({
     providerIdentity: scalar(250).regex(/^[^/\\]+$/u),
     sessionId: scalar(256),
-    workspace: scalar(16384).refine((path) => path.startsWith("/")),
+    workspace: scalar(16_384).refine((path) => path.startsWith("/")),
   })
   .strict();
 export const threadIdSchema = z.string().regex(/^thr_[A-Za-z0-9_-]{1,124}$/u);

@@ -184,12 +184,16 @@ it("opens a visible compact PR panel when the destination mounts", async () => {
     // BB resets its transient drawer on thread changes in a parent effect.
     useEffect(() => {
       const drawer = drawerRef.current;
-      if (drawer !== null && drawer.dataset.threadId === scopeKey) drawer.hidden = true;
+      if (drawer !== null && drawer.dataset.threadId === scopeKey) {
+        drawer.hidden = true;
+      }
     }, [scopeKey]);
     useLayoutEffect(() => {
       const drawer = drawerRef.current;
       openDrawer = () => {
-        if (drawer === null) return false;
+        if (drawer === null) {
+          return false;
+        }
         drawer.hidden = false;
         return true;
       };

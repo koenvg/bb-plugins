@@ -38,7 +38,9 @@ const createThreadRequests = function createThreadRequests<R>() {
   let refreshOwner: { threadId: string; reloadRequested: boolean } | null = null;
   const publish = (patch: Partial<RequestSnapshot<R>>) => {
     state = { ...state, ...patch };
-    listeners.forEach((notify) => notify());
+    for (const notify of listeners) {
+      notify();
+    }
   };
 
   const load = async function load(threadId: string, fetch: FetchResult<R>, mode: LoadMode) {

@@ -1,6 +1,7 @@
 import { whileAsync } from "../serial.js";
 import { normalizeQuota } from "../quota/quota.js";
 import type { QuotaSnapshot } from "../quota/quota.js";
+
 const QUOTA_URL = "https://chatgpt.com/backend-api/wham/usage";
 const MAX_RESPONSE_BYTES = 64 * 1024;
 type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
@@ -44,7 +45,7 @@ const boundedJson = async function boundedJson(response: Response): Promise<unkn
       return true;
     });
   } finally {
-    await reader.cancel().catch(() => {});
+    await reader.cancel().catch(() => null);
   }
   return JSON.parse(Buffer.concat(chunks).toString("utf-8")) as unknown;
 };

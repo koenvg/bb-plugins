@@ -7,10 +7,9 @@ import nodePath from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { test } from "bun:test";
+import { browserFixtureOrigin } from "./browser-fixture-runner.mjs";
 
 const { join } = nodePath;
-
-import { browserFixtureOrigin } from "./browser-fixture-runner.mjs";
 
 test("config accepts only the runner's actual bare origin", () => {
   const original = process.env.BB_BROWSER_BASE_URL;
@@ -155,7 +154,7 @@ process.on('SIGINT',()=>{server.closeAllConnections();server.close()});
           }
           await delay(10);
         };
-        for await (const stepResult of (async function* () {
+        for await (const stepResult of (async function* waitFor() {
           for (let n = 0; n < 300; n += 1) {
             yield runStep();
           }

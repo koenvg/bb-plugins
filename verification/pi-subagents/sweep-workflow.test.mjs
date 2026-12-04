@@ -234,7 +234,8 @@ const stoppedClock = function stoppedClock() {
       now += ms;
     },
     later: (fn, ms) => {
-      const id = (next += 1);
+      next += 1;
+      const id = next;
       timers.set(id, { at: now + ms, fn });
       return id;
     },

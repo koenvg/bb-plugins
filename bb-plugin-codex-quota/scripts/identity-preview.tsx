@@ -81,7 +81,9 @@ const Preview = ({ now }: { now: number }) => {
           { id: "partial-host", name: "Partial host", status: "connected" },
         ]}
         onHostChange={setHostId}
-        onRefresh={() => undefined}
+        onRefresh={() => {
+          // Synthetic preview has no live quota refresh.
+        }}
         view={{ reason: "auth-required", snapshot: null, state: "unavailable" }}
         history={
           <HistoryReadinessPanel

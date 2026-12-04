@@ -101,26 +101,24 @@ const EditableTitle = ({
   task: Task;
   onChange: (title: string) => void;
   onSave: () => void;
-}) => {
-  return (
-    <h1 aria-label={task.title} className="mb-2.5 mt-1 text-2xl font-semibold leading-tight">
-      <textarea
-        aria-label="Task title"
-        rows={1}
-        value={task.title}
-        className="block w-full resize-none [field-sizing:content] outline-none"
-        onChange={(event) => onChange(event.currentTarget.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-            event.preventDefault();
-            event.currentTarget.blur();
-          }
-        }}
-        onBlur={onSave}
-      />
-    </h1>
-  );
-};
+}) => (
+  <h1 aria-label={task.title} className="mb-2.5 mt-1 text-2xl font-semibold leading-tight">
+    <textarea
+      aria-label="Task title"
+      rows={1}
+      value={task.title}
+      className="block w-full resize-none [field-sizing:content] outline-none"
+      onChange={(event) => onChange(event.currentTarget.value)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+          event.preventDefault();
+          event.currentTarget.blur();
+        }
+      }}
+      onBlur={onSave}
+    />
+  </h1>
+);
 
 const SubTasksSection = ({
   ref,
@@ -205,18 +203,16 @@ const SubTasksSection = ({
   );
 };
 
-const DetailSkeleton = () => {
-  return (
-    <DelayedLoading>
-      <div className="mx-auto w-full max-w-3xl px-8 py-12">
-        <Skeleton className="mb-4 h-7 w-2/3" />
-        <Skeleton className="mb-2 h-4 w-full" />
-        <Skeleton className="mb-2 h-4 w-5/6" />
-        <Skeleton className="h-4 w-1/2" />
-      </div>
-    </DelayedLoading>
-  );
-};
+const DetailSkeleton = () => (
+  <DelayedLoading>
+    <div className="mx-auto w-full max-w-3xl px-8 py-12">
+      <Skeleton className="mb-4 h-7 w-2/3" />
+      <Skeleton className="mb-2 h-4 w-full" />
+      <Skeleton className="mb-2 h-4 w-5/6" />
+      <Skeleton className="h-4 w-1/2" />
+    </div>
+  </DelayedLoading>
+);
 
 interface DetailSaveInput {
   rpc: TasksRpc;
@@ -233,12 +229,12 @@ interface DetailSaveConfirmation {
 const createDetailEditor = function createDetailEditor(taskId: string) {
   let input: DetailSaveInput | undefined;
   const edits = createTaskEditSession<DetailSaveConfirmation>(taskId, {
-    save: async (taskId, patch) => {
+    save: async (targetTaskId, patch) => {
       if (!input) {
         throw new Error("Task edit session has not committed");
       }
       const { rpc, previews, savedTask: querySnapshot } = input;
-      const result = await rpc.call("updateTask", { taskId, ...patch });
+      const result = await rpc.call("updateTask", { taskId: targetTaskId, ...patch });
       if (!result.ok) {
         return { errorMessage: result.error.message, ok: false };
       }
@@ -300,7 +296,7 @@ const successfulQueryData = function successfulQueryData<T>(query: {
 
 const useDetailPullRequests = function useDetailPullRequests(taskId: string) {
   const pullRequests = useTasksQuery(
-    (query) => Promise.try(() => query.call("listTaskPullRequests", { taskId: taskId })),
+    (query) => Promise.try(() => query.call("listTaskPullRequests", { taskId })),
     ["threads:changed"],
     [taskId],
   );

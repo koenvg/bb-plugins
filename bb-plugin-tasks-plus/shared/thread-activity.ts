@@ -7,12 +7,12 @@ type ActivityExecution = Exclude<TaskThreadLiveStatus, "completed">;
 
 const executionByStatus = {
   __proto__: null,
+  active: "working",
   error: "failed",
+  idle: "idle",
   pending: "starting",
   starting: "starting",
-  active: "working",
   stopping: "working",
-  idle: "idle",
 } satisfies Record<ThreadActivity["status"], ActivityExecution> & { __proto__: null };
 
 export const projectThreadActivity = function projectThreadActivity(

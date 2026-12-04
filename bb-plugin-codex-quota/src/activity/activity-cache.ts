@@ -2,6 +2,7 @@ import { activitySnapshotSchema, emptyActivity } from "./activity-contract.js";
 import type { ActivityRead, ActivitySnapshot, ActivityView } from "./activity-contract.js";
 import { abortable } from "./activity-cancellation.js";
 import { FRESH_MS, MAX_AGE_MS } from "../account/freshness.js";
+
 export const visibleActivity = function visibleActivity(
   view: ActivityView,
   now: number,
@@ -75,7 +76,7 @@ export class ActivityCache {
     const combined = AbortSignal.any([
       controller.signal,
       ...(signal ? [signal] : []),
-      AbortSignal.timeout(12000),
+      AbortSignal.timeout(12_000),
     ]);
     const promise = abortable(
       Promise.resolve().then(() => load(combined)),
@@ -125,14 +126,14 @@ export class ActivityCache {
     if (
       !this.pending &&
       (force || current.state !== "fresh") &&
-      this.now() - this.lastAttempt >= 30000
+      this.now() - this.lastAttempt >= 30_000
     ) {
       this.startLoad(load, signal);
     }
     const waitSignal = AbortSignal.any([
       this.epoch.signal,
       ...(signal ? [signal] : []),
-      AbortSignal.timeout(12000),
+      AbortSignal.timeout(12_000),
     ]);
     const result = this.pending ? await abortable(this.pending.promise, waitSignal, null) : null;
     if (this.interrupted(waitSignal, generation)) {

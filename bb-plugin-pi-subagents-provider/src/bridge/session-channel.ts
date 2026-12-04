@@ -49,57 +49,58 @@ const createDeferred = function createDeferred(): {
   resolve: () => void;
   reject: (error: Error) => void;
 } {
-  const { promise, resolve, reject } = Promise.withResolvers<void>();
+  const { promise, resolve, reject } = Promise.withResolvers<undefined>();
   void promise.catch(() => null);
-  return { promise, reject, resolve };
+  return { promise, reject, resolve: () => resolve(undefined) };
 };
 
-class ReportWaiter<Report> {
-  private pending: ((report: Report | null) => void) | null = null;
-
-  wait(): Promise<Report | null> {
-    const { promise, resolve, reject } = Promise.withResolvers<Report | null>();
-    try {
-      let timer: ReturnType<typeof setTimeout>;
-      const settle = (report: Report | null) => {
-        if (this.pending === settle) {
-          this.pending = null;
-        }
+const createReportWaiter = <Report>() => {
+  let pending: ((report: Report | null) => void) | null = null;
+  return {
+    deliver(report: Report | null): boolean {
+      if (!pending) {
+        return false;
+      }
+      pending(report);
+      return true;
+    },
+    wait(): Promise<Report | null> {
+      const { promise, resolve, reject } = Promise.withResolvers<Report | null>();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const settle = (report: Report | null) => {
+          if (pending === settle) {
+            pending = null;
+          }
+          clearTimeout(timer);
+          resolve(report);
+        };
+        timer = setTimeout(() => settle(null), AGENT_REPORT_TIMEOUT_MS);
+        timer.unref?.();
+        pending = settle;
+      } catch (setupError) {
         clearTimeout(timer);
-        resolve(report);
-      };
-      timer = setTimeout(() => settle(null), AGENT_REPORT_TIMEOUT_MS);
-      timer.unref?.();
-      this.pending = settle;
-    } catch (setupError) {
-      reject(setupError);
-    }
-    return promise;
-  }
-
-  deliver(report: Report | null): boolean {
-    if (!this.pending) {
-      return false;
-    }
-    this.pending(report);
-    return true;
-  }
-}
+        reject(setupError);
+      }
+      return promise;
+    },
+  };
+};
 
 /** One extension channel per child generation. Disposal settles all owned waits. */
 export class PiSessionChannel {
   private readonly replies = new Map<string, ChannelReply>();
   private nextRequestId = 0;
   private readonly leafReports: (string | null)[] = [];
-  private readonly leafWaiter = new ReportWaiter<string>();
+  private readonly leafWaiter = createReportWaiter<string>();
   private readonly ready = createDeferred();
   private disposedError: Error | null = null;
   private speedControl = false;
   supportsSettlement = false;
   private readonly agentSettledLeafReports: (SettlementReport | null)[] = [];
-  private readonly agentSettledLeafWaiter = new ReportWaiter<SettlementReport>();
+  private readonly agentSettledLeafWaiter = createReportWaiter<SettlementReport>();
   private readonly agentStartReports: (StartReport | null)[] = [];
-  private readonly agentStartWaiter = new ReportWaiter<StartReport>();
+  private readonly agentStartWaiter = createReportWaiter<StartReport>();
 
   get supportsSpeed(): boolean {
     return this.speedControl;
@@ -168,7 +169,7 @@ export class PiSessionChannel {
       return Promise.reject(this.disposedError);
     }
     {
-      const { promise: promise_, resolve, reject } = Promise.withResolvers<void>();
+      const { promise: promise_, resolve, reject } = Promise.withResolvers<undefined>();
       try {
         const timer = setTimeout(() => {
           reject(new Error("pi extension did not report ready in time"));
@@ -183,7 +184,7 @@ export class PiSessionChannel {
             return;
           }
           clearTimeout(timer);
-          resolve();
+          resolve(undefined);
         })();
       } catch (setupError) {
         reject(setupError);

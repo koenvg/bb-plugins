@@ -1,5 +1,6 @@
 import { placeLabel } from "./geometry";
 import type { CropPlan } from "./geometry";
+
 export const OUTLINE_DARK = "#111111";
 export const OUTLINE_LIGHT = "#ffffff";
 const OUTLINE_WIDTH = 2;

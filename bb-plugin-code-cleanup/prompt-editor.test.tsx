@@ -7,6 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import type { PluginRpcTestHandlers } from "@get-bb/plugin-sdk/testing/app";
 import type { ProjectState, SettingsContract } from "./rpc";
+
 afterEach(cleanup);
 const choices = [
   { id: "proj_a", name: "Alpha" },

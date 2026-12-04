@@ -43,20 +43,20 @@ it("strict browser contract rejects filenames and untrusted evidence", () => {
   ).toBe(false);
 });
 it("rechecks host changes after queued metadata and never dispatches to an old host", async () => {
-  const { promise: held, resolve: release } = Promise.withResolvers<void>();
-  const { promise: started, resolve: entered } = Promise.withResolvers<void>();
+  const { promise: held, resolve: release } = Promise.withResolvers<undefined>();
+  const { promise: started, resolve: entered } = Promise.withResolvers<undefined>();
   const harness = await setup(async (method) => {
     if (method !== "historyReadiness") {
       throw new Error("unexpected host dispatch");
     }
-    entered();
+    entered(undefined);
     await held;
     return readiness;
   });
   const pending = harness.behavior.callRpc("historicalImport", request);
   await started;
   await harness.behavior.callRpc("selectHost", { hostId: "host-b" });
-  release();
+  release(undefined);
   expect(await pending).toMatchObject({ reason: "selection-changed" });
   expect(harness.experimental_hostRpcCalls.map((call) => call.method)).toEqual([
     "historyReadiness",

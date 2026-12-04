@@ -116,16 +116,16 @@ const summaryErrorText = function summaryErrorText(error: unknown): string {
 };
 
 const sleep = function sleep(ms: number, signal: AbortSignal): Promise<void> {
-  const { promise, resolve, reject } = Promise.withResolvers<void>();
+  const { promise, resolve, reject } = Promise.withResolvers<undefined>();
   try {
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    const state: { timer?: ReturnType<typeof setTimeout> } = {};
     const done = function done() {
-      clearTimeout(timer);
+      clearTimeout(state.timer);
       signal.removeEventListener("abort", done);
-      resolve();
+      resolve(undefined);
     };
 
-    timer = setTimeout(done, ms);
+    state.timer = setTimeout(done, ms);
     signal.addEventListener("abort", done, { once: true });
   } catch (error) {
     reject(error);
@@ -414,6 +414,14 @@ export const createInsightService = function createInsightService(deps: InsightS
     return { ...result, error: RATE_LIMITED_TEXT };
   };
 
+  const safePoll = async function safePoll(): Promise<void> {
+    try {
+      await poll();
+    } catch (error) {
+      deps.warn(`PR poll failed: ${errorText(error)}`);
+    }
+  };
+
   return {
     async cachedPr(threadId: string): Promise<CachedPr> {
       const resolution = await deps.resolvePr(threadId);
@@ -531,7 +539,9 @@ export const createInsightService = function createInsightService(deps: InsightS
           return current;
         };
         const lookupPromise = resolveIdle();
-        const done = lookupPromise.then(() => undefined);
+        const done = (async () => {
+          await lookupPromise;
+        })();
         idleRefreshes.set(environmentId, { done, threadIds });
         try {
           resolution = await lookupPromise;
@@ -564,15 +574,11 @@ export const createInsightService = function createInsightService(deps: InsightS
       if (signal.aborted) {
         return;
       }
-      const { promise: aborted, resolve } = Promise.withResolvers<void>();
-      signal.addEventListener("abort", () => resolve(), { once: true });
+      const { promise: aborted, resolve } = Promise.withResolvers<undefined>();
+      signal.addEventListener("abort", () => resolve(undefined), { once: true });
       // A GitHub call through a disconnected host can hang, and BB marks the
       // plugin degraded if the service does not return after abort.
-      const pollUntilAbort = () =>
-        Promise.race([
-          poll().catch((error) => deps.warn(`PR poll failed: ${errorText(error)}`)),
-          aborted,
-        ]);
+      const pollUntilAbort = () => Promise.race([safePoll(), aborted]);
       await pollUntilAbort();
 
       const delays = function* delays() {

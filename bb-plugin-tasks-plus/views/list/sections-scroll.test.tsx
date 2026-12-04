@@ -12,15 +12,13 @@ import { TASK_STATUSES } from "../../shared/contract.js";
 import { makeTask } from "../../test-fixtures.js";
 import { TasksRefreshProvider } from "../../shell/refresh.js";
 
-const List = (props: ComponentProps<typeof ListView>) => {
-  return (
-    <div hidden={props.visible === false}>
-      <TasksRefreshProvider>
-        <ListView {...props} />
-      </TasksRefreshProvider>
-    </div>
-  );
-};
+const List = (props: ComponentProps<typeof ListView>) => (
+  <div hidden={props.visible === false}>
+    <TasksRefreshProvider>
+      <ListView {...props} />
+    </TasksRefreshProvider>
+  </div>
+);
 const records = TASK_STATUSES.map((status, index) =>
   makeTask({ id: `status-${index}`, key: `TSK-${index + 1}`, status }),
 );

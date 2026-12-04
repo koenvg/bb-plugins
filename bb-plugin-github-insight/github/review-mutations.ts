@@ -53,7 +53,7 @@ export const submitReviewError = function submitReviewError(
   message: string,
   prUrl: string,
 ): SubmitReviewError {
-  if (!ONE_PENDING_REVIEW.test(message.replace(/[A-Z]/gu, (letter) => letter.toLowerCase()))) {
+  if (!ONE_PENDING_REVIEW.test(message.replaceAll(/[A-Z]/gu, (letter) => letter.toLowerCase()))) {
     return { message, url: null };
   }
   return {

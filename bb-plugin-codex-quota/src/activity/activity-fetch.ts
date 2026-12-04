@@ -3,6 +3,7 @@ import { normalizeActivity } from "./activity.js";
 import type { ActivityRead } from "./activity-contract.js";
 import { whileAsync } from "../serial.js";
 import { abortable } from "./activity-cancellation.js";
+
 const ACTIVITY_URL = "https://chatgpt.com/backend-api/wham/profiles/me";
 const MAX_RESPONSE_BYTES = 64 * 1024;
 type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
@@ -27,12 +28,12 @@ const boundedJson = async function boundedJson(
     throw new Error("unsupported");
   }
   if (Number(response.headers.get("content-length")) > MAX_RESPONSE_BYTES) {
-    void body.cancel().catch(() => {});
+    void body.cancel().catch(() => null);
     throw new Error("unsupported");
   }
   const reader = body.getReader();
   const cancel = () => {
-    void reader.cancel().catch(() => {});
+    void reader.cancel().catch(() => null);
   };
   signal.addEventListener("abort", cancel, { once: true });
   let bytes = 0;
@@ -93,7 +94,7 @@ export const fetchNormalizedActivity = async function fetchNormalizedActivity(
     return { snapshot: null, status: "network" };
   }
   if (!response.ok) {
-    void response.body?.cancel().catch(() => {});
+    void response.body?.cancel().catch(() => null);
     return {
       snapshot: null,
       status: response.status === 401 || response.status === 403 ? "auth-expired" : "service",

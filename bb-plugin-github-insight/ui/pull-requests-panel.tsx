@@ -1,9 +1,9 @@
-import { useRef, useState } from "react";
-import type { CSSProperties, KeyboardEvent, PointerEvent } from "react";
+import type { CSSProperties } from "react";
 import type { PluginNavPanelProps } from "@get-bb/plugin-sdk/app";
 import type { PullRequestRef } from "../core/pr-ref";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
+import { ResizeHandle } from "../../review-ui/resize-handle";
 import { PrOverview } from "./overview-tab";
 import {
   LIST_ROUTE,
@@ -20,83 +20,6 @@ import { OVERVIEW_WIDTH, useOverviewLayout } from "./use-overview-layout";
 
 type OverviewLayoutControls = ReturnType<typeof useOverviewLayout>;
 
-const renderedWidth = function renderedWidth(handle: HTMLElement): number {
-  const parent = handle.parentElement;
-  if (!parent) {
-    throw new Error("Pull requests resize handle has no parent.");
-  }
-  return parent.getBoundingClientRect().width;
-};
-
-const ResizeHandle = ({ overview }: { overview: OverviewLayoutControls }) => {
-  const drag = useRef<{ startX: number; startWidth: number; width: number } | null>(null);
-  const [dragging, setDragging] = useState(false);
-
-  const onPointerDown = function onPointerDown(event: PointerEvent<HTMLHRElement>) {
-    if (event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    const startWidth = renderedWidth(event.currentTarget);
-    drag.current = { startWidth, startX: event.clientX, width: startWidth };
-    setDragging(true);
-  };
-
-  const onPointerMove = function onPointerMove(event: PointerEvent<HTMLHRElement>) {
-    if (drag.current === null) {
-      return;
-    }
-    drag.current.width = drag.current.startWidth - (event.clientX - drag.current.startX);
-    overview.previewWidth(drag.current.width);
-  };
-
-  const endDrag = function endDrag() {
-    if (drag.current === null) {
-      return;
-    }
-    overview.commitWidth(drag.current.width);
-    drag.current = null;
-    setDragging(false);
-  };
-
-  const onKeyDown = function onKeyDown(event: KeyboardEvent<HTMLHRElement>) {
-    let step;
-    if (event.key === "ArrowLeft") {
-      step = 10 as const;
-    } else if (event.key === "ArrowRight") {
-      step = -10;
-    } else {
-      step = 0 as const;
-    }
-    if (step === 0) {
-      return;
-    }
-    event.preventDefault();
-    overview.commitWidth(renderedWidth(event.currentTarget) + step);
-  };
-
-  const handleResetWidth = overview.resetWidth;
-  return (
-    <hr
-      aria-orientation="vertical"
-      aria-label="Resize overview"
-      aria-valuemin={OVERVIEW_WIDTH.min}
-      aria-valuemax={OVERVIEW_WIDTH.max}
-      aria-valuenow={overview.layout.width}
-      tabIndex={0}
-      data-dragging={dragging}
-      className="absolute inset-y-0 -left-0.5 z-10 m-0 border-0 hidden w-1 cursor-col-resize touch-none transition-colors duration-150 hover:bg-ring/40 focus-visible:bg-ring/60 focus-visible:outline-none data-[dragging=true]:bg-ring/60 motion-reduce:transition-none @3xl:block"
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={endDrag}
-      onLostPointerCapture={endDrag}
-      onDoubleClick={handleResetWidth}
-      onKeyDown={onKeyDown}
-    />
-  );
-};
-
 const PrSidePanel = ({
   pr,
   overview,
@@ -108,6 +31,9 @@ const PrSidePanel = ({
   const insight = usePrInsight(pr);
   const { maximized } = overview.layout;
   const handleToggleMaximized = overview.toggleMaximized;
+  const handlePreviewWidth = overview.previewWidth;
+  const handleCommitWidth = overview.commitWidth;
+  const handleResetWidth = overview.resetWidth;
   return (
     <aside
       aria-label="Pull request overview"
@@ -117,7 +43,20 @@ const PrSidePanel = ({
       )}
       style={{ "--overview-width": `${overview.layout.width}px` } as CSSProperties}
     >
-      {!maximized && <ResizeHandle overview={overview} />}
+      {!maximized && (
+        <ResizeHandle
+          side="left"
+          label="Resize overview"
+          min={OVERVIEW_WIDTH.min}
+          max={OVERVIEW_WIDTH.max}
+          value={overview.layout.width}
+          className="hidden @3xl:block"
+          missingParentMessage="Pull requests resize handle has no parent."
+          onPreview={handlePreviewWidth}
+          onCommit={handleCommitWidth}
+          onReset={handleResetWidth}
+        />
+      )}
       <header className="flex min-w-0 items-center gap-2 border-b border-border py-1 pr-2 pl-4">
         <span className="min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground">
           {pr.owner}/{pr.repo}

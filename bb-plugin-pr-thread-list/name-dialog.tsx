@@ -28,20 +28,22 @@ export const NameDialog = ({
     input.current?.select();
   }, []);
 
-  function dismiss() {
+  const dismiss = () => {
     dialog.current?.close();
     onDismiss();
-  }
+  };
 
-  async function save() {
-    if (!name) return;
+  const save = async () => {
+    if (!name) {
+      return;
+    }
     dismiss();
     try {
       await request.save(name);
     } catch {
       toast.error(request.failure);
     }
-  }
+  };
 
   return (
     <dialog

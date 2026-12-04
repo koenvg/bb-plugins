@@ -11,7 +11,8 @@ import {
 } from "@get-bb/plugin-sdk-runtime/provider-bridge";
 
 import { PiBridgeChannel } from "./bridge-channel.js";
-import { PiRpcChildExitedError, type PiRpcChildExitInfo } from "./rpc-child-exit.js";
+import { PiRpcChildExitedError } from "./rpc-child-exit.js";
+import type { PiRpcChildExitInfo } from "./rpc-child-exit.js";
 
 export { PiRpcChildExitedError, type PiRpcChildExitInfo } from "./rpc-child-exit.js";
 
@@ -173,7 +174,7 @@ export class PiRpcChild {
     this.channelRecorder = createChannelRecorder(args.recordThreadId);
     const { stdout } = this.child;
     const { stderr } = this.child;
-    this.child.stdin?.on("error", () => {});
+    this.child.stdin?.on("error", () => null);
     if (stdout) {
       experimental_readBoundedLines({
         input: stdout,
@@ -404,7 +405,7 @@ export class PiRpcChild {
         this.args.onChannelMessage(parsed as Record<string, unknown>);
       }
     } catch {
-      return;
+      // Ignore malformed channel frames.
     }
   }
 }

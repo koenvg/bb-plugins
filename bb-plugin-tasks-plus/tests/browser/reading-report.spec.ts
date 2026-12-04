@@ -5,7 +5,7 @@ import { writeFile } from "node:fs/promises";
 import { readingReport } from "../preview-document";
 import { reportMeasures, sentinelMeasures } from "./report-measures";
 
-function previewBackgroundMatchesBody() {
+const previewBackgroundMatchesBody = function previewBackgroundMatchesBody() {
   const background = document.querySelector(".attachment-preview")?.closest(".bg-background");
   if (!background) {
     throw new Error("Missing attachment preview background");
@@ -13,7 +13,7 @@ function previewBackgroundMatchesBody() {
   return (
     getComputedStyle(background).backgroundColor === getComputedStyle(document.body).backgroundColor
   );
-}
+};
 
 for (const scenario of [
   { theme: "light", width: 390 },
@@ -118,16 +118,12 @@ for (const scenario of [
     expect(measures.headings[1]).toMatchObject({ above: "46px", below: "14px" });
     expect(measures.body.overflow).toBe("auto");
     expect(measures.body.scrollHeight).toBeGreaterThan(measures.body.height);
-    expect(
-      (measures.code[0] ?? missingValue("Expected measures.code[0]")).scrollWidth,
-    ).toBeGreaterThan((measures.code[0] ?? missingValue("Expected measures.code[0]")).width);
-    expect((measures.code[0] ?? missingValue("Expected measures.code[0]")).overflow).toBe("auto");
-    expect(
-      (measures.tables[0] ?? missingValue("Expected measures.tables[0]")).scrollWidth,
-    ).toBeGreaterThan((measures.tables[0] ?? missingValue("Expected measures.tables[0]")).width);
-    expect((measures.tables[0] ?? missingValue("Expected measures.tables[0]")).overflow).toBe(
-      "auto",
-    );
+    const firstCode = measures.code[0] ?? missingValue("Expected measures.code[0]");
+    expect(firstCode.scrollWidth).toBeGreaterThan(firstCode.width);
+    expect(firstCode.overflow).toBe("auto");
+    const firstTable = measures.tables[0] ?? missingValue("Expected measures.tables[0]");
+    expect(firstTable.scrollWidth).toBeGreaterThan(firstTable.width);
+    expect(firstTable.overflow).toBe("auto");
     expect(measures.controls.map((control) => control.name)).toEqual([
       "Preview",
       "Raw",

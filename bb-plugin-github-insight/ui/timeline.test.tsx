@@ -11,7 +11,7 @@ import { TimelineSections } from "./timeline";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
 const Unobserved = function Unobserved() {
-  return { disconnect: () => undefined, observe: () => undefined };
+  return { disconnect: () => {}, observe: () => {} };
 };
 
 beforeAll(() => vi.stubGlobal("ResizeObserver", Unobserved));
@@ -86,11 +86,7 @@ type Slot = ReturnType<typeof renderTimeline>;
 
 const events = function events(slot: Slot) {
   const list = slot.getByRole("region", { name: "Conversation" }).querySelector("ol");
-  const items: HTMLElement[] = [];
-  list?.querySelectorAll<HTMLElement>(":scope > [data-rail-item=event]").forEach((item) => {
-    items.push(item);
-  });
-  return items;
+  return [...(list?.querySelectorAll<HTMLElement>(":scope > [data-rail-item=event]") ?? [])];
 };
 
 const loaded = async function loaded(slot: Slot) {
@@ -130,7 +126,7 @@ describe("conversation timeline", () => {
     const slot = renderTimeline(withEvents([comment("1", body)]));
 
     await loaded(slot);
-    const item = events(slot)[0];
+    const [item] = events(slot);
 
     expect(within(item).getByTestId("bb-markdown").textContent).toBe(body);
     expect(within(item).getByRole("link").getAttribute("href")).toBe(
@@ -153,7 +149,7 @@ describe("conversation timeline", () => {
     const slot = renderTimeline(withEvents([review]));
 
     await loaded(slot);
-    const item = events(slot)[0];
+    const [item] = events(slot);
 
     expect(within(item).getByText("Changes requested")).toBeTruthy();
     expect(within(item).getByText("Split this")).toBeTruthy();
@@ -237,7 +233,9 @@ describe("conversation timeline", () => {
     await loaded(first);
     first.unmount();
 
-    const again = renderTimeline({ getTimeline: () => new Promise<TimelineResult>(() => {}) });
+    const again = renderTimeline({
+      getTimeline: () => Promise.withResolvers<TimelineResult>().promise,
+    });
 
     expect(again.getByText("Seen before")).toBeTruthy();
   });
@@ -429,7 +427,7 @@ describe("new conversation comments", () => {
 
   const WatchCards = function WatchCards(onIntersection: IntersectionObserverCallback) {
     return {
-      disconnect: () => undefined,
+      disconnect: () => {},
       observe(target: Element) {
         watched.set(target, onIntersection);
       },

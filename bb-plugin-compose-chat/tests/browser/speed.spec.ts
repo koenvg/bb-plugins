@@ -43,18 +43,11 @@ for (const { theme, layout, mobile } of cases) {
         const layer = page.locator(`.compose-speed-layer[data-speed="${tier}"]`);
         await expect(layer).toHaveCount(1);
         await expect(layer).toHaveAttribute("data-effect", "Glow");
-        let expectedColor;
-        if (theme === "light") {
-          if (tier === "Fast") {
-            expectedColor = "#7fc9df" as const;
-          } else {
-            expectedColor = "#96d3e5" as const;
-          }
-        } else if (tier === "Fast") {
-          expectedColor = "#c8a260" as const;
-        } else {
-          expectedColor = "#e4ba6d" as const;
-        }
+        const palette =
+          theme === "light"
+            ? ({ fast: "#7fc9df", ultra: "#96d3e5" } as const)
+            : ({ fast: "#c8a260", ultra: "#e4ba6d" } as const);
+        const expectedColor = tier === "Fast" ? palette.fast : palette.ultra;
         expect(
           await layer
             .locator(".compose-speed-frame")

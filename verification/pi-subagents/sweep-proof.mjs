@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { assessSweepWitness } from "./sweep-witness.mjs";
+
 const no = (reason) => ({ proved: false, reason });
 
 const pendingNativeItem = function pendingNativeItem(events, scope, releasedAt) {

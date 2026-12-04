@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createFakePluginHost, makeHostResponse } from "@get-bb/plugin-sdk/testing";
 import plugin from "../plugin/server.js";
 import { fixtureReply } from "../fixture-reply.test-support.js";
+import { forEachSerial } from "../serial.js";
 
 const feeds = [
   {
@@ -139,19 +140,26 @@ describe.each(feeds)("selected-host $method guards", ({ method, extra, result })
     const { harness, generation } = await setup(result);
     try {
       const calls = harness.inspection.sdk.calls.length;
-      await [
-        { hostId: "" },
-        { hostId: "h".repeat(129) },
-        { generation: -1 },
-        { generation: 1.5 },
-        { generation: 1_000_000_001 },
-        { source: "/private" },
-      ].reduce(async (previous, invalid) => {
-        await previous;
-        await expect(
-          harness.behavior.callRpc(method, { generation, hostId: "host_a", ...extra, ...invalid }),
-        ).rejects.toThrow();
-      }, Promise.resolve());
+      await forEachSerial(
+        [
+          { hostId: "" },
+          { hostId: "h".repeat(129) },
+          { generation: -1 },
+          { generation: 1.5 },
+          { generation: 1_000_000_001 },
+          { source: "/private" },
+        ],
+        async (invalid) => {
+          await expect(
+            harness.behavior.callRpc(method, {
+              generation,
+              hostId: "host_a",
+              ...extra,
+              ...invalid,
+            }),
+          ).rejects.toThrow();
+        },
+      );
       expect(harness.experimental_hostRpcCalls).toHaveLength(0);
       expect(harness.inspection.sdk.calls).toHaveLength(calls);
     } finally {

@@ -523,10 +523,13 @@ describe("bb tasks CLI", () => {
         cursor = page.nextCursor;
         pageCount += 1;
       };
-      for await (const _ of (async function* () {
-        do {
+      for await (const _ of (async function* paginateTasks() {
+        for (;;) {
           yield runStep();
-        } while (cursor !== null);
+          if (cursor === null) {
+            return;
+          }
+        }
       })()) {
         continue;
       }

@@ -58,7 +58,7 @@ const SubTabBar = ({
     } else if (event.key === "ArrowLeft") {
       target = SUB_TABS[(index - 1 + SUB_TABS.length) % SUB_TABS.length];
     } else if (event.key === "Home") {
-      target = SUB_TABS[0];
+      target = SUB_TABS.at(0);
     } else if (event.key === "End") {
       target = SUB_TABS.at(-1);
     } else {
@@ -145,20 +145,18 @@ const SubTabPanel = ({
   ids: SubTabIds;
   shown: boolean;
   children: ReactNode;
-}) => {
-  return (
-    <div
-      role="tabpanel"
-      id={ids.panel}
-      aria-labelledby={ids.tab}
-      tabIndex={0}
-      hidden={!shown}
-      className="min-h-0 flex-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
-    >
-      {children}
-    </div>
-  );
-};
+}) => (
+  <div
+    role="tabpanel"
+    id={ids.panel}
+    aria-labelledby={ids.tab}
+    tabIndex={0}
+    hidden={!shown}
+    className="min-h-0 flex-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
+  >
+    {children}
+  </div>
+);
 
 const PrPanelContent = ({ threadId }: { threadId: string }) => {
   const [selected, setSelected] = useState(() => initialSubTab(threadId));
@@ -222,6 +220,6 @@ const PrPanelContent = ({ threadId }: { threadId: string }) => {
   );
 };
 
-export const PrPanel = ({ threadId }: ExperimentalThreadActionTabProps) => {
-  return <PrPanelContent key={threadId} threadId={threadId} />;
-};
+export const PrPanel = ({ threadId }: ExperimentalThreadActionTabProps) => (
+  <PrPanelContent key={threadId} threadId={threadId} />
+);

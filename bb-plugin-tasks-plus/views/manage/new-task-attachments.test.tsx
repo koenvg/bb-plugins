@@ -34,7 +34,7 @@ const pasteFile = (target: Element, file: File) =>
 describe("NewTaskDialog attachments", () => {
   const fetchCalls: string[] = [];
   const failFileNames = new Set<string>();
-  let uploadGate: { fileName: string; promise: Promise<void> } | null = null;
+  let uploadGate: { fileName: string; promise: Promise<undefined> } | null = null;
   const originalFetch = globalThis.fetch;
 
   beforeEach(() => {
@@ -237,9 +237,11 @@ describe("NewTaskDialog attachments", () => {
     uploadGate = {
       fileName: "slow.png",
       promise: (() => {
-        const { promise, resolve, reject } = Promise.withResolvers<void>();
+        const { promise, resolve, reject } = Promise.withResolvers<undefined>();
         try {
-          release = resolve;
+          release = () => {
+            resolve(undefined);
+          };
         } catch (setupError) {
           reject(setupError);
         }
@@ -324,9 +326,11 @@ describe("NewTaskDialog attachments", () => {
     uploadGate = {
       fileName: "bad.bin",
       promise: (() => {
-        const { promise, resolve, reject } = Promise.withResolvers<void>();
+        const { promise, resolve, reject } = Promise.withResolvers<undefined>();
         try {
-          release = resolve;
+          release = () => {
+            resolve(undefined);
+          };
         } catch (setupError) {
           reject(setupError);
         }

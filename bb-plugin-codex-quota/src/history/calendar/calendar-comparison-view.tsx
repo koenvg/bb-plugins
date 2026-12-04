@@ -35,6 +35,12 @@ const selectedValue = function selectedValue(
   }
   return metric === "tokens" ? tokenSubtotal(summary, state) : activeValue(summary, state);
 };
+const collectionDescription = function collectionDescription(state: string): string {
+  if (state === "observed-inactivity") {
+    return "Observed inactivity";
+  }
+  return state === "unknown" ? "Unknown" : "Partial, complete collection unproved";
+};
 export const CalendarComparison = ({
   view,
   metric,
@@ -49,12 +55,6 @@ export const CalendarComparison = ({
     return null;
   }
   const { prior } = comparison;
-  const collectionDescription = function collectionDescription(state: string): string {
-    if (state === "observed-inactivity") {
-      return "Observed inactivity";
-    }
-    return state === "unknown" ? "Unknown" : "Partial, complete collection unproved";
-  };
   const entities = view.query.group === "workspace" ? "workspaces" : "verified threads";
   const period = (name: string, summary: Summary, state: string) => (
     <div className="min-w-0 rounded-md border border-border p-2 [overflow-wrap:anywhere]">

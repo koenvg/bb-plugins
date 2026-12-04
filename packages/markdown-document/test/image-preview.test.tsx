@@ -5,18 +5,22 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { MarkdownDocument, createDocumentModel } from "@bb-plugins/markdown-document";
 import type { DestinationPolicy } from "@bb-plugins/markdown-document";
 
+const showModalStub = function showModalStub(this: HTMLDialogElement) {
+  this.open = true;
+};
+
+const closeDialogStub = function closeDialogStub(this: HTMLDialogElement) {
+  this.open = false;
+};
+
 beforeEach(() => {
   Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
     configurable: true,
-    value: function value(this: HTMLDialogElement) {
-      this.open = true;
-    },
+    value: showModalStub,
   });
   Object.defineProperty(HTMLDialogElement.prototype, "close", {
     configurable: true,
-    value: function value(this: HTMLDialogElement) {
-      this.open = false;
-    },
+    value: closeDialogStub,
   });
 });
 afterEach(() => {

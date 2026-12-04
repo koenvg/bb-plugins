@@ -6,7 +6,7 @@ const filename = "investigation-with-a-long-filename-and-important-observations.
 const source = `\uFEFF---\r\ntitle: Investigation\r\n---\r\n\r\n# Investigation\r\n\r\nA generic task report. Read the findings without changing the task.\r\n\r\n## Findings\r\n\r\n- [x] Keep downloads unchanged\r\n- [ ] Check the next step\r\n\r\n[external](https://example.org) ![chart](./chart.png)\r\n\r\n| Observation | Value | Notes |\r\n| --- | --- | --- |\r\n| attachment-identity | fulfilled | ${"wide-value-".repeat(
   15,
 )} |\r\n\r\n\`\`\`typescript\r\n\tconst text = "${"long-code-".repeat(25)}";  \r\n\`\`\`\r\n`;
-function previewGeometry(element: Element) {
+const previewGeometry = function previewGeometry(element: Element) {
   const panel = element.querySelector(".attachment-preview") ?? element;
   const toolbar = panel.querySelector(".attachment-preview-toolbar");
   const body = panel.querySelector(".attachment-preview-body");
@@ -21,7 +21,7 @@ function previewGeometry(element: Element) {
     panel: panel.getBoundingClientRect().toJSON(),
     toolbar: toolbar.getBoundingClientRect().toJSON(),
   };
-}
+};
 
 for (const width of [1280, 390]) {
   test(`generic real overlay at ${width}px`, async ({ page, context }, testInfo) => {

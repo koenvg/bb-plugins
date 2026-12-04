@@ -79,6 +79,21 @@ mock.module(require.resolve("esbuild"), () => ({
   default: { ...esbuild, context: instrumentedContext },
 }));
 
+const observeProcessing = (info) => {
+  let { processing } = info;
+  Object.defineProperty(info, "processing", {
+    get() {
+      if (stopping) {
+        report("processing-read");
+      }
+      return processing;
+    },
+    set(value) {
+      processing = value;
+    },
+  });
+};
+
 const vite = await import(vitePath);
 const { createServer } = vite;
 mock.module(vitePath, () => ({
@@ -98,20 +113,6 @@ mock.module(vitePath, () => ({
               await gates.crawl.promise;
             };
             const optimizer = environment.depsOptimizer;
-            const observeProcessing = (info) => {
-              let { processing } = info;
-              Object.defineProperty(info, "processing", {
-                get() {
-                  if (stopping) {
-                    report("processing-read");
-                  }
-                  return processing;
-                },
-                set(value) {
-                  processing = value;
-                },
-              });
-            };
             let scanProcessing;
             Object.defineProperty(optimizer, "scanProcessing", {
               get() {
@@ -126,7 +127,7 @@ mock.module(vitePath, () => ({
                   for (const info of Object.values(optimizer.metadata.discovered)) {
                     observeProcessing(info);
                   }
-                  return;
+                  return null;
                 });
               },
             });

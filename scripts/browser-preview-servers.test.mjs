@@ -91,8 +91,8 @@ const start = function start(preview, parent, port, flags, preload, runtime, ext
     exited,
     output: () => output,
     ready() {
-      return Promise.try(() => {
-        return Promise.race([
+      return Promise.try(() =>
+        Promise.race([
           readiness,
           exited.then(() => {
             throw new Error(output);
@@ -100,8 +100,8 @@ const start = function start(preview, parent, port, flags, preload, runtime, ext
           delay(15_000).then(() => {
             throw new Error(`Readiness timed out: ${output}`);
           }),
-        ]);
-      });
+        ]),
+      );
     },
     async stop() {
       if (child.exitCode === null && child.signalCode === null) {
@@ -188,11 +188,12 @@ for (const preview of previews) {
           (() => {
             const { promise, resolve, reject } = Promise.withResolvers();
             const listeners = new AbortController();
+            const timerRef = { current: undefined };
             const finish = () => {
-              clearTimeout(timer);
+              clearTimeout(timerRef.current);
               listeners.abort();
             };
-            const timer = setTimeout(() => {
+            timerRef.current = setTimeout(() => {
               finish();
               reject(new Error(`Missing HMR ${type} on owned listener`));
             }, 5000);
@@ -303,7 +304,7 @@ for (const preview of previews) {
             }
             await delay(1);
           };
-          for await (const stepResult of (async function* () {
+          for await (const stepResult of (async function* pollDirectory() {
             for (let n = 0; n < 1000; n += 1) {
               yield runStep();
             }
@@ -363,17 +364,12 @@ for (const [runtime, mode] of [
       assert.notEqual(origin, peerOrigin);
       if (mode === "cancellation") {
         const deadline = Date.now() + 10_000;
-        {
-          const runStep = async () => {
-            await delay(20);
-          };
-          for await (const _ of (async function* () {
-            while (!owner.output().includes("TASKS_PLAYWRIGHT_HELD") && Date.now() < deadline) {
-              yield runStep();
-            }
-          })()) {
-            continue;
+        for await (const _ of (async function* waitForHold() {
+          while (!owner.output().includes("TASKS_PLAYWRIGHT_HELD") && Date.now() < deadline) {
+            yield delay(20);
           }
+        })()) {
+          continue;
         }
         assert.ok(owner.output().includes("TASKS_PLAYWRIGHT_HELD"), owner.output());
         owner.child.kill("SIGTERM");
@@ -662,17 +658,12 @@ test("tasks-plus drains a pending transform before closing its watcher", async (
   const wait = async (event) => {
     const marker = JSON.stringify({ event });
     const deadline = Date.now() + 10_000;
-    {
-      const runStep = async () => {
-        await delay(10);
-      };
-      for await (const _ of (async function* () {
-        while (!owner.output().includes(marker) && Date.now() < deadline) {
-          yield runStep();
-        }
-      })()) {
-        continue;
+    for await (const _ of (async function* waitForEvent() {
+      while (!owner.output().includes(marker) && Date.now() < deadline) {
+        yield delay(10);
       }
+    })()) {
+      continue;
     }
     assert.ok(owner.output().includes(marker), owner.output());
   };

@@ -12,8 +12,8 @@ export const Button = ({
 }) => {
   const tone = {
     default: "bg-foreground text-background",
-    outline: "border border-input bg-transparent text-foreground hover:bg-state-hover",
     ghost: "text-foreground hover:bg-state-hover",
+    outline: "border border-input bg-transparent text-foreground hover:bg-state-hover",
   }[variant];
   return (
     <button

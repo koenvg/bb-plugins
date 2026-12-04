@@ -124,8 +124,8 @@ if (signed) {
   const res = await fetch(signed);
   const { status } = res;
   const contentType = res.headers.get("content-type");
-  const body = await res.arrayBuffer();
-  console.log("signed fetch ->", status, contentType, body.byteLength, "bytes");
+  const signedBody = await res.arrayBuffer();
+  console.log("signed fetch ->", status, contentType, signedBody.byteLength, "bytes");
 }
 const anon = await fetch(uploaded.url, { redirect: "manual" });
 console.log("anonymous original url ->", anon.status);

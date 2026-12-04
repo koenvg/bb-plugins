@@ -12,7 +12,7 @@ afterEach(async () => {
     const runStep = async () => {
       await (disposers.pop() ?? missingValue("Expected disposers.pop()"))();
     };
-    for await (const _ of (async function* () {
+    for await (const _ of (async function* disposeSteps() {
       while (disposers.length) {
         yield runStep();
       }

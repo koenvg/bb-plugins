@@ -4,6 +4,13 @@ import type { ReaderTarget } from "../source";
 import "../app.css";
 import "./preview.css";
 
+const requireFixture = function requireFixture<T>(value: T | null | undefined, label: string): T {
+  if (value === null || value === undefined) {
+    throw new Error(`Missing fixture value: ${label}`);
+  }
+  return value;
+};
+
 const params = new URLSearchParams(location.search);
 document.documentElement.dataset.theme = params.get("theme") ?? "light";
 const target: ReaderTarget = {
@@ -57,9 +64,11 @@ const slot = renderSlot(
               promise: pendingPromise,
               resolve,
               reject: fail,
-            } = Promise.withResolvers<void>();
+            } = Promise.withResolvers<undefined>();
             try {
-              window.addEventListener("fixture-release-read", () => resolve(), { once: true });
+              window.addEventListener("fixture-release-read", () => resolve(undefined), {
+                once: true,
+              });
             } catch (error) {
               fail(error);
             }
@@ -143,11 +152,4 @@ if (params.has("two")) {
   nextPanel.append(second.container);
   panel.after(nextPanel);
   Object.assign(window, { secondSelectionFixture: second });
-}
-
-function requireFixture<T>(value: T | null | undefined, label: string): T {
-  if (value == null) {
-    throw new Error(`Missing fixture value: ${label}`);
-  }
-  return value;
 }

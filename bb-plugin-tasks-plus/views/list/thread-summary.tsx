@@ -116,7 +116,6 @@ export const ThreadActivitySummary = ({
                 if (bucket.execution === "failed") {
                   return "text-destructive";
                 }
-                return undefined;
               })()}
             >
               {bucket.text.toLowerCase()}

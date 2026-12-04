@@ -25,9 +25,9 @@ describe("Antigravity host account", () => {
   it("caches fresh reads, falls back to stale on transient failure, and honors explicit refresh after cooldown", async () => {
     let now = start;
     let mode: QuotaRead = { snapshot: snapshot(start, 92), status: "ok" };
-    const read = vi.fn(async () => mode);
+    const read = vi.fn(() => Promise.resolve(mode));
     const account = createAntigravityAccount({ now: () => now, read });
-    const signal = new AbortController().signal;
+    const { signal } = new AbortController();
 
     try {
       const first = await account.quota(false, signal);
@@ -60,9 +60,9 @@ describe("Antigravity host account", () => {
   it("preserves runtime-unavailable and clears stale state on auth-required across retry cooldown", async () => {
     let now = start;
     let mode: QuotaRead = { snapshot: null, status: "runtime-unavailable" };
-    const read = vi.fn(async () => mode);
+    const read = vi.fn(() => Promise.resolve(mode));
     const account = createAntigravityAccount({ now: () => now, read });
-    const signal = new AbortController().signal;
+    const { signal } = new AbortController();
 
     try {
       expect(await account.quota(false, signal)).toEqual({
@@ -70,7 +70,7 @@ describe("Antigravity host account", () => {
         snapshot: null,
         state: "unavailable",
       });
-      now += 5_000;
+      now += 5000;
       expect(await account.quota(false, signal)).toEqual({
         reason: "runtime-unavailable",
         snapshot: null,
@@ -80,7 +80,8 @@ describe("Antigravity host account", () => {
 
       now += 30_000;
       mode = { snapshot: snapshot(now, 70), status: "ok" };
-      expect((await account.quota(false, signal)).state).toBe("fresh");
+      const recovered = await account.quota(false, signal);
+      expect(recovered.state).toBe("fresh");
 
       now += 31_000;
       mode = { snapshot: null, status: "auth-required" };
@@ -89,7 +90,7 @@ describe("Antigravity host account", () => {
         snapshot: null,
         state: "unavailable",
       });
-      now += 5_000;
+      now += 5000;
       expect(await account.quota(false, signal)).toEqual({
         reason: "auth-required",
         snapshot: null,
@@ -101,18 +102,12 @@ describe("Antigravity host account", () => {
   });
 
   it("settles immediately on disposal or request abort even when the CLI read ignores abort", async () => {
-    let release!: () => void;
-    let entered!: () => void;
-    const held = new Promise<void>((done) => {
-      release = done;
-    });
-    const started = new Promise<void>((done) => {
-      entered = done;
-    });
+    const { promise: held, resolve: release } = Promise.withResolvers<undefined>();
+    const { promise: started, resolve: entered } = Promise.withResolvers<undefined>();
     const account = createAntigravityAccount({
       now: () => start,
       read: async () => {
-        entered();
+        entered(undefined);
         await held;
         return { snapshot: snapshot(), status: "ok" };
       },
@@ -134,6 +129,6 @@ describe("Antigravity host account", () => {
       snapshot: null,
       state: "unavailable",
     });
-    release();
+    release(undefined);
   });
 });

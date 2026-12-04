@@ -196,13 +196,10 @@ interface MobileTriggerProps {
   onClick?: React.MouseEventHandler<HTMLButtonElement>;
 }
 
-export const MobileTrigger = React.forwardRef<
+const MobileTriggerComponent: React.ForwardRefRenderFunction<
   HTMLButtonElement,
   MobileTriggerProps & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, keyof MobileTriggerProps>
->(function (
-  { asChild, open, onOpenChange, haspopup, onClick, children, className, ...domProps },
-  ref,
-) {
+> = ({ asChild, open, onOpenChange, haspopup, onClick, children, className, ...domProps }, ref) => {
   const triggerClassName = getOverlayTriggerClassName(className);
   const handleClick: React.MouseEventHandler<HTMLButtonElement> = (e) => {
     onClick?.(e);
@@ -248,7 +245,8 @@ export const MobileTrigger = React.forwardRef<
       {children}
     </button>
   );
-});
+};
+export const MobileTrigger = React.forwardRef(MobileTriggerComponent);
 MobileTrigger.displayName = "MobileTrigger";
 
 const RADIX_CONTENT_PROP_NAMES = [

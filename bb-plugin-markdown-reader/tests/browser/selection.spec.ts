@@ -20,17 +20,17 @@ test("Preview selection appends a quote to the associated draft and preserves it
   await page.getByText("Selected prose.", { exact: true }).evaluate((element) => {
     const range = document.createRange();
     const firstChild2 = element.firstChild;
-    if (firstChild2 == null) {
+    if (firstChild2 === null) {
       throw new Error("Missing browser fixture value: element.firstChild");
     }
     range.setStart(firstChild2, 0);
     const firstChild3 = element.firstChild;
-    if (firstChild3 == null) {
+    if (firstChild3 === null) {
       throw new Error("Missing browser fixture value: element.firstChild");
     }
     range.setEnd(firstChild3, 8);
     const selection = window.getSelection();
-    if (selection == null) {
+    if (selection === null) {
       throw new Error("Missing browser fixture value: window.getSelection()");
     }
     selection.removeAllRanges();
@@ -73,12 +73,12 @@ test("Raw selection preserves indentation and blank lines without adding the nex
     const spans = root.querySelectorAll("[data-source-line]");
     const range = document.createRange();
     const firstChild4 = spans[2].firstChild;
-    if (firstChild4 == null) {
+    if (firstChild4 === null) {
       throw new Error("Missing browser fixture value: spans[2]!.firstChild");
     }
     range.setStart(firstChild4, 0);
     const firstChild5 = spans[4].firstChild;
-    if (firstChild5 == null) {
+    if (firstChild5 === null) {
       throw new Error("Missing browser fixture value: spans[4]!.firstChild");
     }
     range.setEnd(firstChild5, 0);
@@ -129,7 +129,7 @@ test("a partial wrapped Raw line remains a single source line", async ({ page })
   const line = page.locator('[data-source-line="3"]');
   await line.evaluate((element) => {
     const parentElement2 = element.parentElement;
-    if (parentElement2 == null) {
+    if (parentElement2 === null) {
       throw new Error("Missing browser fixture value: element.parentElement");
     }
     parentElement2.style.fontSize = "32px";
@@ -174,7 +174,7 @@ for (const dismissal of [
     if (dismissal === "clear") {
       await page.evaluate(() => {
         const selection = window.getSelection();
-        if (selection == null) {
+        if (selection === null) {
           throw new Error("Missing browser fixture value: window.getSelection()");
         }
         return selection.removeAllRanges();
@@ -227,7 +227,7 @@ test("failed refresh leaves copyable stale content without an action and permits
   expect(
     await page.evaluate(() => {
       const selection = window.getSelection();
-      if (selection == null) {
+      if (selection === null) {
         throw new Error("Missing browser fixture value: window.getSelection()");
       }
       return selection.toString();
@@ -255,22 +255,22 @@ test("rejects whitespace, outline, controls and cross-document selections", asyn
   await page.evaluate(() => {
     const range = document.createRange();
     const element2 = document.querySelector(".mr-filename");
-    if (element2 == null) {
+    if (element2 === null) {
       throw new Error('Missing browser fixture value: document.querySelector(".mr-filename")');
     }
     const firstChild8 = element2.firstChild;
-    if (firstChild8 == null) {
+    if (firstChild8 === null) {
       throw new Error(
         'Missing browser fixture value: document.querySelector(".mr-filename")!.firstChild',
       );
     }
     range.setStart(firstChild8, 0);
     const element3 = document.querySelector(".mr-prose p");
-    if (element3 == null) {
+    if (element3 === null) {
       throw new Error('Missing browser fixture value: document.querySelector(".mr-prose p")');
     }
     const firstChild9 = element3.firstChild;
-    if (firstChild9 == null) {
+    if (firstChild9 === null) {
       throw new Error(
         'Missing browser fixture value: document.querySelector(".mr-prose p")!.firstChild',
       );
@@ -339,7 +339,7 @@ for (const activation of ["Enter", "Space"] as const) {
     await content.evaluate((element) => {
       const range = document.createRange();
       const firstChild10 = element.firstChild;
-      if (firstChild10 == null) {
+      if (firstChild10 === null) {
         throw new Error("Missing browser fixture value: element.firstChild");
       }
       range.setStart(firstChild10, 0);
@@ -359,7 +359,7 @@ for (const activation of ["Enter", "Space"] as const) {
     expect(
       await page.evaluate(() => {
         const selection = window.getSelection();
-        if (selection == null) {
+        if (selection === null) {
           throw new Error("Missing browser fixture value: window.getSelection()");
         }
         return selection.toString();
@@ -414,17 +414,17 @@ for (const [width, theme] of [
     expect(await content.boundingBox()).toEqual(before);
     const geometry = await button.evaluate((element) => {
       const parentElement3 = element.parentElement;
-      if (parentElement3 == null) {
+      if (parentElement3 === null) {
         throw new Error("Missing browser fixture value: element.parentElement");
       }
       const menu = parentElement3.getBoundingClientRect();
       const ancestor = element.closest(".markdown-reader");
-      if (ancestor == null) {
+      if (ancestor === null) {
         throw new Error('Missing browser fixture value: element.closest(".markdown-reader")');
       }
       const reader = ancestor.getBoundingClientRect();
       const ancestor2 = element.closest(".markdown-reader");
-      if (ancestor2 == null) {
+      if (ancestor2 === null) {
         throw new Error('Missing browser fixture value: element.closest(".markdown-reader")');
       }
       return {
@@ -439,7 +439,7 @@ for (const [width, theme] of [
     expect(geometry).toEqual({ inside: true, overflow: false });
     const color = await button.evaluate((element) => {
       const parentElement4 = element.parentElement;
-      if (parentElement4 == null) {
+      if (parentElement4 === null) {
         throw new Error("Missing browser fixture value: element.parentElement");
       }
       return getComputedStyle(parentElement4).backgroundColor;
@@ -449,7 +449,7 @@ for (const [width, theme] of [
     expect(
       await button.evaluate((element) => {
         const parentElement5 = element.parentElement;
-        if (parentElement5 == null) {
+        if (parentElement5 === null) {
           throw new Error("Missing browser fixture value: element.parentElement");
         }
         return getComputedStyle(parentElement5).backgroundColor;
@@ -473,7 +473,7 @@ test.describe("coarse pointer", () => {
     expect(
       await page.evaluate(() => {
         const selection = window.getSelection();
-        if (selection == null) {
+        if (selection === null) {
           throw new Error("Missing browser fixture value: window.getSelection()");
         }
         return selection.toString();

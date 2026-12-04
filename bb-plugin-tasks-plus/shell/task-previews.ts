@@ -23,6 +23,10 @@ interface Entry {
   snapshot: TaskPreviewSnapshot;
   bytes: number;
 }
+const settled = function settled(): void {
+  // Explicit void completion for promise chains.
+};
+
 interface Request {
   promise: Promise<void>;
   epoch: number;
@@ -68,7 +72,10 @@ export const createTaskPreviews = function createTaskPreviews(
       if (size <= TASK_PREVIEW_BYTES) {
         retained.set(key, { bytes: size, snapshot });
         bytes += size;
-        while (retained.size > TASK_PREVIEW_ENTRIES || bytes > TASK_PREVIEW_BYTES) {
+        for (;;) {
+          if (retained.size <= TASK_PREVIEW_ENTRIES && bytes <= TASK_PREVIEW_BYTES) {
+            break;
+          }
           // Prefer unselected entries. Active query data can outlive retention,
           // but must not make the retained-data budget grow.
           const victim =
@@ -204,13 +211,14 @@ export const createTaskPreviews = function createTaskPreviews(
         .then(() => (canPublish() ? fetchTask(key) : null))
         .then((data) => {
           if (!canPublish()) {
-            return;
+            return settled();
           }
           // A transport result with the wrong key is not usable matching data.
           if (data && normalizeTaskKey(data.key) !== key) {
             throw new Error(`Task lookup did not match ${key}`);
           }
-          return void publish(key, { current: true, data, error: null, isLoading: false });
+          publish(key, { current: true, data, error: null, isLoading: false });
+          return settled();
         })
         .catch((previewError: unknown) => {
           if (canPublish()) {
@@ -221,6 +229,7 @@ export const createTaskPreviews = function createTaskPreviews(
               isLoading: false,
             });
           }
+          return settled();
         })
         .finally(() => {
           if (requests.get(key) === request) {
@@ -293,7 +302,9 @@ export const createTaskPreviews = function createTaskPreviews(
     retention: () => ({ bytes, entries: retained.size }),
     subscribe(rawKey: string, listener: () => void) {
       if (disposed) {
-        return () => undefined;
+        return () => {
+          // Preview store already disposed.
+        };
       }
       const key = normalizeTaskKey(rawKey);
       const callbacks = listeners.get(key) ?? new Set<() => void>();

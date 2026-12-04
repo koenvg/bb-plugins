@@ -25,6 +25,69 @@ export interface ReaderProps {
   destination?: ExcerptDestination;
 }
 
+const splitDocumentPath = (path: string) => {
+  const filenameStart = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1;
+  return {
+    directory: path.slice(0, filenameStart),
+    filename: path.slice(filenameStart) || path,
+  };
+};
+
+const ReaderToolbar = ({
+  path,
+  view,
+  hasHeadings,
+  showOutline,
+  onViewChange,
+  onToggleOutline,
+  onRefresh,
+}: {
+  path: string;
+  view: "preview" | "raw";
+  hasHeadings: boolean;
+  showOutline: boolean;
+  onViewChange: (view: "preview" | "raw") => void;
+  onToggleOutline: () => void;
+  onRefresh: () => void;
+}) => {
+  const { filename, directory } = splitDocumentPath(path);
+  return (
+    <header className="mr-toolbar">
+      <fieldset className="mr-identity" aria-label={path} title={path}>
+        <span className="mr-filename">{filename}</span>
+        {directory && <span className="mr-path">{directory}</span>}
+      </fieldset>
+      <fieldset className="mr-controls" aria-label="Document controls">
+        <fieldset className="mr-view-controls" aria-label="Document view">
+          <IconAction
+            icon="Eye"
+            label="Preview"
+            aria-pressed={view === "preview"}
+            onClick={() => onViewChange("preview")}
+          />
+          <IconAction
+            icon="Code"
+            label="Raw"
+            aria-pressed={view === "raw"}
+            onClick={() => onViewChange("raw")}
+          />
+        </fieldset>
+        <fieldset className="mr-reader-actions" aria-label="Reader actions">
+          {view === "preview" && hasHeadings && (
+            <IconAction
+              icon="ListView"
+              label="Outline"
+              aria-pressed={showOutline}
+              onClick={onToggleOutline}
+            />
+          )}
+          <IconAction icon="RotateCcw" label="Refresh" onClick={onRefresh} />
+        </fieldset>
+      </fieldset>
+    </header>
+  );
+};
+
 /** The target owner remounts this reader only when source identity changes. */
 export const Reader = ({
   target,
@@ -34,14 +97,14 @@ export const Reader = ({
   resolveDestinations,
   destination,
 }: ReaderProps) => {
-  const [request, setRequest] = useState({ target, readDocument, revision: 0 });
+  const [request, setRequest] = useState({ readDocument, revision: 0, target });
   const [settled, setSettled] = useState<{
     request: typeof request;
     result: ReadResult;
     snapshot: TextSnapshot | null;
   } | null>(null);
   if (request.target !== target || request.readDocument !== readDocument) {
-    setRequest({ target, readDocument, revision: request.revision });
+    setRequest({ readDocument, revision: request.revision, target });
   }
   const refresh = () =>
     setRequest((previous) => ({ ...previous, revision: previous.revision + 1 }));
@@ -75,22 +138,28 @@ export const Reader = ({
       return;
     }
     let current = true;
-    const settle = (result: ReadResult) => {
+    const settle = (nextResult: ReadResult) => {
       if (current) {
         setSettled((previous) => ({
           request,
-          result,
-          snapshot: result.kind === "ready" ? result.snapshot : (previous?.snapshot ?? null),
+          result: nextResult,
+          snapshot:
+            nextResult.kind === "ready" ? nextResult.snapshot : (previous?.snapshot ?? null),
         }));
       }
     };
-    void request.readDocument(request.target).then(settle, (error) =>
-      settle({
-        kind: "error",
-        message:
-          error instanceof Error ? error.message.slice(0, 1024) : "Could not read this file.",
-      }),
-    );
+    const loadDocument = async () => {
+      try {
+        settle(await request.readDocument(request.target));
+      } catch (error) {
+        settle({
+          kind: "error",
+          message:
+            error instanceof Error ? error.message.slice(0, 1024) : "Could not read this file.",
+        });
+      }
+    };
+    void loadDocument();
     // Every new read invalidates its predecessor. Fallback and unmount also discard results.
     return () => {
       current = false;
@@ -101,50 +170,24 @@ export const Reader = ({
     return <Original />;
   }
   const path = snapshot?.target.path ?? target.path;
-  const filenameStart = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1;
-  const filename = path.slice(filenameStart) || path;
-  const directory = path.slice(0, filenameStart);
+  const isReady = !loading && result?.kind === "ready";
   return (
     <section ref={root} className="markdown-reader" aria-label="Markdown Reader">
-      <header className="mr-toolbar">
-        <fieldset className="mr-identity" aria-label={path} title={path}>
-          <span className="mr-filename">{filename}</span>
-          {directory && <span className="mr-path">{directory}</span>}
-        </fieldset>
-        <fieldset className="mr-controls" aria-label="Document controls">
-          <fieldset className="mr-view-controls" aria-label="Document view">
-            <IconAction
-              icon="Eye"
-              label="Preview"
-              aria-pressed={view === "preview"}
-              onClick={() => setView("preview")}
-            />
-            <IconAction
-              icon="Code"
-              label="Raw"
-              aria-pressed={view === "raw"}
-              onClick={() => setView("raw")}
-            />
-          </fieldset>
-          <fieldset className="mr-reader-actions" aria-label="Reader actions">
-            {view === "preview" && !!model?.headings.length && (
-              <IconAction
-                icon="ListView"
-                label="Outline"
-                aria-pressed={showOutline}
-                onClick={() => setShowOutline((show) => !show)}
-              />
-            )}
-            <IconAction icon="RotateCcw" label="Refresh" onClick={refresh} />
-          </fieldset>
-        </fieldset>
-      </header>
+      <ReaderToolbar
+        path={path}
+        view={view}
+        hasHeadings={Boolean(model?.headings.length)}
+        showOutline={showOutline}
+        onViewChange={setView}
+        onToggleOutline={() => setShowOutline((show) => !show)}
+        onRefresh={refresh}
+      />
       <div className="mr-content">
         <DestinationProvider
           snapshot={snapshot}
           requests={model?.requests ?? NO_DESTINATIONS}
           resolve={resolveDestinations}
-          enabled={!loading && result?.kind === "ready"}
+          enabled={isReady}
         >
           {(destinations) => (
             <>
@@ -188,7 +231,7 @@ export const Reader = ({
       </div>
       <SelectionAction
         panel={root}
-        snapshot={!loading && result?.kind === "ready" ? snapshot : null}
+        snapshot={isReady ? snapshot : null}
         view={view}
         destination={destination}
         revision={request.revision}

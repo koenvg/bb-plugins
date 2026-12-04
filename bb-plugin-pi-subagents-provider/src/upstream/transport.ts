@@ -133,7 +133,7 @@ export const githubTransport = function githubTransport(
           }
           chunks.push(value);
         };
-        for await (const stepResult of (async function* () {
+        for await (const stepResult of (async function* responseChunks() {
           while (true) {
             yield runStep();
           }

@@ -126,6 +126,7 @@ export const NewProjectDialog = ({ onOpenChange }: NewProjectDialogProps) => {
       .then(({ project }) => {
         onOpenChange(false);
         navigation.go({ kind: "project", projectId: project.id, view: null });
+        return null;
       })
       .catch((submitError: unknown) => setError(describeCreateProjectError(submitError)))
       .finally(() => setSubmitting(false));

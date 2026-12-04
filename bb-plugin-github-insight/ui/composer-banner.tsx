@@ -17,10 +17,10 @@ import { PR_ACTION_BUSY_LABEL } from "./pr-operations";
 const TEXT_BUTTON_CLASS =
   "flex min-h-8 min-w-10 flex-1 items-center gap-1.5 overflow-hidden px-2 py-1.5 text-left text-xs hover:bg-state-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring";
 
-type ComposerPrState = {
+interface ComposerPrState {
   insight: ReturnType<typeof useInsight>;
   palette: ReturnType<typeof usePaletteMerge>;
-};
+}
 
 const composerStates = new Map<string, ComposerPrState>();
 const listeners = new Set<() => void>();
@@ -90,42 +90,38 @@ interface BannerRefreshErrorProps {
   busy: boolean;
 }
 
-const BannerRefreshError = ({ message, refreshedAt, retry, busy }: BannerRefreshErrorProps) => {
-  return (
-    <div role="alert" className="flex min-w-0 items-center gap-1.5 px-3 py-1 text-xs">
-      <Icon name="AlertCircle" aria-hidden="true" className="size-3.5 shrink-0 text-destructive" />
-      <span className="min-w-0 truncate text-destructive" title={message}>
-        {message}
+const BannerRefreshError = ({ message, refreshedAt, retry, busy }: BannerRefreshErrorProps) => (
+  <div role="alert" className="flex min-w-0 items-center gap-1.5 px-3 py-1 text-xs">
+    <Icon name="AlertCircle" aria-hidden="true" className="size-3.5 shrink-0 text-destructive" />
+    <span className="min-w-0 truncate text-destructive" title={message}>
+      {message}
+    </span>
+    {refreshedAt !== null && (
+      <span className="shrink-0 whitespace-nowrap tabular-nums text-muted-foreground">
+        · Updated <RefreshedTime at={refreshedAt} />
       </span>
-      {refreshedAt !== null && (
-        <span className="shrink-0 whitespace-nowrap tabular-nums text-muted-foreground">
-          · Updated <RefreshedTime at={refreshedAt} />
-        </span>
-      )}
-      <button
-        type="button"
-        className={cn(BUTTON_CLASS, "ml-auto h-5 px-1.5")}
-        onClick={retry}
-        disabled={busy}
-      >
-        Retry
-      </button>
-    </div>
-  );
-};
+    )}
+    <button
+      type="button"
+      className={cn(BUTTON_CLASS, "ml-auto h-5 px-1.5")}
+      onClick={retry}
+      disabled={busy}
+    >
+      Retry
+    </button>
+  </div>
+);
 
-const BannerStatus = ({ text }: { text: string }) => {
-  return (
-    <output className="flex min-h-8 w-full min-w-0 items-center gap-1.5 px-3 py-1.5 text-xs">
-      <Icon
-        name="Spinner"
-        aria-hidden="true"
-        className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none"
-      />
-      <span className="truncate">{text}</span>
-    </output>
-  );
-};
+const BannerStatus = ({ text }: { text: string }) => (
+  <output className="flex min-h-8 w-full min-w-0 items-center gap-1.5 px-3 py-1.5 text-xs">
+    <Icon
+      name="Spinner"
+      aria-hidden="true"
+      className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none"
+    />
+    <span className="truncate">{text}</span>
+  </output>
+);
 
 const BannerText = ({ lifecycle, detail, busy, onClick }: BannerTextProps) => {
   const icon = detail ?? lifecycle;
@@ -167,13 +163,11 @@ const ThreadBanner = ({ threadId, insight, palette }: ComposerPrState & { thread
   const running = operation.kind === "running";
   const progress = running ? PR_ACTION_BUSY_LABEL[operation.action] : null;
   const preparing = state.kind === "preparing";
-  let message;
+  let message: string | null = null;
   if (state.kind === "message") {
-    message = state.message;
+    ({ message } = state);
   } else if (operation.kind === "error") {
-    message = operation.message;
-  } else {
-    message = null;
+    ({ message } = operation);
   }
   const openPrTab = () => openPrOverview(panel, threadId);
 

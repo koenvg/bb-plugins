@@ -102,7 +102,7 @@ export const fakeSpeedRuntime = function fakeSpeedRuntime(models, emit) {
         registered ?? {
           id: "openai-codex",
           stream() {
-            return;
+            // Unused in fake speed runtime; streamSimple handles fixture execution.
           },
           streamSimple(model, context, options) {
             if (state().nativeGuardFailure === "account-changed") {
@@ -113,20 +113,18 @@ export const fakeSpeedRuntime = function fakeSpeedRuntime(models, emit) {
         },
       getRegisteredNativeProvider: () => registered,
       getRegisteredProviderConfig: () => {
-        return;
+        // Fake runtime does not register static provider config.
       },
       isUsingOAuth: () => !state().missingAuth,
       refresh() {
-        return Promise.try(() => {
-          return { aborted: false, errors: new Map() };
-        });
+        return Promise.try(() => ({ aborted: false, errors: new Map() }));
       },
     },
     async runNativeFailure(model, text) {
       if (!state().nativeGuardFailure) {
         return;
       }
-      if (nativeSimple == null) {
+      if (nativeSimple === null || nativeSimple === undefined) {
         const { streamSimple } = await import("@earendil-works/pi-ai/api/openai-codex-responses");
         nativeSimple = streamSimple;
       }
@@ -154,7 +152,7 @@ export const fakeSpeedRuntime = function fakeSpeedRuntime(models, emit) {
         emit({ id: "speed-notification", message, method: "notify", type: "extension_ui_request" });
       },
       setStatus() {
-        return;
+        // Fake runtime ignores UI status updates.
       },
     },
   };

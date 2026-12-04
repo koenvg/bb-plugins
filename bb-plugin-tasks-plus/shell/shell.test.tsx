@@ -358,8 +358,10 @@ describe("tasks app shell", () => {
           listFolders: async () => {
             if (holdFolders) {
               await (() => {
-                const { promise, resolve } = Promise.withResolvers<void>();
-                releaseFolders = resolve;
+                const { promise, resolve } = Promise.withResolvers<undefined>();
+                releaseFolders = () => {
+                  resolve(undefined);
+                };
                 return promise;
               })();
             }

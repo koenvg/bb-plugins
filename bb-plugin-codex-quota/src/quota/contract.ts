@@ -97,13 +97,15 @@ export const dashboardQuotaViewSchema = quotaViewSchema.safeExtend({
 });
 export type QuotaStatus = z.infer<typeof dashboardQuotaViewSchema>;
 
-export function legacyQuotaView(view: QuotaStatus): z.infer<typeof quotaViewSchema> {
-  if (!view.snapshot) return { ...view, snapshot: null };
+export const legacyQuotaView = (view: QuotaStatus): z.infer<typeof quotaViewSchema> => {
+  if (!view.snapshot) {
+    return { ...view, snapshot: null };
+  }
   const { credits: _credits, ...snapshot } = view.snapshot;
   return snapshot.general.length || snapshot.additional.length
     ? { ...view, snapshot }
     : { reason: "unsupported", snapshot: null, state: "unavailable" };
-}
+};
 
 // Host/server-only account correlation, separate from private token fingerprints.
 export const accountObservationInput = z

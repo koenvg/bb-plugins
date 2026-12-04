@@ -47,8 +47,9 @@ const VideoFigure = ({
     };
     const settle = (result: VideoState) => setSettled({ request, result });
     const { load: loadSide, side: requestedSide } = request;
-    void loadSide(requestedSide, controller.signal)
-      .then((result) => {
+    const run = async () => {
+      try {
+        const result = await loadSide(requestedSide, controller.signal);
         if (controller.signal.aborted) {
           return;
         }
@@ -61,9 +62,8 @@ const VideoFigure = ({
           return;
         }
         url = URL.createObjectURL(result.blob);
-        return void settle({ kind: "ready", release: revoke, url });
-      })
-      .catch(() => {
+        settle({ kind: "ready", release: revoke, url });
+      } catch {
         if (!controller.signal.aborted) {
           settle({
             code: "read",
@@ -71,7 +71,9 @@ const VideoFigure = ({
             message: "Could not load video. Retry or use a local player.",
           });
         }
-      });
+      }
+    };
+    void run();
     return () => {
       controller.abort();
       revoke();
@@ -169,30 +171,28 @@ const VideoFigure = ({
   );
 };
 
-export const ReviewVideoDiff = ({ before, after, active, load }: ReviewImageDiffProps) => {
-  return (
-    <div
-      className="px-3 pb-3"
-      style={{
-        display: "grid",
-        gap: 12,
-        gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))",
-      }}
-    >
-      <VideoFigure
-        key={JSON.stringify(["before", before?.path, before?.revision, active])}
-        side="before"
-        label={before}
-        active={active}
-        load={load}
-      />
-      <VideoFigure
-        key={JSON.stringify(["after", after?.path, after?.revision, active])}
-        side="after"
-        label={after}
-        active={active}
-        load={load}
-      />
-    </div>
-  );
-};
+export const ReviewVideoDiff = ({ before, after, active, load }: ReviewImageDiffProps) => (
+  <div
+    className="px-3 pb-3"
+    style={{
+      display: "grid",
+      gap: 12,
+      gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))",
+    }}
+  >
+    <VideoFigure
+      key={JSON.stringify(["before", before?.path, before?.revision, active])}
+      side="before"
+      label={before}
+      active={active}
+      load={load}
+    />
+    <VideoFigure
+      key={JSON.stringify(["after", after?.path, after?.revision, active])}
+      side="after"
+      label={after}
+      active={active}
+      load={load}
+    />
+  </div>
+);

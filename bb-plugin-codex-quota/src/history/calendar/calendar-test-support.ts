@@ -210,7 +210,7 @@ export const calendarMixedMagnitudeSnapshot = function calendarMixedMagnitudeSna
 ): CalendarSnapshot {
   const view = calendarEmptySnapshot(query, "unknown");
   for (const [index, totalTokens] of [
-    [14, 1000000000],
+    [14, 1_000_000_000],
     [15, 4],
     [16, 1],
   ] as const) {
@@ -243,11 +243,11 @@ export const calendarMixedMagnitudeSnapshot = function calendarMixedMagnitudeSna
     zero: true,
   };
   if (query.includeUncertain) {
-    view.days[18].uncertain = { records: 1, totalTokens: 10000000 };
-    view.summary.uncertain = { records: 1, totalTokens: 10000000 };
+    view.days[18].uncertain = { records: 1, totalTokens: 10_000_000 };
+    view.summary.uncertain = { records: 1, totalTokens: 10_000_000 };
   }
   view.state = "partial";
-  view.summary.totalTokens = 1000000005;
+  view.summary.totalTokens = 1_000_000_005;
   view.summary.activeEntities = 3;
   view.summary.money = { ...view.summary.money, records: 3 };
   return view;

@@ -142,8 +142,8 @@ const ProjectRow = ({
         projectId: project.id,
       });
       outcome = { project: result.project, revision: inventory.readRevision() };
-    } catch (error) {
-      outcome = { error };
+    } catch (saveError) {
+      outcome = { error: saveError };
     }
     const overlap = overlappingProject.current;
     activeSave.current = false;

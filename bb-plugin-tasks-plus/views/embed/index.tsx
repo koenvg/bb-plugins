@@ -52,24 +52,26 @@ const useTaskEmbed = function useTaskEmbed(taskKey: string): {
   }, [state]);
 
   const refresh = useCallback(() => {
-    const { rpc, taskKey } = lookupTarget;
-    const publish = (state: TaskEmbedState) => setResult({ state, target: lookupTarget });
-    if (taskKey === "") {
+    const { rpc: targetRpc, taskKey: targetKey } = lookupTarget;
+    const publish = (nextState: TaskEmbedState) =>
+      setResult({ state: nextState, target: lookupTarget });
+    if (targetKey === "") {
       return;
     }
-    const seq = (seqRef.current += 1);
-    const lookup = rpc.call("getTaskByKey", { taskKey });
+    seqRef.current += 1;
+    const seq = seqRef.current;
+    const lookup = targetRpc.call("getTaskByKey", { taskKey: targetKey });
     void (async () => {
-      let result;
+      let lookupResult;
       try {
-        result = await lookup;
+        lookupResult = await lookup;
       } catch {
         if (seq === seqRef.current) {
           publish({ kind: "error" });
         }
         return;
       }
-      const { task } = result;
+      const { task } = lookupResult;
       if (seq !== seqRef.current) {
         return;
       }
@@ -139,19 +141,17 @@ const CardShell = ({
 }: {
   dashed?: boolean;
   children: React.ReactNode;
-}) => {
-  return (
-    <div
-      className={
-        dashed
-          ? "my-3 flex h-11 items-center gap-1 rounded-lg border border-dashed border-border bg-surface-recessed-solid px-2"
-          : "my-3 flex h-11 items-center gap-1 rounded-lg border border-border bg-card px-2 shadow-sm transition-colors hover:bg-state-hover"
-      }
-    >
-      {children}
-    </div>
-  );
-};
+}) => (
+  <div
+    className={
+      dashed
+        ? "my-3 flex h-11 items-center gap-1 rounded-lg border border-dashed border-border bg-surface-recessed-solid px-2"
+        : "my-3 flex h-11 items-center gap-1 rounded-lg border border-border bg-card px-2 shadow-sm transition-colors hover:bg-state-hover"
+    }
+  >
+    {children}
+  </div>
+);
 
 const embedAriaLabel = function embedAriaLabel(task: Task): string {
   const parts = [`${task.key} — ${task.title}`, STATUS_LABELS[task.status].toLowerCase()];
@@ -343,12 +343,10 @@ const TaskEmbedPanelContent = ({ params, threadId }: ExperimentalThreadActionTab
   );
 };
 
-export const TaskEmbedPanel = (props: ExperimentalThreadActionTabProps) => {
-  return (
-    <TasksRefreshProvider>
-      <TasksSessionProvider>
-        <TaskEmbedPanelContent {...props} />
-      </TasksSessionProvider>
-    </TasksRefreshProvider>
-  );
-};
+export const TaskEmbedPanel = (props: ExperimentalThreadActionTabProps) => (
+  <TasksRefreshProvider>
+    <TasksSessionProvider>
+      <TaskEmbedPanelContent {...props} />
+    </TasksSessionProvider>
+  </TasksRefreshProvider>
+);

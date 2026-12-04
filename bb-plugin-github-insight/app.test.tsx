@@ -191,9 +191,9 @@ describe("palette commands", () => {
 
 const settle = () =>
   act(() => {
-    const { promise, resolve, reject } = Promise.withResolvers<void>();
+    const { promise, resolve, reject } = Promise.withResolvers<undefined>();
     try {
-      setTimeout(resolve, 20);
+      setTimeout(() => resolve(undefined), 20);
     } catch (error) {
       reject(error);
     }

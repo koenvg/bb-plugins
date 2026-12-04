@@ -69,16 +69,17 @@ const sourceCursor = async function sourceCursor(
       dropping = 0;
     }
   }
-  return { offset, dropping };
+  return { dropping, offset };
 };
 const decodeChunk = function decodeChunk(
   chunk: Buffer,
   endOfSource: boolean,
   confirmation: boolean,
-  dropping: number,
+  initialDropping: number,
   saved: Progress | undefined,
   budget: Budget,
 ) {
+  let dropping = initialDropping;
   let consumed = 0;
   let stalled = 0;
   let invalid = saved?.invalid ?? 0;
@@ -112,7 +113,7 @@ const decodeChunk = function decodeChunk(
     }
     consumed = end + 1;
   }
-  return { consumed, stalled, invalid, records, dropping };
+  return { consumed, dropping, invalid, records, stalled };
 };
 const commitSourceProgress = function commitSourceProgress(
   db: HistoryDatabase,
@@ -223,14 +224,14 @@ const reconcileSourceChunk = async function reconcileSourceChunk(
     records,
     saved?.invalid ?? 0,
     {
-      identity,
-      size: stat.size,
-      stamp,
-      offset: next,
       dropping: nextDropping,
       edge: hash(edge),
+      identity,
       invalid,
+      offset: next,
+      size: stat.size,
       stalled,
+      stamp,
     },
     options,
   );

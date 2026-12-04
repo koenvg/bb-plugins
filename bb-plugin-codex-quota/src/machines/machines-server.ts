@@ -78,6 +78,23 @@ const visibleActivity = function visibleActivity(
   }
   return activity;
 };
+const interleaveAccounts = (
+  groups: Map<string, MachineAccounts["accounts"][number]>,
+  antigravityByMachine: Map<string, MachineAccounts["accounts"][number]>,
+) => {
+  const accounts: MachineAccounts["accounts"] = [];
+  for (const codex of groups.values()) {
+    accounts.push(codex);
+    for (const machineId of codex.machines) {
+      const antigravity = antigravityByMachine.get(machineId);
+      if (antigravity) {
+        antigravityByMachine.delete(machineId);
+        accounts.push(antigravity);
+      }
+    }
+  }
+  return accounts;
+};
 /** Owns enrollment, account correlation and persistent last-known summaries, never source history. */
 export const createMachineCoordinator = function createMachineCoordinator(deps: Dependencies) {
   const lifetime = new AbortController();
@@ -167,7 +184,8 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
           }
         }
         try {
-          const staleKeys = (await deps.storage.list(aliasPrefix)).filter(
+          const allKeys = await deps.storage.list(aliasPrefix);
+          const staleKeys = allKeys.filter(
             (key) => key !== `${aliasPrefix}challenge` && !ids.has(key.slice(aliasPrefix.length)),
           );
           await forEachSerial(staleKeys, (key) => deps.storage.delete(key));
@@ -296,23 +314,6 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
       });
     }
   };
-  const interleaveAccounts = (
-    groups: Map<string, MachineAccounts["accounts"][number]>,
-    antigravityByMachine: Map<string, MachineAccounts["accounts"][number]>,
-  ) => {
-    const accounts: MachineAccounts["accounts"] = [];
-    for (const codex of groups.values()) {
-      accounts.push(codex);
-      for (const machineId of codex.machines) {
-        const antigravity = antigravityByMachine.get(machineId);
-        if (antigravity) {
-          antigravityByMachine.delete(machineId);
-          accounts.push(antigravity);
-        }
-      }
-    }
-    return accounts;
-  };
   return {
     async accounts(input: {
       refresh: boolean;
@@ -343,11 +344,11 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
         } else if (proof) {
           aliases.set(machine.id, proof);
           if (persistentIdentity) {
-            await deps.storage.set(aliasPrefix + machine.id, proof).catch(() => {});
+            await deps.storage.set(aliasPrefix + machine.id, proof).catch(() => null);
           }
         } else {
           aliases.delete(machine.id);
-          await deps.storage.delete(aliasPrefix + machine.id).catch(() => {});
+          await deps.storage.delete(aliasPrefix + machine.id).catch(() => null);
         }
         const current = await verified(machine.id, deadline);
         return current ? { machine: current, observation, proof } : null;

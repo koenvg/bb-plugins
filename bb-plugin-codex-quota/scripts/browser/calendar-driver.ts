@@ -28,12 +28,12 @@ export const chart = async function chart(page: Page) {
   await expect(page.locator('.ts-chart[role="img"]')).toBeVisible();
   await page.waitForFunction(() => {
     const element = document.querySelector(".ts-chart-host");
-    if (element == null) {
+    if (element === null) {
       throw new Error('Missing browser fixture value: document.querySelector(".ts-chart-host")');
     }
     const container = element.getBoundingClientRect();
     const element2 = document.querySelector(".ts-chart");
-    if (element2 == null) {
+    if (element2 === null) {
       throw new Error('Missing browser fixture value: document.querySelector(".ts-chart")');
     }
     const surface = element2.getBoundingClientRect();
@@ -49,11 +49,11 @@ const tooltipFacts = async function tooltipFacts(
   const definitions = await page.locator(".calendar-tooltip dl > div").evaluateAll((elements) =>
     elements.map((e) => {
       const element3 = e.querySelector("dt");
-      if (element3 == null) {
+      if (element3 === null) {
         throw new Error('Missing browser fixture value: e.querySelector("dt")');
       }
       const element4 = e.querySelector("dd");
-      if (element4 == null) {
+      if (element4 === null) {
         throw new Error('Missing browser fixture value: e.querySelector("dd")');
       }
       return [element3.textContent, element4.textContent];
@@ -83,7 +83,7 @@ export const pointAtDate = async function pointAtDate(
     (surface, { index: targetIndex, position: targetPosition }) => {
       const bounds = surface.getBoundingClientRect();
       const grid = surface.querySelector<SVGLineElement>("[data-ts-key^='y-grid:']");
-      if (grid == null) {
+      if (grid === null) {
         throw new Error(
           "Missing browser fixture value: surface.querySelector<SVGLineElement>(\"[data-ts-key^='y-grid:']\")",
         );

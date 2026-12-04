@@ -86,15 +86,13 @@ const CHANNEL_REQUEST_TIMEOUT_MS = 30_000;
 type PiSessionConstructionOutcome = { ok: true } | { ok: false; error: Error };
 
 const waitForPiTransientAuthRetry = function waitForPiTransientAuthRetry(): Promise<void> {
-  {
-    const { promise, resolve, reject } = Promise.withResolvers<void>();
-    try {
-      setTimeout(resolve, PI_TRANSIENT_AUTH_RETRY_DELAY_MS);
-    } catch (setupError) {
-      reject(setupError);
-    }
-    return promise;
+  const { promise, resolve, reject } = Promise.withResolvers<undefined>();
+  try {
+    setTimeout(() => resolve(undefined), PI_TRANSIENT_AUTH_RETRY_DELAY_MS);
+  } catch (setupError) {
+    reject(setupError);
   }
+  return promise;
 };
 
 export const runPiTransientAuthConstruction = function runPiTransientAuthConstruction(args: {
@@ -306,9 +304,9 @@ export class PiRpcSession {
 
   private async spawnAndVerify(): Promise<PiSessionConstructionOutcome> {
     const { onExtensionUiRequest } = this.options;
-    let child: ReturnType<typeof spawnPiSessionChild>;
-    const channel = new PiSessionChannel((message) => child.sendChannel(message));
-    child = spawnPiSessionChild(this.options, {
+    let sendToChild: ((message: Record<string, unknown>) => void) | null = null;
+    const channel = new PiSessionChannel((message) => sendToChild?.(message));
+    const child = spawnPiSessionChild(this.options, {
       onChannelMessage: (message) => {
         if (child === this.child) {
           this.handleChannelMessage(message);
@@ -332,6 +330,7 @@ export class PiRpcSession {
           }
         : undefined,
     });
+    sendToChild = (message) => child.sendChannel(message);
     this.child = child;
     this.channel = channel;
 
@@ -437,7 +436,7 @@ export class PiRpcSession {
     const { child } = this;
     if (this.closed || !child || child.exited) {
       const consumed = Promise.reject(new Error("No active Pi session"));
-      void consumed.catch(() => {});
+      void consumed.catch(() => null);
       return { consumed, settled: Promise.resolve(null) };
     }
     this.processingGeneration += 1;
@@ -545,8 +544,10 @@ export class PiRpcSession {
       return this.lastKnownLeafId ?? undefined;
     }
     const deadline = Date.now() + timeoutMs;
-    await child.request({ type: "abort" }, Math.max(1, Math.floor(timeoutMs / 2))).catch(() => {});
-    await this.refreshLeafId(Math.max(1, deadline - Date.now())).catch(() => {});
+    await child
+      .request({ type: "abort" }, Math.max(1, Math.floor(timeoutMs / 2)))
+      .catch(() => null);
+    await this.refreshLeafId(Math.max(1, deadline - Date.now())).catch(() => null);
     child.closeGracefully();
     this.nativeRunActive = false;
     this.isCompacting = false;
@@ -581,8 +582,8 @@ export class PiRpcSession {
         sessionFilePath: args.sourceFile,
       },
       () => Promise.resolve({ content: "fork helper has no tools", isError: true }),
-      () => {},
-      () => {},
+      () => null,
+      () => null,
     );
     try {
       await session.start();
@@ -642,15 +643,13 @@ export class PiRpcSession {
     if (!this.piManualCompactionActive || this.closed) {
       return Promise.resolve();
     }
-    {
-      const { promise, resolve, reject } = Promise.withResolvers<void>();
-      try {
-        this.piManualCompactionWaiters.push(resolve);
-      } catch (setupError) {
-        reject(setupError);
-      }
-      return promise;
+    const { promise, resolve, reject } = Promise.withResolvers<undefined>();
+    try {
+      this.piManualCompactionWaiters.push(() => resolve(undefined));
+    } catch (setupError) {
+      reject(setupError);
     }
+    return promise;
   }
 
   private releasePiManualCompactionWaiters(): void {
@@ -764,7 +763,7 @@ export class PiRpcSession {
     this.trackOverflowRecovery(event);
     if (event.type === "turn_end" || event.type === "compaction_end") {
       const delivery = this.deliverInOrder(async () => {
-        await this.refreshContextUsage().catch(() => {});
+        await this.refreshContextUsage().catch(() => null);
         this.onEvent(event);
       });
       if (event.type === "compaction_end" && event.reason === "manual") {
@@ -780,7 +779,9 @@ export class PiRpcSession {
 
   private deliverInOrder(deliver: () => void | Promise<void>): Promise<void> {
     const next = this.deliveryChain.then(deliver, deliver);
-    this.deliveryChain = next.catch(() => {});
+    this.deliveryChain = next.catch(() => {
+      // Keep the ordered delivery chain alive after a failed callback.
+    });
     return this.deliveryChain;
   }
 
@@ -936,7 +937,7 @@ export class PiRpcSession {
         if (readyRunId && !this.closed && this.child === this.modelChild && !this.child?.exited) {
           this.options.onSubagentHint?.(readyRunId);
         }
-        return;
+        return null;
       });
       return;
     }
@@ -950,12 +951,13 @@ export class PiRpcSession {
           : {};
       void this.forwardToolCall(toolName, toolArgs).then(
         (result) => {
-          return void child.sendChannel({
+          child.sendChannel({
             content: buildBridgeToolCallContent(result),
             id,
             isError: result.isError === true,
             kind: "tool-result",
           });
+          return null;
         },
         (toolError: unknown) => {
           child.sendChannel({
@@ -969,6 +971,7 @@ export class PiRpcSession {
             isError: true,
             kind: "tool-result",
           });
+          return null;
         },
       );
       return;

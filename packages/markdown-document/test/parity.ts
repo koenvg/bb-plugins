@@ -1,11 +1,16 @@
 export const measureDocument = function measureDocument() {
-  const query = function query<T extends Element>(parent: ParentNode, selector: string): T {
-    const node = parent.querySelector<T>(selector);
-    if (!node) throw new Error(`Missing parity element: ${selector}`);
+  const root = document.querySelector<HTMLElement>(".md-document");
+  if (!root) {
+    throw new Error("Missing parity element: .md-document");
+  }
+  const query = function query<T extends Element>(selector: string): T {
+    const node = root.querySelector<T>(selector);
+    if (!node) {
+      throw new Error(`Missing parity element: ${selector}`);
+    }
     return node;
   };
-  const root = query<HTMLElement>(document, ".md-document");
-  const prose = query<HTMLElement>(root, ".mr-prose");
+  const prose = query<HTMLElement>(".mr-prose");
   const selectors = [
     ".mr-prose",
     "h1",
@@ -46,21 +51,21 @@ export const measureDocument = function measureDocument() {
       root.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
       (node) => [node.checked, node.disabled],
     ),
-    codeText: query(root, "pre code").textContent,
+    codeText: query("pre code").textContent,
     content: prose.textContent,
     headings: Array.from(
       prose.querySelectorAll("h1:not(.sr-only),h2:not(.sr-only),h3:not(.sr-only)"),
       (node) => [node.tagName, node.textContent],
     ),
-    orderedStart: query(root, "ol").getAttribute("start"),
+    orderedStart: query("ol").getAttribute("start"),
     overflow: {
-      code: query(root, "pre").scrollWidth > query(root, "pre").clientWidth,
+      code: query("pre").scrollWidth > query("pre").clientWidth,
       page: document.documentElement.scrollWidth > innerWidth,
-      table: getComputedStyle(query(root, ".mr-table-scroll")).overflowX,
+      table: getComputedStyle(query(".mr-table-scroll")).overflowX,
     },
     styles: Object.fromEntries(
       selectors.map((selector) => {
-        const node = query(root, selector);
+        const node = query(selector);
         const style = getComputedStyle(node);
         return [
           selector,

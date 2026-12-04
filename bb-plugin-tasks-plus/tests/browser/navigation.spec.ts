@@ -95,13 +95,11 @@ for (const width of [1280, 390]) {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     const requests: { url: string; headers: Record<string, string> }[] = [];
-    const pendingHeaders: Promise<void>[] = [];
+    const pendingHeaders: Promise<number>[] = [];
     page.on("request", (request) => {
       if (request.url().includes("/tests/assets/") || request.url().includes("private-image")) {
         pendingHeaders.push(
-          request.allHeaders().then((headers) => {
-            return void requests.push({ headers, url: request.url() });
-          }),
+          request.allHeaders().then((headers) => requests.push({ headers, url: request.url() })),
         );
       }
     });

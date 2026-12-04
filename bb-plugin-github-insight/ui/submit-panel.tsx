@@ -23,28 +23,26 @@ const VERDICT_LABELS: Record<ReviewEvent, string> = {
 
 const SUMMARY_KEY = "summary";
 
-export const SubmitReviewToggle = ({ open, toggle }: { open: boolean; toggle: () => void }) => {
-  return (
-    <button
-      type="button"
-      aria-expanded={open}
+export const SubmitReviewToggle = ({ open, toggle }: { open: boolean; toggle: () => void }) => (
+  <button
+    type="button"
+    aria-expanded={open}
+    className={cn(
+      "inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-border px-2 text-xs transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+      open && "bg-muted",
+    )}
+    onClick={toggle}
+  >
+    <Icon
+      name="ChevronRight"
       className={cn(
-        "inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-border px-2 text-xs transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-        open && "bg-muted",
+        "size-3.5 transition-transform duration-200 ease-out motion-reduce:transition-none",
+        open && "rotate-90",
       )}
-      onClick={toggle}
-    >
-      <Icon
-        name="ChevronRight"
-        className={cn(
-          "size-3.5 transition-transform duration-200 ease-out motion-reduce:transition-none",
-          open && "rotate-90",
-        )}
-      />
-      Submit review
-    </button>
-  );
-};
+    />
+    Submit review
+  </button>
+);
 
 interface SubmitPanelProps {
   threadId: string;
@@ -105,28 +103,26 @@ const VerdictOption = ({
   checked: boolean;
   disabled: boolean;
   select: () => void;
-}) => {
-  return (
-    <label
-      className={cn(
-        "inline-flex h-7 cursor-pointer select-none items-center rounded-full border px-2.5 text-xs font-medium transition-colors has-[:disabled]:cursor-default has-[:disabled]:opacity-60 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/50",
-        checked
-          ? "border-foreground/30 bg-background text-foreground"
-          : "border-border text-muted-foreground hover:bg-muted hover:text-foreground",
-      )}
-    >
-      <input
-        type="radio"
-        name="verdict"
-        className="sr-only"
-        checked={checked}
-        disabled={disabled}
-        onChange={select}
-      />
-      {VERDICT_LABELS[event]}
-    </label>
-  );
-};
+}) => (
+  <label
+    className={cn(
+      "inline-flex h-7 cursor-pointer select-none items-center rounded-full border px-2.5 text-xs font-medium transition-colors has-[:disabled]:cursor-default has-[:disabled]:opacity-60 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/50",
+      checked
+        ? "border-foreground/30 bg-background text-foreground"
+        : "border-border text-muted-foreground hover:bg-muted hover:text-foreground",
+    )}
+  >
+    <input
+      type="radio"
+      name="verdict"
+      className="sr-only"
+      checked={checked}
+      disabled={disabled}
+      onChange={select}
+    />
+    {VERDICT_LABELS[event]}
+  </label>
+);
 
 const SubmitLabel = ({ busy, submission }: { busy: boolean; submission: number | null }) => {
   if (busy) {
@@ -154,14 +150,12 @@ const SubmitLabel = ({ busy, submission }: { busy: boolean; submission: number |
   return <>Submit</>;
 };
 
-const ErrorText = ({ children }: { children: ReactNode }) => {
-  return (
-    <p role="alert" className="flex items-start gap-1.5 break-words text-xs text-destructive">
-      <Icon name="AlertCircle" className="mt-px size-3.5 shrink-0" />
-      <span>{children}</span>
-    </p>
-  );
-};
+const ErrorText = ({ children }: { children: ReactNode }) => (
+  <p role="alert" className="flex items-start gap-1.5 break-words text-xs text-destructive">
+    <Icon name="AlertCircle" className="mt-px size-3.5 shrink-0" />
+    <span>{children}</span>
+  </p>
+);
 
 export const SubmitPanel = ({
   threadId,

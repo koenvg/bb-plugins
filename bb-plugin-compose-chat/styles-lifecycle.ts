@@ -4,7 +4,9 @@ const active = "active";
 /** Own activation and visibility markers. BB owns stylesheets and chat DOM. */
 export const mountStyles = function mountStyles({ signal }: { signal: AbortSignal }): () => void {
   if (signal.aborted) {
-    return () => undefined;
+    return () => {
+      // Already aborted; nothing was mounted.
+    };
   }
   const root = document.documentElement;
   const previous = root.getAttribute(marker);

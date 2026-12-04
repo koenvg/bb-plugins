@@ -253,102 +253,88 @@ export const NewTaskDialog = ({
   );
   const failedCount = pendingFiles.filter((entry) => entry.status === "failed").length;
 
-  const renderFailedUploads = () => (
-    <>
-      {createdTask ? (
-        <div className="px-4 pt-2">
-          <p role="alert" className="text-sm">
-            Task <span className="font-medium">{createdTask.key}</span> was created, but{" "}
-            {failedCount} attachment
-            {failedCount === 1 ? "" : "s"} failed to upload.
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Retry the uploads below, remove a file to skip it, or skip them all and open the task.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {pendingFiles.map((entry) => (
-              <AttachmentChip
-                key={entry.id}
-                entry={entry}
-                onRemove={() => removeFile(entry.id)}
-                onRetry={
-                  entry.status === "failed"
-                    ? () => {
-                        retryUpload(entry);
-                      }
-                    : undefined
-                }
-              />
-            ))}
-          </div>
-        </div>
-      ) : null}
-    </>
-  );
-
-  const renderStagedUploads = () => (
-    <>
-      {pendingFiles.length > 0 ? (
-        <div className="mt-2 flex flex-wrap gap-1.5">
+  const renderFailedUploads = () =>
+    createdTask ? (
+      <div className="px-4 pt-2">
+        <p role="alert" className="text-sm">
+          Task <span className="font-medium">{createdTask.key}</span> was created, but {failedCount}{" "}
+          attachment
+          {failedCount === 1 ? "" : "s"} failed to upload.
+        </p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Retry the uploads below, remove a file to skip it, or skip them all and open the task.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-1.5">
           {pendingFiles.map((entry) => (
             <AttachmentChip
               key={entry.id}
               entry={entry}
-              disabled={submitting}
               onRemove={() => removeFile(entry.id)}
+              onRetry={
+                entry.status === "failed"
+                  ? () => {
+                      retryUpload(entry);
+                    }
+                  : undefined
+              }
             />
           ))}
         </div>
-      ) : null}
-    </>
-  );
+      </div>
+    ) : null;
 
-  const renderSelectedLabels = () => (
-    <>
-      {selectedLabels.length === 0 ? (
-        <>
-          <Icon name="Plus" className="size-3" />
-          Labels
-        </>
-      ) : (
-        <>
-          <span className="flex items-center gap-0.5">
-            {selectedLabels.slice(0, 3).map((label) => (
-              <span
-                key={label.id}
-                aria-hidden
-                className="size-2 rounded-full"
-                style={{ backgroundColor: label.color }}
-              />
-            ))}
-          </span>
-          {selectedLabels.length === 1
-            ? selectedLabels[0]?.name
-            : `${selectedLabels.length} labels`}
-        </>
-      )}
-    </>
-  );
+  const renderStagedUploads = () =>
+    pendingFiles.length > 0 ? (
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {pendingFiles.map((entry) => (
+          <AttachmentChip
+            key={entry.id}
+            entry={entry}
+            disabled={submitting}
+            onRemove={() => removeFile(entry.id)}
+          />
+        ))}
+      </div>
+    ) : null;
 
-  const renderCreateLabel = () => (
-    <>
-      {labelQuery.trim() === "" ? (
-        "No labels in this project."
-      ) : (
-        <button
-          type="button"
-          disabled={creatingLabel}
-          className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
-          onClick={() => {
-            createLabelFromQuery();
-          }}
-        >
-          <Icon name="Plus" className="size-3.5" />
-          Create “{labelQuery.trim()}”
-        </button>
-      )}
-    </>
-  );
+  const renderSelectedLabels = () =>
+    selectedLabels.length === 0 ? (
+      <>
+        <Icon name="Plus" className="size-3" />
+        Labels
+      </>
+    ) : (
+      <>
+        <span className="flex items-center gap-0.5">
+          {selectedLabels.slice(0, 3).map((label) => (
+            <span
+              key={label.id}
+              aria-hidden
+              className="size-2 rounded-full"
+              style={{ backgroundColor: label.color }}
+            />
+          ))}
+        </span>
+        {selectedLabels.length === 1 ? selectedLabels[0]?.name : `${selectedLabels.length} labels`}
+      </>
+    );
+
+  const renderCreateLabel = () =>
+    labelQuery.trim() === "" ? (
+      "No labels in this project."
+    ) : (
+      <button
+        type="button"
+        disabled={creatingLabel}
+        className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+        onClick={() => {
+          createLabelFromQuery();
+        }}
+      >
+        <Icon name="Plus" className="size-3.5" />
+        Create “{labelQuery.trim()}”
+      </button>
+    );
 
   const renderFooter = () => (
     <DialogFooter className="mt-4 flex-row items-center border-t border-border-hairline px-4 py-3 sm:justify-between">

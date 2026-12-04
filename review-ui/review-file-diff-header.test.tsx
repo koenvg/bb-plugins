@@ -71,13 +71,13 @@ const Review = ({
 };
 
 const header = function header(container: HTMLElement) {
-  return Promise.try(() => {
-    return waitFor(() => {
+  return Promise.try(() =>
+    waitFor(() => {
       const root = container.querySelector("diffs-container")?.shadowRoot;
       expect(root?.querySelector("[data-title]")?.textContent).toBe("new.ts");
       return root ?? missingValue("Expected a non-null value");
-    });
-  });
+    }),
+  );
 };
 
 it.each(["data-title", "data-prev-name"])(

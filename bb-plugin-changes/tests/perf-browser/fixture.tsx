@@ -24,7 +24,9 @@ const rpc = async (method: string, input: { paths?: string[]; file?: { path: str
   counters.pending += 1;
   try {
     const response = await fetch(`rpc/${method}`, { body: JSON.stringify(input), method: "POST" });
-    if (!response.ok) throw new Error(await response.text());
+    if (!response.ok) {
+      throw new Error(await response.text());
+    }
     return await response.json();
   } finally {
     counters.pending -= 1;
@@ -35,12 +37,16 @@ globals.__rpc = {
   getChanges: () => rpc("getChanges", {}),
   getPatches: (input: { paths: string[] }) => rpc("getPatches", input),
   getTextContext: (input: { file: { path: string } }) => rpc("getTextContext", input),
-  getViewed: async () => ({ kind: "ok", marks: {} }),
+  getViewed: () => Promise.resolve({ kind: "ok", marks: {} }),
 };
 
-createRoot(document.getElementById("root")!).render(
+const rootElement = document.querySelector("#root");
+if (rootElement === null) {
+  throw new Error("Missing #root element");
+}
+createRoot(rootElement).render(
   <WorkerPoolContextProvider
-    poolOptions={{ workerFactory: () => new Worker("/worker.js", { type: "module" }), poolSize: 4 }}
+    poolOptions={{ poolSize: 4, workerFactory: () => new Worker("/worker.js", { type: "module" }) }}
     highlighterOptions={{ theme: { dark: "pierre-dark", light: "pierre-light" } }}
   >
     <ChangesTab threadId="thr_perf" />

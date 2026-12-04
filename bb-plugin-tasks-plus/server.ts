@@ -47,7 +47,5 @@ export const registerTasks = async function registerTasks(bb: BbPluginApi) {
 };
 
 export default function plugin(bb: BbPluginApi) {
-  return Promise.try(() => {
-    return registerTasks(bb);
-  });
+  return Promise.try(() => registerTasks(bb));
 }

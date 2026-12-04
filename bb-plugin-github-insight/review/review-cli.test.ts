@@ -141,7 +141,10 @@ describe("review CLI", () => {
 
     expect(help.exitCode).toBe(0);
     expect(
-      Array.from(help.stdout.matchAll(/^ {2}bb github-insight (.+?) {2,}/gmu), ([, name]) => name),
+      Array.from(
+        help.stdout.matchAll(/^ {2}bb github-insight (?<name>.+?) {2,}/gmu),
+        (match) => match.groups?.name,
+      ),
     ).toEqual([
       "queue list",
       "review list",
@@ -1198,11 +1201,12 @@ describe("review CLI", () => {
         },
       ]);
       expect(listed.summary).toBe("Two notes.");
-      expect(Array.from(result.stdout.matchAll(/^ {2}"([^"]+)":/gmu), ([, key]) => key)).toEqual([
-        "threads",
-        "comments",
-        "summary",
-      ]);
+      expect(
+        Array.from(
+          result.stdout.matchAll(/^ {2}"(?<key>[^"]+)":/gmu),
+          (match) => match.groups?.key,
+        ),
+      ).toEqual(["threads", "comments", "summary"]);
       expect(result.stdout).toMatch(
         /\n {6}"id": "[^"]+",\n {6}"path": "[^"]+",\n {6}"line": \d+,\n {6}"outdated": false,\n {6}"hasDraft": false,\n {6}"hasMoreComments": (?:true|false),\n {6}"comments": \[/u,
       );

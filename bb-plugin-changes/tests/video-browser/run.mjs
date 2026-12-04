@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import nodePath from "node:path";
 import { chromium, expect } from "@playwright/test";
 import { readWorkspaceVideo } from "../../core/workspace-video";
+
 const { join, resolve } = nodePath;
 const require = createRequire(import.meta.url);
 const evidence = resolve(
@@ -49,7 +50,7 @@ try {
         audioCodec,
         join(root, name),
       ],
-      { timeout: 30000 },
+      { timeout: 30_000 },
     );
   }
   const built = await Bun.build({
@@ -124,8 +125,8 @@ try {
       await page.close();
     }
   })();
-  async function checkViewport(width) {
-    async function checkCodec(codec) {
+  const checkViewport = async (width) => {
+    const checkCodec = async (codec) => {
       const context = await browser.newContext({ viewport: { height: 900, width } });
       const page = await context.newPage();
       const errors = [];
@@ -143,7 +144,7 @@ try {
         await page.getByRole("button", { name: "Load after video" }).click();
         const videos = page.locator("video");
         await expect(videos).toHaveCount(2);
-        async function samplePlayback(index) {
+        const samplePlayback = async (index) => {
           const video = videos.nth(index);
           assert.ok(
             await video.evaluate(
@@ -164,7 +165,7 @@ try {
           });
           await video.press("Space");
           return color;
-        }
+        };
         const colors = [await samplePlayback(0), await samplePlayback(1)];
         assert.ok(colors[0][0] > 200 && colors[0][2] < 30, "Before revision decodes red");
         assert.ok(colors[1][2] > 200 && colors[1][0] < 30, "After revision decodes blue");
@@ -192,10 +193,10 @@ try {
       } finally {
         await context.close();
       }
-    }
+    };
     await checkCodec("vp9");
     await checkCodec("vp8");
-  }
+  };
   await checkViewport(960);
   await checkViewport(320);
 } catch (error) {

@@ -101,12 +101,6 @@ try {
       ledger.repo = repo;
       ledger.sourceCommit = git("rev-parse", "HEAD");
       ledger.dirtyState = git("status", "--short");
-      let backend;
-      let server;
-      let browserServer;
-      let browser;
-      let context;
-      let page;
       let cdp;
       const { consoleErrors, requests, blocked } = evidence;
       const versions = await readSupportedSdkVersions();
@@ -131,7 +125,7 @@ try {
       );
       await writeFile(join(output, "backend.mjs"), backendSource);
       const module = await import(join(output, "backend.mjs"));
-      backend = module.createLocalBackend("bbp60-navigation-lab");
+      const backend = module.createLocalBackend("bbp60-navigation-lab");
       resources.backend = backend;
       ledger.database = backend.databasePath;
       await saveLedger();
@@ -147,7 +141,9 @@ try {
       const cssSource = file3.replace(':where([data-bb-plugin="codex-quota"])', ":where(body)");
       const css = await compile(cssSource, {
         base: join(quota, "scripts"),
-        onDependency: () => undefined,
+        onDependency: () => {
+          // Ignore Tailwind dependency notifications during one-shot build.
+        },
       });
       const scanner = new Scanner({
         sources: [
@@ -222,7 +218,7 @@ try {
       };
       evidence.provenance = provenance;
       let signalIndex = backend.harness.realtimeSignals.length;
-      server = createServer(async (req, res) => {
+      const server = createServer(async (req, res) => {
         try {
           if (req.headers.host !== ledger.server?.host) {
             return res.writeHead(403).end();
@@ -285,7 +281,7 @@ try {
       const endpoint = `http://127.0.0.1:${server.address().port}`;
       ledger.server = { endpoint, host: new URL(endpoint).host, pid: process.pid };
       await saveLedger();
-      browserServer = await chromium.launchServer({ headless: true });
+      const browserServer = await chromium.launchServer({ headless: true });
       resources.browserServer = browserServer;
       ledger.browser = {
         args: browserServer.process().spawnargs,
@@ -294,9 +290,9 @@ try {
         pid: browserServer.process().pid,
       };
       await saveLedger();
-      browser = await chromium.connect(browserServer.wsEndpoint());
+      const browser = await chromium.connect(browserServer.wsEndpoint());
       resources.browser = browser;
-      context = await browser.newContext({
+      const context = await browser.newContext({
         serviceWorkers: "block",
         timezoneId: "UTC",
         viewport: { height: 900, width: 1440 },
@@ -312,7 +308,7 @@ try {
           return route.continue();
         }),
       );
-      page = await context.newPage();
+      const page = await context.newPage();
       resources.page = page;
       page.on("pageerror", (error) => consoleErrors.push(error.message));
       page.on("request", (request) =>

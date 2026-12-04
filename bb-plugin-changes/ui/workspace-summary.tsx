@@ -9,52 +9,54 @@ import { z } from "zod";
 import { DiffStat } from "../../review-ui/diff-stat";
 import { openChanges } from "./changes-navigation";
 
-const stats = z.object({
-  fileCount: z.number(),
-  insertions: z.number(),
+const statsSchema = z.object({
   deletions: z.number(),
-  lineStatsComplete: z.boolean(),
+  fileCount: z.number(),
   files: z.array(z.object({ path: z.string() })),
+  insertions: z.number(),
+  lineStatsComplete: z.boolean(),
 });
 const workspaceStatus = z.object({
   outcome: z.literal("available"),
   workspace: z.object({
-    workingTree: stats.extend({ state: z.string() }),
-    mergeBase: stats.extend({ mergeBaseBranch: z.string() }).nullable(),
+    mergeBase: statsSchema.extend({ mergeBaseBranch: z.string() }).nullable(),
+    workingTree: statsSchema.extend({ state: z.string() }),
   }),
 });
 
 const git = {
   status: {
     input: z.object({ keys: z.array(z.string()) }),
-    output: z.record(z.string(), z.unknown()),
     keyTags: (environmentId: string) => [`status:${environmentId}`],
+    output: z.record(z.string(), z.unknown()),
   },
 };
 
-function useWorkspaceChanges(environmentId: string | undefined) {
+const useWorkspaceChanges = (environmentId: string | undefined) => {
   const { data } = experimental_useRpcKeyedQuery({
     contract: git,
-    pluginId: "bb--git",
-    method: "status",
     keys: environmentId === undefined ? [] : [environmentId],
+    method: "status",
+    pluginId: "bb--git",
   });
   const result = workspaceStatus.safeParse(
     environmentId === undefined ? undefined : data?.[environmentId],
   );
-  if (!result.success) return null;
+  if (!result.success) {
+    return null;
+  }
   const { workingTree, mergeBase } = result.data.workspace;
   if (workingTree.fileCount > 0) {
     return {
-      stats: workingTree,
       label: workingTree.state === "untracked" ? "Untracked" : "Uncommitted",
+      stats: workingTree,
       target: { kind: "uncommitted" } as const,
     };
   }
   if (mergeBase !== null && mergeBase.fileCount > 0) {
     return {
-      stats: mergeBase,
       label: "Committed",
+      stats: mergeBase,
       target: {
         kind: "branch_committed",
         mergeBaseBranch: mergeBase.mergeBaseBranch || undefined,
@@ -62,11 +64,11 @@ function useWorkspaceChanges(environmentId: string | undefined) {
     };
   }
   return null;
-}
+};
 
-export function useWorkspaceSummaryVisible({ environment }: ExperimentalThreadContextSegmentInput) {
-  return useWorkspaceChanges(environment?.id) !== null;
-}
+export const useWorkspaceSummaryVisible = ({
+  environment,
+}: ExperimentalThreadContextSegmentInput) => useWorkspaceChanges(environment?.id) !== null;
 
 const BUTTON =
   "min-h-8 rounded text-xs hover:bg-state-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring";
@@ -80,7 +82,9 @@ export const WorkspaceSummary = ({
 }: ExperimentalThreadContextSegmentProps) => {
   const changes = useWorkspaceChanges(environment?.id);
   const panel = experimental_useAppPanel();
-  if (changes === null) return null;
+  if (changes === null) {
+    return null;
+  }
   const { label, stats, target } = changes;
   const fileCount = `${stats.fileCount} ${stats.fileCount === 1 ? "file" : "files"}`;
   const showLines = stats.lineStatsComplete || stats.insertions !== 0 || stats.deletions !== 0;

@@ -5,22 +5,22 @@ export const SUMMARIES_CHANGED_CHANNEL = "summaries.changed";
 export const WATCH_INTERVAL_MS = 5000;
 
 const sleep = function sleep(ms: number, signal: AbortSignal): Promise<void> {
-  {
-    const { promise, resolve, reject } = Promise.withResolvers<void>();
-    try {
-      let timer: ReturnType<typeof setTimeout>;
-      const done = () => {
-        clearTimeout(timer);
-        signal.removeEventListener("abort", done);
-        resolve();
-      };
-      timer = setTimeout(done, ms);
-      signal.addEventListener("abort", done, { once: true });
-    } catch (setupError) {
-      reject(setupError);
-    }
-    return promise;
+  const { promise, resolve, reject } = Promise.withResolvers<undefined>();
+  try {
+    const timerRef: { current: ReturnType<typeof setTimeout> | undefined } = {
+      current: undefined,
+    };
+    const done = () => {
+      clearTimeout(timerRef.current);
+      signal.removeEventListener("abort", done);
+      resolve(undefined);
+    };
+    timerRef.current = setTimeout(done, ms);
+    signal.addEventListener("abort", done, { once: true });
+  } catch (setupError) {
+    reject(setupError);
   }
+  return promise;
 };
 
 export const watchSummaries = async function watchSummaries({
@@ -57,7 +57,7 @@ export const watchSummaries = async function watchSummaries({
       }
       await sleep(WATCH_INTERVAL_MS, signal);
     };
-    for await (const stepResult of (async function* () {
+    for await (const stepResult of (async function* watchLoop() {
       while (!signal.aborted) {
         yield runStep();
       }

@@ -1,8 +1,9 @@
 import { z } from "zod";
 import type { ChangedFile, ChangesBasis } from "./changes";
 import { imagePath, imagePathSchema, imageShaSchema } from "./image-content";
+
 export const MAX_CONTEXT_BYTES = 1024 * 1024;
-export const MAX_CONTEXT_LINES = 20000;
+export const MAX_CONTEXT_LINES = 20_000;
 export type Snapshot = Readonly<{
   threadId: string;
   basis: ChangesBasis;

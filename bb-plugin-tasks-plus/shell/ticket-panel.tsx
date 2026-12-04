@@ -40,7 +40,7 @@ const hasContent = () => contents.size > 0;
 
 const TicketTab = () => {
   const root = useRef<HTMLDivElement>(null);
-  const identity = useMemo(() => Symbol(), []);
+  const identity = useMemo(() => Symbol("ticket-tab"), []);
   const panel = experimental_useAppPanel();
   const populated = useSyncExternalStore(subscribe, hasContent);
   const active = useSyncExternalStore(subscribe, currentOwner);

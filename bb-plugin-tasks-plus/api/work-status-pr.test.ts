@@ -352,9 +352,11 @@ describe("basic list PR lifecycle without optional plugins", () => {
     const pause = async () => {
       peak = Math.max(peak, (active += 1));
       await (() => {
-        const { promise, resolve, reject } = Promise.withResolvers<void>();
+        const { promise, resolve, reject } = Promise.withResolvers<undefined>();
         try {
-          releases.push(resolve);
+          releases.push(() => {
+            resolve(undefined);
+          });
         } catch (setupError) {
           reject(setupError);
         }
@@ -406,7 +408,7 @@ describe("basic list PR lifecycle without optional plugins", () => {
           return promise;
         })();
       };
-      for await (const _ of (async function* () {
+      for await (const _ of (async function* waitForRpcCall() {
         for (;;) {
           if (rpcCalls >= 1) {
             return;
@@ -421,7 +423,7 @@ describe("basic list PR lifecycle without optional plugins", () => {
     let done = false;
     const both = Promise.all([first, second]).then(() => {
       done = true;
-      return;
+      return null;
     });
     {
       const runStep = async () => {
@@ -438,7 +440,7 @@ describe("basic list PR lifecycle without optional plugins", () => {
           return promise;
         })();
       };
-      for await (const _ of (async function* () {
+      for await (const _ of (async function* waitForCompletion() {
         for (;;) {
           if (done) {
             return;

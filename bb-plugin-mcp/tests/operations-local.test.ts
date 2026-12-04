@@ -42,9 +42,7 @@ const seed = function seed(
   }
 };
 const cli = function cli(argv: string[]) {
-  return Promise.try(() => {
-    return host.harness.behavior.runCli(argv);
-  });
+  return Promise.try(() => host.harness.behavior.runCli(argv));
 };
 const operations = async function operations(argv: string[] = []) {
   const reply = await cli(["operations", ...argv, "--json"]);

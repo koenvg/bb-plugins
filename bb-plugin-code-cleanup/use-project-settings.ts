@@ -121,13 +121,14 @@ export const useProjectSettings = function useProjectSettings(
       return;
     }
     readKey.current = key;
-    const request = (generation.current += 1);
+    generation.current += 1;
+    const request = generation.current;
     let current = true;
     activeRead.current = true;
     setReading(true);
     setReadError(null);
     const valid = () => current && alive.current && generation.current === request;
-    const reading = rpc.call("getProject", { projectId }).then((result) => {
+    const readPromise = rpc.call("getProject", { projectId }).then((result) => {
       if (!valid()) {
         return;
       }
@@ -146,7 +147,7 @@ export const useProjectSettings = function useProjectSettings(
     });
     const handled = (async () => {
       try {
-        await reading;
+        await readPromise;
       } catch (error) {
         if (valid()) {
           discardOnRead.current = false;
@@ -180,7 +181,8 @@ export const useProjectSettings = function useProjectSettings(
     }
     const target = state.projectId;
     const refreshAfter = activeRead.current;
-    const request = (generation.current += 1);
+    generation.current += 1;
+    const request = generation.current;
     writeLock.current = true;
     setReading(false);
     activeRead.current = false;
@@ -190,56 +192,53 @@ export const useProjectSettings = function useProjectSettings(
     // Invalidation can advance generation during a write. It schedules a later read,
     // but cannot discard the confirmed result of this serialized write.
     const valid = () => alive.current && writeLock.current;
-    const writing = (async () =>
-      rpc.call("setPrompt", {
+    let confirmed: ProjectState | undefined;
+    try {
+      const response = await rpc.call("setPrompt", {
         expectedPrompt: expected ? expected.prompt : state.prompt,
         projectId: target,
         prompt,
-      }))().then((response) => {
+      });
       if (response.state.projectId !== target) {
-        throw new Error("Project response did not match the save target.");
-      }
-      if (!valid()) {
-        return;
-      }
-      if (response.status === "conflict") {
-        setView((old) =>
-          old
-            ? {
-                ...reconcile({ ...old, changed: true }, response.state),
-                changed: true,
-                conflict: true,
-              }
-            : old,
-        );
-        return;
-      }
-      setView(loaded(response.state));
-      setSaved(
-        prompt === null
-          ? `Reset prompt for ${projectName} to plugin default.`
-          : `Saved prompt for ${projectName}.`,
-      );
-      return response.state;
-    });
-    const handled = (async () => {
-      try {
-        return await writing;
-      } catch (error) {
         if (valid()) {
-          setWriteError(message(error));
+          setWriteError("Project response did not match the save target.");
+        }
+      } else if (valid()) {
+        if (response.status === "conflict") {
+          setView((old) =>
+            old
+              ? {
+                  ...reconcile({ ...old, changed: true }, response.state),
+                  changed: true,
+                  conflict: true,
+                }
+              : old,
+          );
+        } else {
+          setView(loaded(response.state));
+          setSaved(
+            prompt === null
+              ? `Reset prompt for ${projectName} to plugin default.`
+              : `Saved prompt for ${projectName}.`,
+          );
+          confirmed = response.state;
         }
       }
-    })();
-    return handled.finally(() => {
+    } catch (error) {
+      const shouldReport = valid();
       writeLock.current = false;
-      if (alive.current) {
-        setPending(false);
-        if (refreshAfter || generation.current !== request) {
-          refresh();
-        }
+      if (shouldReport) {
+        setWriteError(message(error));
       }
-    });
+    }
+    writeLock.current = false;
+    if (alive.current) {
+      setPending(false);
+      if (refreshAfter || generation.current !== request) {
+        refresh();
+      }
+    }
+    return confirmed;
   };
   const edit = function edit(text: string) {
     if (writeLock.current || discardOnRead.current) {

@@ -10,13 +10,11 @@ import { makeTask, rpcInput } from "../../test-fixtures.js";
 import { TasksRefreshProvider } from "../../shell/refresh.js";
 import type { ComponentProps } from "react";
 
-const List = (props: ComponentProps<typeof ListView>) => {
-  return (
-    <TasksRefreshProvider>
-      <ListView {...props} />
-    </TasksRefreshProvider>
-  );
-};
+const List = (props: ComponentProps<typeof ListView>) => (
+  <TasksRefreshProvider>
+    <ListView {...props} />
+  </TasksRefreshProvider>
+);
 
 afterEach(cleanup);
 

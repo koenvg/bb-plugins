@@ -35,7 +35,7 @@ for (const coarse of [false, true]) {
                 const box = node.getBoundingClientRect();
                 const style = getComputedStyle(node);
                 const element = node.querySelector("span");
-                if (element == null) {
+                if (element === null) {
                   throw new Error('Missing browser fixture value: node.querySelector("span")');
                 }
                 const swatch = element.getBoundingClientRect();

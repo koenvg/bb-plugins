@@ -97,7 +97,7 @@ describe("app-window quota refresh lifetime", () => {
     const store = new QuotaSelectionStore();
     const stop = store.start(api);
     await vi.advanceTimersByTimeAsync(0);
-    const { promise: gate, resolve: confirm } = Promise.withResolvers<void>();
+    const { promise: gate, resolve: confirm } = Promise.withResolvers<undefined>();
     const select = api.selectHost;
     api.selectHost = async (input) => {
       await gate;
@@ -108,7 +108,7 @@ describe("app-window quota refresh lifetime", () => {
     await store.refresh(api, true);
     expect(read).toHaveBeenCalledTimes(1);
     expect(store.getSnapshot().ready).toBe(false);
-    confirm();
+    confirm(undefined);
     await switching;
     expect(store.getSnapshot().selection.hostId).toBe("host_b");
     expect(read.mock.calls[1]?.[0].hostId).toBe("host_b");

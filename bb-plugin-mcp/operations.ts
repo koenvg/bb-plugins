@@ -139,7 +139,9 @@ const operationMeaning = function operationMeaning(row: RecordRow): string {
     : "Submission outcome pending. Poll this operation; do not submit a new key.";
 };
 
-const ignoreAbort = () => undefined;
+const ignoreAbort = () => {
+  // Abort signals are observed via polling / cleanup; no direct handler action needed.
+};
 
 // One generation owns dispatches. Request transports only observe them.
 
@@ -633,9 +635,14 @@ export const operationControl = function operationControl(options: {
               promise: pendingPromise3,
               resolve,
               reject: fail,
-            } = Promise.withResolvers<void>();
+            } = Promise.withResolvers<undefined>();
             try {
-              timer = setTimeout(resolve, Math.max(1, responseDeadline - Date.now() - 1000));
+              timer = setTimeout(
+                () => {
+                  resolve(undefined);
+                },
+                Math.max(1, responseDeadline - Date.now() - 1000),
+              );
             } catch (error) {
               fail(error);
             }

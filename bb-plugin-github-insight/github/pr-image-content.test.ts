@@ -22,9 +22,11 @@ vi.mock("node:child_process", async () => {
   };
 });
 const fetchCalls = vi.hoisted(() => [] as string[]);
-vi.stubGlobal("fetch", async (url: string) => {
+vi.stubGlobal("fetch", (url: string) => {
   fetchCalls.push(url);
-  return Response.json({ merge_base_commit: { sha: "3333333333333333333333333333333333333333" } });
+  return Promise.resolve(
+    Response.json({ merge_base_commit: { sha: "3333333333333333333333333333333333333333" } }),
+  );
 });
 const { default: host } = await import("../host");
 const request = {

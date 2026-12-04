@@ -38,6 +38,7 @@ import type {
 } from "./core/changes";
 import { storedViewedSchema } from "./core/viewed-files";
 import type { GetViewedResult, UpdateViewedResult, ViewedMarks } from "./core/viewed-files";
+
 export type { rpcContract } from "./contract";
 type Sdk = BbPluginApi["sdk"];
 type Kv = BbPluginApi["storage"]["kv"];
@@ -74,7 +75,7 @@ const workspaceBasis = async function workspaceBasis(
     outputSchema: gitBranchesSchema,
     pluginId: "bb--git",
   });
-  branches.catch(() => {});
+  branches.catch(() => null);
   const status = await sdk.plugins.callRpc<GitStatus>({
     input: { environmentId },
     method: "workspaceStatus",
@@ -463,7 +464,7 @@ const createViewedMarksKv = function createViewedMarksKv(kv: Kv) {
   };
   const inOrder = function inOrder<T>(key: string, task: () => Promise<T>): Promise<T> {
     const run = (queues.get(key) ?? Promise.resolve()).then(task, task);
-    const settled = run.catch(() => {});
+    const settled = run.catch(() => null);
     queues.set(key, settled);
     void (async () => {
       await settled;
@@ -568,7 +569,7 @@ export default function plugin(bb: BbPluginApi) {
             revision,
             root: environment.path,
           },
-          { hostId: environment.hostId, timeoutMs: 25000 },
+          { hostId: environment.hostId, timeoutMs: 25_000 },
         );
         return (await environmentIdOf(bb.sdk, threadId)) === basis.environmentId
           ? result

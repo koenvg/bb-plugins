@@ -72,7 +72,7 @@ const voiceButtons = function voiceButtons(form: HTMLFormElement) {
     return empty;
   }
   const cancelLabel = cancels[0].getAttribute("aria-label");
-  const confirm = confirms[0];
+  const [confirm] = confirms;
   const confirmLabel = confirm.getAttribute("aria-label");
   if (!cancelLabel || !confirmLabel) {
     return empty;
@@ -132,11 +132,11 @@ const editable = function editable(form: HTMLFormElement): HTMLElement | null {
 };
 const voiceErrors = function voiceErrors(): Set<HTMLElement> {
   const errors = new Set<HTMLElement>();
-  document.querySelectorAll<HTMLElement>(ERROR_TITLE).forEach((title) => {
+  for (const title of document.querySelectorAll<HTMLElement>(ERROR_TITLE)) {
     if (title.textContent?.trim() === "Voice input failed") {
       errors.add(title);
     }
-  });
+  }
   return errors;
 };
 
@@ -208,11 +208,11 @@ export const createVoiceKeyboardControls = function createVoiceKeyboardControls(
         metadata.delete(control);
       }
     }
-    document.querySelectorAll<HTMLFormElement>(`${FORM}[${ACTIVE}]`).forEach((form) => {
+    for (const form of document.querySelectorAll<HTMLFormElement>(`${FORM}[${ACTIVE}]`)) {
       const controls = voiceButtons(form);
       hint(controls.confirm, "Enter");
       hint(controls.cancel, "Escape");
-    });
+    }
   };
   const sync = function sync() {
     if (!mounted) {
@@ -357,7 +357,9 @@ export const createVoiceKeyboardControls = function createVoiceKeyboardControls(
 
   const mount = function mount({ signal }: { signal: AbortSignal }): () => void {
     if (signal.aborted) {
-      return () => undefined;
+      return () => {
+        // Already aborted; nothing was mounted.
+      };
     }
     mounted = true;
     lastFocused = focusedForm();

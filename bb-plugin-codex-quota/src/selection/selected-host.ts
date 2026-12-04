@@ -135,7 +135,8 @@ export const createSelectedHost = function createSelectedHost(deps: {
       }
     },
     async select(hostId: string | null): Promise<HostSelection> {
-      const request = (selectionRequest += 1);
+      selectionRequest += 1;
+      const request = selectionRequest;
       if (lifecycle.signal.aborted) {
         return selection();
       }

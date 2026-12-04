@@ -151,17 +151,15 @@ const onlyAgentState = function onlyAgentState(
     .filter((group) => group.prs.length > 0);
 };
 
-const ActionError = ({ message }: { message: string }) => {
-  return (
-    <div
-      role="alert"
-      className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm"
-    >
-      <Icon name="AlertCircle" className="size-4 shrink-0 text-destructive" />
-      <span className="break-words text-destructive">{message}</span>
-    </div>
-  );
-};
+const ActionError = ({ message }: { message: string }) => (
+  <div
+    role="alert"
+    className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm"
+  >
+    <Icon name="AlertCircle" className="size-4 shrink-0 text-destructive" />
+    <span className="break-words text-destructive">{message}</span>
+  </div>
+);
 
 interface CardHandlers {
   busy: (pr: LinkedQueuePr) => boolean;
@@ -170,13 +168,11 @@ interface CardHandlers {
   archive: (pr: LinkedQueuePr, threadId: string) => void;
 }
 
-const Separator = () => {
-  return (
-    <span aria-hidden="true" className="text-subtle-foreground">
-      ·
-    </span>
-  );
-};
+const Separator = () => (
+  <span aria-hidden="true" className="text-subtle-foreground">
+    ·
+  </span>
+);
 
 const YourReviewChip = ({ review }: { review: QueuePr["yourReview"] }) => {
   if (review === null) {
@@ -250,18 +246,16 @@ const PillButton = ({
   leading: ReactNode;
   onClick: () => void;
   children: ReactNode;
-}) => {
-  return (
-    <button type="button" className={cn(STATUS_PILL_CLASS, toneClass)} onClick={onClick}>
-      {leading}
-      {children}
-      <Icon
-        name="ChevronRight"
-        className="-mr-1.5 size-3.5 shrink-0 opacity-50 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
-      />
-    </button>
-  );
-};
+}) => (
+  <button type="button" className={cn(STATUS_PILL_CLASS, toneClass)} onClick={onClick}>
+    {leading}
+    {children}
+    <Icon
+      name="ChevronRight"
+      className="-mr-1.5 size-3.5 shrink-0 opacity-50 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+    />
+  </button>
+);
 
 const ThreadStatusButton = ({ state, onClick }: { state: AgentState; onClick: () => void }) => {
   const agent = AGENT[state];
@@ -547,34 +541,30 @@ const QueueSectionView = ({
   );
 };
 
-const CaughtUp = () => {
-  return (
-    <output className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border px-4 py-8 text-center">
-      <span className="grid size-10 place-items-center rounded-full bg-success/10 duration-500 ease-out animate-in fade-in zoom-in-50 motion-reduce:animate-none">
-        <Icon name="CircleCheck" className="size-5 text-success" />
-      </span>
-      <p className="text-sm font-medium">Nothing to review</p>
-      <p className="text-xs text-muted-foreground">
-        New review requests and new pushes show up here.
-      </p>
-    </output>
-  );
-};
+const CaughtUp = () => (
+  <output className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border px-4 py-8 text-center">
+    <span className="grid size-10 place-items-center rounded-full bg-success/10 duration-500 ease-out animate-in fade-in zoom-in-50 motion-reduce:animate-none">
+      <Icon name="CircleCheck" className="size-5 text-success" />
+    </span>
+    <p className="text-sm font-medium">Nothing to review</p>
+    <p className="text-xs text-muted-foreground">
+      New review requests and new pushes show up here.
+    </p>
+  </output>
+);
 
-const FilteredEmpty = ({ showAll }: { showAll: () => void }) => {
-  return (
-    <div className="flex items-center gap-2 rounded-lg border border-dashed border-border px-4 py-3 text-xs text-muted-foreground">
-      No pull requests match this filter
-      <button
-        type="button"
-        className={cn(ACTION_CLASS, "-my-1.5 ml-auto h-8 text-foreground")}
-        onClick={showAll}
-      >
-        Show all
-      </button>
-    </div>
-  );
-};
+const FilteredEmpty = ({ showAll }: { showAll: () => void }) => (
+  <div className="flex items-center gap-2 rounded-lg border border-dashed border-border px-4 py-3 text-xs text-muted-foreground">
+    No pull requests match this filter
+    <button
+      type="button"
+      className={cn(ACTION_CLASS, "-my-1.5 ml-auto h-8 text-foreground")}
+      onClick={showAll}
+    >
+      Show all
+    </button>
+  </div>
+);
 
 const AgentFilter = ({
   section,
@@ -628,7 +618,7 @@ export const ReviewQueueLists = ({
   queue: ReviewQueueState;
   selected: PullRequestRef | null;
 }) => {
-  const { view, error, refreshing, refresh } = queue;
+  const { view, error: queueError, refreshing, refresh } = queue;
   const rpc = useRpc<typeof rpcContract>();
   const [archiveScope, setArchiveScope] = useState({ view });
   const committedArchiveScope = useRef(archiveScope);
@@ -651,7 +641,9 @@ export const ReviewQueueLists = ({
     const prs = view.needsReview.flatMap((group) =>
       group.prs.map(({ repo, number }) => ({ number, repo })),
     );
-    rpc.call("markQueueSeen", { prs }).catch(() => undefined);
+    rpc.call("markQueueSeen", { prs }).catch(() => {
+      // Marking queue items seen is best-effort.
+    });
   }, [rpc, view]);
 
   const setBusyKey = function setBusyKey(key: string, on: boolean) {
@@ -733,9 +725,9 @@ export const ReviewQueueLists = ({
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-8">
-      {error !== null && (
+      {queueError !== null && (
         <RefreshError
-          message={error}
+          message={queueError}
           refreshedAt={view?.loadedAt ?? null}
           retry={refresh}
           busy={refreshing}
@@ -743,7 +735,7 @@ export const ReviewQueueLists = ({
       )}
       {actionError !== null && <ActionError message={actionError} />}
       {view === null ? (
-        error === null && <Notice>Loading pull requests…</Notice>
+        queueError === null && <Notice>Loading pull requests…</Notice>
       ) : (
         <>
           <QueueSectionView

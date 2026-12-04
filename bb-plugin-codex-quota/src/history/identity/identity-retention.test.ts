@@ -15,11 +15,12 @@ const { join } = nodePath;
 
 const fixtures: { root: string; db: HistoryDatabase }[] = [];
 afterEach(async () => {
-  await fixtures.splice(0).reduce(async (previous, { root, db }) => {
-    await previous;
-    db.close();
-    await rm(root, { force: true, recursive: true });
-  }, Promise.resolve());
+  await Promise.all(
+    fixtures.splice(0).map(async ({ root, db }) => {
+      db.close();
+      await rm(root, { force: true, recursive: true });
+    }),
+  );
 });
 const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp147-retention-"));
@@ -97,8 +98,10 @@ it.each([101, 501])(
     const a = await complete("host_a");
     discovery.delivered(a);
     const staleB = await complete("host_b");
-    await Array.from({ length: 40 }).reduce(async (previous, _, n) => {
-      await previous;
+    const runGeneration = async (n: number): Promise<void> => {
+      if (n >= 40) {
+        return;
+      }
       now += 60_000;
       if (n >= 20) {
         title = `Changed ${n}`;
@@ -144,7 +147,9 @@ it.each([101, 501])(
       const pages = db.prepare("PRAGMA page_count").get() as { page_count: number };
       const size = db.prepare("PRAGMA page_size").get() as { page_size: number };
       expect(pages.page_count * size.page_size).toBeLessThan(512_000);
-    }, Promise.resolve());
+      await runGeneration(n + 1);
+    };
+    await runGeneration(0);
     const remaining = await complete("host_a");
     discovery.resetDelivery(remaining);
     const replay = await complete("host_a");
@@ -247,12 +252,16 @@ it("retains canonical evidence and ownership resolution for hosts that miss many
   acceptIdentityBatch(offline, oldOffline);
   discovery.delivered(oldOffline);
   stage = "absent";
-  await Array.from({ length: 12 }).reduce(async (previous) => {
-    await previous;
+  const driveGenerations = async (remaining: number): Promise<void> => {
+    if (remaining <= 0) {
+      return;
+    }
     now += 60_000;
     const batch = await complete("host_driver");
     discovery.delivered(batch);
-  }, Promise.resolve());
+    await driveGenerations(remaining - 1);
+  };
+  await driveGenerations(12);
   // A new delivery recipient still receives uncertainty after metadata disappears.
   const uncertain = await complete("host_new");
   expect(uncertain.rows).toEqual(oldOffline.rows);
@@ -264,11 +273,7 @@ it("retains canonical evidence and ownership resolution for hosts that miss many
   now += 60_000;
   discovery.delivered(await complete("host_driver"));
   stage = "gone";
-  await Array.from({ length: 12 }).reduce(async (previous) => {
-    await previous;
-    now += 60_000;
-    discovery.delivered(await complete("host_driver"));
-  }, Promise.resolve());
+  await driveGenerations(12);
   const resolution = await complete("host_offline");
   expect(resolution.generation).toBeGreaterThan(oldOffline.generation);
   expect(resolution.rows).toEqual([
@@ -315,10 +320,14 @@ it.each(["complete", "uncertainty", "fingerprint"])(
       () => db,
       () => now,
     );
-    await Array.from({ length: 6 }).reduce(async (previous) => {
-      await previous;
+    const warmup = async (remaining: number): Promise<void> => {
+      if (remaining <= 0) {
+        return;
+      }
       await discovery.next("host_a", new AbortController().signal);
-    }, Promise.resolve());
+      await warmup(remaining - 1);
+    };
+    await warmup(6);
     // A pre-retention installation has many snapshots and an old completed state.
     const state = JSON.parse(
       (db.prepare("SELECT value FROM discovery_state").get() as { value: string }).value,
@@ -374,10 +383,14 @@ it.each(["complete", "uncertainty", "fingerprint"])(
     });
     expect(received.find((r) => r.providerIdentity === "provider_0")?.title).toBe("Title 20");
     discovery.delivered(rest);
-    await Array.from({ length: 20 }).reduce(async (previous) => {
-      await previous;
+    const drainCleanup = async (remaining: number): Promise<void> => {
+      if (remaining <= 0) {
+        return;
+      }
       await discovery.next("host_a", new AbortController().signal, false);
-    }, Promise.resolve());
+      await drainCleanup(remaining - 1);
+    };
+    await drainCleanup(20);
     expect(db.prepare("SELECT count(*) AS n FROM discovery_rows").get()).toEqual({ n: 241 });
     expect(db.prepare("SELECT count(DISTINCT generation) AS n FROM discovery_rows").get()).toEqual({
       n: 2,

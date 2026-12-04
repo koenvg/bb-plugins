@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { compareFilePaths } from "./file-order";
 
-function expectBefore(before: string, after: string): void {
+const expectBefore = (before: string, after: string): void => {
   expect(compareFilePaths(before, after)).toBeLessThan(0);
   expect(compareFilePaths(after, before)).toBeGreaterThan(0);
-}
+};
 
 describe("compareFilePaths", () => {
   it("puts folders before files at every level", () => {

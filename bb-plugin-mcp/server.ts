@@ -83,9 +83,15 @@ export default async function plugin(bb: BbPluginApi) {
               promise: pendingPromise,
               resolve,
               reject: fail,
-            } = Promise.withResolvers<void>();
+            } = Promise.withResolvers<undefined>();
             try {
-              signal.addEventListener("abort", () => resolve(), { once: true });
+              signal.addEventListener(
+                "abort",
+                () => {
+                  resolve(undefined);
+                },
+                { once: true },
+              );
             } catch (error) {
               fail(error);
             }

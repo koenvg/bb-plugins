@@ -12,11 +12,11 @@ for (const [width, theme] of [
     await page.getByRole("heading", { name: "Reading a workspace document" }).waitFor();
     const geometry = await page.locator(".markdown-reader").evaluate((e) => {
       const prose = e.querySelector<HTMLElement>(".mr-prose");
-      if (prose == null) {
+      if (prose === null) {
         throw new Error('Missing browser fixture value: e.querySelector<HTMLElement>(".mr-prose")');
       }
       const element = e.querySelector<HTMLElement>(".mr-toolbar");
-      if (element == null) {
+      if (element === null) {
         throw new Error(
           'Missing browser fixture value: e.querySelector<HTMLElement>(".mr-toolbar")',
         );
@@ -24,7 +24,7 @@ for (const [width, theme] of [
       const ps = getComputedStyle(prose);
       const toolbar = element;
       const element2 = e.querySelector(".mr-content");
-      if (element2 == null) {
+      if (element2 === null) {
         throw new Error('Missing browser fixture value: e.querySelector(".mr-content")');
       }
       return {

@@ -31,7 +31,9 @@ describe("removal combined with context transitions", () => {
     let saves = 0;
     const slot = setup("all?task=TSK-1", {
       listTasks: (raw) => {
-        if (rpcInput(raw).parentTaskId) return { nextCursor: null, tasks: [] };
+        if (rpcInput(raw).parentTaskId) {
+          return { nextCursor: null, tasks: [] };
+        }
         return { nextCursor: null, tasks: removed ? [parent, child] : [tasks[0], parent, child] };
       },
       updateTask: () => {
@@ -68,7 +70,9 @@ describe("removal combined with context transitions", () => {
     const saved = deferred<unknown>();
     const slot = setup("all?task=TSK-1", {
       listTasks: (raw) => {
-        if (rpcInput(raw).parentTaskId) return { nextCursor: null, tasks: [] };
+        if (rpcInput(raw).parentTaskId) {
+          return { nextCursor: null, tasks: [] };
+        }
         return { nextCursor: null, tasks: removed ? [parent, child] : [tasks[0], parent, child] };
       },
       updateTask: () => saved.promise,
@@ -125,7 +129,9 @@ describe("removal combined with context transitions", () => {
       }),
       listAttachments: (raw) => ({ attachments: rpcInput(raw).taskId === origin.id ? [file] : [] }),
       listTasks: (raw) => {
-        if (rpcInput(raw).parentTaskId) return { nextCursor: null, tasks: [] };
+        if (rpcInput(raw).parentTaskId) {
+          return { nextCursor: null, tasks: [] };
+        }
         return { nextCursor: null, tasks: removed ? tasks.slice(1) : tasks };
       },
       updateTask: (raw) => {

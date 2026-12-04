@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { mountFooterAdapter } from "./footer-adapter.js";
 import { footerFixture } from "./footer-fixture.test-support.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
+import { forEachSerial } from "../serial.js";
 
 // Restored BBP-61 public adapter regressions after the src/footer move.
 const disposers: (() => void)[] = [];
@@ -39,8 +40,7 @@ describe("quota footer work isolation", () => {
     await settle();
     const { 0: target } = adapter.getSnapshot();
     const counters = workCounters(sidebar);
-    await Array.from({ length: 4 }).reduce(async (previous, _, i) => {
-      await previous;
+    await forEachSerial([0, 1, 2, 3], async (i) => {
       task.innerHTML = `<h2 class="selected">Task ${i}</h2><section><p>Description</p></section><div>Activity</div>`;
       task.className = `task-${i}`;
       task.style.visibility = "visible";
@@ -51,7 +51,7 @@ describe("quota footer work isolation", () => {
       );
       requireFixtureValue(task.lastElementChild).append(document.createElement("article"));
       await settle();
-    }, Promise.resolve());
+    });
     expect(counters.discovery).not.toHaveBeenCalled();
     expect(counters.reconciliation).not.toHaveBeenCalled();
     expect(counters.visibility).not.toHaveBeenCalled();

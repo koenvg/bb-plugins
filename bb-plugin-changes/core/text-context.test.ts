@@ -10,6 +10,7 @@ import {
 import type { Snapshot } from "./text-context";
 import type { ChangedFile } from "./changes";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
+
 const file: ChangedFile = {
   additions: 1,
   binary: false,
@@ -183,7 +184,7 @@ describe("complete text context", () => {
     expect(rejected(() => validateText("x".repeat(1024 * 1024 + 1), 0))).toBe(
       "Context exceeds the 1 MiB or 20,000 line limit.",
     );
-    expect(rejected(() => validateText("x\n".repeat(20001), 40002))).toBe(
+    expect(rejected(() => validateText("x\n".repeat(20_001), 40_002))).toBe(
       "Context exceeds the 1 MiB or 20,000 line limit.",
     );
     expect(validateContext(snapshot, pair())).toEqual({ new: newText, old: oldText });

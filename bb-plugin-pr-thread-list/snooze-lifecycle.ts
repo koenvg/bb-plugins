@@ -6,14 +6,14 @@ interface SnoozeAction {
 // One queue orders plugin read/unread mutations. Event capture starts before
 // queuing or loading the hierarchy, then reconciles signals with membership.
 export const createSnoozeLifecycle = function createSnoozeLifecycle() {
-  let tail = Promise.resolve();
+  let tail: Promise<unknown> = Promise.resolve();
   const pending = new Set<{ members: Set<string>; signals: Set<string>; removed: Set<string> }>();
 
   const exclusive = function exclusive<T>(run: () => Promise<T>): Promise<T> {
-    const result = tail.then(run);
+    const result = tail.then(() => run());
     tail = result.then(
-      () => undefined,
-      () => undefined,
+      () => null,
+      () => null,
     );
     return result;
   };

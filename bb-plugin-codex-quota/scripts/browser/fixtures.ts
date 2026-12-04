@@ -3,6 +3,7 @@ import type { Page, TestInfo } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { requireFixtureValue } from "../../src/require-fixture-value.test-support.js";
+
 export const test = base.extend<{
   localOnly: undefined;
 }>({
@@ -70,14 +71,16 @@ export const reportTheme = async function reportTheme(page: Page, theme: "light"
     theme,
   );
 };
-export const runInOrder = function runInOrder<T>(
+export const runInOrder = async function runInOrder<T>(
   items: readonly T[],
   run: (item: T, index: number) => Promise<void>,
-) {
-  return items.reduce(
-    (ready, item, index) => ready.then(() => run(item, index)),
-    Promise.resolve(),
-  );
+  index = 0,
+): Promise<void> {
+  if (index >= items.length) {
+    return;
+  }
+  await run(items[index], index);
+  await runInOrder(items, run, index + 1);
 };
 
 export const repeatUntil = async function repeatUntil(
@@ -120,7 +123,7 @@ export const decodedPng = async function decodedPng(page: Page, data: Buffer) {
     canvas.width = image.width;
     canvas.height = image.height;
     const context = canvas.getContext("2d");
-    if (context == null) {
+    if (context === null) {
       throw new Error('Missing browser fixture value: canvas.getContext("2d")');
     }
     context.drawImage(image, 0, 0);
@@ -206,16 +209,21 @@ export const capture = async function capture(
           canvas.width = width;
           canvas.height = height;
           const context = canvas.getContext("2d");
-          if (context == null) {
+          if (context === null) {
             throw new Error('Missing browser fixture value: canvas.getContext("2d")');
           }
-          await localTiles.reduce(async (previous, tile) => {
-            await previous;
+          const drawTile = async (index: number): Promise<void> => {
+            if (index >= localTiles.length) {
+              return;
+            }
+            const tile = localTiles[index];
             const image = new Image();
             image.src = `data:image/png;base64,${tile.data}`;
             await image.decode();
             context.drawImage(image, tile.x, tile.y);
-          }, Promise.resolve());
+            await drawTile(index + 1);
+          };
+          await drawTile(0);
           return canvas.toDataURL("image/png").split(",")[1];
         },
         { height: content.height, tiles, width: initialViewport.width },

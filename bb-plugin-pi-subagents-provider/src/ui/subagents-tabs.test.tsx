@@ -3,6 +3,7 @@ import { fail as missingValue } from "node:assert/strict";
 import { act, cleanup, fireEvent, render, within } from "@testing-library/react";
 import { installTestPluginRuntime } from "@get-bb/plugin-sdk/testing/app";
 import { startTransition, Suspense, use } from "react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ViewRow, ViewState } from "../subagents-contract.js";
 import { SubagentsView } from "./subagents-view.js";
@@ -386,35 +387,36 @@ it("repairs focus only when navigation hides focused content and never steals co
   expect(document.activeElement).toBe(composer);
 });
 
+const renderSuspendedView = (viewState: ViewState, pending: ReactNode, target?: string) => (
+  <>
+    <input aria-label="Composer" />
+    <Suspense fallback="Loading destination">
+      <SubagentsView state={viewState} target={target} />
+      {target ? pending : null}
+    </Suspense>
+  </>
+);
+
 it.each(["discarded", "committed"] as const)(
   "does not move focus after a suspended navigation is %s",
   async (outcome) => {
-    const { promise, resolve } = Promise.withResolvers<void>();
+    const { promise, resolve } = Promise.withResolvers<undefined>();
     const attemptedNavigation = vi.fn();
     const PendingDestination = () => {
       attemptedNavigation();
       use(promise);
       return null;
     };
-    const display = function display(snapshot: ViewState, target?: string) {
-      return (
-        <>
-          <input aria-label="Composer" />
-          <Suspense fallback="Loading destination">
-            <SubagentsView state={snapshot} target={target} />
-            {target && <PendingDestination />}
-          </Suspense>
-        </>
-      );
-    };
 
-    const view = render(display(state));
+    const view = render(renderSuspendedView(state, <PendingDestination />));
     open(view, "Alpha");
     const reader = view.getByRole("region", { name: "Captured conversation" });
     reader.focus();
     try {
-      await act(async () => {
-        startTransition(() => view.rerender(display(state, "Beta")));
+      await act(() => {
+        startTransition(() =>
+          view.rerender(renderSuspendedView(state, <PendingDestination />, "Beta")),
+        );
       });
       expect(attemptedNavigation).toHaveBeenCalled();
       expect(selected(view)).toEqual(["Alpha"]);
@@ -427,19 +429,23 @@ it.each(["discarded", "committed"] as const)(
           }),
           beta,
         );
-        view.rerender(display(refreshed));
+        view.rerender(renderSuspendedView(refreshed, <PendingDestination />));
         expect(within(reader).getByText("Refreshed Alpha")).toBeTruthy();
         expect(selected(view)).toEqual(["Alpha"]);
         expect(document.activeElement).toBe(reader);
       } else {
         const composer = view.getByRole("textbox", { name: "Composer" });
         composer.focus();
-        await act(async () => resolve());
+        await act(() => {
+          resolve(undefined);
+        });
         expect(selected(view)).toEqual(["Beta"]);
         expect(document.activeElement).toBe(composer);
       }
     } finally {
-      await act(async () => resolve());
+      await act(() => {
+        resolve(undefined);
+      });
     }
   },
 );

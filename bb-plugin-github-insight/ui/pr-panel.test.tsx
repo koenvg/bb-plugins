@@ -27,9 +27,7 @@ vi.mock("@get-bb/plugin-sdk/app", async (importOriginal) => ({
             content.replaceAll(' id="', ' id="user-content-'),
             "text/html",
           );
-          const children: ChildNode[] = [];
-          parsed.body.childNodes.forEach((child) => children.push(child));
-          node.replaceChildren(...children);
+          node.replaceChildren(...parsed.body.childNodes);
         }
       },
       [content],
@@ -39,7 +37,7 @@ vi.mock("@get-bb/plugin-sdk/app", async (importOriginal) => ({
 }));
 
 const Unobserved = function Unobserved() {
-  return { disconnect: () => undefined, observe: () => undefined };
+  return { disconnect: () => {}, observe: () => {} };
 };
 
 beforeAll(() => {

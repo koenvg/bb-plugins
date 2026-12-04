@@ -47,17 +47,15 @@ const List = ({
 }: {
   scope: (typeof scopes)[number];
   report: (scope: string, order: VisibleTaskOrder) => void;
-}) => {
-  return (
-    <TasksRefreshProvider>
-      <ListView
-        projectId={scope.projectId}
-        activeOnly={scope.activeOnly}
-        onVisibleOrderChange={(order) => report(scope.name, order)}
-      />
-    </TasksRefreshProvider>
-  );
-};
+}) => (
+  <TasksRefreshProvider>
+    <ListView
+      projectId={scope.projectId}
+      activeOnly={scope.activeOnly}
+      onVisibleOrderChange={(order) => report(scope.name, order)}
+    />
+  </TasksRefreshProvider>
+);
 const rpc = {
   listLabels: () => ({ labels: [] }),
   listProjects: () => ({ projects: [] }),

@@ -36,9 +36,9 @@ window.fetch = async (input, init) => {
     );
     if (mode === "delayed") {
       await (() => {
-        const { promise, resolve, reject } = Promise.withResolvers<void>();
+        const { promise, resolve, reject } = Promise.withResolvers<undefined>();
         try {
-          window.addEventListener("fixture-ready", () => resolve(), { once: true });
+          window.addEventListener("fixture-ready", () => resolve(undefined), { once: true });
         } catch (setupError) {
           reject(setupError);
         }
@@ -144,7 +144,9 @@ const TaskFixture = () => {
             setAttachments([]);
           })
         }
-        onError={() => undefined}
+        onError={() => {
+          // Synthetic preview fixture ignores attachment errors.
+        }}
       />
       {preview.dialog}
       {choices ? (

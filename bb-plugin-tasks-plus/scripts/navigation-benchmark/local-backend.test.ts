@@ -11,7 +11,7 @@ afterEach(async () => {
     const runStep = async () => {
       await (backends.pop() ?? missingValue("Expected backends.pop()")).dispose();
     };
-    for await (const _ of (async function* () {
+    for await (const _ of (async function* disposeBackends() {
       while (backends.length) {
         yield runStep();
       }

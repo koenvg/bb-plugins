@@ -192,7 +192,7 @@ export const createWebhooks = async function createWebhooks(bb: BbPluginApi): Pr
   let snapshot: EndpointDocument | "invalid_stored" | "storage_error" = "storage_error";
   let settingsRevision = 0;
   let disposed = false;
-  let settingsOperations = Promise.resolve();
+  let settingsOperations: Promise<unknown> = Promise.resolve();
   const jobs = new Set<DeliveryJob>();
   let ready: DeliveryJob[] = [];
   let pendingBytes = 0;
@@ -273,8 +273,8 @@ export const createWebhooks = async function createWebhooks(bb: BbPluginApi): Pr
       return run(configured());
     });
     settingsOperations = next.then(
-      () => undefined,
-      () => undefined,
+      () => null,
+      () => null,
     );
     return next;
   };
@@ -340,7 +340,7 @@ export const createWebhooks = async function createWebhooks(bb: BbPluginApi): Pr
         redirect: "manual",
         signal: controller.signal,
       });
-      void response.body?.cancel().catch(() => undefined);
+      void response.body?.cancel().catch(() => null);
       return {
         attempts: job.attempts,
         code: response.ok ? "delivered" : "http_error",

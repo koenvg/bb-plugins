@@ -8,8 +8,8 @@ export type ThreadRowStatusSetter = NonNullable<
 >;
 
 export interface RowStatusBridge {
-  attachSetter(setter: ThreadRowStatusSetter): () => void;
-  update(nextDesired: ReadonlyMap<string, PluginComposerThreadRowStatus>): void;
+  attachSetter: (setter: ThreadRowStatusSetter) => () => void;
+  update: (nextDesired: ReadonlyMap<string, PluginComposerThreadRowStatus>) => void;
 }
 
 const rowStatusEqual = (

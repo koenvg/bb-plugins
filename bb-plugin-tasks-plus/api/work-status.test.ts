@@ -168,9 +168,11 @@ describe("read-only task work status", () => {
     const get = vi.fn(async ({ threadId }: { threadId: string }) => {
       peak = Math.max(peak, (active += 1));
       await (() => {
-        const { promise, resolve, reject } = Promise.withResolvers<void>();
+        const { promise, resolve, reject } = Promise.withResolvers<undefined>();
         try {
-          releases.push(resolve);
+          releases.push(() => {
+            resolve(undefined);
+          });
         } catch (setupError) {
           reject(setupError);
         }
@@ -211,7 +213,7 @@ describe("read-only task work status", () => {
           return promise;
         })();
       };
-      for await (const _ of (async function* () {
+      for await (const _ of (async function* flushFirstBatch() {
         for (;;) {
           if (get.mock.calls.length >= 18 && !active) {
             return;
@@ -527,9 +529,11 @@ describe("read-only task work status", () => {
     const get = vi.fn(async ({ threadId }: { threadId: string }) => {
       peak = Math.max(peak, (active += 1));
       await (() => {
-        const { promise, resolve, reject } = Promise.withResolvers<void>();
+        const { promise, resolve, reject } = Promise.withResolvers<undefined>();
         try {
-          releases.push(resolve);
+          releases.push(() => {
+            resolve(undefined);
+          });
         } catch (setupError) {
           reject(setupError);
         }
@@ -565,7 +569,7 @@ describe("read-only task work status", () => {
             return promise;
           })();
         };
-        for await (const _ of (async function* () {
+        for await (const _ of (async function* flushSecondBatch() {
           for (;;) {
             if (get.mock.calls.length >= 24 && !active) {
               return;

@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { createServer as createViteServer } from "vite";
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import plugin from "../server";
+
 const readBody = async function readBody(req: IncomingMessage, maxBytes: number): Promise<string> {
   const chunks: Buffer[] = [];
   let bytes = 0;
@@ -157,7 +158,16 @@ const sendFixtureRpc = async function sendFixtureRpc(
     );
   }
 };
-const server = createServer(async (req, res) => {
+const server = createServer();
+const vite = await createViteServer({
+  appType: "custom",
+  configFile: false,
+  // The initial scan misses the JSX runtime that Vite injects when serving TSX.
+  optimizeDeps: { include: ["react/jsx-dev-runtime"] },
+  root: fileURLToPath(new URL("..", import.meta.url)),
+  server: { hmr: { server }, middlewareMode: true },
+});
+server.on("request", async (req, res) => {
   if (
     !/^(?:[Ll][Oo][Cc][Aa][Ll][Hh][Oo][Ss][Tt]|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/u.test(
       req.headers.host ?? "",
@@ -188,14 +198,6 @@ const server = createServer(async (req, res) => {
     return;
   }
   vite.middlewares(req, res);
-});
-const vite = await createViteServer({
-  appType: "custom",
-  configFile: false,
-  // The initial scan misses the JSX runtime that Vite injects when serving TSX.
-  optimizeDeps: { include: ["react/jsx-dev-runtime"] },
-  root: fileURLToPath(new URL("..", import.meta.url)),
-  server: { hmr: { server }, middlewareMode: true },
 });
 const port = Number(process.env.PORT ?? 4888);
 server.listen(port, "127.0.0.1", () => {

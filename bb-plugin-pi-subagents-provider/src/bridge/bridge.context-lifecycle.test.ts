@@ -30,13 +30,17 @@ afterEach(async () => {
   await Promise.all(
     children.splice(0).map((child) =>
       (() => {
-        const { promise: pendingPromise, resolve, reject: fail2 } = Promise.withResolvers<void>();
+        const {
+          promise: pendingPromise,
+          resolve,
+          reject: fail2,
+        } = Promise.withResolvers<undefined>();
         try {
           (() => {
             if (child.exitCode !== null || child.signalCode !== null) {
-              return resolve();
+              return resolve(undefined);
             }
-            child.once("exit", () => resolve());
+            child.once("exit", () => resolve(undefined));
             child.kill("SIGKILL");
           })();
         } catch (error) {
@@ -138,7 +142,7 @@ const startPi = async function startPi(projectTrust = false, runtime = process.e
     });
   }
   let nextId = 0;
-  const waitFor = async function waitFor(predicate: (message: Record<string, unknown>) => boolean) {
+  const waitFor = function waitFor(predicate: (message: Record<string, unknown>) => boolean) {
     const checkMessages = async (attempts: number): Promise<Record<string, unknown>> => {
       if (attempts === 0) {
         throw new Error(`Pi response timeout: ${stderr}; ${JSON.stringify(messages)}`);

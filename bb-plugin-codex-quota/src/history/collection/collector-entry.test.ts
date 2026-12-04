@@ -81,11 +81,12 @@ it.each(["gpt-6.1-terra", "gpt-6.2-astra", "gpt-6.2-sol"])(
   "preserves %s usage with captured or missing money",
   async (model) => {
     const f = await fixture();
-    await [0.125, undefined].reduce(async (previous, cost) => {
-      await previous;
+    const send = async (cost: number | undefined) => {
       const message = { ...f.message(cost), model };
       await requireFixtureValue(f.handlers.get("message_end"))({ message }, f.ctx);
-    }, Promise.resolve());
+    };
+    await send(0.125);
+    await send(undefined);
     await requireFixtureValue(f.handlers.get("session_shutdown"))({}, f.ctx);
     const contents = await readFile(f.log, "utf-8");
     const records = contents
@@ -153,15 +154,21 @@ it("serializes actual compact writes, validates metadata, preserves original pri
 it("ignores non-Codex and invalid fields, paused or incompatible controls; no raw exception reaches diagnostics", async () => {
   const f = await fixture();
   const diagnostic = vi.spyOn(console, "error").mockImplementation(() => {});
-  await [
+  const invalidMessages = [
     { ...f.message(), provider: "anthropic" },
     { ...f.message(), model: "" },
     { ...f.message(), timestamp: Number.NaN },
     { ...f.message(), usage: { ...f.message().usage, input: -1 } },
-  ].reduce(async (previous, message) => {
-    await previous;
+  ];
+  const sendInvalid = async (index: number): Promise<void> => {
+    const message = invalidMessages[index];
+    if (!message) {
+      return;
+    }
     await requireFixtureValue(f.handlers.get("message_end"))({ message }, f.ctx);
-  }, Promise.resolve());
+    await sendInvalid(index + 1);
+  };
+  await sendInvalid(0);
   await expect(readFile(f.log)).rejects.toThrow();
   await writeFile(
     join(f.root, "history/collector-control-v1.json"),

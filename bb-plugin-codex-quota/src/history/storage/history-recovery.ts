@@ -1,6 +1,7 @@
 import { constants } from "node:fs";
 import { lstat, open, rename } from "node:fs/promises";
 import nodePath from "node:path";
+import { forEachSerial } from "../../serial.js";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { HistoryDatabaseFactory, HistoryDatabase } from "./history-storage.js";
@@ -104,8 +105,7 @@ const quarantineFiles = async function quarantineFiles(
   signal: AbortSignal,
 ) {
   await safeDirectory(join(directory, quarantine));
-  await names.reduce(async (previous, name) => {
-    await previous;
+  await forEachSerial(names, async (name) => {
     signal.throwIfAborted();
     const source = join(directory, name);
     const target = join(directory, quarantine, name);
@@ -128,7 +128,7 @@ const quarantineFiles = async function quarantineFiles(
         throw error;
       }
     }
-  }, Promise.resolve());
+  });
 };
 /** Closed database only. A receipt makes interrupted fixed-name moves resumable. */
 export const recoverHistory = async function recoverHistory(
@@ -162,8 +162,7 @@ export const recoverHistory = async function recoverHistory(
       phase: "quarantine",
       start: boundary.compact > cutoff.compact ? boundary.compact : cutoff.compact,
     };
-    await names.reduce(async (previous, name) => {
-      await previous;
+    await forEachSerial(names, async (name) => {
       try {
         const stat = await lstat(join(directory, name));
         if (!stat.isFile() || stat.isSymbolicLink()) {
@@ -174,7 +173,7 @@ export const recoverHistory = async function recoverHistory(
           throw error;
         }
       }
-    }, Promise.resolve());
+    });
     await atomicWrite(path, JSON.stringify(receipt), signal);
   }
   const enabled = await readControl(directory);

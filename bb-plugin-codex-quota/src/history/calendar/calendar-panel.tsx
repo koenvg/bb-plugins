@@ -285,7 +285,7 @@ export const CalendarReportPanel = ({
     selectionPending,
     selectionRevision,
   });
-  const navigate = (next: string) => setRange((current) => ({ ...current, start: next }));
+  const navigate = (next: string) => setRange((previous) => ({ ...previous, start: next }));
   const handleRetry = preparation.retry;
   const chartStatus = calendarStatus(
     timezone,

@@ -140,7 +140,7 @@ const loadPreview = async function loadPreview(
         }
         chunks.push(value);
       };
-      for await (const stepResult of (async function* () {
+      for await (const stepResult of (async function* readPreviewChunks() {
         while (true) {
           yield runStep();
         }
@@ -336,13 +336,14 @@ export const useAttachmentPreview = function useAttachmentPreview({
     void loadPreview(subject, ticket.controller.signal).then((resource) => {
       const { current } = runtime;
       if (!current.mounted || current.ticket !== ticket || current.taskId !== ticket.taskId) {
-        return;
+        return null;
       }
       const value = preview.read();
       if (value.kind !== "open" || value.sequence !== ticket.sequence) {
-        return;
+        return null;
       }
-      return void preview.publish({ ...value, resource });
+      preview.publish({ ...value, resource });
+      return null;
     });
   };
   const open = (subject: Attachment, trigger: HTMLElement) => {

@@ -14,6 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
 import { pathToFileURL } from "node:url";
+
 const { join } = nodePath;
 const root = mkdtempSync(join(tmpdir(), "graph-live-bundle-"));
 const oldAgent = process.env.PI_CODING_AGENT_DIR;
@@ -110,7 +111,7 @@ try {
   assert.equal(storedValue2.summary.totalTokens, 0, "Calendar reads must stay read-only");
   const progress = new Set();
   let batches = 0;
-  async function prepareUntilSettled() {
+  const prepareUntilSettled = async () => {
     const result = await prepare();
     assert.equal(result.state, "available");
     assert.equal(result.attribution.discovery, "complete");
@@ -124,7 +125,7 @@ try {
     }
     assert.ok(batches < 10, "Bounded preparation must settle this fixture");
     await prepareUntilSettled();
-  }
+  };
   await prepareUntilSettled();
   assert.ok(batches >= 3);
   assert.equal(progress.size, batches);
@@ -187,7 +188,7 @@ try {
   const upgrade = (...args) =>
     spawnSync(process.execPath, [upgradeScript, "--data-dir", dataDir, ...args], {
       encoding: "utf-8",
-      timeout: 20000,
+      timeout: 20_000,
     });
   let applied = upgrade();
   assert.equal(applied.status, 0, applied.stderr);
@@ -238,7 +239,7 @@ try {
   assert.equal(applied.status, 0, applied.stderr);
   assert.equal(JSON.parse(applied.stdout).state, "current");
   assert.deepEqual(readFileSync(backupPath), savedBytes);
-  async function prepareAfterUpgrade(remaining) {
+  const prepareAfterUpgrade = async (remaining) => {
     const result = await prepare();
     assert.equal(result.state, "available");
     if (!result.attribution.backlog && !result.ingestionPending) {
@@ -246,7 +247,7 @@ try {
     }
     assert.ok(remaining > 1, "Upgraded preparation must settle");
     await prepareAfterUpgrade(remaining - 1);
-  }
+  };
   await prepareAfterUpgrade(5);
   const storedValue5 = await read();
   assert.deepEqual(storedValue5.summary, report.summary);

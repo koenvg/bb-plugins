@@ -217,7 +217,7 @@ try {
   assert.equal(v.generation.bytes, 0);
   const response3 = await call(reload, { action: "configure", configuration });
   assert.equal(response3.reason, "unfinished-generation");
-  async function resumeStopped(remaining, checkLease = false) {
+  const resumeStopped = async (remaining, checkLease = false) => {
     if (remaining === 0 || v.generation.state !== "stopped") {
       return;
     }
@@ -226,7 +226,7 @@ try {
       assert.equal(leases, 0);
     }
     await resumeStopped(remaining - 1, checkLease);
-  }
+  };
   await resumeStopped(20, true);
   assert.equal(v.generation.state, "completed");
   assert.equal(v.generation.startAt, start);
@@ -281,8 +281,7 @@ try {
     ),
   );
   // New modules and database opens replay unchanged inputs in normal mode, without estimates.
-  await Array.from({ length: 2 }, (_, index) => index + 2).reduce(async (previous, pass) => {
-    await previous;
+  const runReplayPass = async (pass) => {
     reload = await import(`${pathToFileURL(artifact).href}?reload=${pass}`);
     v = await call(reload, { action: "start" });
     assert.notEqual(v.generation.id, generation);
@@ -307,7 +306,9 @@ try {
       db.close();
     }
     assert.equal(leases, 0);
-  }, Promise.resolve());
+  };
+  await runReplayPass(2);
+  await runReplayPass(3);
   console.log(
     "Packaged repeated normal import: reopened parent, child and chained fork preserve accepted totals, immutable first owners, captured prices and inherited deduplication.",
   );

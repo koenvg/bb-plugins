@@ -30,7 +30,7 @@ describe("ColorSwatchPicker keyboard navigation", () => {
     const Fixture = () => {
       const [value, setValue] = useState("slateblue");
       return (
-        <form onKeyDown={onParentKeyDown}>
+        <div role="toolbar" tabIndex={-1} onKeyDown={onParentKeyDown}>
           <ColorSwatchPicker
             value={value}
             onChange={(color, interaction) => {
@@ -38,7 +38,7 @@ describe("ColorSwatchPicker keyboard navigation", () => {
               onChange(color, interaction);
             }}
           />
-        </form>
+        </div>
       );
     };
     const view = render(<Fixture />);

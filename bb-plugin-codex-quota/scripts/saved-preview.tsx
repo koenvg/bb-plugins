@@ -26,8 +26,13 @@ const errors: string[] = [];
 window.addEventListener("error", (event) => errors.push(event.message));
 window.addEventListener("unhandledrejection", (event) => errors.push(String(event.reason)));
 const gate = function gate() {
-  const { promise, resolve } = Promise.withResolvers<void>();
-  return { promise, release: resolve };
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  return {
+    promise,
+    release: () => {
+      resolve(undefined);
+    },
+  };
 };
 const live = gate();
 const preparation = gate();
@@ -93,25 +98,23 @@ const tooltipCommits: {
   models: string[];
 }[] = [];
 const Panel = app.navPanels[0].component;
-const ObservedPanel = (props: { subPath: string }) => {
-  return (
-    <Profiler
-      id="cost-tooltip-coherence"
-      onRender={() => {
-        tooltipCommits.push({
-          models: Array.from(
-            document.querySelectorAll('[aria-label="Captured cost by model"] li'),
-            (row) => row.textContent ?? "",
-          ),
-          subtotal:
-            document.querySelector('[aria-label="Captured cost subtotal"]')?.textContent ?? null,
-        });
-      }}
-    >
-      <Panel {...props} />
-    </Profiler>
-  );
-};
+const ObservedPanel = (props: { subPath: string }) => (
+  <Profiler
+    id="cost-tooltip-coherence"
+    onRender={() => {
+      tooltipCommits.push({
+        models: Array.from(
+          document.querySelectorAll('[aria-label="Captured cost by model"] li'),
+          (row) => row.textContent ?? "",
+        ),
+        subtotal:
+          document.querySelector('[aria-label="Captured cost subtotal"]')?.textContent ?? null,
+      });
+    }}
+  >
+    <Panel {...props} />
+  </Profiler>
+);
 const options = {
   rpc: {
     machineAccountsV2: fixtureReply(() => {

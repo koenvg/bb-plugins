@@ -1,6 +1,7 @@
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { HIDDEN_SUBTHREADS_TAG, rpcContract } from "./contract";
-import { resolveHiddenSubthreadsByParent, type ServerThread } from "./model";
+import { resolveHiddenSubthreadsByParent } from "./model";
+import type { ServerThread } from "./model";
 
 export type { rpcContract } from "./contract";
 

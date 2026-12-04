@@ -115,7 +115,10 @@ interface MentionPopoverState {
   selectedIndex: number;
 }
 
-type MentionPosition = { top: number; left: number };
+interface MentionPosition {
+  top: number;
+  left: number;
+}
 type PositionedMention = MentionPopoverState & { position: MentionPosition | null };
 
 const readMentionPosition = function readMentionPosition(
@@ -272,7 +275,7 @@ export const TasksEditor = ({
         return false;
       }
       const result = await handler(file);
-      editor.chain().focus().setImage({ alt: file.name, src: result.url }).run();
+      editorRef.current?.chain().focus().setImage({ alt: file.name, src: result.url }).run();
       return true;
     };
     const mentionHandle: MentionSuggestionHandle = {

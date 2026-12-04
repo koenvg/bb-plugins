@@ -81,11 +81,11 @@ const compactMetadata = function compactMetadata(row: ThreadMetadata): ThreadMet
   };
 };
 
-function shouldActivate(
+const shouldActivate = (
   metadata: ThreadMetadata,
   previous: ThreadMetadata | undefined,
   startedAt: number,
-): boolean {
+): boolean => {
   const activeOrStarting = metadata.status === "active" || metadata.status === "starting";
   if (previous) {
     return (
@@ -94,13 +94,13 @@ function shouldActivate(
     );
   }
   return activeOrStarting || metadata.createdAt >= startedAt || metadata.updatedAt >= startedAt;
-}
+};
 
-function accumulateRates(
+const accumulateRates = (
   buckets: ReadonlyMap<number, number>,
   totals: Map<number, number>,
   lastSecond: number,
-) {
+) => {
   let recentBytes = 0;
   let smoothBytes = 0;
   for (const [second, bytes] of buckets) {
@@ -116,7 +116,7 @@ function accumulateRates(
     }
   }
   return { recentBytes, smoothBytes };
-}
+};
 
 export class OutputCollector {
   private readonly threads = new Map<ThreadId, ThreadObservation>();
@@ -254,13 +254,13 @@ export class OutputCollector {
       throw new Error("Collector already running");
     }
     this.running = true;
-    const { promise, resolve, reject } = Promise.withResolvers<void>();
+    const { promise, resolve, reject } = Promise.withResolvers<undefined>();
     try {
       const abort = () => this.dispose();
       signal.addEventListener("abort", abort, { once: true });
       this.endService = () => {
         signal.removeEventListener("abort", abort);
-        resolve();
+        resolve(undefined);
       };
       this.timer = setInterval(() => {
         void this.work();

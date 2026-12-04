@@ -167,10 +167,13 @@ export const AnnotateControl = ({
       return;
     }
     setPending(true);
-    await (async () => controller.setMode(next))()
-      .then(() => setError(null))
-      .catch((error: unknown) => reportError(error, true))
-      .finally(() => setPending(false));
+    try {
+      await controller.setMode(next);
+      setError(null);
+    } catch (caughtError: unknown) {
+      reportError(caughtError, true);
+    }
+    setPending(false);
   };
 
   return (

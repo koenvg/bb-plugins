@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defaultGuidance } from "./guidance";
 import { requireFixtureValue } from "./require-fixture-value.test-support.js";
+
 const wordCount = (value: string) => value.trim().split(/\s+/u).length;
 describe("default Code Cleanup guidance", () => {
   it("records substantial adjacent follow-ups through a single linked BB tracker", () => {

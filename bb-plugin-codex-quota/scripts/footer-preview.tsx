@@ -8,6 +8,7 @@ import { emptyActivity } from "../src/activity/activity-contract.js";
 import { footerFixture } from "../src/footer/footer-fixture.test-support.js";
 import { accountsFixture, quotaFixture } from "../src/machines/machines.test-support.js";
 import { requireFixtureValue } from "../src/require-fixture-value.test-support.js";
+
 const now = Date.parse("2026-10-01T12:00:00Z");
 const RealDate = Date;
 globalThis.Date = class extends RealDate {
@@ -22,17 +23,19 @@ const scenario = new URLSearchParams(location.search).get("state") ?? "fresh";
 const data = accountsFixture(now);
 data.machines = [data.machines[0]];
 data.accounts[0].machines = [data.machines[0].id];
-const account = data.accounts[0];
+const [account] = data.accounts;
 switch (scenario) {
   case "fresh": {
     break;
   }
   case "aged": {
-    requireFixtureValue(account.quota.snapshot).observedAt = new Date(now - 300000).toISOString();
+    requireFixtureValue(account.quota.snapshot).observedAt = new Date(now - 300_000).toISOString();
     break;
   }
   case "expired": {
-    requireFixtureValue(account.quota.snapshot).observedAt = new Date(now - 86400000).toISOString();
+    requireFixtureValue(account.quota.snapshot).observedAt = new Date(
+      now - 86_400_000,
+    ).toISOString();
     break;
   }
   case "network": {

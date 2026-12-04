@@ -138,7 +138,7 @@ interface CachedLookup {
 interface RunningLookup {
   done: Promise<PullRequestResult>;
   release: () => void;
-  released: Promise<void>;
+  released: Promise<undefined>;
   timer: ReturnType<typeof setTimeout>;
 }
 
@@ -174,23 +174,28 @@ export const createPrStatusLookup = function createPrStatusLookup(
     const batchPromise = lookupPullRequests(plugins, environmentIds, maxBatchSize);
     const promises = new Map<string, Promise<PullRequestResult>>();
     for (const environmentId of environmentIds) {
-      const { promise: released, resolve: release } = Promise.withResolvers<void>();
-      let entry: RunningLookup;
-      const forget = () => {
-        clearTimeout(entry.timer);
-        if (running.get(environmentId) === entry) {
+      const { promise: released, resolve } = Promise.withResolvers<undefined>();
+      const release = () => {
+        resolve(undefined);
+      };
+      const forgetRunning = () => {
+        if (running.get(environmentId)?.released === released) {
           running.delete(environmentId);
         }
         release();
       };
-      const timer = setTimeout(forget, PR_LOOKUP_SHARE_MS);
+      const timer = setTimeout(forgetRunning, PR_LOOKUP_SHARE_MS);
       timer.unref?.();
+      const forget = () => {
+        clearTimeout(timer);
+        forgetRunning();
+      };
       const done = batchPromise
         .then((results) =>
           storeResult(environmentId, results.get(environmentId) ?? missingResult(environmentId)),
         )
         .finally(forget);
-      entry = { done, release, released, timer };
+      const entry: RunningLookup = { done, release, released, timer };
       running.set(environmentId, entry);
       promises.set(environmentId, done);
     }
@@ -218,10 +223,10 @@ export const createPrStatusLookup = function createPrStatusLookup(
       const toFetch: string[] = [];
       for (const environmentId of unique) {
         const existing = running.get(environmentId);
-        if (existing !== undefined) {
-          promises.set(environmentId, existing.done);
-        } else {
+        if (existing === undefined) {
           toFetch.push(environmentId);
+        } else {
+          promises.set(environmentId, existing.done);
         }
       }
       if (toFetch.length > 0) {

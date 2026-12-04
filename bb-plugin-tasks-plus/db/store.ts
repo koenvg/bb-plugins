@@ -197,7 +197,7 @@ export class TasksPageCursorError extends Error {
   }
 }
 
-export { TaskDependencyError };
+export { TaskDependencyError } from "./task-dependency-error.js";
 
 const OPEN_STATUS_SQL = "NOT IN ('done', 'canceled')";
 
@@ -297,12 +297,8 @@ const combineUlidParts = function combineUlidParts(ms: bigint, random: bigint): 
 };
 
 const createUlid = function createUlid(now = Date.now()): string {
-  let random: bigint;
-  if (now === lastUlidMs) {
-    random = lastUlidRandom + 1n;
-  } else {
-    random = BigInt(`0x${randomBytes(10).toString("hex")}`);
-  }
+  const random =
+    now === lastUlidMs ? lastUlidRandom + 1n : BigInt(`0x${randomBytes(10).toString("hex")}`);
   lastUlidMs = now;
   lastUlidRandom = random;
   let value = combineUlidParts(BigInt(now), random);

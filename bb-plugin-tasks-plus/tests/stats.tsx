@@ -24,7 +24,7 @@ const inputs =
 const tasks = statsDetailTasks(inputs);
 let failed = state === "error";
 
-let slot: ReturnType<typeof renderSlot>;
+const slotRef: { current?: ReturnType<typeof renderSlot> } = {};
 
 const Fixture = () => {
   const [subPath, setSubPath] = useState(params.get("subPath") ?? "stats");
@@ -32,8 +32,12 @@ const Fixture = () => {
     let nextCall = 0;
     let frame: number;
     const followHostNavigation = () => {
-      for (; nextCall < slot.navigateCalls.length; nextCall += 1) {
-        const call = requireFixture(slot.navigateCalls[nextCall], "slot.navigateCalls[nextCall]");
+      const currentSlot = requireFixture(slotRef.current, "slot");
+      for (; nextCall < currentSlot.navigateCalls.length; nextCall += 1) {
+        const call = requireFixture(
+          currentSlot.navigateCalls[nextCall],
+          "slot.navigateCalls[nextCall]",
+        );
         if (call.method === "toPluginPanel" && call.path === "tasks") {
           setSubPath(call.options?.subPath ?? "");
         }
@@ -105,7 +109,7 @@ const rpc = {
     return { ok: true, task: { ...task } };
   },
 };
-slot = renderSlot(
+slotRef.current = renderSlot(
   { component: Fixture },
   {},
   {

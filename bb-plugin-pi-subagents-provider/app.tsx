@@ -204,21 +204,19 @@ const ExtensionUiInteraction = ({ interaction, submit, cancel }: PluginPendingIn
     </form>
   );
 };
-const SubagentSupport = () => {
-  return (
-    <div className="space-y-2 text-sm text-muted-foreground">
-      <p>
-        Open the Subagents tab in a Pi with subagents thread to read captured child progress and
-        output.
-      </p>
-      <p>
-        Ordinary Pi work remains available when pi-subagents is absent or disabled. This fork does
-        not load or enable that package.
-      </p>
-      <p>Installed lifecycle and recovery acceptance remain required.</p>
-    </div>
-  );
-};
+const SubagentSupport = () => (
+  <div className="space-y-2 text-sm text-muted-foreground">
+    <p>
+      Open the Subagents tab in a Pi with subagents thread to read captured child progress and
+      output.
+    </p>
+    <p>
+      Ordinary Pi work remains available when pi-subagents is absent or disabled. This fork does not
+      load or enable that package.
+    </p>
+    <p>Installed lifecycle and recovery acceptance remain required.</p>
+  </div>
+);
 
 export default definePluginApp((app) => {
   app.slots.experimental_tab({

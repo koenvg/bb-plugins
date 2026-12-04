@@ -66,7 +66,9 @@ export const lookupPullRequest = async function lookupPullRequest(
   options?: { forceRefresh?: boolean },
 ): Promise<PullRequestResult> {
   if (options?.forceRefresh === true) {
-    await refreshPullRequest(plugins, environmentId).catch(() => undefined);
+    await refreshPullRequest(plugins, environmentId).catch(() => {
+      // Force-refresh failures fall back to the cached lookup below.
+    });
   }
   const results = await callPullRequestsRpc(plugins, [environmentId]);
   return results[environmentId] ?? missingResult(environmentId);
@@ -85,7 +87,9 @@ export const lookupPullRequests = async function lookupPullRequests(
   if (options?.forceRefresh === true) {
     await Promise.all(
       unique.map((environmentId) =>
-        refreshPullRequest(plugins, environmentId).catch(() => undefined),
+        refreshPullRequest(plugins, environmentId).catch(() => {
+          // Force-refresh failures fall back to the batched lookup below.
+        }),
       ),
     );
   }

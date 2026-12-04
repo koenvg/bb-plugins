@@ -22,12 +22,7 @@ const reply = (t: CaptureTarget, requestId: string) => ({
   version: 1,
 });
 it("serializes, coalesces and correlates bounded capture without owning execution", async () => {
-  let release!: () => void;
-  const first = (() => {
-    const { promise, resolve: r } = Promise.withResolvers<void>();
-    release = r;
-    return promise;
-  })();
+  const { promise: first, resolve: release } = Promise.withResolvers<undefined>();
   const captures: unknown[] = [];
   const inspect = vi.fn(async (t, id) => {
     if (inspect.mock.calls.length === 1) {
@@ -45,14 +40,14 @@ it("serializes, coalesces and correlates bounded capture without owning executio
   q.enqueue(target("next"));
   q.enqueue(target("next"));
   expect(inspect).toHaveBeenCalledTimes(1);
-  release();
+  release(undefined);
   await q.drain();
   expect(inspect).toHaveBeenCalledTimes(2);
   expect(captures).toHaveLength(2);
   q.dispose();
 });
 it("drains a terminal capture enqueued as the previous inspection finishes", async () => {
-  const queued = Promise.withResolvers<void>();
+  const queued = Promise.withResolvers<undefined>();
   const accepted: string[] = [];
   const q = createCaptureQueue({
     accept: (id) => {
@@ -64,7 +59,7 @@ it("drains a terminal capture enqueued as the previous inspection finishes", asy
         queueMicrotask(() => {
           queueMicrotask(() => {
             q.enqueue({ ...target("terminal"), terminal: true });
-            queued.resolve();
+            queued.resolve(undefined);
           });
         });
       });
@@ -190,7 +185,6 @@ it.each(["throw", "timeout", "absent"])(
               { provider: string; model: string; capturedAt: number } | undefined
             >().promise;
           }
-          return;
         }),
       timeoutMs: 30,
     });
@@ -231,12 +225,7 @@ it("enriches only after normalization and retains inspection fields and capture 
 it.each(["dispose", "replace"])(
   "suppresses an entire late enriched capture after %s",
   async (mode) => {
-    let release!: () => void;
-    const waiting = (() => {
-      const { promise, resolve: r } = Promise.withResolvers<void>();
-      release = r;
-      return promise;
-    })();
+    const { promise: waiting, resolve: release } = Promise.withResolvers<undefined>();
     let current = true;
     const accepted = vi.fn();
     const q = createCaptureQueue({
@@ -257,7 +246,7 @@ it.each(["dispose", "replace"])(
     } else {
       current = false;
     }
-    release();
+    release(undefined);
     await q.drain();
     expect(accepted).not.toHaveBeenCalled();
     q.dispose();

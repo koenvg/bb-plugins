@@ -14,6 +14,7 @@ import {
 import type { CompactRow } from "./history-retention.js";
 import { initializeIdentityStorage } from "../identity/identity-storage.js";
 import { initializeImport } from "../import/import-state.js";
+
 type CompactRecord = NonNullable<ReturnType<typeof parseCompact>>;
 type EventRow = CompactRow;
 type UsageRecord = Extract<
@@ -203,6 +204,39 @@ const resolveBinding = function resolveBinding(
     conflictOwner(db, binding, owner);
   }
 };
+const projectConfirmation = function projectConfirmation(
+  db: HistoryDatabase,
+  record: Exclude<CompactRecord, UsageRecord>,
+) {
+  const binding: Binding = { entry_id: record.entryId, session_id: record.sessionId };
+  const prior = db
+    .prepare("SELECT session_id,entry_id FROM usage_confirmations WHERE event_id=?")
+    .get(record.eventId) as Binding | undefined;
+  if (prior && (prior.session_id !== binding.session_id || prior.entry_id !== binding.entry_id)) {
+    invalid(db);
+    quarantine(db, record.eventId);
+    const owner = db
+      .prepare(
+        "SELECT event_id,evidence,conflicted FROM usage_entry_owners WHERE session_id=? AND entry_id=?",
+      )
+      .get(prior.session_id, prior.entry_id) as Owner | undefined;
+    if (owner) {
+      conflictOwner(db, prior, owner);
+    }
+    return;
+  }
+  if (!prior) {
+    db.prepare("INSERT INTO usage_confirmations VALUES (?,?,?)").run(
+      record.eventId,
+      record.sessionId,
+      record.entryId,
+    );
+  }
+  const row = eventRow(db, record.eventId);
+  if (row && !prior) {
+    resolveBinding(db, row, binding);
+  }
+};
 /** Called only inside the source/progress transaction. No report-time replay decisions. */
 export const projectCompactRecord = function projectCompactRecord(
   db: HistoryDatabase,
@@ -285,39 +319,6 @@ export const projectCompactRecord = function projectCompactRecord(
     recordPiMetadata(db, record.eventId, metadata);
   } else {
     projectConfirmation(db, record);
-  }
-};
-const projectConfirmation = function projectConfirmation(
-  db: HistoryDatabase,
-  record: Exclude<CompactRecord, UsageRecord>,
-) {
-  const binding: Binding = { entry_id: record.entryId, session_id: record.sessionId };
-  const prior = db
-    .prepare("SELECT session_id,entry_id FROM usage_confirmations WHERE event_id=?")
-    .get(record.eventId) as Binding | undefined;
-  if (prior && (prior.session_id !== binding.session_id || prior.entry_id !== binding.entry_id)) {
-    invalid(db);
-    quarantine(db, record.eventId);
-    const owner = db
-      .prepare(
-        "SELECT event_id,evidence,conflicted FROM usage_entry_owners WHERE session_id=? AND entry_id=?",
-      )
-      .get(prior.session_id, prior.entry_id) as Owner | undefined;
-    if (owner) {
-      conflictOwner(db, prior, owner);
-    }
-    return;
-  }
-  if (!prior) {
-    db.prepare("INSERT INTO usage_confirmations VALUES (?,?,?)").run(
-      record.eventId,
-      record.sessionId,
-      record.entryId,
-    );
-  }
-  const row = eventRow(db, record.eventId);
-  if (row && !prior) {
-    resolveBinding(db, row, binding);
   }
 };
 /** Resolve an attempted confirmed event to its immutable first owner, including exclusion state. */

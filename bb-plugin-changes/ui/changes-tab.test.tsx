@@ -29,21 +29,19 @@ import type * as PierreDiffs from "@pierre/diffs";
 
 vi.mock("@pierre/diffs", async (importOriginal) => {
   const roots: (Element | Document)[] = [];
+  const MockVirtualizer = function MockVirtualizer() {
+    return {
+      cleanUp() {
+        roots.pop();
+      },
+      setup(root: Element | Document) {
+        roots.push(root);
+      },
+    };
+  };
   return {
     ...(await importOriginal<typeof PierreDiffs>()),
-    Virtualizer: Object.assign(
-      function Virtualizer() {
-        return {
-          cleanUp() {
-            roots.pop();
-          },
-          setup(root: Element | Document) {
-            roots.push(root);
-          },
-        };
-      },
-      { roots },
-    ),
+    Virtualizer: Object.assign(MockVirtualizer, { roots }),
   };
 });
 
@@ -138,7 +136,7 @@ vi.mock("@pierre/diffs/react", async () => {
 
 const VisibleAtOnce = function VisibleAtOnce(notifyIntersection: IntersectionObserverCallback) {
   return {
-    disconnect: () => undefined,
+    disconnect: () => {},
     observe(target: Element) {
       notifyIntersection(
         [{ isIntersecting: true, target } as IntersectionObserverEntry],
@@ -462,14 +460,23 @@ it("renders only the diff lines near the scroll area through one virtualizer", a
   expect(Virtualizer.roots).toEqual([]);
 });
 
+const NoopResizeObserver = function NoopResizeObserver() {
+  return {
+    disconnect() {
+      // Test stub.
+    },
+    observe() {
+      // Test stub.
+    },
+  };
+};
+
 describe("far-away diffs", () => {
   const resizeObserver = globalThis.ResizeObserver;
   beforeEach(() => {
     ControlledObserver.reset();
     vi.stubGlobal("IntersectionObserver", ControlledObserver);
-    vi.stubGlobal("ResizeObserver", function ResizeObserver() {
-      return { disconnect: () => undefined, observe: () => undefined };
-    });
+    vi.stubGlobal("ResizeObserver", NoopResizeObserver);
   });
   afterEach(() => {
     vi.stubGlobal("IntersectionObserver", VisibleAtOnce);
@@ -748,7 +755,8 @@ describe("Changes tab", () => {
 });
 
 describe("shared diff header", () => {
-  const fileDiff = parsePatchFiles(PATCH_A, undefined, true)[0].files[0];
+  const [parsedPatch] = parsePatchFiles(PATCH_A, undefined, true);
+  const [fileDiff] = parsedPatch.files;
 
   it("renders only custom content and keeps sticky, wrap, and controlled collapse", () => {
     const screen = render(
@@ -2363,8 +2371,8 @@ describe("Changes text context", () => {
       );
       expect(slot.getByTestId("file-diff").dataset.partial).toBe("false");
       await act(async () => {
-        const { promise, resolve } = Promise.withResolvers<void>();
-        requestAnimationFrame(() => resolve());
+        const { promise, resolve } = Promise.withResolvers<undefined>();
+        requestAnimationFrame(() => resolve(undefined));
         await promise;
       });
       expect(document.activeElement).toBe(expectedFocus);

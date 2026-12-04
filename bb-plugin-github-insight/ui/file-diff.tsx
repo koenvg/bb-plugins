@@ -159,23 +159,21 @@ const PrPreviewFile = ({
   );
 };
 
-const UnavailableFileDiff = ({ path, threads, commentDrafts }: ThreadsProps & { path: string }) => {
-  return (
-    <section
-      data-path={path}
-      className="flex flex-col gap-1 border-b border-border px-3 py-2 text-sm"
-    >
-      <span className="font-mono text-xs">{path}</span>
-      <span className="text-xs text-muted-foreground">Diff not available</span>
-      {threads.map(({ thread }) => (
-        <ReviewThreadCard key={thread.id} thread={thread} />
-      ))}
-      {commentDrafts.map((draft) => (
-        <CommentDraftCard key={draft.id} draft={draft} />
-      ))}
-    </section>
-  );
-};
+const UnavailableFileDiff = ({ path, threads, commentDrafts }: ThreadsProps & { path: string }) => (
+  <section
+    data-path={path}
+    className="flex flex-col gap-1 border-b border-border px-3 py-2 text-sm"
+  >
+    <span className="font-mono text-xs">{path}</span>
+    <span className="text-xs text-muted-foreground">Diff not available</span>
+    {threads.map(({ thread }) => (
+      <ReviewThreadCard key={thread.id} thread={thread} />
+    ))}
+    {commentDrafts.map((draft) => (
+      <CommentDraftCard key={draft.id} draft={draft} />
+    ))}
+  </section>
+);
 
 const useVisibleOnce = function useVisibleOnce<T extends Element>() {
   const ref = useRef<T>(null);

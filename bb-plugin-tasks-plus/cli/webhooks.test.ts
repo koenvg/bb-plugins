@@ -46,9 +46,11 @@ const receiver = async function receiver(statuses = [204]) {
     res.end("private response body");
   });
   await (() => {
-    const { promise, resolve, reject } = Promise.withResolvers<void>();
+    const { promise, resolve, reject } = Promise.withResolvers<undefined>();
     try {
-      server.listen(0, "127.0.0.1", resolve);
+      server.listen(0, "127.0.0.1", () => {
+        resolve(undefined);
+      });
     } catch (setupError) {
       reject(setupError);
     }
@@ -665,14 +667,18 @@ describe("bb tasks webhook", () => {
     const target = await receiver();
     let markStarted!: () => void;
     const started = (() => {
-      const { promise, resolve } = Promise.withResolvers<void>();
-      markStarted = resolve;
+      const { promise, resolve } = Promise.withResolvers<undefined>();
+      markStarted = () => {
+        resolve(undefined);
+      };
       return promise;
     })();
     let resume!: () => void;
     const paused = (() => {
-      const { promise, resolve } = Promise.withResolvers<void>();
-      resume = resolve;
+      const { promise, resolve } = Promise.withResolvers<undefined>();
+      resume = () => {
+        resolve(undefined);
+      };
       return promise;
     })();
     let pauseNextRead = false;
@@ -696,9 +702,11 @@ describe("bb tasks webhook", () => {
     ]);
     const rename = rpc("renameWebhook", { id: endpoint.id, name: "New name" });
     await (() => {
-      const { promise, resolve, reject } = Promise.withResolvers<void>();
+      const { promise, resolve, reject } = Promise.withResolvers<undefined>();
       try {
-        setImmediate(resolve);
+        setImmediate(() => {
+          resolve(undefined);
+        });
       } catch (setupError) {
         reject(setupError);
       }
@@ -717,14 +725,18 @@ describe("bb tasks webhook", () => {
     const target = await receiver();
     let markStarted!: () => void;
     const started = (() => {
-      const { promise, resolve } = Promise.withResolvers<void>();
-      markStarted = resolve;
+      const { promise, resolve } = Promise.withResolvers<undefined>();
+      markStarted = () => {
+        resolve(undefined);
+      };
       return promise;
     })();
     let resume!: () => void;
     const paused = (() => {
-      const { promise, resolve } = Promise.withResolvers<void>();
-      resume = resolve;
+      const { promise, resolve } = Promise.withResolvers<undefined>();
+      resume = () => {
+        resolve(undefined);
+      };
       return promise;
     })();
     let pauseNextRead = false;
@@ -772,7 +784,7 @@ describe("bb tasks webhook", () => {
         : never) => {
         expect(await rpc(method, input)).toEqual({ code: "invalid_stored", ok: false });
       };
-      for await (const _ of (async function* () {
+      for await (const _ of (async function* checkBlockedActions() {
         for (const stepInput of stepItems) {
           yield runStep(stepInput);
         }

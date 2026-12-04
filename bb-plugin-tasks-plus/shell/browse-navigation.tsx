@@ -33,24 +33,22 @@ const NavigationChoice = ({
   onSelect: () => void;
   textValue?: string;
   children: ReactNode;
-}) => {
-  return (
-    <DropdownMenuItem
-      role="menuitemradio"
-      aria-checked={selected}
-      onSelect={onSelect}
-      textValue={textValue}
-      className="min-h-9 gap-2 pr-8"
-    >
-      {children}
-      {selected ? (
-        <span aria-hidden className="absolute right-2">
-          <Icon name="Check" className="size-4" />
-        </span>
-      ) : null}
-    </DropdownMenuItem>
-  );
-};
+}) => (
+  <DropdownMenuItem
+    role="menuitemradio"
+    aria-checked={selected}
+    onSelect={onSelect}
+    textValue={textValue}
+    className="min-h-9 gap-2 pr-8"
+  >
+    {children}
+    {selected ? (
+      <span aria-hidden className="absolute right-2">
+        <Icon name="Check" className="size-4" />
+      </span>
+    ) : null}
+  </DropdownMenuItem>
+);
 
 export const ProjectPicker = ({
   route,
@@ -173,71 +171,69 @@ export const TasksNavigationMenu = ({
   route,
   onNavigate,
   onNewProject,
-}: NavigationActions & { route: ResolvedTasksRoute }) => {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-9 shrink-0 text-muted-foreground"
-          aria-label="Tasks navigation"
-        >
-          <Icon name="MoreHorizontal" className="size-4" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" mobileTitle="Tasks navigation" className="w-56">
-        <DropdownMenuItem className="min-h-9" onSelect={() => onNavigate({ kind: "all" })}>
-          <Icon name="ListView" />
-          All projects
-        </DropdownMenuItem>
-        <DropdownMenuItem className="min-h-9" onSelect={() => onNavigate({ kind: "active" })}>
-          <Icon name="Zap" />
-          Active
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          className="min-h-9"
-          onSelect={() =>
-            onNavigate({
-              kind: "stats",
-              ...((route.kind === "project" || route.kind === "stats") && route.projectId
-                ? { projectId: route.projectId }
-                : {}),
-            })
-          }
-        >
-          <Icon name="Clock" />
-          Stats
-        </DropdownMenuItem>
-        <DropdownMenuItem className="min-h-9" onSelect={() => onNavigate({ kind: "manage" })}>
-          <Icon name="Settings" />
-          Manage
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem className="min-h-9" onSelect={onNewProject}>
-          <Icon name="Plus" />
-          New project
-        </DropdownMenuItem>
-        {route.kind === "project" ? (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <NavigationChoice
-                selected={route.view === "list"}
-                onSelect={() => onNavigate({ ...route, view: "list" })}
-              >
-                List
-              </NavigationChoice>
-              <NavigationChoice
-                selected={route.view === "board"}
-                onSelect={() => onNavigate({ ...route, view: "board" })}
-              >
-                Board
-              </NavigationChoice>
-            </DropdownMenuGroup>
-          </>
-        ) : null}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-};
+}: NavigationActions & { route: ResolvedTasksRoute }) => (
+  <DropdownMenu>
+    <DropdownMenuTrigger asChild>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="size-9 shrink-0 text-muted-foreground"
+        aria-label="Tasks navigation"
+      >
+        <Icon name="MoreHorizontal" className="size-4" />
+      </Button>
+    </DropdownMenuTrigger>
+    <DropdownMenuContent align="end" mobileTitle="Tasks navigation" className="w-56">
+      <DropdownMenuItem className="min-h-9" onSelect={() => onNavigate({ kind: "all" })}>
+        <Icon name="ListView" />
+        All projects
+      </DropdownMenuItem>
+      <DropdownMenuItem className="min-h-9" onSelect={() => onNavigate({ kind: "active" })}>
+        <Icon name="Zap" />
+        Active
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        className="min-h-9"
+        onSelect={() =>
+          onNavigate({
+            kind: "stats",
+            ...((route.kind === "project" || route.kind === "stats") && route.projectId
+              ? { projectId: route.projectId }
+              : {}),
+          })
+        }
+      >
+        <Icon name="Clock" />
+        Stats
+      </DropdownMenuItem>
+      <DropdownMenuItem className="min-h-9" onSelect={() => onNavigate({ kind: "manage" })}>
+        <Icon name="Settings" />
+        Manage
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem className="min-h-9" onSelect={onNewProject}>
+        <Icon name="Plus" />
+        New project
+      </DropdownMenuItem>
+      {route.kind === "project" ? (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuGroup>
+            <NavigationChoice
+              selected={route.view === "list"}
+              onSelect={() => onNavigate({ ...route, view: "list" })}
+            >
+              List
+            </NavigationChoice>
+            <NavigationChoice
+              selected={route.view === "board"}
+              onSelect={() => onNavigate({ ...route, view: "board" })}
+            >
+              Board
+            </NavigationChoice>
+          </DropdownMenuGroup>
+        </>
+      ) : null}
+    </DropdownMenuContent>
+  </DropdownMenu>
+);

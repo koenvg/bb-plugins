@@ -84,11 +84,10 @@ export const seedDemo = async function seedDemo(
         prefix: nextPrefix("HOME", prefixes),
       },
     ],
-    async (input) => {
-      return tasksRpcContract.createProject.output.parse(
+    async (input) =>
+      tasksRpcContract.createProject.output.parse(
         await domain.createProject(tasksRpcContract.createProject.input.parse(input)),
-      ).project;
-    },
+      ).project,
   );
 
   const [tasksProject, operationsProject, personalProject] = projects;
@@ -103,13 +102,15 @@ export const seedDemo = async function seedDemo(
     [personalProject, "Home", "green"],
     [personalProject, "Errand", "yellow"],
   ] as const;
-  const labels = await Array.fromAsync(labelSpecs, async ([project, name, color]) => {
-    return tasksRpcContract.createLabel.output.parse(
-      await domain.createLabel(
-        tasksRpcContract.createLabel.input.parse({ color, name, projectId: project.id }),
-      ),
-    ).label;
-  });
+  const labels = await Array.fromAsync(
+    labelSpecs,
+    async ([project, name, color]) =>
+      tasksRpcContract.createLabel.output.parse(
+        await domain.createLabel(
+          tasksRpcContract.createLabel.input.parse({ color, name, projectId: project.id }),
+        ),
+      ).label,
+  );
 
   const [backend, ux, automation, blocked, home, errand] = labels;
   if (!backend || !ux || !automation || !blocked || !home || !errand) {

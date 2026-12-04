@@ -3,6 +3,19 @@ import { once } from "node:events";
 import { it, expect } from "vitest";
 import { request } from "node:http";
 import { requireFixtureValue } from "./require-fixture-value.test-support.js";
+
+const runSequentially = async <T>(
+  items: readonly T[],
+  run: (item: T) => Promise<void>,
+  index = 0,
+): Promise<void> => {
+  if (index >= items.length) {
+    return;
+  }
+  await run(items[index]);
+  await runSequentially(items, run, index + 1);
+};
+
 it("guards isolated fixture requests and preserves split UTF-8 prompt text", async () => {
   // Split the Node flag because SDK 0.5.9's text scanner mistakes it for a JS import.
   const child = spawn(process.execPath, [["--im", "port"].join(""), "tsx", "preview/server.ts"], {
@@ -50,33 +63,35 @@ it("guards isolated fixture requests and preserves split UTF-8 prompt text", asy
       req.end(body);
       return promise;
     };
-    await [
-      "attacker.example",
-      "127.0.0.1.attacker.example",
-      "attacker@localhost",
-      "localhost/attacker",
-    ].reduce(async (previous, host) => {
-      await previous;
-      expect(await withHost("/", host)).toBe(403);
-      expect(await withHost("/app.tsx", host)).toBe(403);
-      expect(
-        await withHost(
-          "/fixture-rpc/setEnablement",
-          host,
-          JSON.stringify({ enabledOverride: true, projectId: "fixture_beta" }),
-        ),
-      ).toBe(403);
-      expect(
-        await withHost("/fixture-default", host, JSON.stringify({ enableByDefault: true })),
-      ).toBe(403);
-      expect(
-        await withHost(
-          "/fixture-rpc/setPrompt",
-          host,
-          JSON.stringify({ projectId: "fixture_beta", prompt: "Hostile write" }),
-        ),
-      ).toBe(403);
-    }, Promise.resolve());
+    await runSequentially(
+      [
+        "attacker.example",
+        "127.0.0.1.attacker.example",
+        "attacker@localhost",
+        "localhost/attacker",
+      ],
+      async (host) => {
+        expect(await withHost("/", host)).toBe(403);
+        expect(await withHost("/app.tsx", host)).toBe(403);
+        expect(
+          await withHost(
+            "/fixture-rpc/setEnablement",
+            host,
+            JSON.stringify({ enabledOverride: true, projectId: "fixture_beta" }),
+          ),
+        ).toBe(403);
+        expect(
+          await withHost("/fixture-default", host, JSON.stringify({ enableByDefault: true })),
+        ).toBe(403);
+        expect(
+          await withHost(
+            "/fixture-rpc/setPrompt",
+            host,
+            JSON.stringify({ projectId: "fixture_beta", prompt: "Hostile write" }),
+          ),
+        ).toBe(403);
+      },
+    );
     const response2 = await fetch(`${base}/`);
     expect(response2.status).toBe(200);
     const response3 = await fetch(`${base}/`, {
@@ -191,8 +206,7 @@ it("guards isolated fixture requests and preserves split UTF-8 prompt text", asy
       await rpc("setEnablement", { enabledOverride: null, projectId: "fixture_beta" }),
     ).toEqual({ ...before, enableByDefault: true, enabled: true, enabledOverride: null });
     const unicodePrompt = "  # Split 💡 é 漢 text\n\n`$literal`\n";
-    await ["💡", "é", "漢"].reduce(async (previous, character) => {
-      await previous;
+    await runSequentially(["💡", "é", "漢"], async (character) => {
       expect(
         await splitRpc(
           "setPrompt",
@@ -211,12 +225,12 @@ it("guards isolated fixture requests and preserves split UTF-8 prompt text", asy
           character,
         ),
       ).toMatchObject({ state: { prompt: null }, status: "saved" });
-    }, Promise.resolve());
+    });
     // Both saved and submitted prompts must fit, including JSON escape expansion.
     let expectedPrompt: string | null = null;
-    await ["x".repeat(4096), "\u0001".repeat(4096), "\u0002".repeat(4096)].reduce(
-      async (previous, prompt) => {
-        await previous;
+    await runSequentially(
+      ["x".repeat(4096), "\u0001".repeat(4096), "\u0002".repeat(4096)],
+      async (prompt) => {
         expect(
           await rpc("setPrompt", { expectedPrompt, projectId: "fixture_beta", prompt }),
         ).toMatchObject({
@@ -225,23 +239,24 @@ it("guards isolated fixture requests and preserves split UTF-8 prompt text", asy
         });
         expectedPrompt = prompt;
       },
-      Promise.resolve(),
     );
-    await [
-      ["/fixture-rpc/setPrompt", "x".repeat(65_537)],
-      ["/fixture-rpc/setPrompt", "💡".repeat(16_385)],
-      ["/fixture-default", "x".repeat(1025)],
-      ["/fixture-default", "é".repeat(513)],
-    ].reduce(async (previous, [path, body]) => {
-      await previous;
-      const oversized = await fetch(base + path, {
-        body,
-        headers: { "Content-Type": "application/json" },
-        method: "POST",
-      });
-      expect(oversized.status).toBe(400);
-      expect(await oversized.json()).toMatchObject({ error: "Request too large" });
-    }, Promise.resolve());
+    await runSequentially(
+      [
+        ["/fixture-rpc/setPrompt", "x".repeat(65_537)],
+        ["/fixture-rpc/setPrompt", "💡".repeat(16_385)],
+        ["/fixture-default", "x".repeat(1025)],
+        ["/fixture-default", "é".repeat(513)],
+      ] as const,
+      async ([path, body]) => {
+        const oversized = await fetch(base + path, {
+          body,
+          headers: { "Content-Type": "application/json" },
+          method: "POST",
+        });
+        expect(oversized.status).toBe(400);
+        expect(await oversized.json()).toMatchObject({ error: "Request too large" });
+      },
+    );
     expect(await rpc("getProject", { projectId: "fixture_beta" })).toMatchObject({
       prompt: expectedPrompt,
     });

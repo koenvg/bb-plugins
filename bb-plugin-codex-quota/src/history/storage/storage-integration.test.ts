@@ -28,6 +28,7 @@ import { legacyUsage } from "./fixtures/legacy-usage.js";
 import type { z } from "zod";
 import type { usageRecordSchema } from "../collection/usage-record.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
+import { forEachSerial } from "../../serial.js";
 
 const { join } = nodePath;
 
@@ -35,10 +36,7 @@ type UsageRecord = z.infer<typeof usageRecordSchema>;
 
 const roots: string[] = [];
 afterEach(async () => {
-  await roots.splice(0).reduce(async (previous, root) => {
-    await previous;
-    await rm(root, { force: true, recursive: true });
-  }, Promise.resolve());
+  await Promise.all(roots.splice(0).map((root) => rm(root, { force: true, recursive: true })));
 });
 const now = Date.parse("2026-10-01T12:00:00.000Z");
 const record = (n = 1, provenance: "observed" | "imported" = "observed") => ({
@@ -822,8 +820,7 @@ test.each(
 test.each(["absent", "empty"])(
   "does not open or create sidecars for WAL-mode storage with %s WAL",
   async (wal) => {
-    await ["foreign", "valid", "partial"].reduce(async (previous, layout) => {
-      await previous;
+    await forEachSerial(["foreign", "valid", "partial"], async (layout) => {
       const f = await fixture();
       if (layout === "foreign") {
         f.db.exec("CREATE TABLE foreign_records(value TEXT); PRAGMA user_version=1");
@@ -863,6 +860,6 @@ test.each(["absent", "empty"])(
       const contents = await readFile(f.path);
       expect(contents.equals(before), layout).toBe(true);
       expect(await readdir(f.directory), layout).toEqual(files);
-    }, Promise.resolve());
+    });
   },
 );

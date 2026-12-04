@@ -84,9 +84,9 @@ const selectedProject = function selectedProject(
   address: string | undefined,
   required: boolean,
 ): Promise<Project | undefined> {
-  return Promise.try(() => {
-    return address ? resolveProject(domain, address) : defaultProject(domain, ctx, required);
-  });
+  return Promise.try(() =>
+    address ? resolveProject(domain, address) : defaultProject(domain, ctx, required),
+  );
 };
 
 const requiredProject = async function requiredProject(

@@ -84,10 +84,10 @@ it.each([null, "host_other", "host_target"])(
   },
 );
 it("does not cancel maintenance when dashboard selection changes", async () => {
-  const { promise: held, resolve: release } = Promise.withResolvers<void>();
-  const { promise: started, resolve: entered } = Promise.withResolvers<void>();
+  const { promise: held, resolve: release } = Promise.withResolvers<null>();
+  const { promise: started, resolve: entered } = Promise.withResolvers<null>();
   const h = await fixture(async () => {
-    entered();
+    entered(null);
     await held;
     return { kind: "refused", readiness, reason: "collector-missing" };
   });
@@ -97,7 +97,7 @@ it("does not cancel maintenance when dashboard selection changes", async () => {
   });
   await started;
   const selection = await h.behavior.callRpc("selectHost", { hostId: "host_other" });
-  release();
+  release(null);
   expect(await pending).toEqual({ kind: "refused", readiness, reason: "collector-missing" });
   expect(await h.behavior.callRpc("selection", null)).toEqual(selection);
   expect(
@@ -199,10 +199,10 @@ it.each(["revoked", "offline"])("suppresses a late result after %s target loss",
   await h.lifecycle.dispose();
 });
 it("disposal settles an uncooperative host call and suppresses late publication", async () => {
-  const { promise: held, resolve: release } = Promise.withResolvers<void>();
-  const { promise: started, resolve: entered } = Promise.withResolvers<void>();
+  const { promise: held, resolve: release } = Promise.withResolvers<null>();
+  const { promise: started, resolve: entered } = Promise.withResolvers<null>();
   const h = await fixture(async () => {
-    entered();
+    entered(null);
     await held;
     return readiness;
   });
@@ -220,17 +220,17 @@ it("disposal settles an uncooperative host call and suppresses late publication"
     });
     expect(h.experimental_hostRpcCalls[0]?.signal?.aborted).toBe(true);
   } finally {
-    release();
+    release(null);
   }
 });
 it.each(["revoked", "offline", "canceled"] as const)(
   "rechecks %s after pending identity discovery, before host dispatch",
   async (state) => {
-    const { promise: held, resolve: release } = Promise.withResolvers<void>();
-    const { promise: started, resolve: entered } = Promise.withResolvers<void>();
+    const { promise: held, resolve: release } = Promise.withResolvers<null>();
+    const { promise: started, resolve: entered } = Promise.withResolvers<null>();
     const h = await fixture();
     h.inspection.sdk.stub("threads.list", async () => {
-      entered();
+      entered(null);
       await held;
       return [];
     });
@@ -252,7 +252,7 @@ it.each(["revoked", "offline", "canceled"] as const)(
         ),
       );
     }
-    release();
+    release(null);
     const reasons = { canceled: "canceled", offline: "host-offline", revoked: "host-unapproved" };
     expect(await pending).toEqual({
       hostWork: "not-started",
@@ -305,8 +305,8 @@ it.each(
     ["checked", "unchanged", "repaired", "refused"].map((kind) => ({ kind, state })),
   ),
 )("suppresses $kind after $state during final cache invalidation", async ({ state, kind }) => {
-  const { promise: held, resolve: release } = Promise.withResolvers<void>();
-  const { promise: started, resolve: entered } = Promise.withResolvers<void>();
+  const { promise: held, resolve: release } = Promise.withResolvers<null>();
+  const { promise: started, resolve: entered } = Promise.withResolvers<null>();
   const preserved = { enabled: false, firstObservedAt: "2026-10-01T00:00:00.000Z", pauseCount: 1 };
   const compatible = {
     collection: {
@@ -357,7 +357,7 @@ it.each(
         ...bb.storage.kv,
         list: async (prefix?: string) => {
           if (prefix === "machine-summary-v1/host_a/" && (invalidations += 1) === 2) {
-            entered();
+            entered(null);
             await held;
           }
           return bb.storage.kv.list(prefix);
@@ -375,7 +375,7 @@ it.each(
       }),
     ),
   );
-  release();
+  release(null);
   try {
     expect(await pending).toEqual({
       hostWork: "may-have-run",
@@ -522,14 +522,12 @@ it("delivers and acknowledges public identity metadata through maintenance readi
   await h.lifecycle.dispose();
 });
 
-const unexpected = (): Promise<never> => {
-  return Promise.reject(new Error("Unrelated operation"));
-};
+const unexpected = (): Promise<never> => Promise.reject(new Error("Unrelated operation"));
 it.each(["throw", "cancel"])(
   "invalidates the target finally after %s and late host work",
   async (mode) => {
-    const { promise: held, resolve: release } = Promise.withResolvers<void>();
-    const { promise: started, resolve: entered } = Promise.withResolvers<void>();
+    const { promise: held, resolve: release } = Promise.withResolvers<null>();
+    const { promise: started, resolve: entered } = Promise.withResolvers<null>();
     const { bb, harness: h } = createFakePluginHost({ pluginId: "codex-quota" });
     const machines = createMachineCoordinator({
       antigravity: unexpected,
@@ -546,7 +544,7 @@ it.each(["throw", "cancel"])(
       readiness: unexpected,
       repair: async () => {
         expect(await bb.storage.kv.list("machine-summary-v1/host_a/")).toEqual([]);
-        entered();
+        entered(null);
         if (mode === "cancel") {
           await held;
         }
@@ -572,7 +570,7 @@ it.each(["throw", "cancel"])(
         reason: mode === "cancel" ? "canceled" : "unsupported",
       });
     } finally {
-      release();
+      release(null);
     }
     await setImmediate();
     expect(await bb.storage.kv.list("machine-summary-v1/host_a/")).toEqual([]);

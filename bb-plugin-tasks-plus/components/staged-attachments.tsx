@@ -87,22 +87,19 @@ export const useStagedAttachmentRetry = function useStagedAttachmentRetry(
         candidate.id === entry.id ? { ...candidate, busy: true } : candidate,
       ),
     );
-    await Promise.try(() => uploadAttachment(file, owner))
-      .then(() => {
-        setPendingFiles((files) => files.filter((candidate) => candidate.id !== entry.id));
-        onUploaded?.();
-      })
-      .catch((error: unknown) => {
-        const message = errorMessage(error);
-        setPendingFiles((files) =>
-          files.map((candidate) =>
-            candidate.id === entry.id ? { ...candidate, busy: false, error: message } : candidate,
-          ),
-        );
-      })
-      .finally(() => {
-        retryingRef.current.delete(entry.id);
-      });
+    try {
+      await uploadAttachment(file, owner);
+      setPendingFiles((files) => files.filter((candidate) => candidate.id !== entry.id));
+      onUploaded?.();
+    } catch (error: unknown) {
+      const message = errorMessage(error);
+      setPendingFiles((files) =>
+        files.map((candidate) =>
+          candidate.id === entry.id ? { ...candidate, busy: false, error: message } : candidate,
+        ),
+      );
+    }
+    retryingRef.current.delete(entry.id);
   };
 };
 

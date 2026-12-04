@@ -41,7 +41,7 @@ export const resolveCandidates = function resolveCandidates(
   if (!complete || candidates.size !== 1) {
     return fallback;
   }
-  const threadId = [...candidates][0];
+  const [threadId] = candidates;
   return validThreadId(threadId)
     ? { grade: "exact-thread", threadId }
     : { grade: "ambiguous", threadId: null };

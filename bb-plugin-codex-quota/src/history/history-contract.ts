@@ -4,7 +4,7 @@ import { attributionViewSchema } from "./identity/identity-contract.js";
 
 export const historyRequestSchema = z
   .object({
-    generation: z.number().int().min(0).max(1000000000),
+    generation: z.number().int().min(0).max(1_000_000_000),
     hostId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/u),
   })
   .strict();
@@ -44,7 +44,7 @@ export const collectionSchema = z
     workspaces: z
       .array(
         z
-          .object({ events: count, totalTokens: count, workspace: z.string().min(1).max(16384) })
+          .object({ events: count, totalTokens: count, workspace: z.string().min(1).max(16_384) })
           .strict(),
       )
       .max(50),

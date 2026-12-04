@@ -14,7 +14,7 @@ export interface ReviewQueueState {
 export const useReviewQueue = function useReviewQueue(): ReviewQueueState {
   const rpc = useRpc<typeof rpcContract>();
   const [view, setView] = useState<ReviewQueueView | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const latestResult = useRef(0);
   const invalidate = useCallback(() => (latestResult.current += 1), []);
@@ -26,35 +26,37 @@ export const useReviewQueue = function useReviewQueue(): ReviewQueueState {
     if (result.kind === "ok") {
       const { kind: _, ...loaded } = result;
       setView(loaded);
-      setError(null);
+      setLoadError(null);
     } else {
       if (result.lastGood !== null) {
         setView(result.lastGood);
       }
-      setError(result.message);
+      setLoadError(result.message);
     }
   }, []);
 
   const track = useCallback(
-    (call: () => Promise<ReviewQueueResult>) => {
+    async (call: () => Promise<ReviewQueueResult>) => {
       const request = invalidate();
-      return (async () => call())()
-        .then((result) => {
-          if (request === latestResult.current) {
-            apply(result);
-          }
-        })
-        .catch((error: unknown) => {
-          if (request === latestResult.current) {
-            setError(messageOf(error));
-          }
-        });
+      try {
+        const result = await call();
+        if (request === latestResult.current) {
+          apply(result);
+        }
+      } catch (error: unknown) {
+        if (request === latestResult.current) {
+          setLoadError(messageOf(error));
+        }
+      }
     },
     [apply, invalidate],
   );
 
   useEffect(() => {
-    void track(() => rpc.call("getReviewQueue", {}));
+    const load = async () => {
+      await track(() => rpc.call("getReviewQueue", {}));
+    };
+    void load();
     return () => {
       invalidate();
     };
@@ -74,5 +76,5 @@ export const useReviewQueue = function useReviewQueue(): ReviewQueueState {
     void track(() => rpc.call("refreshReviewQueue", {})).finally(() => setRefreshing(false));
   }, [rpc, track]);
 
-  return { error, refresh, refreshing, view };
+  return { error: loadError, refresh, refreshing, view };
 };

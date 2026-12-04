@@ -35,6 +35,20 @@ export type MarkdownDocumentProps = Readonly<{
   navigation?: DocumentNavigation;
 }>;
 
+const allowsOutline = (destinations: DestinationPolicy, outline: boolean, headingCount: number) =>
+  outline &&
+  headingCount > 0 &&
+  destinations.kind !== "deny" &&
+  ((destinations.kind !== "attachment" && destinations.kind !== "bound-source") ||
+    destinations.localFragments === true);
+
+const outlineMode = (showOutline: boolean, wide: boolean) => {
+  if (!showOutline) {
+    return "hidden";
+  }
+  return wide ? "aside" : "inline";
+};
+
 export const MarkdownDocument = ({
   model,
   view,
@@ -99,12 +113,7 @@ export const MarkdownDocument = ({
     }),
     [model, destinations, resources, navigate],
   );
-  const showOutline =
-    outline &&
-    model.headings.length > 0 &&
-    destinations.kind !== "deny" &&
-    ((destinations.kind !== "attachment" && destinations.kind !== "bound-source") ||
-      destinations.localFragments === true);
+  const showOutline = allowsOutline(destinations, outline, model.headings.length);
   return (
     <div ref={root} className="md-document" data-document-namespace={model.namespace}>
       <DestinationContext.Provider value={scope}>
@@ -117,18 +126,7 @@ export const MarkdownDocument = ({
               reveal={reveal}
             />
           ) : (
-            <div
-              className="mr-document-layout"
-              data-outline={(() => {
-                if (showOutline) {
-                  if (wide) {
-                    return "aside";
-                  }
-                  return "inline";
-                }
-                return "hidden";
-              })()}
-            >
+            <div className="mr-document-layout" data-outline={outlineMode(showOutline, wide)}>
               {showOutline && !wide && <Outline model={model} wide={false} />}
               <article className="mr-prose" aria-label="Markdown preview">
                 {model.content}

@@ -11,6 +11,7 @@ import {
   validateText,
 } from "../core/text-context";
 import type { ContextFailure, Snapshot } from "../core/text-context";
+
 export type ContextState =
   | {
       kind: "idle";
@@ -107,7 +108,8 @@ export const useFileContext = function useFileContext(snapshot: Snapshot | null)
     ) {
       return;
     }
-    const requestId = (source.requestId += 1);
+    source.requestId += 1;
+    const { requestId } = source;
     const current = () => session.current === source && source.requestId === requestId;
     const publish = (state: ContextState) => {
       if (!current()) {
@@ -158,20 +160,6 @@ export const contextEligibility = function contextEligibility(
     return contextFailure(error).message;
   }
 };
-// BB's diff renderer exposes pointer-only div buttons. Keep its native expansion behavior.
-export const prepareContextControls = function prepareContextControls(node: HTMLElement): void {
-  const root = node.shadowRoot;
-  if (!root) {
-    return;
-  }
-  const buttons = root.querySelectorAll<HTMLElement>("[data-expand-button]");
-  for (let index = 0; index < buttons.length; index += 1) {
-    const button = buttons.item(index);
-    button.tabIndex = 0;
-    button.setAttribute("aria-label", expansionLabel(button.dataset));
-    button.addEventListener("keydown", activateContextControl);
-  }
-};
 const expansionLabel = function expansionLabel(data: DOMStringMap): string {
   if (Object.hasOwn(data, "expandAllButton")) {
     return "Expand all unchanged lines";
@@ -204,4 +192,18 @@ const activateContextControl = function activateContextControl(
   this.click();
   const controls = root.querySelectorAll<HTMLElement>("[data-expand-button]");
   controls[Math.min(index, controls.length - 1)]?.focus();
+};
+// BB's diff renderer exposes pointer-only div buttons. Keep its native expansion behavior.
+export const prepareContextControls = function prepareContextControls(node: HTMLElement): void {
+  const root = node.shadowRoot;
+  if (!root) {
+    return;
+  }
+  const buttons = root.querySelectorAll<HTMLElement>("[data-expand-button]");
+  for (let index = 0; index < buttons.length; index += 1) {
+    const button = buttons.item(index);
+    button.tabIndex = 0;
+    button.setAttribute("aria-label", expansionLabel(button.dataset));
+    button.addEventListener("keydown", activateContextControl);
+  }
 };

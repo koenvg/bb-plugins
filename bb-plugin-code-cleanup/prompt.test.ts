@@ -8,14 +8,25 @@ import { defaultGuidance } from "./guidance";
 import { requireFixtureValue } from "./require-fixture-value.test-support.js";
 
 const hosts: ReturnType<typeof createFakePluginHost>["harness"][] = [];
+const disposeNext = async (): Promise<void> => {
+  if (!hosts.length) {
+    return;
+  }
+  await requireFixtureValue(hosts.pop()).lifecycle.dispose();
+  await disposeNext();
+};
+const runSequentially = async <T>(
+  items: readonly T[],
+  run: (item: T) => Promise<void>,
+  index = 0,
+): Promise<void> => {
+  if (index >= items.length) {
+    return;
+  }
+  await run(items[index]);
+  await runSequentially(items, run, index + 1);
+};
 afterEach(async () => {
-  const disposeNext = async function disposeNext(): Promise<void> {
-    if (!hosts.length) {
-      return;
-    }
-    await requireFixtureValue(hosts.pop()).lifecycle.dispose();
-    await disposeNext();
-  };
   await disposeNext();
 });
 const setup = async function setup() {
@@ -109,8 +120,7 @@ describe("prompt Settings through public RPC and real storage", () => {
       "INSERT INTO project_settings (project_id, enabled, prompt, enabled_override) VALUES (?, ?, ?, ?)",
     ).run("proj_b", 0, "Disabled\n", 0);
     const rows = db.prepare("SELECT * FROM project_settings ORDER BY project_id").all();
-    await Array.from({ length: 2 }).reduce(async (previous) => {
-      await previous;
+    await runSequentially([0, 1], async () => {
       host = await host.harness.lifecycle.reload(plugin);
       hosts.pop();
       hosts.push(host.harness);
@@ -120,7 +130,7 @@ describe("prompt Settings through public RPC and real storage", () => {
           .prepare("SELECT * FROM project_settings ORDER BY project_id")
           .all(),
       ).toEqual(rows);
-    }, Promise.resolve());
+    });
   });
 
   it("rejects invalid text, malformed requests, and invalid targets without changing rows", async () => {
@@ -133,8 +143,7 @@ describe("prompt Settings through public RPC and real storage", () => {
     });
     const db = host.bb.storage.database();
     const before = db.prepare("SELECT * FROM project_settings").all();
-    await ["", " \n\t\r", "x".repeat(4097)].reduce(async (previous, prompt) => {
-      await previous;
+    await runSequentially(["", " \n\t\r", "x".repeat(4097)], async (prompt) => {
       await expect(
         call("setPrompt", { expectedPrompt: "x".repeat(4096), projectId: "proj_a", prompt }),
       ).rejects.toThrow();
@@ -147,25 +156,25 @@ describe("prompt Settings through public RPC and real storage", () => {
         prompt,
       ]);
       expect(result.exitCode).toBe(1);
-    }, Promise.resolve());
-    await ["missing", "personal", ""].reduce(async (previous, projectId) => {
-      await previous;
-      await [null, "valid"].reduce(async (previous, prompt) => {
-        await previous;
+    });
+    await runSequentially(["missing", "personal", ""], async (projectId) => {
+      await runSequentially([null, "valid"], async (prompt) => {
         await expect(
           call("setPrompt", { expectedPrompt: null, projectId, prompt }),
         ).rejects.toThrow();
-      }, Promise.resolve());
-    }, Promise.resolve());
-    await [
-      { projectId: "proj_a" },
-      { projectId: "proj_a", prompt: 1 },
-      { enabled: true, projectId: "proj_a", prompt: "valid" },
-      null,
-    ].reduce(async (previous, input) => {
-      await previous;
-      await expect(call("setPrompt", input)).rejects.toThrow();
-    }, Promise.resolve());
+      });
+    });
+    await runSequentially(
+      [
+        { projectId: "proj_a" },
+        { projectId: "proj_a", prompt: 1 },
+        { enabled: true, projectId: "proj_a", prompt: "valid" },
+        null,
+      ],
+      async (input) => {
+        await expect(call("setPrompt", input)).rejects.toThrow();
+      },
+    );
     expect(db.prepare("SELECT * FROM project_settings").all()).toEqual(before);
   });
 
@@ -179,12 +188,11 @@ describe("prompt Settings through public RPC and real storage", () => {
     db.exec(
       "CREATE TRIGGER reject_prompt_write BEFORE UPDATE ON project_settings BEGIN SELECT RAISE(ABORT, 'fixture storage failure'); END",
     );
-    await ["Draft\n", null].reduce(async (previous, prompt) => {
-      await previous;
+    await runSequentially(["Draft\n", null], async (prompt) => {
       await expect(
         call("setPrompt", { expectedPrompt: "Saved\n", projectId: "proj_a", prompt }),
       ).rejects.toThrow("fixture storage failure");
-    }, Promise.resolve());
+    });
     expect(db.prepare("SELECT * FROM project_settings").all()).toEqual(before);
   });
 });

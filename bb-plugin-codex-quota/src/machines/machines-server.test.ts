@@ -19,6 +19,7 @@ import { latestStart, shiftDate } from "../history/calendar/calendar-time.js";
 import { preparationUnavailable } from "../history/report-preparation-contract.js";
 import { comparisonReasons } from "../history/calendar/calendar-comparison.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
+import { forEachSerial } from "../serial.js";
 
 const now = Date.UTC(2026, 9, 1, 12);
 const query: CalendarQuery = {
@@ -866,11 +867,11 @@ describe("all-machine public reports", () => {
       expect(afterMidReadDrop.accounts).toEqual([]);
 
       f.setMachines([machineFixture("host_one")]);
-      const { promise: entered, resolve: markEntered } = Promise.withResolvers<void>();
+      const { promise: entered, resolve: markEntered } = Promise.withResolvers<undefined>();
       let capturedSignal: AbortSignal | undefined;
       antigravity.mockImplementationOnce((_id, _input, signal) => {
         capturedSignal = signal;
-        markEntered();
+        markEntered(undefined);
         return Promise.withResolvers<{ quota: unknown; supported: true } | { supported: false }>()
           .promise;
       });
@@ -991,18 +992,20 @@ describe("saved machine observations", () => {
     const f = fixture();
     const service = f.create();
     await service.reports({ prepare: false, query, refresh: false });
-    await [
-      { ...query, startDate: shiftDate(query.startDate, 1) },
-      { ...query, startDate: "2020-01-01" },
-      { ...query, timezone: "Europe/Brussels" },
-      { ...query, group: "thread" as const, includeUncertain: false },
-      { ...query, includeUncertain: false },
-      { ...query, comparison: true, includeUncertain: false },
-      { ...query, scope: { kind: "workspace" as const, workspace: "/other" } },
-    ].reduce(async (previous, changed) => {
-      await previous;
-      expect(combineReports(await service.lastKnown(changed), changed)).toBeNull();
-    }, Promise.resolve());
+    await forEachSerial(
+      [
+        { ...query, startDate: shiftDate(query.startDate, 1) },
+        { ...query, startDate: "2020-01-01" },
+        { ...query, timezone: "Europe/Brussels" },
+        { ...query, group: "thread" as const, includeUncertain: false },
+        { ...query, includeUncertain: false },
+        { ...query, comparison: true, includeUncertain: false },
+        { ...query, scope: { kind: "workspace" as const, workspace: "/other" } },
+      ],
+      async (changed) => {
+        expect(combineReports(await service.lastKnown(changed), changed)).toBeNull();
+      },
+    );
     const overlapping = { ...query, startDate: shiftDate(query.startDate, -1) };
     expect(
       combineReports(await service.lastKnown(overlapping), overlapping)?.summary.totalTokens,
@@ -1017,13 +1020,17 @@ describe("saved machine observations", () => {
     let finishOne!: () => void;
     let finishTwo!: () => void;
     const one = service.mutate("host_one", () => {
-      const gate = Promise.withResolvers<void>();
-      finishOne = gate.resolve;
+      const gate = Promise.withResolvers<undefined>();
+      finishOne = () => {
+        gate.resolve(undefined);
+      };
       return gate.promise;
     });
     const two = service.mutate("host_one", () => {
-      const gate = Promise.withResolvers<void>();
-      finishTwo = gate.resolve;
+      const gate = Promise.withResolvers<undefined>();
+      finishTwo = () => {
+        gate.resolve(undefined);
+      };
       return gate.promise;
     });
     await vi.waitFor(() =>
@@ -1116,8 +1123,10 @@ describe("saved machine observations", () => {
       const { get } = f.deps;
       f.deps.get = async (id) => {
         if (id === "host_one") {
-          const gate = Promise.withResolvers<void>();
-          finish = gate.resolve;
+          const gate = Promise.withResolvers<undefined>();
+          finish = () => {
+            gate.resolve(undefined);
+          };
           await gate.promise;
         }
         return get(id);
@@ -1158,7 +1167,7 @@ describe("saved machine observations", () => {
     const { get } = f.storage;
     let hold = false;
     let release!: () => void;
-    const { promise: waiting, resolve: entered } = Promise.withResolvers<void>();
+    const { promise: waiting, resolve: entered } = Promise.withResolvers<undefined>();
     f.report.mockImplementation((_id, q) =>
       resolveSyncFixture(() => {
         hold = true;
@@ -1168,9 +1177,11 @@ describe("saved machine observations", () => {
     f.storage.get = async <T>(key: string) => {
       if (hold && key === "machine-summary-v1/host_one/index") {
         hold = false;
-        entered();
-        const gate = Promise.withResolvers<void>();
-        release = gate.resolve;
+        entered(undefined);
+        const gate = Promise.withResolvers<undefined>();
+        release = () => {
+          gate.resolve(undefined);
+        };
         await gate.promise;
       }
       return get<T>(key);
@@ -1269,12 +1280,12 @@ describe("saved machine observations", () => {
       const service = f.create();
       await service.reports({ prepare: false, query, refresh: false });
       let firstHostChecks = 0;
-      const { promise: waiting, resolve: entered } = Promise.withResolvers<void>();
-      const { promise: held, resolve: finish } = Promise.withResolvers<void>();
+      const { promise: waiting, resolve: entered } = Promise.withResolvers<undefined>();
+      const { promise: held, resolve: finish } = Promise.withResolvers<undefined>();
       const { get } = f.deps;
       f.deps.get = async (id) => {
         if (id === "host_two") {
-          entered();
+          entered(undefined);
           await held;
         } else {
           firstHostChecks += 1;
@@ -1304,7 +1315,7 @@ describe("saved machine observations", () => {
           : invalidation);
         f.storage.set = set;
         f.deps.get = get;
-        finish();
+        finish(undefined);
         const result = await pending;
         expect(combineReports(result, query)?.summary).toMatchObject({
           capturedCost: 3,
@@ -1319,7 +1330,7 @@ describe("saved machine observations", () => {
           600,
         );
       } finally {
-        finish();
+        finish(undefined);
         service.dispose();
       }
     },

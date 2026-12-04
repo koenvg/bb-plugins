@@ -9,6 +9,7 @@ import nodePath from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { reportPreviewReady } from "../../scripts/browser-fixture-runner.mjs";
+
 const { dirname, join } = nodePath;
 const scripts = import.meta.dirname;
 const packageRoot = dirname(scripts);
@@ -67,7 +68,7 @@ try {
   const css = await compile(await readFile(join(scripts, "preview.css"), "utf-8"), {
     base: scripts,
     onDependency() {
-      return undefined;
+      // Static preview stylesheet has no watched dependency graph.
     },
   });
   cancellation.signal.throwIfAborted();
@@ -79,8 +80,11 @@ try {
   });
   await writeFile(join(root, "app.css"), css.build(scanner.scan()));
   const html = await readFile(join(scripts, "activity-preview.html"), "utf-8");
-  await suites.reduce(async (previous, suite) => {
-    await previous;
+  const buildSuite = async (index) => {
+    if (index >= suites.length) {
+      return;
+    }
+    const suite = suites[index];
     cancellation.signal.throwIfAborted();
     await build({
       bundle: true,
@@ -101,7 +105,9 @@ try {
         .replace("activity-preview.js", `${suite}.js`)
         .replace('href="app.css"', 'href="/app.css"'),
     );
-  }, Promise.resolve());
+    await buildSuite(index + 1);
+  };
+  await buildSuite(0);
   cancellation.signal.throwIfAborted();
   server = createServer(async (request, response) => {
     const path = new URL(request.url, "http://127.0.0.1").pathname;

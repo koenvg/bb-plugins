@@ -8,7 +8,7 @@ import type { rpcContract } from "../lib/contract";
 import { fixtureReply } from "../fixture-reply.test-support.js";
 
 const app = await loadPluginApp(definition);
-const toolbar = app.browserToolbarActions[0];
+const [toolbar] = app.browserToolbarActions;
 
 afterEach(cleanup);
 

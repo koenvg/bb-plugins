@@ -31,7 +31,9 @@ export const createDescriptionSaver = function createDescriptionSaver(
         session = createTaskEditSession(taskId, {
           ...options,
           save: async (id, patch) => {
-            if (patch.description === undefined) throw new Error("Missing description to save");
+            if (patch.description === undefined) {
+              throw new Error("Missing description to save");
+            }
             const result = await options.save(id, patch.description);
             return result.ok
               ? { ok: true }

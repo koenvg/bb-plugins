@@ -2,6 +2,7 @@ import { retainCapture } from "./capture-history.js";
 import { fitViewState } from "./view-budget.js";
 import { parseViewState } from "./subagents-contract.js";
 import type { ViewState, ViewRow } from "./subagents-contract.js";
+
 const retainPriorAttribution = function retainPriorAttribution(
   rows: Iterable<ViewRow>,
   previous: ViewState | undefined,
@@ -71,14 +72,15 @@ export const restoreViewHistory = function restoreViewHistory(
     }
   }
   const latestIds = new Set(latest.rows.map((row) => row.id));
-  const anchor = states.reduce(
-    (best, state) =>
-      state.rows.length > best.rows.length ||
-      (state.rows.length === best.rows.length && state.rows.some((row) => !latestIds.has(row.id)))
-        ? state
-        : best,
-    latest,
-  );
+  let anchor = latest;
+  for (const state of states) {
+    if (
+      state.rows.length > anchor.rows.length ||
+      (state.rows.length === anchor.rows.length && state.rows.some((row) => !latestIds.has(row.id)))
+    ) {
+      anchor = state;
+    }
+  }
   const chronologicalOrder = new Map<string, number>();
   for (const original of anchor.rows) {
     if (!chronologicalOrder.has(original.id)) {

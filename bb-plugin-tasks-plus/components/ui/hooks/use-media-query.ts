@@ -49,11 +49,15 @@ const createMediaQueryRef = function createMediaQueryRef(query: string): MediaQu
   return ref;
 };
 
+const noop = function noop() {
+  // No-op unsubscribe when matchMedia is unavailable.
+};
+
 export const subscribeMediaQuery = function subscribeMediaQuery(
   query: string,
   notify: () => void,
 ): () => void {
-  return createMediaQueryRef(query)?.subscribe(notify) ?? (() => undefined);
+  return createMediaQueryRef(query)?.subscribe(notify) ?? noop;
 };
 
 export const getMediaQuerySnapshot = function getMediaQuerySnapshot(query: string): boolean {

@@ -24,11 +24,11 @@ const claims = function claims(): JWTPayload {
   };
 };
 const signed = function signed(changes: Record<string, unknown> = {}) {
-  return Promise.try(() => {
-    return new SignJWT({ ...claims(), ...changes })
+  return Promise.try(() =>
+    new SignJWT({ ...claims(), ...changes })
       .setProtectedHeader({ alg: "RS256", kid: "fixture" })
-      .sign(f.signingKey);
-  });
+      .sign(f.signingKey),
+  );
 };
 const start = { operationKey: "access-start", projectId: "proj_a", prompt: "Synthetic work only" };
 const call = async function call(name: string, args: object, token?: string) {

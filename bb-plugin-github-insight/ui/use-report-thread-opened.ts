@@ -22,7 +22,9 @@ const cameBackWhileOpen = function cameBackWhileOpen(
 export const useReportThreadOpened = function useReportThreadOpened(threadId: string) {
   const rpc = useRpc<typeof rpcContract>();
   const report = useCallback(() => {
-    rpc.call("markThreadOpened", { threadId }).catch(() => undefined);
+    rpc.call("markThreadOpened", { threadId }).catch(() => {
+      // Marking a thread opened is best-effort.
+    });
   }, [rpc, threadId]);
 
   useEffect(report, [report]);

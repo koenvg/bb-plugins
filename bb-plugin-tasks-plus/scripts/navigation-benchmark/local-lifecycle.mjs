@@ -99,7 +99,7 @@ const closeLocalResources = async function closeLocalResources(resources, ledger
         errors.push(error);
       }
     };
-    for await (const _ of (async function* () {
+    for await (const _ of (async function* closeSteps() {
       for (const stepInput of stepItems) {
         yield runStep(stepInput);
       }

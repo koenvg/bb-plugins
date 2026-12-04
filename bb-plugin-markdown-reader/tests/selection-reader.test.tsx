@@ -253,7 +253,7 @@ it.each([
     to: "  beta",
   },
   {
-    content: `# Heading\r\n${Array.from({ length: 1_000 }, (_, i) => `line ${i + 1}\r\n`).join("")}`,
+    content: `# Heading\r\n${Array.from({ length: 1000 }, (_, i) => `line ${i + 1}\r\n`).join("")}`,
     expected: "> note.md:8-10\n> workspace · host remote\n> line 7\n> line 8\n> line 9\n> \n",
     from: "line 7\r\n",
     label: "across group boundaries with a next-line start endpoint",
@@ -268,7 +268,7 @@ it.each([
     const walker = document.createTreeWalker(raw, NodeFilter.SHOW_TEXT);
     let node = walker.nextNode();
     while (node) {
-      const length = (node.textContent ?? missingValue("Expected node.textContent")).length;
+      const { length } = node.textContent ?? missingValue("Expected node.textContent");
       if (remaining <= length) {
         return [node, remaining];
       }

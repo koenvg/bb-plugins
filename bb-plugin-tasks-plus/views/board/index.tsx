@@ -95,8 +95,8 @@ interface TaskCardProps {
   meta: BoardCardMeta;
   ghost?: boolean;
   dragging?: boolean;
-  cardRef?: (element: HTMLDivElement | null) => void;
-  onPointerDown?: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  cardRef?: (element: HTMLButtonElement | null) => void;
+  onPointerDown?: (event: ReactPointerEvent<HTMLButtonElement>) => void;
   onClick?: () => void;
   menu?: ReactNode;
 }
@@ -115,19 +115,19 @@ const TaskCard = ({
   const labels = task.labelIds
     .map((labelId) => labelsById.get(labelId))
     .filter((label): label is Label => label !== undefined);
-  const className = cn(
-    "relative shrink-0 rounded-lg border border-border bg-card px-2.5 py-2 shadow-2xs select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+  const surfaceClassName = cn(
+    "rounded-lg border border-border bg-card px-2.5 py-2 shadow-2xs select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
     ghost ? "rotate-2 shadow-md" : "cursor-pointer touch-none hover:border-input",
     dragging && "opacity-40",
   );
   const content = (
     <>
-      <div className="flex items-center gap-1.5 text-2xs text-muted-foreground">
+      <span className="flex items-center gap-1.5 text-2xs text-muted-foreground">
         <span className="tabular-nums">{task.key}</span>
         <WorkingAgentsChip threads={meta.workingThreads} />
-      </div>
-      <div className="mt-1 line-clamp-2 text-sm leading-snug font-medium">{task.title}</div>
-      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+      </span>
+      <span className="mt-1 block line-clamp-2 text-sm leading-snug font-medium">{task.title}</span>
+      <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
         <PriorityIcon priority={task.priority} />
         <DependencyBadges task={task} className="text-2xs" />
         {labels.map((label) => (
@@ -156,46 +156,39 @@ const TaskCard = ({
             aria-label={`${meta.attachmentCount} attachments`}
           />
         ) : null}
-      </div>
+      </span>
     </>
   );
   if (!onClick) {
     return (
-      <div className={className} data-task-key={task.key}>
+      <div className={cn("relative shrink-0", surfaceClassName)} data-task-key={task.key}>
         {content}
       </div>
     );
   }
   return (
-    <div
-      ref={cardRef}
-      data-task-key={task.key}
-      data-nav-item
-      role="button"
-      tabIndex={0}
-      aria-label={`Open ${task.key}: ${task.title}`}
-      onPointerDown={(event) => {
-        if (event.currentTarget.contains(event.target as Node)) {
-          onPointerDown?.(event);
-        }
-      }}
-      onClick={(event) => {
-        if (event.currentTarget.contains(event.target as Node)) {
-          onClick();
-        }
-      }}
-      onKeyDown={(event) => {
-        if (event.target !== event.currentTarget) {
-          return;
-        }
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          onClick();
-        }
-      }}
-      className={className}
-    >
-      {content}
+    <div className="relative shrink-0">
+      <button
+        ref={cardRef}
+        type="button"
+        data-task-key={task.key}
+        data-nav-item
+        aria-label={`Open ${task.key}: ${task.title}`}
+        onPointerDown={onPointerDown}
+        onClick={onClick}
+        onKeyDown={(event) => {
+          if (event.target !== event.currentTarget) {
+            return;
+          }
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            onClick();
+          }
+        }}
+        className={cn(surfaceClassName, "block w-full text-left")}
+      >
+        {content}
+      </button>
       {menu}
     </div>
   );
@@ -242,22 +235,20 @@ const CardMenuAnchor = ({
   );
 };
 
-const BoardSkeleton = () => {
-  return (
-    <DelayedLoading>
-      <div className="flex h-full items-start gap-3 overflow-x-auto p-4">
-        {BOARD_STATUSES.map((status) => (
-          <div key={status} className="flex w-[230px] shrink-0 flex-col gap-2 p-1">
-            <Skeleton className="h-5 w-24" />
-            <Skeleton className="h-20 w-full rounded-lg" />
-            <Skeleton className="h-20 w-full rounded-lg" />
-            <Skeleton className="h-14 w-full rounded-lg" />
-          </div>
-        ))}
-      </div>
-    </DelayedLoading>
-  );
-};
+const BoardSkeleton = () => (
+  <DelayedLoading>
+    <div className="flex h-full items-start gap-3 overflow-x-auto p-4">
+      {BOARD_STATUSES.map((status) => (
+        <div key={status} className="flex w-[230px] shrink-0 flex-col gap-2 p-1">
+          <Skeleton className="h-5 w-24" />
+          <Skeleton className="h-20 w-full rounded-lg" />
+          <Skeleton className="h-20 w-full rounded-lg" />
+          <Skeleton className="h-14 w-full rounded-lg" />
+        </div>
+      ))}
+    </div>
+  </DelayedLoading>
+);
 
 interface BoardViewProps {
   projectId: string;
@@ -272,7 +263,7 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
   const { rpc } = scope;
   const source = useMemo(() => {
     if (tasks === undefined) {
-      return undefined;
+      return;
     }
     return groupColumns(
       dependency === undefined
@@ -307,7 +298,7 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
   const moveError = moveFailure?.scope === scope ? moveFailure.message : null;
   const boardRef = useRef<HTMLDivElement | null>(null);
   const columnRefs = useRef(new Map<TaskStatus, HTMLDivElement>());
-  const cardRefs = useRef(new Map<string, HTMLDivElement>());
+  const cardRefs = useRef(new Map<string, HTMLButtonElement>());
   const suppressClickRef = useRef(false);
   const dragCleanupRef = useRef<(() => void) | null>(null);
   useEffect(() => () => dragCleanupRef.current?.(), []);
@@ -406,17 +397,17 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
       })
       .then((result) => {
         if (committedColumns.current?.scope !== scope) {
-          return;
+          return null;
         }
         if (!result.ok) {
           setMoveFailure({ message: result.error.message, scope });
           board.refresh();
         }
-        return;
+        return null;
       }, handleMoveFailure);
   };
 
-  const handleCardPointerDown = (event: ReactPointerEvent<HTMLDivElement>, task: Task) => {
+  const handleCardPointerDown = (event: ReactPointerEvent<HTMLButtonElement>, task: Task) => {
     if (event.button !== 0 || dragCleanupRef.current) {
       return;
     }

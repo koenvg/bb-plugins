@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
-import type { TaskWorkStatus } from "../../shared/contract.js";
 import { fail as missingValue } from "node:assert/strict";
 import { cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
-import type { Label, Task, TaskThread } from "../../shared/contract.js";
+import type { Label, Task, TaskThread, TaskWorkStatus } from "../../shared/contract.js";
 import { makeTask, rpcInput } from "../../test-fixtures.js";
 import { NoopResizeObserver } from "../../test-fixtures/resize-observer.js";
 

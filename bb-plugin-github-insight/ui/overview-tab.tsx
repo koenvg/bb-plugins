@@ -127,21 +127,19 @@ const branchLabel = function branchLabel(pr: PrInsight["pr"]): string {
   return `${head} → ${pr.baseRefName}`;
 };
 
-const PrMeta = ({ pr }: { pr: PrInsight["pr"] }) => {
-  return (
-    <div className="flex min-w-0 items-center gap-x-3 text-xs text-muted-foreground">
-      <span className="inline-flex min-w-0 items-center gap-1" title={branchLabel(pr)}>
-        <Icon name="GitBranch" aria-hidden="true" className="size-3.5 shrink-0" />
-        <span className="truncate font-mono">{branchLabel(pr)}</span>
-      </span>
-      <span className="inline-flex shrink-0 gap-1 font-mono tabular-nums">
-        <span className={SUCCESS_TEXT}>+{pr.additions}</span>
-        <span className="text-destructive">-{pr.deletions}</span>
-      </span>
-      <span className="shrink-0 tabular-nums">{countOf(pr.changedFiles, "file")}</span>
-    </div>
-  );
-};
+const PrMeta = ({ pr }: { pr: PrInsight["pr"] }) => (
+  <div className="flex min-w-0 items-center gap-x-3 text-xs text-muted-foreground">
+    <span className="inline-flex min-w-0 items-center gap-1" title={branchLabel(pr)}>
+      <Icon name="GitBranch" aria-hidden="true" className="size-3.5 shrink-0" />
+      <span className="truncate font-mono">{branchLabel(pr)}</span>
+    </span>
+    <span className="inline-flex shrink-0 gap-1 font-mono tabular-nums">
+      <span className={SUCCESS_TEXT}>+{pr.additions}</span>
+      <span className="text-destructive">-{pr.deletions}</span>
+    </span>
+    <span className="shrink-0 tabular-nums">{countOf(pr.changedFiles, "file")}</span>
+  </div>
+);
 
 const PrHeader = ({
   pr,
@@ -247,14 +245,12 @@ const verdictOf = function verdictOf(
   return line ?? DRAFT_VERDICT;
 };
 
-const BlockerLabel = ({ blocker }: { blocker: Blocker }) => {
-  return (
-    <span className="flex min-w-0 flex-1 items-center gap-2">
-      <Icon name="AlertCircle" className={cn("size-4 shrink-0", blockerTone(blocker.code))} />
-      <span className="min-w-0 break-words">{blocker.text}</span>
-    </span>
-  );
-};
+const BlockerLabel = ({ blocker }: { blocker: Blocker }) => (
+  <span className="flex min-w-0 flex-1 items-center gap-2">
+    <Icon name="AlertCircle" className={cn("size-4 shrink-0", blockerTone(blocker.code))} />
+    <span className="min-w-0 break-words">{blocker.text}</span>
+  </span>
+);
 
 const LINK_ACTION =
   "-mx-1.5 inline-flex min-h-7 shrink-0 items-center gap-1 rounded-sm px-1.5 text-xs text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50";
@@ -272,31 +268,29 @@ const REVIEWER_STATE_ICON: Record<Reviewer["state"], { name: IconName; className
   pending: { className: "text-attention", name: "Circle" },
 };
 
-const ReviewerRows = ({ reviewers }: { reviewers: readonly Reviewer[] }) => {
-  return (
-    <ul aria-label="Reviewers" className="flex flex-col gap-0.5">
-      {reviewers.map((reviewer) => {
-        const icon = REVIEWER_STATE_ICON[reviewer.state];
-        return (
-          <li key={reviewerKey(reviewer)} className="flex min-w-0 items-center gap-2 py-1 text-sm">
-            <Icon
-              name={icon.name}
-              aria-hidden="true"
-              className={cn("size-4 shrink-0", icon.className)}
-            />
-            <span className="min-w-0 truncate">
-              {reviewer.kind === "team" ? `${reviewer.name} (team)` : reviewer.name}
-            </span>
-            {reviewer.codeOwner && <span className={LABEL_CLASS}>code owner</span>}
-            <span className="ml-auto shrink-0 pl-2 text-xs text-muted-foreground">
-              {REVIEWER_STATE_LABEL[reviewer.state]}
-            </span>
-          </li>
-        );
-      })}
-    </ul>
-  );
-};
+const ReviewerRows = ({ reviewers }: { reviewers: readonly Reviewer[] }) => (
+  <ul aria-label="Reviewers" className="flex flex-col gap-0.5">
+    {reviewers.map((reviewer) => {
+      const icon = REVIEWER_STATE_ICON[reviewer.state];
+      return (
+        <li key={reviewerKey(reviewer)} className="flex min-w-0 items-center gap-2 py-1 text-sm">
+          <Icon
+            name={icon.name}
+            aria-hidden="true"
+            className={cn("size-4 shrink-0", icon.className)}
+          />
+          <span className="min-w-0 truncate">
+            {reviewer.kind === "team" ? `${reviewer.name} (team)` : reviewer.name}
+          </span>
+          {reviewer.codeOwner && <span className={LABEL_CLASS}>code owner</span>}
+          <span className="ml-auto shrink-0 pl-2 text-xs text-muted-foreground">
+            {REVIEWER_STATE_LABEL[reviewer.state]}
+          </span>
+        </li>
+      );
+    })}
+  </ul>
+);
 
 const BlockerFix = ({
   code,
@@ -392,15 +386,13 @@ const CheckRow = ({ check }: { check: Check }) => {
   );
 };
 
-const CheckRows = ({ checks }: { checks: readonly Check[] }) => {
-  return (
-    <ul className="mt-1 flex flex-col">
-      {checks.map((check) => (
-        <CheckRow key={check.name} check={check} />
-      ))}
-    </ul>
-  );
-};
+const CheckRows = ({ checks }: { checks: readonly Check[] }) => (
+  <ul className="mt-1 flex flex-col">
+    {checks.map((check) => (
+      <CheckRow key={check.name} check={check} />
+    ))}
+  </ul>
+);
 
 const CheckBlocker = ({ blocker, checks }: { blocker: Blocker; checks: readonly Check[] }) => {
   const [open, setOpen] = useState(false);
@@ -436,6 +428,91 @@ const CheckBlocker = ({ blocker, checks }: { blocker: Blocker; checks: readonly 
         </div>
       )}
     </>
+  );
+};
+
+const BlockerRow = ({
+  blocker,
+  insight,
+  controls,
+}: {
+  blocker: Blocker;
+  insight: PrInsight;
+  controls: MergeStatusCardProps["controls"];
+}) => {
+  const checkStatus = CHECK_STATUS_OF_BLOCKER[blocker.code];
+  let content;
+  if (REVIEW_BLOCKERS.has(blocker.code)) {
+    content = (
+      <>
+        <BlockerLabel blocker={blocker} />
+        {insight.reviewers.length > 0 && (
+          <div className="basis-full pl-6">
+            <ReviewerRows reviewers={insight.reviewers} />
+          </div>
+        )}
+      </>
+    );
+  } else if (checkStatus === undefined) {
+    content = (
+      <>
+        <BlockerLabel blocker={blocker} />
+        <BlockerFix
+          code={blocker.code}
+          pr={insight.pr}
+          canUpdateBranch={insight.canUpdateBranch}
+          controls={controls}
+        />
+      </>
+    );
+  } else {
+    content = (
+      <CheckBlocker
+        blocker={blocker}
+        checks={insight.checks.filter(({ status: checkState }) => checkState === checkStatus)}
+      />
+    );
+  }
+  return (
+    <li className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border/60 px-3 py-2 text-sm last:border-b-0">
+      {content}
+    </li>
+  );
+};
+
+const MergeStatusFooter = ({
+  controls,
+  insight,
+  status,
+  updateInFooter,
+}: {
+  controls: NonNullable<MergeStatusCardProps["controls"]>;
+  insight: PrInsight;
+  status: PrStatusView;
+  updateInFooter: boolean;
+}) => {
+  const { autoMergeAction, pr } = insight;
+  return (
+    <div className="flex flex-wrap items-start gap-2 border-t border-border px-3 py-2.5">
+      {status.action !== null && (
+        <MergeActionButton
+          threadId={controls.threadId}
+          pr={pr}
+          action={status.action}
+          noChecks={status.detail?.kind === "no_checks"}
+        />
+      )}
+      {autoMergeAction.kind === "enable" && (
+        <AutoMergeButton threadId={controls.threadId} pr={pr} action={autoMergeAction} />
+      )}
+      {updateInFooter && (
+        <BranchUpdateButton
+          threadId={controls.threadId}
+          pr={pr}
+          onUpdated={() => controls.onBranchUpdated()}
+        />
+      )}
+    </div>
   );
 };
 
@@ -487,74 +564,23 @@ const MergeStatusCard = ({ insight, status, controls }: MergeStatusCardProps) =>
       </output>
       {blockers.length > 0 && (
         <ul aria-label="Merge blockers" className="flex flex-col border-t border-border">
-          {blockers.map((blocker) => {
-            const checkStatus = CHECK_STATUS_OF_BLOCKER[blocker.code];
-            let content;
-            if (REVIEW_BLOCKERS.has(blocker.code)) {
-              content = (
-                <>
-                  <BlockerLabel blocker={blocker} />
-                  {insight.reviewers.length > 0 && (
-                    <div className="basis-full pl-6">
-                      <ReviewerRows reviewers={insight.reviewers} />
-                    </div>
-                  )}
-                </>
-              );
-            } else if (checkStatus === undefined) {
-              content = (
-                <>
-                  <BlockerLabel blocker={blocker} />
-                  <BlockerFix
-                    code={blocker.code}
-                    pr={pr}
-                    canUpdateBranch={insight.canUpdateBranch}
-                    controls={controls}
-                  />
-                </>
-              );
-            } else {
-              content = (
-                <CheckBlocker
-                  blocker={blocker}
-                  checks={insight.checks.filter(
-                    ({ status: checkState }) => checkState === checkStatus,
-                  )}
-                />
-              );
-            }
-            return (
-              <li
-                key={blocker.code}
-                className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border/60 px-3 py-2 text-sm last:border-b-0"
-              >
-                {content}
-              </li>
-            );
-          })}
+          {blockers.map((blocker) => (
+            <BlockerRow
+              key={blocker.code}
+              blocker={blocker}
+              insight={insight}
+              controls={controls}
+            />
+          ))}
         </ul>
       )}
       {footer && (
-        <div className="flex flex-wrap items-start gap-2 border-t border-border px-3 py-2.5">
-          {status.action !== null && (
-            <MergeActionButton
-              threadId={controls.threadId}
-              pr={pr}
-              action={status.action}
-              noChecks={status.detail?.kind === "no_checks"}
-            />
-          )}
-          {autoMergeAction.kind === "enable" && (
-            <AutoMergeButton threadId={controls.threadId} pr={pr} action={autoMergeAction} />
-          )}
-          {updateInFooter && (
-            <BranchUpdateButton
-              threadId={controls.threadId}
-              pr={pr}
-              onUpdated={() => controls.onBranchUpdated()}
-            />
-          )}
-        </div>
+        <MergeStatusFooter
+          controls={controls}
+          insight={insight}
+          status={status}
+          updateInFooter={updateInFooter}
+        />
       )}
     </section>
   );
@@ -564,13 +590,11 @@ const reviewersInCard = function reviewersInCard(blockers: readonly Blocker[]): 
   return listedBlockers(blockers).some(({ code }) => REVIEW_BLOCKERS.has(code));
 };
 
-const OverviewCard = ({ children }: { children: ReactNode }) => {
-  return (
-    <div className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-background px-3 py-2.5">
-      {children}
-    </div>
-  );
-};
+const OverviewCard = ({ children }: { children: ReactNode }) => (
+  <div className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-background px-3 py-2.5">
+    {children}
+  </div>
+);
 
 const ReviewerList = ({ reviewers }: { reviewers: readonly Reviewer[] }) => {
   if (reviewers.length === 0) {
@@ -762,6 +786,6 @@ const OverviewTabContent = ({ threadId, scrollRoot }: OverviewTabProps) => {
   );
 };
 
-export const OverviewTab = ({ threadId, scrollRoot }: OverviewTabProps) => {
-  return <OverviewTabContent key={threadId} threadId={threadId} scrollRoot={scrollRoot} />;
-};
+export const OverviewTab = ({ threadId, scrollRoot }: OverviewTabProps) => (
+  <OverviewTabContent key={threadId} threadId={threadId} scrollRoot={scrollRoot} />
+);

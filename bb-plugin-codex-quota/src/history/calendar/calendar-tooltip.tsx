@@ -26,90 +26,6 @@ export const displayValue = function displayValue(day: CalendarDay, metric: Toke
 export const subtotalText = function subtotalText(money: CapturedSubtotal): string {
   return `${money.capturedCost === null ? "Unavailable" : capturedEstimate(money.capturedCost)} · ${money.pricedRecords} of ${money.records} records priced · pricing ${money.state}${money.reason === "unsafe-sum" ? ", unsafe monetary sum" : ""}`;
 };
-export const UsageTooltip = ({
-  day,
-  metric,
-  maxWidth,
-  modelView,
-  pinned = false,
-}: {
-  day: CalendarDay;
-  metric: TokenMetric;
-  modelView?: {
-    series: (ModelSeries | CostSeries)[];
-    values: Record<string, number | null>;
-    costFacts?: Record<string, CapturedSubtotal>;
-  };
-  maxWidth?: number;
-  pinned?: boolean;
-}) => {
-  const card = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const element = card.current;
-    if (pinned && element && element.scrollHeight > element.clientHeight) {
-      element.focus({ preventScroll: true });
-    }
-  }, [pinned]);
-  const fallback = () => {
-    const projection = chartData([day], metric);
-    return {
-      series: projection.models,
-      values: projection.rows[0].modelFacts,
-      costFacts: projection.rows[0].costFacts,
-    };
-  };
-  const {
-    series: modelSeries,
-    values: modelValues,
-    costFacts: projectedCosts,
-  } = modelView ?? fallback();
-  const costFacts = projectedCosts ?? (metric === "cost" ? fallback().costFacts : {});
-  const positiveModels = modelSeries.filter((series) => (modelValues[series.key] ?? 0) > 0);
-  const row = "flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1";
-  return (
-    <div
-      role="tooltip"
-      ref={card}
-      tabIndex={pinned ? -1 : undefined}
-      style={{ maxWidth }}
-      className="max-h-[calc(100dvh-16px)] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-md border border-border bg-popover p-3 text-xs leading-relaxed text-popover-foreground shadow-md [overflow-wrap:anywhere]"
-    >
-      <p className="font-medium">
-        <time dateTime={day.date}>{dateLabel(day.date)}</time>
-      </p>
-      <UsageFacts day={day} metric={metric} row={row} />
-      {metric === "tokens" &&
-        positiveModels.some((series) => series.model || series.key === "other") && (
-          <div className="mt-3 border-t border-border pt-2" aria-label="Tokens by model">
-            <p className="font-medium">Tokens by model</p>
-            <ul className="mt-2 space-y-2">
-              {positiveModels.map((series) => {
-                const text = tokenCountText(modelValues[series.key] ?? 0);
-                return (
-                  <li key={series.key} className={row}>
-                    <span className="inline-flex min-w-0 items-center gap-2 text-muted-foreground">
-                      <span
-                        aria-hidden="true"
-                        className="size-2.5 shrink-0 rounded-sm"
-                        style={{ backgroundColor: series.color }}
-                      />
-                      {series.label}
-                    </span>
-                    <span className="tabular-nums" title={`${text.exact} tokens`}>
-                      {text.readable}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
-      {metric === "cost" && modelSeries.length > 0 && (
-        <CapturedCostModels series={modelSeries} facts={costFacts} />
-      )}
-    </div>
-  );
-};
 const valueTitle = function valueTitle(
   metric: TokenMetric,
   recorded: number | null,
@@ -135,39 +51,37 @@ const CapturedCostModels = ({
 }: {
   series: (ModelSeries | CostSeries)[];
   facts: Record<string, CapturedSubtotal>;
-}) => {
-  return (
-    <ul className="mt-3 space-y-2" aria-label="Captured cost by model">
-      {series
-        .filter((series) => facts[series.key].records > 0)
-        .map((series) => {
-          const money = facts[series.key];
-          return (
-            <li
-              key={series.key}
-              className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4"
-              title={`${subtotalText(money)}${money.capturedCost === null ? "" : `; captured USD ${money.capturedCost}`}`}
-            >
-              <span className="inline-flex min-w-0 items-center gap-2 text-muted-foreground">
-                <span
-                  aria-hidden="true"
-                  className="size-2.5 shrink-0 rounded-sm"
-                  style={{ backgroundColor: series.color }}
-                />
-                {series.label}
-              </span>
-              <span className="inline-flex items-baseline justify-end gap-2 text-right tabular-nums">
-                {money.state === "partial" && (
-                  <span className="text-[10px] text-muted-foreground">Partial</span>
-                )}
-                {modelCostLabel(money)}
-              </span>
-            </li>
-          );
-        })}
-    </ul>
-  );
-};
+}) => (
+  <ul className="mt-3 space-y-2" aria-label="Captured cost by model">
+    {series
+      .filter((item) => facts[item.key].records > 0)
+      .map((item) => {
+        const money = facts[item.key];
+        return (
+          <li
+            key={item.key}
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4"
+            title={`${subtotalText(money)}${money.capturedCost === null ? "" : `; captured USD ${money.capturedCost}`}`}
+          >
+            <span className="inline-flex min-w-0 items-center gap-2 text-muted-foreground">
+              <span
+                aria-hidden="true"
+                className="size-2.5 shrink-0 rounded-sm"
+                style={{ backgroundColor: item.color }}
+              />
+              {item.label}
+            </span>
+            <span className="inline-flex items-baseline justify-end gap-2 text-right tabular-nums">
+              {money.state === "partial" && (
+                <span className="text-[10px] text-muted-foreground">Partial</span>
+              )}
+              {modelCostLabel(money)}
+            </span>
+          </li>
+        );
+      })}
+  </ul>
+);
 const UsageFacts = ({
   day,
   metric,
@@ -223,5 +137,89 @@ const UsageFacts = ({
         </div>
       )}
     </dl>
+  );
+};
+export const UsageTooltip = ({
+  day,
+  metric,
+  maxWidth,
+  modelView,
+  pinned = false,
+}: {
+  day: CalendarDay;
+  metric: TokenMetric;
+  modelView?: {
+    series: (ModelSeries | CostSeries)[];
+    values: Record<string, number | null>;
+    costFacts?: Record<string, CapturedSubtotal>;
+  };
+  maxWidth?: number;
+  pinned?: boolean;
+}) => {
+  const card = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = card.current;
+    if (pinned && element && element.scrollHeight > element.clientHeight) {
+      element.focus({ preventScroll: true });
+    }
+  }, [pinned]);
+  const fallback = () => {
+    const projection = chartData([day], metric);
+    return {
+      costFacts: projection.rows[0].costFacts,
+      series: projection.models,
+      values: projection.rows[0].modelFacts,
+    };
+  };
+  const {
+    series: modelSeries,
+    values: modelValues,
+    costFacts: projectedCosts,
+  } = modelView ?? fallback();
+  const costFacts = projectedCosts ?? (metric === "cost" ? fallback().costFacts : {});
+  const positiveModels = modelSeries.filter((series) => (modelValues[series.key] ?? 0) > 0);
+  const row = "flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1";
+  return (
+    <div
+      role="tooltip"
+      ref={card}
+      tabIndex={pinned ? -1 : undefined}
+      style={{ maxWidth }}
+      className="max-h-[calc(100dvh-16px)] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-md border border-border bg-popover p-3 text-xs leading-relaxed text-popover-foreground shadow-md [overflow-wrap:anywhere]"
+    >
+      <p className="font-medium">
+        <time dateTime={day.date}>{dateLabel(day.date)}</time>
+      </p>
+      <UsageFacts day={day} metric={metric} row={row} />
+      {metric === "tokens" &&
+        positiveModels.some((series) => series.model || series.key === "other") && (
+          <div className="mt-3 border-t border-border pt-2" aria-label="Tokens by model">
+            <p className="font-medium">Tokens by model</p>
+            <ul className="mt-2 space-y-2">
+              {positiveModels.map((series) => {
+                const text = tokenCountText(modelValues[series.key] ?? 0);
+                return (
+                  <li key={series.key} className={row}>
+                    <span className="inline-flex min-w-0 items-center gap-2 text-muted-foreground">
+                      <span
+                        aria-hidden="true"
+                        className="size-2.5 shrink-0 rounded-sm"
+                        style={{ backgroundColor: series.color }}
+                      />
+                      {series.label}
+                    </span>
+                    <span className="tabular-nums" title={`${text.exact} tokens`}>
+                      {text.readable}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+      {metric === "cost" && modelSeries.length > 0 && (
+        <CapturedCostModels series={modelSeries} facts={costFacts} />
+      )}
+    </div>
   );
 };

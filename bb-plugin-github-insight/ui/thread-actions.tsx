@@ -104,11 +104,14 @@ export const ThreadActionsProvider = ({
       }
       busyIds.current.add(reviewThreadId);
       update(reviewThreadId, { busy: true, error: null });
-      await (async () => run())()
-        .then((patch) => update(reviewThreadId, { ...patch, busy: false }))
-        .finally(() => {
-          busyIds.current.delete(reviewThreadId);
-        });
+      try {
+        const patch = await run();
+        update(reviewThreadId, { ...patch, busy: false });
+      } catch (error) {
+        busyIds.current.delete(reviewThreadId);
+        throw error;
+      }
+      busyIds.current.delete(reviewThreadId);
     },
     [update],
   );

@@ -28,6 +28,13 @@ const batch = (generation, rows, offset = 0, total = rows.length) => ({
   rows,
   total,
 });
+const runGenerations = async (generations, fn, index = 0) => {
+  if (index >= generations.length) {
+    return;
+  }
+  await fn(generations[index]);
+  await runGenerations(generations, fn, index + 1);
+};
 try {
   globalThis.Date = class extends RealDate {
     constructor(...args) {
@@ -168,35 +175,39 @@ try {
     { ...rows[0], threadId: "thr_b" },
     { ...rows[0], providerIdentity: "provider-c", threadId: "thr_c" },
   ];
-  await Array.from({ length: 7 }, (_, index) => index + 4).reduce(async (previous, generation) => {
-    await previous;
-    view = await reopened.default.handlers.historyReadiness(
-      { identities: batch(generation, stable) },
-      context,
-    );
-  }, Promise.resolve());
+  await runGenerations(
+    Array.from({ length: 7 }, (_, index) => index + 4),
+    async (generation) => {
+      view = await reopened.default.handlers.historyReadiness(
+        { identities: batch(generation, stable) },
+        context,
+      );
+    },
+  );
   assert.equal(view.collection.attribution.backlog, false);
   assert.equal(
     view.collection.attribution.threads.find((r) => r.threadId === "thr_c").totalTokens,
     3000,
   );
-  await Array.from({ length: 6 }, (_, index) => index + 11).reduce(async (previous, generation) => {
-    await previous;
-    view = await reopened.default.handlers.historyReadiness(
-      {
-        identities: batch(
-          generation,
-          stable.map((r) => ({ ...r, title: generation === 16 ? "Updated title" : r.title })),
-        ),
-      },
-      context,
-    );
-    assert.equal(view.collection.attribution.backlog, false);
-    assert.equal(
-      view.collection.attribution.threads.find((r) => r.threadId === "thr_c").totalTokens,
-      3000,
-    );
-  }, Promise.resolve());
+  await runGenerations(
+    Array.from({ length: 6 }, (_, index) => index + 11),
+    async (generation) => {
+      view = await reopened.default.handlers.historyReadiness(
+        {
+          identities: batch(
+            generation,
+            stable.map((r) => ({ ...r, title: generation === 16 ? "Updated title" : r.title })),
+          ),
+        },
+        context,
+      );
+      assert.equal(view.collection.attribution.backlog, false);
+      assert.equal(
+        view.collection.attribution.threads.find((r) => r.threadId === "thr_c").totalTokens,
+        3000,
+      );
+    },
+  );
   assert.equal(
     view.collection.attribution.threads.find((r) => r.threadId === "thr_c").label,
     "Updated title",
@@ -220,7 +231,7 @@ try {
     },
     context,
   );
-  async function finishDiscovery(remaining) {
+  const finishDiscovery = async (remaining) => {
     if (remaining === 0 || !view.collection.attribution.backlog) {
       return;
     }
@@ -240,7 +251,7 @@ try {
       context,
     );
     await finishDiscovery(remaining - 1);
-  }
+  };
   await finishDiscovery(10);
   assert.equal(view.collection.attribution.backlog, false);
   assert.ok(

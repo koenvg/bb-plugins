@@ -20,7 +20,7 @@ const isWireEncoding = (type) => {
   if (!type?.isUnion()) {
     return false;
   }
-  const values = type.types.filter((part) => !(part.flags & ts.TypeFlags.Undefined));
+  const values = type.types.filter((part) => part.flags !== ts.TypeFlags.Undefined);
   return (
     values.length === 2 &&
     values.every((part) => part.isStringLiteral() && ["base64", "utf8"].includes(part.value))
@@ -122,11 +122,6 @@ const isWireLiteral = (node, checker) => {
 };
 
 const encodingCase = {
-  meta: {
-    messages: { casing: "Prefer `{{expected}}` over `{{actual}}`." },
-    schema: [],
-    type: "suggestion",
-  },
   create(context) {
     const { esTreeNodeToTSNodeMap, program } = context.sourceCode.parserServices;
     const checker = program.getTypeChecker();
@@ -150,6 +145,11 @@ const encodingCase = {
       context.report({ data: { actual, expected }, messageId: "casing", node });
     };
     return { JSXText: check, Literal: check };
+  },
+  meta: {
+    messages: { casing: "Prefer `{{expected}}` over `{{actual}}`." },
+    schema: [],
+    type: "suggestion",
   },
 };
 
@@ -182,7 +182,6 @@ const createApiLinter = (
   new ESLint({
     allowInlineConfig: false,
     cwd: root,
-    overrideConfigFile: true,
     overrideConfig: [
       {
         files: [...cliFiles, harness, threadListTest],
@@ -204,6 +203,7 @@ const createApiLinter = (
         rules: { "unicorn/require-post-message-target-origin": "error" },
       },
     ],
+    overrideConfigFile: true,
   });
 
 if (import.meta.main) {

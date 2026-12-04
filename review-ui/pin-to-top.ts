@@ -21,7 +21,7 @@ export const pinToTop = function pinToTop(
 ): () => void {
   let stopped = false;
   let timer: ReturnType<typeof setTimeout>;
-  let observer: ResizeObserver;
+  let observer: ResizeObserver | null = null;
 
   const stop = () => {
     if (stopped) {
@@ -29,7 +29,8 @@ export const pinToTop = function pinToTop(
     }
     stopped = true;
     clearTimeout(timer);
-    observer.disconnect();
+    observer?.disconnect();
+    observer = null;
     for (const event of POINTER_SCROLL_EVENTS) {
       area.removeEventListener(event, stop);
     }

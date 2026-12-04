@@ -82,7 +82,7 @@ const RepoImage = ({ file, alt }: { file: RepoFile; alt: string }) => {
   useEffect(() => {
     let live = true;
     let url: string | null = null;
-    const publish = (state: RepoImageState) => setResult({ request, state });
+    const publish = (nextState: RepoImageState) => setResult({ request, state: nextState });
     const readImage = async function readImage() {
       let image: Awaited<ReturnType<typeof imageBlobResult>>;
       try {
@@ -149,10 +149,7 @@ export const PrMarkdown = ({ content, className }: { content: string; className:
       return;
     }
     const sync = () => {
-      const found: HTMLElement[] = [];
-      element.querySelectorAll<HTMLElement>(`span[id^="${RENDERED_SLOT_ID}"]`).forEach((slot) => {
-        found.push(slot);
-      });
+      const found = [...element.querySelectorAll<HTMLElement>(`span[id^="${RENDERED_SLOT_ID}"]`)];
       setSlots((current) => (sameSlots(current, found) ? current : found));
     };
     sync();

@@ -22,6 +22,13 @@ let leases = 0;
 const previousCodexHome = process.env.CODEX_HOME;
 const previousAntigravityHome = process.env.ANTIGRAVITY_CLI_HOME;
 const pathFor = (ctx) => join(ctx.experimental_paths.dataDir, "history/usage-v1.sqlite");
+const runSequential = async (items, fn, index = 0) => {
+  if (index >= items.length) {
+    return;
+  }
+  await fn(items[index]);
+  await runSequential(items, fn, index + 1);
+};
 
 try {
   // Native input is absent unless this check creates its own fixture.
@@ -67,75 +74,73 @@ try {
     return ctx;
   };
   if (!process.argv[3] || process.argv[3] === "partial") {
-    await [2, 3, 4].reduce(async (previous, version) => {
-      await previous;
-      await ["compact", "owner", "retention"].reduce(async (previous, damage) => {
-        await previous;
-        const ctx = await setup(`partial-${version}-${damage}`);
-        const path = pathFor(ctx);
-        const db = await bundle.openHistoryDatabase(path);
-        if (damage === "compact") {
-          db.exec("DROP TABLE usage_compact");
-        }
-        if (damage === "owner") {
-          db.exec("DELETE FROM history_owner");
-        }
-        if (damage === "retention") {
-          db.exec("DELETE FROM history_retention");
-        }
-        db.exec(`PRAGMA user_version=${version}`);
-        db.close();
-        const before = readFileSync(path);
-        const directory = join(ctx.experimental_paths.dataDir, "history");
-        const files = readdirSync(directory);
-        const control = readFileSync(join(directory, "collector-control-v1.json"));
-        const readiness = await bundle.default.handlers.historyReadiness(null, ctx);
-        assert.equal(readiness.storage, "incompatible");
-        const importResult = await bundle.default.handlers.historicalImport(
-          { command: { action: "status" }, hostId: "host-proof", knownWorkspaces: [] },
-          ctx,
-        );
-        assert.equal(importResult.reason, "storage-incompatible");
-        assert.deepEqual(readFileSync(path), before);
-        assert.deepEqual(readdirSync(directory), files);
-        assert.deepEqual(readFileSync(join(directory, "collector-control-v1.json")), control);
-      }, Promise.resolve());
-    }, Promise.resolve());
+    const partialCases = [2, 3, 4].flatMap((version) =>
+      ["compact", "owner", "retention"].map((damage) => ({ damage, version })),
+    );
+    await runSequential(partialCases, async ({ damage, version }) => {
+      const ctx = await setup(`partial-${version}-${damage}`);
+      const path = pathFor(ctx);
+      const db = await bundle.openHistoryDatabase(path);
+      if (damage === "compact") {
+        db.exec("DROP TABLE usage_compact");
+      }
+      if (damage === "owner") {
+        db.exec("DELETE FROM history_owner");
+      }
+      if (damage === "retention") {
+        db.exec("DELETE FROM history_retention");
+      }
+      db.exec(`PRAGMA user_version=${version}`);
+      db.close();
+      const before = readFileSync(path);
+      const directory = join(ctx.experimental_paths.dataDir, "history");
+      const files = readdirSync(directory);
+      const control = readFileSync(join(directory, "collector-control-v1.json"));
+      const readiness = await bundle.default.handlers.historyReadiness(null, ctx);
+      assert.equal(readiness.storage, "incompatible");
+      const importResult = await bundle.default.handlers.historicalImport(
+        { command: { action: "status" }, hostId: "host-proof", knownWorkspaces: [] },
+        ctx,
+      );
+      assert.equal(importResult.reason, "storage-incompatible");
+      assert.deepEqual(readFileSync(path), before);
+      assert.deepEqual(readdirSync(directory), files);
+      assert.deepEqual(readFileSync(join(directory, "collector-control-v1.json")), control);
+    });
   }
   if (!process.argv[3] || process.argv[3] === "wal") {
-    await ["absent", "empty"].reduce(async (previous, mode) => {
-      await previous;
-      await ["valid", "foreign"].reduce(async (previous, layout) => {
-        await previous;
-        const ctx = await setup(`wal-${mode}-${layout}`);
-        const path = pathFor(ctx);
-        const db = await bundle.openHistoryDatabase(path);
-        if (layout === "foreign") {
-          const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all();
-          for (const { name } of tables) {
-            db.exec(`DROP TABLE ${name}`);
-          }
-          db.exec("CREATE TABLE foreign_records(value TEXT); PRAGMA user_version=1");
+    const walCases = ["absent", "empty"].flatMap((mode) =>
+      ["valid", "foreign"].map((layout) => ({ layout, mode })),
+    );
+    await runSequential(walCases, async ({ layout, mode }) => {
+      const ctx = await setup(`wal-${mode}-${layout}`);
+      const path = pathFor(ctx);
+      const db = await bundle.openHistoryDatabase(path);
+      if (layout === "foreign") {
+        const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all();
+        for (const { name } of tables) {
+          db.exec(`DROP TABLE ${name}`);
         }
-        db.exec("PRAGMA journal_mode=WAL");
-        db.close();
-        if (mode === "empty") {
-          writeFileSync(`${path}-wal`, "");
-        }
-        const before = readFileSync(path);
-        const directory = join(ctx.experimental_paths.dataDir, "history");
-        const files = readdirSync(directory);
-        const readiness = await bundle.default.handlers.historyReadiness(null, ctx);
-        assert.equal(readiness.storage, "unavailable");
-        const importResult = await bundle.default.handlers.historicalImport(
-          { command: { action: "status" }, hostId: "host-proof", knownWorkspaces: [] },
-          ctx,
-        );
-        assert.equal(importResult.reason, "storage-unavailable");
-        assert.deepEqual(readFileSync(path), before);
-        assert.deepEqual(readdirSync(directory), files);
-      }, Promise.resolve());
-    }, Promise.resolve());
+        db.exec("CREATE TABLE foreign_records(value TEXT); PRAGMA user_version=1");
+      }
+      db.exec("PRAGMA journal_mode=WAL");
+      db.close();
+      if (mode === "empty") {
+        writeFileSync(`${path}-wal`, "");
+      }
+      const before = readFileSync(path);
+      const directory = join(ctx.experimental_paths.dataDir, "history");
+      const files = readdirSync(directory);
+      const readiness = await bundle.default.handlers.historyReadiness(null, ctx);
+      assert.equal(readiness.storage, "unavailable");
+      const importResult = await bundle.default.handlers.historicalImport(
+        { command: { action: "status" }, hostId: "host-proof", knownWorkspaces: [] },
+        ctx,
+      );
+      assert.equal(importResult.reason, "storage-unavailable");
+      assert.deepEqual(readFileSync(path), before);
+      assert.deepEqual(readdirSync(directory), files);
+    });
   }
   if (!process.argv[3] || process.argv[3] === "overlap") {
     const ctx = await setup("overlap");
@@ -229,13 +234,13 @@ try {
     });
     assert.equal(response.reason, "ok");
     let view = await call({ action: "start" });
-    async function finishImport(remaining) {
+    const finishImport = async (remaining) => {
       if (remaining === 0 || view.generation?.state !== "stopped") {
         return;
       }
       view = await call({ action: "resume" });
       await finishImport(remaining - 1);
-    }
+    };
     await finishImport(12);
     assert.equal(view.generation.state, "completed");
     assert.equal(view.generation.records, 0);

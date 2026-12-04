@@ -40,8 +40,10 @@ interface ProbeProps {
   threadIds: readonly string[];
   onData?: (data: ThreadTaskData) => void;
 }
+const useThreadTaskData = threadTaskAction.useData ?? missingValue("Expected a non-null value");
+
 const Probe = ({ threadIds, onData }: ProbeProps) => {
-  const data = (threadTaskAction.useData ?? missingValue("Expected a non-null value"))({
+  const data = useThreadTaskData({
     threadIds,
   });
   const sdk = useSdk();
@@ -87,13 +89,11 @@ const RefreshButton = () => {
     </button>
   );
 };
-const RefreshRoot = () => {
-  return (
-    <TasksRefreshProvider>
-      <RefreshButton />
-    </TasksRefreshProvider>
-  );
-};
+const RefreshRoot = () => (
+  <TasksRefreshProvider>
+    <RefreshButton />
+  </TasksRefreshProvider>
+);
 interface Response {
   tasks: Task[];
 }

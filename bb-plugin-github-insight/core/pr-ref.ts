@@ -23,7 +23,7 @@ export const parsePullRequestUrl = function parsePullRequestUrl(
     return null;
   }
   const [, owner, repo, number] = match;
-  return { number: Number(number), owner: owner, repo: repo };
+  return { number: Number(number), owner, repo };
 };
 
 export const prKey = function prKey({ owner, repo, number }: PullRequestRef): string {

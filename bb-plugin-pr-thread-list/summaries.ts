@@ -36,7 +36,7 @@ const eachLimited = async function eachLimited<T>(
           }
         }
       };
-      for await (const _ of (async function* () {
+      for await (const _ of (async function* workerSteps() {
         while (next < items.length) {
           yield runStep();
         }

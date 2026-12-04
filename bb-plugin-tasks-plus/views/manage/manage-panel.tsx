@@ -68,7 +68,7 @@ const LabelEditorRow = ({
         setName("");
         setColor(DEFAULT_COLOR);
       }
-      return;
+      return null;
     });
   };
   return (
@@ -430,7 +430,7 @@ const FolderRow = ({
       if (succeeded) {
         setRenaming(false);
       }
-      return;
+      return null;
     });
   };
 

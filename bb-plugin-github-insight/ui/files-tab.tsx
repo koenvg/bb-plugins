@@ -64,16 +64,17 @@ const useReview = function useReview(threadId: string) {
   const latestDraftsRequest = useRef(0);
 
   const reloadDrafts = useCallback(() => {
-    const request = (latestDraftsRequest.current += 1);
+    latestDraftsRequest.current += 1;
+    const request = latestDraftsRequest.current;
     void rpc.call("getDrafts", { threadId }).then(
       (drafts) => {
         if (request !== latestDraftsRequest.current) {
-          return undefined;
+          return;
         }
         if (drafts.kind !== "ok") {
           return reload();
         }
-        return patch((result) => (result.kind === "ok" ? { ...result, ...drafts } : result));
+        return patch((current) => (current.kind === "ok" ? { ...current, ...drafts } : current));
       },
       () => {
         if (request === latestDraftsRequest.current) {
@@ -85,10 +86,13 @@ const useReview = function useReview(threadId: string) {
 
   const removeCommentDraft = useCallback(
     (draftId: string) =>
-      patch((result) =>
-        result.kind === "ok"
-          ? { ...result, commentDrafts: result.commentDrafts.filter(({ id }) => id !== draftId) }
-          : result,
+      patch((current) =>
+        current.kind === "ok"
+          ? {
+              ...current,
+              commentDrafts: current.commentDrafts.filter(({ id }) => id !== draftId),
+            }
+          : current,
       ),
     [patch],
   );
@@ -162,9 +166,9 @@ interface FilesTabProps {
   jump: FilesJumpRequest | null;
 }
 
-const Padded = ({ children }: { children: ReactNode }) => {
-  return <div className="h-full overflow-y-auto p-3">{children}</div>;
-};
+const Padded = ({ children }: { children: ReactNode }) => (
+  <div className="h-full overflow-y-auto p-3">{children}</div>
+);
 
 const useSendToAgent = function useSendToAgent(
   threadId: string,
@@ -215,20 +219,18 @@ const filesChangedText = function filesChangedText(files: readonly ReviewFile[])
   return files.length === 1 ? "1 file changed" : `${files.length} files changed`;
 };
 
-const CountPill = ({ emphasis, children }: { emphasis: boolean; children: ReactNode }) => {
-  return (
-    <span
-      className={cn(
-        "inline-flex h-5 items-center rounded-full px-2 tabular-nums",
-        emphasis
-          ? "bg-foreground/[0.07] font-medium text-foreground"
-          : "bg-muted text-muted-foreground",
-      )}
-    >
-      {children}
-    </span>
-  );
-};
+const CountPill = ({ emphasis, children }: { emphasis: boolean; children: ReactNode }) => (
+  <span
+    className={cn(
+      "inline-flex h-5 items-center rounded-full px-2 tabular-nums",
+      emphasis
+        ? "bg-foreground/[0.07] font-medium text-foreground"
+        : "bg-muted text-muted-foreground",
+    )}
+  >
+    {children}
+  </span>
+);
 
 const StepButton = ({
   label,
@@ -238,20 +240,18 @@ const StepButton = ({
   label: string;
   icon: "ChevronUp" | "ChevronDown";
   onClick: () => void;
-}) => {
-  return (
-    <IconTooltip label={label}>
-      <button
-        type="button"
-        aria-label={label}
-        className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-        onClick={onClick}
-      >
-        <Icon name={icon} className="size-3.5" />
-      </button>
-    </IconTooltip>
-  );
-};
+}) => (
+  <IconTooltip label={label}>
+    <button
+      type="button"
+      aria-label={label}
+      className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      onClick={onClick}
+    >
+      <Icon name={icon} className="size-3.5" />
+    </button>
+  </IconTooltip>
+);
 
 const CommentStepper = ({ navigation }: { navigation: CommentNavigation }) => {
   if (navigation.position === null) {
@@ -284,34 +284,30 @@ const ShowResolvedSwitch = ({
 }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
-}) => {
-  return (
-    <label className="flex cursor-pointer select-none items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground">
-      <input
-        type="checkbox"
-        className="peer sr-only"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-      <span
-        aria-hidden
-        className="relative h-3.5 w-6 shrink-0 rounded-full bg-muted-foreground/25 transition-colors duration-200 after:absolute after:left-0.5 after:top-0.5 after:size-2.5 after:rounded-full after:bg-background after:shadow-[0_1px_2px_rgb(0_0_0/0.2)] after:transition-transform after:duration-200 after:ease-out peer-checked:bg-primary peer-checked:after:translate-x-2.5 peer-focus-visible:ring-2 peer-focus-visible:ring-ring/50"
-      />
-      Show resolved
-    </label>
-  );
-};
+}) => (
+  <label className="flex cursor-pointer select-none items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground">
+    <input
+      type="checkbox"
+      className="peer sr-only"
+      checked={checked}
+      onChange={(event) => onChange(event.target.checked)}
+    />
+    <span
+      aria-hidden
+      className="relative h-3.5 w-6 shrink-0 rounded-full bg-muted-foreground/25 transition-colors duration-200 after:absolute after:left-0.5 after:top-0.5 after:size-2.5 after:rounded-full after:bg-background after:shadow-[0_1px_2px_rgb(0_0_0/0.2)] after:transition-transform after:duration-200 after:ease-out peer-checked:bg-primary peer-checked:after:translate-x-2.5 peer-focus-visible:ring-2 peer-focus-visible:ring-ring/50"
+    />
+    Show resolved
+  </label>
+);
 
-const ErrorBanner = ({ children }: { children: ReactNode }) => {
-  return (
-    <div
-      role="alert"
-      className="shrink-0 border-b border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
-    >
-      {children}
-    </div>
-  );
-};
+const ErrorBanner = ({ children }: { children: ReactNode }) => (
+  <div
+    role="alert"
+    className="shrink-0 border-b border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+  >
+    {children}
+  </div>
+);
 
 interface ReviewContentProps {
   threadId: string;
@@ -592,6 +588,6 @@ const FilesTabContent = ({ threadId, jump }: FilesTabProps) => {
   );
 };
 
-export const FilesTab = ({ threadId, jump }: FilesTabProps) => {
-  return <FilesTabContent key={threadId} threadId={threadId} jump={jump} />;
-};
+export const FilesTab = ({ threadId, jump }: FilesTabProps) => (
+  <FilesTabContent key={threadId} threadId={threadId} jump={jump} />
+);

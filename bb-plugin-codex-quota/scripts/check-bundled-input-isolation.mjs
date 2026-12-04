@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
 import { fileURLToPath } from "node:url";
+
 const { join } = nodePath;
 // Exercise the same checks and flags as test:bundle, without duplicating its list.
 const packageDir = fileURLToPath(new URL("..", import.meta.url));
@@ -98,7 +99,7 @@ try {
           cwd: packageDir,
           encoding: "utf-8",
           env,
-          timeout: 120000,
+          timeout: 120_000,
         },
       );
       assert.equal(

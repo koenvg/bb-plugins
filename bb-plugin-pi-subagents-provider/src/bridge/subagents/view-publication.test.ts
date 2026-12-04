@@ -16,7 +16,7 @@ it("publishes oversized observations only when rows change, including an omitted
   const session = { ...owner, sessionId: "s".repeat(320) };
   const roots = Array.from({ length: 10 }, (_, i) => ({
     ...node,
-    children: Array.from({ length: 8 }, (_, j) => ({
+    children: Array.from({ length: 8 }, (_step, j) => ({
       ...node,
       id: `step:${j}`,
       kind: "step" as const,
@@ -77,7 +77,7 @@ it("publishes the terminal step's capture when its unchanged workflow was omitte
   };
   const otherWorkflows = Array.from({ length: 14 }, (_, i) => ({
     ...workflow,
-    children: Array.from({ length: 8 }, (_, j) => ({ ...step, id: `step:${j}` })),
+    children: Array.from({ length: 8 }, (_step, j) => ({ ...step, id: `step:${j}` })),
     id: `workflow-${i}`,
   }));
   view.background(owner, [workflow, ...otherWorkflows], false);

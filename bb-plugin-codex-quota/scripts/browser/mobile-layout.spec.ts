@@ -15,11 +15,11 @@ for (const width of [320, 375, 430, 1280]) {
           Object.fromEntries(
             Object.entries(selectors).map(([name, selector]) => {
               const element = document.querySelector(selector);
-              if (element == null) {
+              if (element === null) {
                 throw new Error("Missing browser fixture value: document.querySelector(selector)");
               }
-              const { y, right, width } = element.getBoundingClientRect();
-              return [name, { right, width, y }];
+              const { right, width: elementWidth, y } = element.getBoundingClientRect();
+              return [name, { right, width: elementWidth, y }];
             }),
           ),
         {

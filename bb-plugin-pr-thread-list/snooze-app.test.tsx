@@ -359,7 +359,7 @@ describe("unavailable state and failures", () => {
       })();
       let reads = 0;
       let visibleAtReconnect: string[] | undefined;
-      let invocation: void | Promise<void> = undefined;
+      let invocation;
       const ObserveConnectedCommit = () => {
         const connection = useRealtimeConnectionState();
         const previous = useRef(connection);

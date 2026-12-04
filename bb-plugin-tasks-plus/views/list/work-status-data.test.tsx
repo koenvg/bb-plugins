@@ -44,13 +44,11 @@ const Probe = ({ ids, scope }: { ids: string[]; scope: string }) => {
     </>
   );
 };
-const Root = (props: { ids: string[]; scope: string }) => {
-  return (
-    <TasksRefreshProvider>
-      <Probe {...props} />
-    </TasksRefreshProvider>
-  );
-};
+const Root = (props: { ids: string[]; scope: string }) => (
+  <TasksRefreshProvider>
+    <Probe {...props} />
+  </TasksRefreshProvider>
+);
 const result = (ids: string[], execution = "working") => ({
   byTaskId: Object.fromEntries(ids.map((id) => [id, observation(execution)])),
 });

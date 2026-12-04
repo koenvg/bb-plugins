@@ -13,6 +13,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 import { afterEach, beforeEach, expect, it } from "vitest";
+
 const { dirname, join } = nodePath;
 const pluginRoot = fileURLToPath(new URL("../", import.meta.url));
 const script = join(pluginRoot, "scripts/check-installed-globs.mjs");
@@ -39,7 +40,7 @@ const run = function run(cwd: string) {
     cwd,
     encoding: "utf-8",
     maxBuffer: 64 * 1024,
-    timeout: 10000,
+    timeout: 10_000,
   });
 };
 beforeEach(() => {

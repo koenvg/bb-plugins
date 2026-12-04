@@ -12,7 +12,7 @@ afterEach(async () => {
     const runStep = async () => {
       await disposers.pop()?.();
     };
-    for await (const _ of (async function* () {
+    for await (const _ of (async function* disposeSteps() {
       while (disposers.length > 0) {
         yield runStep();
       }

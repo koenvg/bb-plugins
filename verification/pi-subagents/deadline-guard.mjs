@@ -8,6 +8,25 @@ import { controlAction } from "./action-controller.mjs";
 const execFile = promisify(execute);
 const id = (value) => typeof value === "string" && /^thr_[a-z0-9]{1,64}$/u.test(value);
 
+const validTiming = function validTiming(p, now) {
+  return (
+    Number.isSafeInteger(p.phaseStartedAtMs) &&
+    p.phaseStartedAtMs >= 0 &&
+    p.phaseStartedAtMs <= p.startedAtMs &&
+    Number.isSafeInteger(p.startedAtMs) &&
+    p.startedAtMs <= now &&
+    Number.isSafeInteger(p.limitMs) &&
+    p.limitMs > 0 &&
+    p.limitMs <= 2_147_483_647 &&
+    Number.isSafeInteger(p.stopReserveMs) &&
+    p.stopReserveMs >= 30_000 &&
+    p.stopReserveMs < p.limitMs &&
+    Number.isSafeInteger(p.phaseDeadlineMs) &&
+    p.startedAtMs + p.limitMs <= p.phaseDeadlineMs &&
+    p.startedAtMs + p.limitMs - now > p.stopReserveMs
+  );
+};
+
 export const validatePlan = function validatePlan(p, now = Date.now()) {
   if (
     !p ||
@@ -144,25 +163,6 @@ const addPidReceipts = function addPidReceipts(pids, rows) {
   }
 };
 
-const validTiming = function validTiming(p, now) {
-  return (
-    Number.isSafeInteger(p.phaseStartedAtMs) &&
-    p.phaseStartedAtMs >= 0 &&
-    p.phaseStartedAtMs <= p.startedAtMs &&
-    Number.isSafeInteger(p.startedAtMs) &&
-    p.startedAtMs <= now &&
-    Number.isSafeInteger(p.limitMs) &&
-    p.limitMs > 0 &&
-    p.limitMs <= 2_147_483_647 &&
-    Number.isSafeInteger(p.stopReserveMs) &&
-    p.stopReserveMs >= 30_000 &&
-    p.stopReserveMs < p.limitMs &&
-    Number.isSafeInteger(p.phaseDeadlineMs) &&
-    p.startedAtMs + p.limitMs <= p.phaseDeadlineMs &&
-    p.startedAtMs + p.limitMs - now > p.stopReserveMs
-  );
-};
-
 const run = async function run(p) {
   validatePlan(p);
   const { thread } = await api(["thread", "show", p.threadId, "--json"]);
@@ -211,7 +211,7 @@ const run = async function run(p) {
     const resultPromise = controlAction({
       acceptCompletion: (r) => acceptsReceipt(p, scope, r),
       completion,
-      dispatch: async () => undefined,
+      dispatch: () => Promise.resolve(),
       limitMs: remaining,
       stop: ({ signal }) => stopOwnedThread(p, api, signal),
       stopReserveMs: p.stopReserveMs,

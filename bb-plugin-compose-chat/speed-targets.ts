@@ -55,7 +55,7 @@ const lightSurface = function lightSurface(element: HTMLElement): boolean {
 const speedMode = function speedMode(composer: HTMLElement): SpeedTarget["mode"] | undefined {
   const picker = composer.querySelector('button[aria-label^="Provider, model and reasoning"]');
   const titles = [...(picker?.querySelectorAll("[title]") ?? [])].map((element) =>
-    (element.getAttribute("title") ?? "").replace(/[A-Z]/gu, (letter) => letter.toLowerCase()),
+    (element.getAttribute("title") ?? "").replaceAll(/[A-Z]/gu, (letter) => letter.toLowerCase()),
   );
   if (titles.some((title) => title.endsWith("(ultrafast mode)"))) {
     return "Ultrafast";
@@ -184,7 +184,7 @@ export const observeSpeedTargets = function observeSpeedTargets(
   let nextId = 0;
   const ids = new WeakMap<HTMLElement, number>();
   const observed = new Set<Element>();
-  let resize: ResizeObserver | undefined;
+  const resizeRef: { current: ResizeObserver | undefined } = { current: undefined };
   const targetId = function targetId(frame: HTMLElement): number {
     let id = ids.get(frame);
     if (id === undefined) {
@@ -219,13 +219,13 @@ export const observeSpeedTargets = function observeSpeedTargets(
     }
     for (const node of observed) {
       if (!nodes.has(node)) {
-        resize?.unobserve(node);
+        resizeRef.current?.unobserve(node);
         observed.delete(node);
       }
     }
     for (const node of nodes) {
       if (!observed.has(node)) {
-        resize?.observe(node);
+        resizeRef.current?.observe(node);
         observed.add(node);
       }
     }
@@ -242,7 +242,8 @@ export const observeSpeedTargets = function observeSpeedTargets(
     }
   };
 
-  resize = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(schedule);
+  resizeRef.current =
+    typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(schedule);
   const observer = new MutationObserver((records) => {
     if (records.some((r) => !(r.target instanceof Element && r.target.closest(owned)))) {
       schedule();
@@ -278,7 +279,7 @@ export const observeSpeedTargets = function observeSpeedTargets(
     disposed = true;
     cancelAnimationFrame(scheduled);
     observer.disconnect();
-    resize?.disconnect();
+    resizeRef.current?.disconnect();
     observed.clear();
     window.removeEventListener("resize", schedule);
     window.removeEventListener("scroll", schedule, true);

@@ -63,7 +63,7 @@ describe("production-mounting host boundary without test renderer", () => {
     const { host, container } = setup();
     let created = 0;
     let destroyed = 0;
-    type Snapshot = {
+    interface Snapshot {
       rpc: ReturnType<typeof useRpc>;
       context: ReturnType<typeof useBbContext>;
       navigate: ReturnType<typeof useBbNavigate>;
@@ -71,7 +71,7 @@ describe("production-mounting host boundary without test renderer", () => {
       mount: string;
       subPath: string;
       ticketVisible: boolean;
-    };
+    }
     const latest: { snapshot?: Snapshot } = {};
     const read = () => latest.snapshot ?? missingValue("Expected navigation snapshot");
     const Consumer = ({ subPath, ticketVisible }: { subPath: string; ticketVisible: boolean }) => {
@@ -86,7 +86,9 @@ describe("production-mounting host boundary without test renderer", () => {
           destroyed += 1;
         };
       }, []);
-      latest.snapshot = { context, controller, mount, navigate, rpc, subPath, ticketVisible };
+      useLayoutEffect(() => {
+        latest.snapshot = { context, controller, mount, navigate, rpc, subPath, ticketVisible };
+      });
       return <output>{subPath}</output>;
     };
     host.lifecycle.mount(container, Consumer);
@@ -187,17 +189,19 @@ describe("production-mounting host boundary without test renderer", () => {
     );
     const { host, container } = setup(rpcBackend);
     const received: unknown[] = [];
-    type Snapshot = {
+    interface Snapshot {
       rpc: ReturnType<typeof useRpc>;
       connection: ReturnType<typeof useRealtimeConnectionState>;
-    };
+    }
     const latest: { snapshot?: Snapshot } = {};
     const read = () => latest.snapshot ?? missingValue("Expected realtime snapshot");
     const Consumer = ({ subPath }: { subPath: string; ticketVisible: boolean }) => {
       const rpc = useRpc();
       const connection = useRealtimeConnectionState();
       useRealtime("tasks:changed", (payload) => received.push({ payload, subPath }));
-      latest.snapshot = { connection, rpc };
+      useLayoutEffect(() => {
+        latest.snapshot = { connection, rpc };
+      });
       return <output>{connection}</output>;
     };
     host.lifecycle.mount(container, Consumer);

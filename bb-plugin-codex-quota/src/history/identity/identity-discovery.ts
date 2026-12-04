@@ -54,11 +54,11 @@ const initial = (generation: number, evidenceAll = true): State => ({
 const PAGE = 50;
 const save = (database: HistoryDatabase, state: State) =>
   database.prepare("UPDATE discovery_state SET value=? WHERE id=1").run(JSON.stringify(state));
-const carryOwnedEvidence = async function carryOwnedEvidence(
+const carryOwnedEvidence = function carryOwnedEvidence(
   database: HistoryDatabase,
   state: State,
   signal: AbortSignal,
-): Promise<void> {
+): void {
   // The completed catalog is also the canonical evidence store. On the
   // first upgraded scan, recover unique evidence from all older snapshots
   // before any cleanup. Later scans need only the previous catalog.
@@ -111,11 +111,11 @@ const carryOwnedEvidence = async function carryOwnedEvidence(
     save(database, state);
   });
 };
-const carryUnresolvedEvidence = async function carryUnresolvedEvidence(
+const carryUnresolvedEvidence = function carryUnresolvedEvidence(
   database: HistoryDatabase,
   state: State,
   signal: AbortSignal,
-): Promise<void> {
+): void {
   // Carry retained host-neutral evidence into the next catalog. Absence of
   // metadata is not proof of ownership, including for an offline host.
   const rows = database
@@ -493,10 +493,12 @@ export const createIdentityDiscovery = function createIdentityDiscovery(
       });
     }
     if (state.phase === "evidence") {
-      return carryOwnedEvidence(database, state, signal);
+      carryOwnedEvidence(database, state, signal);
+      return;
     }
     if (state.phase === "uncertainty") {
-      return carryUnresolvedEvidence(database, state, signal);
+      carryUnresolvedEvidence(database, state, signal);
+      return;
     }
     if (state.phase === "fingerprint") {
       database.transaction(() => {
@@ -532,7 +534,7 @@ export const createIdentityDiscovery = function createIdentityDiscovery(
       }
       save(database, state);
     }
-    if (refresh && state.phase === "complete" && now() - state.finishedAt >= 60000) {
+    if (refresh && state.phase === "complete" && now() - state.finishedAt >= 60_000) {
       state = initial(state.generation + 1, !state.retained);
       save(database, state);
     }

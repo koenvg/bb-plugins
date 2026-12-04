@@ -51,6 +51,25 @@ const withoutLastReply = function withoutLastReply() {
 
 const rateLimited = new GhFailureError({ kind: "rate_limited", resetAt: null });
 
+const changingTimeline = function changingTimeline() {
+  let current: unknown = timelines["cli-14578"];
+  const reads: (string | null)[] = [];
+  const deps = serviceWith({
+    fetchTimelinePage: (_target, before) =>
+      Promise.try(() => {
+        reads.push(before);
+        return current;
+      }),
+  });
+  return { ...deps, change: () => (current = withoutLastReply()), reads };
+};
+
+const settle = async function settle() {
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  setTimeout(() => resolve(undefined), 0);
+  await promise;
+};
+
 describe("timeline service", () => {
   it("reads the newest page of the thread's PR", async () => {
     const { service, pages } = serviceWith();
@@ -225,23 +244,6 @@ describe("timeline service", () => {
   });
 
   describe("newest page cache", () => {
-    const changingTimeline = function changingTimeline() {
-      let current: unknown = timelines["cli-14578"];
-      const reads: (string | null)[] = [];
-      const deps = serviceWith({
-        fetchTimelinePage: (_target, before) =>
-          Promise.try(() => {
-            reads.push(before);
-            return current;
-          }),
-      });
-      return { ...deps, change: () => (current = withoutLastReply()), reads };
-    };
-
-    const settle = async function settle() {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    };
-
     it("returns the stored page within a minute without a GitHub read", async () => {
       const { service, reads, clock } = changingTimeline();
       await service.getTimeline("thr_1", null);

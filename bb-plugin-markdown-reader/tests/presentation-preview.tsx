@@ -10,6 +10,13 @@ import "./preview.css";
 import parityReport from "../../packages/markdown-document/test/fixtures/parity-report.md?raw";
 import "../../packages/markdown-document/test/fixtures/parity.css";
 
+const requireFixture = function requireFixture<T>(value: T | null | undefined, label: string): T {
+  if (value === null || value === undefined) {
+    throw new Error(`Missing fixture value: ${label}`);
+  }
+  return value;
+};
+
 const params = new URLSearchParams(location.search);
 if (params.has("parity")) {
   document.documentElement.dataset.documentParity = "true";
@@ -108,10 +115,3 @@ panel.append(slot.container);
 Object.assign(window, {
   presentationFixture: { inspection: slot.inspection, panel, target, text },
 });
-
-function requireFixture<T>(value: T | null | undefined, label: string): T {
-  if (value == null) {
-    throw new Error(`Missing fixture value: ${label}`);
-  }
-  return value;
-}

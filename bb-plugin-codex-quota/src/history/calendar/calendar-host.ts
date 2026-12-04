@@ -27,7 +27,7 @@ export const createHostDayCache = function createHostDayCache(): HostDayCache {
         get(key: string) {
           const hit = entries.get(key);
           if (!hit) {
-            return undefined;
+            return;
           }
           entries.delete(key);
           entries.set(key, hit);

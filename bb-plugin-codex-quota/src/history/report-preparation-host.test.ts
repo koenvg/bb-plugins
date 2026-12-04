@@ -17,10 +17,7 @@ const { join } = nodePath;
 const roots: string[] = [];
 const now = Date.parse("2026-10-01T12:00:00Z");
 afterEach(async () => {
-  await roots.splice(0).reduce(async (previous, root) => {
-    await previous;
-    await rm(root, { force: true, recursive: true });
-  }, Promise.resolve());
+  await Promise.all(roots.splice(0).map((root) => rm(root, { force: true, recursive: true })));
 });
 it("prepares multiple host batches without reading bodies, maintaining history, or changing controls and assets", async () => {
   const dataDir = await mkdtemp(join(tmpdir(), "bbp143-host-"));
@@ -88,7 +85,9 @@ it("prepares multiple host batches without reading bodies, maintaining history, 
   try {
     const progress = new Set<string>();
     let calls = 0;
-    async function readPreparation(): Promise<z.infer<typeof hostPreparationSchema>> {
+    const readPreparation = async function readPreparation(): Promise<
+      z.infer<typeof hostPreparationSchema>
+    > {
       const result = await harness.experimental_call("reportPreparation", {
         identities: {
           generation: 1,
@@ -114,7 +113,7 @@ it("prepares multiple host batches without reading bodies, maintaining history, 
         return readPreparation();
       }
       return result;
-    }
+    };
     const result = await readPreparation();
     expect(calls).toBe(4);
     expect(progress.size).toBe(5);

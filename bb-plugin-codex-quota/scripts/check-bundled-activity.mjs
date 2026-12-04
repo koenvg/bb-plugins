@@ -3,6 +3,7 @@ import { writeFileSync } from "node:fs";
 import nodePath from "node:path";
 import { createBundleFixture } from "./bundle-fixture.mjs";
 import { experimental_createHostEntryHarness } from "@get-bb/plugin-sdk/testing/host";
+
 const { join } = nodePath;
 // Actual self-contained host artifact, synthetic isolated Pi auth only. All network is stubbed.
 const agentDir = createBundleFixture("codex-activity-");
@@ -17,7 +18,7 @@ const writeAuth = (token) =>
     JSON.stringify({
       "openai-codex": {
         access: token,
-        expires: now + 3600000,
+        expires: now + 3_600_000,
         refresh: "synthetic-refresh",
         type: "oauth",
       },
@@ -76,7 +77,7 @@ try {
   const { observedAt } = activity.snapshot;
   await harness.experimental_call("activity", {});
   assert.equal(calls, 1);
-  now += 300000;
+  now += 300_000;
   fail = true;
   const stale = await harness.experimental_call("activity", { refresh: true });
   assert.equal(stale.state, "stale");

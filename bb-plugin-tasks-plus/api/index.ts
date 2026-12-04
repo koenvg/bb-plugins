@@ -778,9 +778,7 @@ export const registerHandlers = function registerHandlers(
       return { projects: store.tasks.listProjects(input.folderId) };
     },
     listTaskPullRequests(input) {
-      return Promise.try(() => {
-        return listTaskPullRequests(bb, store, input.taskId, prStatus);
-      });
+      return Promise.try(() => listTaskPullRequests(bb, store, input.taskId, prStatus));
     },
     listTaskThreads(input) {
       return { taskThreads: store.tasks.listTaskThreads(input.taskId) };

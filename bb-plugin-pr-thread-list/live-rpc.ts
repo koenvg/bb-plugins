@@ -26,7 +26,9 @@ export const useLiveRpc = function useLiveRpc<T>(
     });
   }
   const { generation } = connectionVersion;
-  const reload = useRef<() => void>(() => undefined);
+  const reload = useRef<() => void>(() => {
+    // Replaced once the effect subscribes.
+  });
   useRealtime(channel, () => reload.current());
   useEffect(() => {
     let current = true;
@@ -35,26 +37,29 @@ export const useLiveRpc = function useLiveRpc<T>(
       latestLoad += 1;
       const thisLoad = latestLoad;
       setLoadStatus({ generation, status: "loading" });
-      read()
-        .then((result) => {
+      const run = async () => {
+        try {
+          const result = await read();
           if (current && thisLoad === latestLoad) {
             setValue(result);
             setLoadStatus({ generation, status: "ready" });
           }
-          return;
-        })
-        .catch(() => {
+        } catch {
           if (current && thisLoad === latestLoad) {
             setLoadStatus({ generation, status: "error" });
           }
-        });
+        }
+      };
+      void run();
     };
     reload.current = load;
     load();
     const unsubscribe = subscribe?.(load);
     return () => {
       current = false;
-      reload.current = () => undefined;
+      reload.current = () => {
+        // Unmounted; ignore late reload triggers.
+      };
       unsubscribe?.();
     };
   }, [read, subscribe, generation]);

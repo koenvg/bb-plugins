@@ -16,6 +16,7 @@ import { historyObserved } from "../storage/history-projection.js";
 import { calendarMoney, moneyColumns } from "./calendar-money.js";
 import type { MoneyAggregate } from "./calendar-money.js";
 import { comparisonReasons } from "./calendar-comparison.js";
+
 const excludedUsage = function excludedUsage(db: HistoryDatabase, query: CalendarQuery) {
   let filter = "1=1";
   let values: string[] = [];
@@ -206,23 +207,22 @@ const readRange = async function readRange(
   if (!prepared.ok) {
     return prepared.report;
   }
-  const totalsDays =
+  const aggregated =
     prepared.start < prepared.end
-      ? (
-          await aggregateDays(
-            db,
-            {
-              end: prepared.end,
-              group: query.group,
-              start: prepared.start,
-              timezone: query.timezone,
-              ...prepared.scope,
-            },
-            retention.detail_cutoff,
-            { ...options, observedAt: prepared.observedAt },
-          )
-        ).filter((day) => day.events > 0)
+      ? await aggregateDays(
+          db,
+          {
+            end: prepared.end,
+            group: query.group,
+            start: prepared.start,
+            timezone: query.timezone,
+            ...prepared.scope,
+          },
+          retention.detail_cutoff,
+          { ...options, observedAt: prepared.observedAt },
+        )
       : [];
+  const totalsDays = aggregated.filter((day) => day.events > 0);
   options?.signal?.throwIfAborted();
   return buildRangeSnapshot(db, query, retention, prepared, totalsDays);
 };

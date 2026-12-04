@@ -91,7 +91,7 @@ export const DestinationProvider = function DestinationProvider({
         if (
           !result.remote &&
           !/^\/api\/v1\/plugins\/markdown-reader\/http\/image\?asset=[a-z\d_-]+$/u.test(
-            result.url.replace(/[A-Z]/gu, (letter) => letter.toLowerCase()),
+            result.url.replaceAll(/[A-Z]/gu, (letter) => letter.toLowerCase()),
           )
         ) {
           return;
@@ -112,7 +112,6 @@ export const DestinationProvider = function DestinationProvider({
           ),
         };
       }
-      return;
     },
   };
   return children(policy);

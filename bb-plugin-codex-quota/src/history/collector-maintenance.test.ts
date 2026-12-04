@@ -9,6 +9,7 @@ import { packagedCollectorAsset } from "./collection/collector-compatibility.js"
 import { readFileSync } from "node:fs";
 import type * as FileSystemPromises from "node:fs/promises";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
+
 const { join } = nodePath;
 const publicationFailure = vi.hoisted(() => ({ control: "" }));
 vi.mock("node:fs/promises", async (original) => {
@@ -174,13 +175,13 @@ it("uses queued eligibility rather than an earlier readiness, including a queued
   f.history.dispose();
 });
 it("cancellation settles the caller but retains the real queue turn", async () => {
-  const { promise: held, resolve: release } = Promise.withResolvers<void>();
-  const { promise: started, resolve: entered } = Promise.withResolvers<void>();
+  const { promise: held, resolve: release } = Promise.withResolvers<null>();
+  const { promise: started, resolve: entered } = Promise.withResolvers<null>();
   let opens = 0;
   const history = createHostHistory({
     storage: async () => {
       if ((opens += 1) === 1) {
-        entered();
+        entered(null);
         await held;
       }
       return null;
@@ -199,7 +200,7 @@ it("cancellation settles the caller but retains the real queue turn", async () =
     });
     await setImmediate();
     expect(opens).toBe(1);
-    release();
+    release(null);
     expect(await queued).toEqual({
       collector: "unchecked",
       reason: "storage-unavailable",
@@ -209,7 +210,7 @@ it("cancellation settles the caller but retains the real queue turn", async () =
     });
     expect(opens).toBe(2);
   } finally {
-    release();
+    release(null);
     history.dispose();
   }
 });
@@ -378,14 +379,14 @@ it("rechecks missing eligibility after waiting behind uncooperative queued work"
   f.history.dispose();
   const factory = requireFixtureValue(await loadHistoryStorage());
   let loads = 0;
-  const { promise: held, resolve: release } = Promise.withResolvers<void>();
-  const { promise: started, resolve: entered } = Promise.withResolvers<void>();
+  const { promise: held, resolve: release } = Promise.withResolvers<null>();
+  const { promise: started, resolve: entered } = Promise.withResolvers<null>();
   const history = createHostHistory({
     agentDir: () => f.agent,
     now: () => Date.UTC(2026, 9, 1),
     storage: async () => {
       if ((loads += 1) === 1) {
-        entered();
+        entered(null);
         await held;
       }
       return factory;
@@ -396,7 +397,7 @@ it("rechecks missing eligibility after waiting behind uncooperative queued work"
   const repair = history.repairExisting(f.context);
   const control = await readFile(f.control);
   await rm(f.asset);
-  release();
+  release(null);
   await active;
   expect(await repair).toMatchObject({ kind: "refused", reason: "collector-missing" });
   expect(await readFile(f.control)).toEqual(control);

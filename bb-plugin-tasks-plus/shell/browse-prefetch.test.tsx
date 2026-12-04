@@ -203,8 +203,12 @@ describe("prefetch from the rendered visible order", () => {
     const slot = fixture("all?task=TSK-2", {
       getTaskByKey: (raw) => {
         const { taskKey } = rpcInput(raw);
-        if (taskKey === "TSK-2") return selected.promise;
-        if (taskKey === "TSK-4") return next.promise;
+        if (taskKey === "TSK-2") {
+          return selected.promise;
+        }
+        if (taskKey === "TSK-4") {
+          return next.promise;
+        }
         return { task: records.find((task) => task.key === taskKey) };
       },
     });

@@ -1,7 +1,8 @@
 // Local lab only. The SDK host owns SQLite and validates every RPC input/output.
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { createStore, registerTasksApi } from "../../api/index.js";
-import { type Task, tasksRpcContract } from "../../shared/contract.js";
+import { tasksRpcContract } from "../../shared/contract.js";
+import type { Task } from "../../shared/contract.js";
 // @ts-expect-error Existing Node fixture helper has no declaration file.
 import { createFixture } from "./fixture.mjs";
 

@@ -33,14 +33,10 @@ const call = async function call(name: string, args: object, credential?: string
   return result2.result;
 };
 const poll = function poll(operationId: string) {
-  return Promise.try(() => {
-    return call("bb_get_operation", { operationId });
-  });
+  return Promise.try(() => call("bb_get_operation", { operationId }));
 };
 const local = function local(argv: string[]) {
-  return Promise.try(() => {
-    return f.host.harness.behavior.runCli(argv);
-  });
+  return Promise.try(() => f.host.harness.behavior.runCli(argv));
 };
 const inspect = async function inspect(operationId: string) {
   const result = await local(["operations", "--operation", operationId, "--json"]);
@@ -53,8 +49,8 @@ const resolve = function resolve(
   tool: Tool,
   delivery?: string,
 ) {
-  return Promise.try(() => {
-    return local([
+  return Promise.try(() =>
+    local([
       "resolve-operation",
       operationId,
       "--outcome",
@@ -65,8 +61,8 @@ const resolve = function resolve(
       "--json",
       ...(tool !== "bb_start_thread" || outcome === "accepted" ? ["--thread", "thr_target"] : []),
       ...(delivery ? ["--delivery", delivery] : []),
-    ]);
-  });
+    ]),
+  );
 };
 const setup = async function setup(options: Parameters<typeof fixture>[1] = {}) {
   f = await fixture({}, { limits: { responseWaitMs: 50, sdkDeadlineMs: 100 }, ...options });

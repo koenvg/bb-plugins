@@ -1,10 +1,11 @@
 import { test as base, expect } from "@playwright/test";
-export { expect } from "@playwright/test";
 import type { Locator, Page, TestInfo } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { crc32, deflateSync } from "node:zlib";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
+
+export { expect } from "@playwright/test";
 
 // All browser contexts are fresh and owned by Playwright. Unexpected traffic is
 // blocked, then fails the test. Suite-specific page routes supply synthetic images.
@@ -106,13 +107,13 @@ export const focusProof = async function focusProof(locator: Locator) {
 export const revealed = (target: Locator) =>
   target.evaluate((e) => {
     const ancestor = e.closest(".markdown-reader");
-    if (ancestor == null) {
+    if (ancestor === null) {
       throw new Error('Missing browser fixture value: e.closest(".markdown-reader")');
     }
     const panel = ancestor;
     const r = e.getBoundingClientRect();
     const element = panel.querySelector(".mr-toolbar");
-    if (element == null) {
+    if (element === null) {
       throw new Error('Missing browser fixture value: panel.querySelector(".mr-toolbar")');
     }
     const toolbar = element.getBoundingClientRect();

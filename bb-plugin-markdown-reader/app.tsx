@@ -10,7 +10,7 @@ import type { ResolveDocumentDestinations } from "./destination-view";
 
 const FileReader = ({ path, source, Original, experimental_lineRange }: PluginFileOpenerProps) => {
   const composer = useComposer();
-  const key = composer.key;
+  const { key } = composer;
   const available = composer.scope.kind === "thread" || composer.scope.kind === "new-thread";
   const destination = useMemo<ExcerptDestination>(
     () => ({

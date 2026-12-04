@@ -31,16 +31,16 @@ const pointer = async function pointer(page: Page, second: number, last = 599) {
   await page.mouse.move(box.x + (box.width * second) / last, box.y + 110);
 };
 const lineFacts = function lineFacts(surface: Locator) {
-  return Promise.try(() => {
-    return surface.evaluate((svg) => {
+  return Promise.try(() =>
+    surface.evaluate((svg) => {
       const path = svg.querySelector('path[stroke-width="2"]');
-      if (path == null) {
+      if (path === null) {
         throw new Error(
           "Missing browser fixture value: svg.querySelector('path[stroke-width=\"2\"]')",
         );
       }
       const d = path.getAttribute("d");
-      if (d == null) {
+      if (d === null) {
         throw new Error('Missing browser fixture value: path.getAttribute("d")');
       }
       const points = Array.from(d.matchAll(/[ML](?<x>-?[\d.]+),(?<y>-?[\d.]+)/gu), (match) => [
@@ -48,8 +48,8 @@ const lineFacts = function lineFacts(surface: Locator) {
         Number(match[2]),
       ]);
       return { d, points, viewBox: svg.getAttribute("viewBox") };
-    });
-  });
+    }),
+  );
 };
 const withinViewport = async function withinViewport(page: Page) {
   const bounds = requireFixtureValue(await native(page).boundingBox());
@@ -323,7 +323,7 @@ for (const width of [360, 375, 480, 1280]) {
         );
         await page.evaluate(() => {
           const main = document.querySelector("main");
-          if (main == null) {
+          if (main === null) {
             throw new Error('Missing browser fixture value: document.querySelector("main")');
           }
           const shell = document.createElement("div");
@@ -334,7 +334,7 @@ for (const width of [360, 375, 480, 1280]) {
           document.body.append(shell);
           shell.append(spacer, main);
           const element2 = document.querySelector(".live-output-rate-surface");
-          if (element2 == null) {
+          if (element2 === null) {
             throw new Error(
               'Missing browser fixture value: document.querySelector(".live-output-rate-surface")',
             );
@@ -343,7 +343,7 @@ for (const width of [360, 375, 480, 1280]) {
         });
         await page.locator(".live-output-rate-surface").evaluate((element) => {
           const parentElement2 = element.parentElement;
-          if (parentElement2 == null) {
+          if (parentElement2 === null) {
             throw new Error("Missing browser fixture value: element.parentElement");
           }
           parentElement2.style.overflow = "hidden";
@@ -463,7 +463,7 @@ for (const width of [360, 375, 480, 1280]) {
         await page.screenshot({ path: info.outputPath("axes-tooltip.png") });
         await page.evaluate(() => {
           const element3 = document.querySelector("#scrolling-shell");
-          if (element3 == null) {
+          if (element3 === null) {
             throw new Error(
               'Missing browser fixture value: document.getElementById("scrolling-shell")',
             );
@@ -562,7 +562,7 @@ test("document listener and native observer lifetimes survive same-task leave/Es
   expect(await page.evaluate(() => window.outputResources().keys)).toBe(1);
   await page.evaluate(() => {
     const element4 = document.querySelector(".live-output-rate-surface");
-    if (element4 == null) {
+    if (element4 === null) {
       throw new Error(
         'Missing browser fixture value: document .querySelector(".live-output-rate-surface")',
       );

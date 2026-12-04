@@ -111,12 +111,12 @@ window.outputFixture = {
         release?.(data());
       } else {
         await (() => {
-          const { promise: pendingPromise2, resolve, reject } = Promise.withResolvers<void>();
+          const { promise: pendingPromise2, resolve, reject } = Promise.withResolvers<undefined>();
           try {
             const deadline = Date.now() + 3000;
             const check = () => {
               if (calls > previous) {
-                resolve();
+                resolve(undefined);
               } else if (Date.now() > deadline) {
                 reject(new Error("snapshot did not poll"));
               } else {
