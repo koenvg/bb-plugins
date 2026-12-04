@@ -446,9 +446,9 @@ const message = (stopReason: AssistantMessage["stopReason"]): AssistantMessage =
 });
 
 it.each(["bb-first", "bb-last"])(
-  "real pinned Pi 1.5 starts B inside an async settlement handler before A stdout (%s)",
+  "real pinned Pi 1.8 starts B inside an async settlement handler before A stdout (%s)",
   async (order) => {
-    expect(VERSION).toBe("1.5.2");
+    expect(VERSION).toBe("1.8.0");
     const h = harness();
     const dir = mkdtempSync(join(tmpdir(), "bb-pi-real-settlement-"));
     const settingsManager = SettingsManager.inMemory({
