@@ -7,6 +7,7 @@ import { initializeHistory } from "../src/history/storage/history-projection.js"
 import { openHistoryDatabase } from "../src/history/storage/history-storage.js";
 import type { CalendarQuery } from "../src/history/calendar/calendar-contract.js";
 import { requireFixtureValue } from "../src/require-fixture-value.test-support.js";
+
 const { join } = nodePath;
 export const prepareNativeUsageFixture = async function prepareNativeUsageFixture(
   fixtures = fileURLToPath(new URL("../fixtures/", import.meta.url)),

@@ -26,13 +26,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const List = () => {
-  return (
-    <TasksRefreshProvider>
-      <ListView projectId="project-a" />
-    </TasksRefreshProvider>
-  );
-};
+const List = () => (
+  <TasksRefreshProvider>
+    <ListView projectId="project-a" />
+  </TasksRefreshProvider>
+);
 
 const renderList = function renderList() {
   const tasks = [

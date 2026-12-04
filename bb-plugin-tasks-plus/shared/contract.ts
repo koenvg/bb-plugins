@@ -4,15 +4,17 @@ import { z } from "zod";
 import { TASK_SORTS, TASKS_PAGE_DEFAULT_LIMIT, TASKS_PAGE_MAX_LIMIT } from "./pagination.js";
 
 // Zod emits fields and validation issues in shape order.
-function orderedFields<const Entry extends readonly [string, unknown]>(...entries: Entry[]) {
-  return Object.fromEntries(entries) as { [Field in Entry as Field[0]]: Field[1] };
-}
-
-function orderedStrictObject<const Entry extends readonly [string, z.ZodType]>(
+const orderedFields = function orderedFields<const Entry extends readonly [string, unknown]>(
   ...entries: Entry[]
 ) {
+  return Object.fromEntries(entries) as { [Field in Entry as Field[0]]: Field[1] };
+};
+
+const orderedStrictObject = function orderedStrictObject<
+  const Entry extends readonly [string, z.ZodType],
+>(...entries: Entry[]) {
   return z.strictObject(orderedFields(...entries));
-}
+};
 
 export const TASK_STATUSES = [
   "backlog",

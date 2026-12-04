@@ -24,7 +24,9 @@ interface NewCommentGlow {
 
 const NO_GLOW: NewCommentGlow = {
   glowingIds: new Set(),
-  markSeen: () => undefined,
+  markSeen: () => {
+    // Default no-op when rendered outside NewCommentGlowContext.
+  },
   root: { current: null },
   watches: () => false,
 };
@@ -70,7 +72,9 @@ export const useNewCommentGlowState = function useNewCommentGlowState(
     if (commentIds.length === 0) {
       return;
     }
-    rpc.call("markCommentsSeen", { commentIds, threadId }).catch(() => undefined);
+    rpc.call("markCommentsSeen", { commentIds, threadId }).catch(() => {
+      // Marking comments seen is best-effort.
+    });
   }, [rpc, threadId]);
 
   useEffect(

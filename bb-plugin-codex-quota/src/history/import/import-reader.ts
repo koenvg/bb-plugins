@@ -19,55 +19,6 @@ import type { Frozen, Generation, Candidate, ImportOptions } from "./import-stat
 import { validateFrozen } from "./import-catalog.js";
 
 const { basename, join, normalize } = nodePath;
-export const header = async function header(
-  db: HistoryDatabase,
-  g: Generation,
-  f: Frozen,
-  c: Candidate,
-  o: ImportOptions,
-) {
-  let source: Awaited<ReturnType<typeof confinedFile>> | undefined;
-  const previousBytes = g.bytes;
-  try {
-    o.signal.throwIfAborted();
-    source = await confinedFile(f.roots[c.root], c.name);
-    await revalidateFile(source.file, f.roots[c.root], c.name, source.stamp);
-    o.signal.throwIfAborted();
-    const bytes = Buffer.alloc(Math.min(64 * 1024, source.stamp.size));
-    o.bodyRead?.();
-    const { bytesRead } = await source.file.read(bytes, 0, bytes.length, 0);
-    g.bytes += bytesRead;
-    const end = bytes.subarray(0, bytesRead).indexOf(10);
-    if (end === -1) {
-      omit(db, g, c, bytesRead >= 64 * 1024 ? "oversize-record" : "invalid-record");
-      return;
-    }
-    let parsed: ReturnType<typeof importedHeaderSchema.safeParse>;
-    try {
-      parsed = importedHeaderSchema.safeParse(parseLine(bytes.subarray(0, end)));
-    } catch {
-      omit(db, g, c, "invalid-record");
-      return;
-    }
-    if (!parsed.success) {
-      omit(db, g, c, "invalid-record");
-      return;
-    }
-    await recordHeader(db, g, f, c, source, parsed.data, end + 1, o.signal);
-  } catch {
-    if (o.signal.aborted) {
-      throw o.signal.reason;
-    }
-    omit(db, g, c, source ? "source-changed" : "missing-source");
-  } finally {
-    if (source) {
-      await source.file.close();
-    }
-    if (g.bytes !== previousBytes) {
-      db.prepare("UPDATE import_generations SET bytes=? WHERE id=?").run(g.bytes, g.id);
-    }
-  }
-};
 const recordHeader = async function recordHeader(
   db: HistoryDatabase,
   g: Generation,
@@ -144,6 +95,55 @@ const recordHeader = async function recordHeader(
       sessionId: h.id,
       workspace: h.cwd,
     });
+  }
+};
+export const header = async function header(
+  db: HistoryDatabase,
+  g: Generation,
+  f: Frozen,
+  c: Candidate,
+  o: ImportOptions,
+) {
+  let source: Awaited<ReturnType<typeof confinedFile>> | undefined;
+  const previousBytes = g.bytes;
+  try {
+    o.signal.throwIfAborted();
+    source = await confinedFile(f.roots[c.root], c.name);
+    await revalidateFile(source.file, f.roots[c.root], c.name, source.stamp);
+    o.signal.throwIfAborted();
+    const bytes = Buffer.alloc(Math.min(64 * 1024, source.stamp.size));
+    o.bodyRead?.();
+    const { bytesRead } = await source.file.read(bytes, 0, bytes.length, 0);
+    g.bytes += bytesRead;
+    const end = bytes.subarray(0, bytesRead).indexOf(10);
+    if (end === -1) {
+      omit(db, g, c, bytesRead >= 64 * 1024 ? "oversize-record" : "invalid-record");
+      return;
+    }
+    let parsed: ReturnType<typeof importedHeaderSchema.safeParse>;
+    try {
+      parsed = importedHeaderSchema.safeParse(parseLine(bytes.subarray(0, end)));
+    } catch {
+      omit(db, g, c, "invalid-record");
+      return;
+    }
+    if (!parsed.success) {
+      omit(db, g, c, "invalid-record");
+      return;
+    }
+    await recordHeader(db, g, f, c, source, parsed.data, end + 1, o.signal);
+  } catch {
+    if (o.signal.aborted) {
+      throw o.signal.reason;
+    }
+    omit(db, g, c, source ? "source-changed" : "missing-source");
+  } finally {
+    if (source) {
+      await source.file.close();
+    }
+    if (g.bytes !== previousBytes) {
+      db.prepare("UPDATE import_generations SET bytes=? WHERE id=?").run(g.bytes, g.id);
+    }
   }
 };
 interface Entry {

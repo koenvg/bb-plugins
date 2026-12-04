@@ -253,7 +253,6 @@ describe("public document interface", () => {
             ),
           };
         }
-        return;
       },
     };
     const { container, rerender } = render(

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import nodePath from "node:path";
 import { describe, expect, it } from "vitest";
 import { createImageStore } from "../lib/images";
+
 const { join } = nodePath;
 const setup = async function setup() {
   const root = await mkdtemp(join(tmpdir(), "annotate-images-"));

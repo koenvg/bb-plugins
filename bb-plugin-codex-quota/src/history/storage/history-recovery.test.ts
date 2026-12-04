@@ -16,15 +16,13 @@ import { openHistoryDatabase, loadHistoryStorage } from "./history-storage.js";
 import { readCalendarTotals } from "./history-retention.js";
 import { controlCollector } from "../collection/collector-control.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
+import { forEachSerial } from "../../serial.js";
 
 const { join } = nodePath;
 
 const roots: string[] = [];
 afterEach(async () => {
-  await roots.splice(0).reduce(async (previous, root) => {
-    await previous;
-    await rm(root, { force: true, recursive: true });
-  }, Promise.resolve());
+  await Promise.all(roots.splice(0).map((root) => rm(root, { force: true, recursive: true })));
 });
 const at = Date.parse("2026-10-01T12:00:00.000Z");
 const fixture = async function fixture() {
@@ -114,8 +112,7 @@ it("quarantines only confirmed corrupt owned storage, preserves sidecars and rec
 it("does not quarantine permission/IO/capability failures or raw error messages", async () => {
   const f = await fixture();
   const bytes = await readFile(f.path);
-  await ["EACCES", "EIO", "SQLITE_BUSY", "SQLITE_CANTOPEN"].reduce(async (previous, code) => {
-    await previous;
+  await forEachSerial(["EACCES", "EIO", "SQLITE_BUSY", "SQLITE_CANTOPEN"], async (code) => {
     const failing = createHostHistory({
       agentDir: () => f.agent,
       storage: () =>
@@ -126,7 +123,7 @@ it("does not quarantine permission/IO/capability failures or raw error messages"
     const view = await failing.read(f.context);
     expect(view.reason).toBe("storage-unavailable");
     expect(JSON.stringify(view)).not.toContain("secret");
-  }, Promise.resolve());
+  });
   expect(await readFile(f.path)).toEqual(bytes);
   const directoryEntries = await readdir(f.directory);
   expect(directoryEntries.some((n) => n.startsWith("quarantine-"))).toBe(false);
@@ -152,12 +149,11 @@ it("leaves a newer schema and all sidecars untouched even with a saved unfinishe
         return factory(p, r);
       }),
   });
-  await ([undefined, "repair", "install"] as const).reduce(async (previous, action) => {
-    await previous;
+  await forEachSerial([undefined, "repair", "install"] as const, async (action) => {
     expect(
       await (action ? history.control(action, f.context) : history.read(f.context)),
     ).toMatchObject({ reason: "storage-incompatible" });
-  }, Promise.resolve());
+  });
   expect(calls).toBe(0);
   expect(
     await Promise.all([f.path, `${f.path}-wal`, `${f.path}-shm`].map((p) => readFile(p))),
@@ -306,10 +302,7 @@ it.each([
   const f = await fixture();
   await rm(f.path);
   const names = await readdir(f.directory);
-  await names.reduce(async (previous, name) => {
-    await previous;
-    await rm(join(f.directory, name), { recursive: true });
-  }, Promise.resolve());
+  await Promise.all(names.map((name) => rm(join(f.directory, name), { recursive: true })));
   const evidencePath = join(f.directory, evidence);
   const contents =
     evidence === "collector-control-v1.json"

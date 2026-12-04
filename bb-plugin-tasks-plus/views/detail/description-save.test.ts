@@ -37,9 +37,11 @@ const setup = function setup(
 
 const flushMicrotasks = () =>
   (() => {
-    const { promise, resolve, reject } = Promise.withResolvers<void>();
+    const { promise, resolve, reject } = Promise.withResolvers<undefined>();
     try {
-      setTimeout(resolve, 0);
+      setTimeout(() => {
+        resolve(undefined);
+      }, 0);
     } catch (setupError) {
       reject(setupError);
     }
@@ -120,8 +122,10 @@ describe("createDescriptionSaver", () => {
     const { timer, saver } = setup(async (_taskId, markdown) => {
       calls.push(markdown);
       await (() => {
-        const { promise, resolve } = Promise.withResolvers<void>();
-        release = resolve;
+        const { promise, resolve } = Promise.withResolvers<undefined>();
+        release = () => {
+          resolve(undefined);
+        };
         return promise;
       })();
       return { ok: true };

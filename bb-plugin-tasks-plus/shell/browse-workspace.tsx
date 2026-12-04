@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { RefObject } from "react";
 import { useBbNavigate } from "@get-bb/plugin-sdk/app";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
@@ -21,6 +22,105 @@ import {
 import type { ResolvedTasksRoute } from "./routes.js";
 
 export type BrowseRoute = Extract<ResolvedTasksRoute, { kind: "all" | "active" | "project" }>;
+
+interface BrowseDetailPaneProps {
+  contextRevision: number;
+  detailHidden: boolean;
+  detailRef: RefObject<HTMLElement | null>;
+  onMissing: (taskKey: string, stillUnavailable?: () => boolean) => void;
+  onOpenStandalone: (taskKey: string) => void;
+  onReady: (taskKey: string) => void;
+  onScroll: (top: number) => void;
+  openTaskLink: (taskKey: string) => void;
+  paging: ReturnType<typeof useBrowseShortcuts>;
+  readyKey: string | null;
+  selectedKey: string | null;
+}
+
+const BrowseDetailPane = ({
+  contextRevision,
+  detailHidden,
+  detailRef,
+  onMissing,
+  onOpenStandalone,
+  onReady,
+  onScroll,
+  openTaskLink,
+  paging,
+  readyKey,
+  selectedKey,
+}: BrowseDetailPaneProps) => (
+  <section
+    ref={detailRef}
+    aria-label="Selected ticket"
+    hidden={detailHidden}
+    inert={detailHidden}
+    tabIndex={-1}
+    onScroll={(event) => {
+      if (!detailHidden) {
+        onScroll(event.currentTarget.scrollTop);
+      }
+    }}
+    className="h-full min-h-0 min-w-0 overflow-y-auto overscroll-contain"
+  >
+    <ShortcutOwner value={{ rootRef: detailRef }}>
+      {selectedKey ? (
+        <>
+          <div className="sticky top-0 z-10 flex min-h-10 bg-background items-center gap-2 border-b border-border-hairline px-3 text-xs text-muted-foreground">
+            <span className="min-w-0 flex-1 truncate">{selectedKey}</span>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-7 pointer-coarse:size-11"
+              aria-label="Previous task"
+              disabled={!paging.previous}
+              onClick={() => paging.move(-1)}
+            >
+              <Icon name="ChevronUp" className="size-3.5" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-7 pointer-coarse:size-11"
+              aria-label="Next task"
+              disabled={!paging.next}
+              onClick={() => paging.move(1)}
+            >
+              <Icon name="ChevronDown" className="size-3.5" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+              aria-label="Open standalone ticket"
+              onClick={() => onOpenStandalone(selectedKey)}
+            >
+              <Icon name="ArrowUpRight" className="size-3.5" />
+            </Button>
+          </div>
+          {readyKey ? (
+            <TaskLinkNavigationContext.Provider value={openTaskLink}>
+              <DetailView
+                taskKey={readyKey}
+                onReady={onReady}
+                onMissing={onMissing}
+                reconcileRevision={contextRevision}
+              />
+            </TaskLinkNavigationContext.Provider>
+          ) : (
+            <output className="block p-6 text-sm text-muted-foreground">
+              Waiting for the ticket list…
+            </output>
+          )}
+        </>
+      ) : (
+        <p className="flex h-full items-center justify-center p-6 text-sm text-muted-foreground">
+          Select a ticket to view and edit
+        </p>
+      )}
+    </ShortcutOwner>
+  </section>
+);
 
 /** The accepted route is the only selected identity. The list owns its rendered order;
  * this boundary owns composition and safe requests, never another editor session. */
@@ -311,79 +411,21 @@ export const BrowseWorkspace = ({
         onReveal={openTicket}
         recovery={paneUnavailable && selectedKey !== null}
       >
-        <section
-          ref={detailRef}
-          aria-label="Selected ticket"
-          hidden={detailHidden}
-          inert={detailHidden}
-          tabIndex={-1}
-          onScroll={(event) => {
-            if (!detailHidden) {
-              detailScroll.current = {
-                key: selectedKey,
-                top: event.currentTarget.scrollTop,
-              };
-            }
+        <BrowseDetailPane
+          contextRevision={contextRevision}
+          detailHidden={detailHidden}
+          detailRef={detailRef}
+          onMissing={onMissing}
+          onOpenStandalone={(taskKey) => navigation.go({ kind: "task", taskKey })}
+          onReady={handleReady}
+          onScroll={(top) => {
+            detailScroll.current = { key: selectedKey, top };
           }}
-          className="h-full min-h-0 min-w-0 overflow-y-auto overscroll-contain"
-        >
-          <ShortcutOwner value={{ rootRef: detailRef }}>
-            {selectedKey ? (
-              <>
-                <div className="sticky top-0 z-10 flex min-h-10 bg-background items-center gap-2 border-b border-border-hairline px-3 text-xs text-muted-foreground">
-                  <span className="min-w-0 flex-1 truncate">{selectedKey}</span>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-7 pointer-coarse:size-11"
-                    aria-label="Previous task"
-                    disabled={!paging.previous}
-                    onClick={() => paging.move(-1)}
-                  >
-                    <Icon name="ChevronUp" className="size-3.5" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-7 pointer-coarse:size-11"
-                    aria-label="Next task"
-                    disabled={!paging.next}
-                    onClick={() => paging.move(1)}
-                  >
-                    <Icon name="ChevronDown" className="size-3.5" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-                    aria-label="Open standalone ticket"
-                    onClick={() => navigation.go({ kind: "task", taskKey: selectedKey })}
-                  >
-                    <Icon name="ArrowUpRight" className="size-3.5" />
-                  </Button>
-                </div>
-                {readyKey ? (
-                  <TaskLinkNavigationContext.Provider value={openTaskLink}>
-                    <DetailView
-                      taskKey={readyKey}
-                      onReady={handleReady}
-                      onMissing={onMissing}
-                      reconcileRevision={contextRevision}
-                    />
-                  </TaskLinkNavigationContext.Provider>
-                ) : (
-                  <output className="block p-6 text-sm text-muted-foreground">
-                    Waiting for the ticket list…
-                  </output>
-                )}
-              </>
-            ) : (
-              <p className="flex h-full items-center justify-center p-6 text-sm text-muted-foreground">
-                Select a ticket to view and edit
-              </p>
-            )}
-          </ShortcutOwner>
-        </section>
+          openTaskLink={openTaskLink}
+          paging={paging}
+          readyKey={readyKey}
+          selectedKey={selectedKey}
+        />
       </TicketPanelContent>
     </div>
   );

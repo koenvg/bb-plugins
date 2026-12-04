@@ -24,61 +24,63 @@ const stopActivation = (event: React.KeyboardEvent) => {
 const identity = function identity(pr: WorkPr) {
   return `${new URL(pr.url).pathname.split("/").slice(1, 3).join("/")} #${pr.number}`;
 };
-const GitHubLink = ({ pr, compact = false }: { pr: WorkPr; compact?: boolean }) => {
-  return (
-    <a
-      href={pr.url}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={`Open GitHub PR ${identity(pr)}, ${[LABELS[pr.state], ...currentConditions(pr)].join(", ")}`}
-      className={
-        compact
-          ? CHIP
-          : "break-words text-sm underline decoration-border underline-offset-2 hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-      }
-      onClick={(event) => event.stopPropagation()}
-      onKeyDown={stopActivation}
-    >
-      {compact ? (
-        <>
-          <Icon name="GitPullRequest" className="size-3 shrink-0" />
-          <span>
-            PR #{pr.number} ·{" "}
-            <span className={primaryBucket(pr).problem ? "text-destructive" : undefined}>
-              {primaryBucket(pr).label}
-            </span>
+const GitHubLink = ({ pr, compact = false }: { pr: WorkPr; compact?: boolean }) => (
+  <a
+    href={pr.url}
+    target="_blank"
+    rel="noopener noreferrer"
+    aria-label={`Open GitHub PR ${identity(pr)}, ${[LABELS[pr.state], ...currentConditions(pr)].join(", ")}`}
+    className={
+      compact
+        ? CHIP
+        : "break-words text-sm underline decoration-border underline-offset-2 hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+    }
+    onClick={(event) => event.stopPropagation()}
+    onKeyDown={stopActivation}
+  >
+    {compact ? (
+      <>
+        <Icon name="GitPullRequest" className="size-3 shrink-0" />
+        <span>
+          PR #{pr.number} ·{" "}
+          <span className={primaryBucket(pr).problem ? "text-destructive" : undefined}>
+            {primaryBucket(pr).label}
           </span>
-        </>
-      ) : (
-        identity(pr)
-      )}
-    </a>
-  );
-};
+        </span>
+      </>
+    ) : (
+      identity(pr)
+    )}
+  </a>
+);
 
-type FreshnessSubscription = { nextChange: () => number; notify: () => void };
+interface FreshnessSubscription {
+  nextChange: () => number;
+  notify: () => void;
+}
 const freshnessSubscriptions = new Set<FreshnessSubscription>();
 let freshnessTimer: ReturnType<typeof setTimeout> | undefined;
 let scheduledChange = Infinity;
 
-const scheduleFreshnessCheck = function scheduleFreshnessCheck(at: number) {
-  if (at >= scheduledChange) {
-    return;
-  }
-  clearTimeout(freshnessTimer);
-  scheduledChange = at;
-  freshnessTimer = setTimeout(recheckFreshness, Math.min(at - Date.now(), 2 ** 31 - 1));
-};
-
-const recheckFreshness = function recheckFreshness() {
-  scheduledChange = Infinity;
-  freshnessTimer = undefined;
-  let nextChange = Infinity;
-  for (const subscription of freshnessSubscriptions) {
-    nextChange = Math.min(nextChange, subscription.nextChange());
-    subscription.notify();
-  }
-  scheduleFreshnessCheck(nextChange);
+const freshnessScheduler = {
+  recheck() {
+    scheduledChange = Infinity;
+    freshnessTimer = undefined;
+    let nextChange = Infinity;
+    for (const subscription of freshnessSubscriptions) {
+      nextChange = Math.min(nextChange, subscription.nextChange());
+      subscription.notify();
+    }
+    freshnessScheduler.schedule(nextChange);
+  },
+  schedule(at: number) {
+    if (at >= scheduledChange) {
+      return;
+    }
+    clearTimeout(freshnessTimer);
+    scheduledChange = at;
+    freshnessTimer = setTimeout(freshnessScheduler.recheck, Math.min(at - Date.now(), 2 ** 31 - 1));
+  },
 };
 
 const createFreshnessSnapshot = function createFreshnessSnapshot(items: readonly WorkPr[]) {
@@ -100,24 +102,25 @@ const createFreshnessSnapshot = function createFreshnessSnapshot(items: readonly
       snapshot = aged;
     }
     sampledAt = now;
-    nextChange = items.reduce(
-      (earliest, pr) => Math.min(earliest, nextRichDetailsChange(pr, now)),
-      Infinity,
-    );
+    let earliestChange = Infinity;
+    for (const pr of items) {
+      earliestChange = Math.min(earliestChange, nextRichDetailsChange(pr, now));
+    }
+    nextChange = earliestChange;
     return snapshot;
   };
   return {
     read,
     subscribe(notify: () => void) {
       const subscription = {
-        notify,
         nextChange: () => {
           read();
           return nextChange;
         },
+        notify,
       };
       freshnessSubscriptions.add(subscription);
-      scheduleFreshnessCheck(subscription.nextChange());
+      freshnessScheduler.schedule(subscription.nextChange());
       return () => {
         freshnessSubscriptions.delete(subscription);
         if (freshnessSubscriptions.size !== 0) {

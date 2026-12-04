@@ -138,9 +138,9 @@ const registerScrollTests = (collapsed: boolean) => {
       scroll.scrollTop = 0;
       fireEvent.scroll(scroll);
       await (() => {
-        const { promise, resolve, reject } = Promise.withResolvers<void>();
+        const { promise, resolve, reject } = Promise.withResolvers<undefined>();
         try {
-          requestAnimationFrame(() => resolve());
+          requestAnimationFrame(() => resolve(undefined));
         } catch (setupError) {
           reject(setupError);
         }

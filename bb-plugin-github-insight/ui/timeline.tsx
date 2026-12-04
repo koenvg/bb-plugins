@@ -73,27 +73,26 @@ const useTimeline = function useTimeline(threadId: string, refreshedAt: number) 
   }, [source]);
 
   const reload = useCallback(async (fresh = false) => {
-    const source = committedSource.current;
+    const active = committedSource.current;
     latestRequest.current += 1;
     const request = latestRequest.current;
-    return readTimeline(source.rpc, source.threadId, null, fresh).then((page) => {
-      if (request !== latestRequest.current || committedSource.current !== source) {
-        return;
-      }
-      setHasPr(page.kind !== "no_pr");
-      setReadError(page.kind === "error" ? page.message : null);
-      if (page.kind !== "ok") {
-        return;
-      }
-      setConversation((current) => ({
-        description: page.description,
-        events: mergeEvents(current?.events ?? [], page.events),
-        newCommentIds: page.newCommentIds,
-        olderCursor: current?.olderLoaded ? current.olderCursor : page.olderCursor,
-        olderLoaded: current?.olderLoaded ?? false,
-        pr: prOf(page),
-      }));
-    });
+    const page = await readTimeline(active.rpc, active.threadId, null, fresh);
+    if (request !== latestRequest.current || committedSource.current !== active) {
+      return;
+    }
+    setHasPr(page.kind !== "no_pr");
+    setReadError(page.kind === "error" ? page.message : null);
+    if (page.kind !== "ok") {
+      return;
+    }
+    setConversation((current) => ({
+      description: page.description,
+      events: mergeEvents(current?.events ?? [], page.events),
+      newCommentIds: page.newCommentIds,
+      olderCursor: current?.olderLoaded ? current.olderCursor : page.olderCursor,
+      olderLoaded: current?.olderLoaded ?? false,
+      pr: prOf(page),
+    }));
   }, []);
 
   useEffect(() => {
@@ -146,25 +145,23 @@ const useTimeline = function useTimeline(threadId: string, refreshedAt: number) 
 
 type Timeline = ReturnType<typeof useTimeline>;
 
-const DescriptionSkeleton = () => {
-  return (
-    <output className="flex flex-col gap-2">
-      <span className="sr-only">Loading description…</span>
-      <div
-        aria-hidden="true"
-        className="h-3 w-40 animate-pulse rounded bg-muted motion-reduce:animate-none"
-      />
-      <div
-        aria-hidden="true"
-        className="h-3 w-full animate-pulse rounded bg-muted motion-reduce:animate-none"
-      />
-      <div
-        aria-hidden="true"
-        className="h-3 w-2/3 animate-pulse rounded bg-muted motion-reduce:animate-none"
-      />
-    </output>
-  );
-};
+const DescriptionSkeleton = () => (
+  <output className="flex flex-col gap-2">
+    <span className="sr-only">Loading description…</span>
+    <div
+      aria-hidden="true"
+      className="h-3 w-40 animate-pulse rounded bg-muted motion-reduce:animate-none"
+    />
+    <div
+      aria-hidden="true"
+      className="h-3 w-full animate-pulse rounded bg-muted motion-reduce:animate-none"
+    />
+    <div
+      aria-hidden="true"
+      className="h-3 w-2/3 animate-pulse rounded bg-muted motion-reduce:animate-none"
+    />
+  </output>
+);
 
 const EventHeader = ({
   actor,
@@ -205,14 +202,12 @@ const EventHeader = ({
 
 const FOLDED_HEIGHT_PX = 320;
 
-const Body = ({ markdown }: { markdown: string }) => {
-  return (
-    <PrMarkdown
-      content={markdown}
-      className="min-w-0 overflow-x-auto text-sm leading-relaxed break-words [contain:inline-size] [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto"
-    />
-  );
-};
+const Body = ({ markdown }: { markdown: string }) => (
+  <PrMarkdown
+    content={markdown}
+    className="min-w-0 overflow-x-auto text-sm leading-relaxed break-words [contain:inline-size] [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto"
+  />
+);
 
 const DescriptionBody = ({ body }: { body: string }) => {
   const content = useRef<HTMLDivElement>(null);
@@ -306,41 +301,37 @@ const conversationSummary = function conversationSummary(
   return parts.length === 0 ? undefined : parts.join(" · ");
 };
 
-const TimelineError = ({ message, retry }: { message: string; retry: () => void }) => {
-  return (
-    <div
-      role="alert"
-      className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm"
-    >
-      <Icon name="AlertCircle" className="size-4 shrink-0 text-destructive" />
-      <span className="min-w-0 flex-1 break-words">{message}</span>
-      <button type="button" className={SECONDARY_BUTTON} onClick={retry}>
-        Retry
-      </button>
-    </div>
-  );
-};
+const TimelineError = ({ message, retry }: { message: string; retry: () => void }) => (
+  <div
+    role="alert"
+    className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm"
+  >
+    <Icon name="AlertCircle" className="size-4 shrink-0 text-destructive" />
+    <span className="min-w-0 flex-1 break-words">{message}</span>
+    <button type="button" className={SECONDARY_BUTTON} onClick={retry}>
+      Retry
+    </button>
+  </div>
+);
 
-const TimelineSkeleton = () => {
-  return (
-    <output className="flex flex-col gap-3">
-      <span className="sr-only">Loading conversation…</span>
-      {[0, 1].map((row) => (
-        <div
-          key={row}
-          aria-hidden="true"
-          className="flex flex-col gap-2 rounded-lg border border-border bg-background px-3 py-2.5"
-        >
-          <div className="flex items-center gap-1.5">
-            <div className="size-4 animate-pulse rounded-full bg-muted motion-reduce:animate-none" />
-            <div className="h-3 w-28 animate-pulse rounded bg-muted motion-reduce:animate-none" />
-          </div>
-          <div className="ml-6 h-3 w-3/4 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+const TimelineSkeleton = () => (
+  <output className="flex flex-col gap-3">
+    <span className="sr-only">Loading conversation…</span>
+    {[0, 1].map((row) => (
+      <div
+        key={row}
+        aria-hidden="true"
+        className="flex flex-col gap-2 rounded-lg border border-border bg-background px-3 py-2.5"
+      >
+        <div className="flex items-center gap-1.5">
+          <div className="size-4 animate-pulse rounded-full bg-muted motion-reduce:animate-none" />
+          <div className="h-3 w-28 animate-pulse rounded bg-muted motion-reduce:animate-none" />
         </div>
-      ))}
-    </output>
-  );
-};
+        <div className="ml-6 h-3 w-3/4 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+      </div>
+    ))}
+  </output>
+);
 
 const RailItem = ({
   kind,
@@ -354,22 +345,20 @@ const RailItem = ({
   tone: string;
   onCard: boolean;
   children: ReactNode;
-}) => {
-  return (
-    <li data-rail-item={kind} className="relative min-w-0 pl-8">
-      <span
-        aria-hidden="true"
-        className={cn(
-          "absolute left-0 flex size-5 items-center justify-center rounded-full border border-border bg-background",
-          onCard ? "top-2" : "top-0",
-        )}
-      >
-        <Icon name={icon} className={cn("size-3", tone)} />
-      </span>
-      {children}
-    </li>
-  );
-};
+}) => (
+  <li data-rail-item={kind} className="relative min-w-0 pl-8">
+    <span
+      aria-hidden="true"
+      className={cn(
+        "absolute left-0 flex size-5 items-center justify-center rounded-full border border-border bg-background",
+        onCard ? "top-2" : "top-0",
+      )}
+    >
+      <Icon name={icon} className={cn("size-3", tone)} />
+    </span>
+    {children}
+  </li>
+);
 
 const REVIEW_VERDICT = {
   approved: { icon: "CircleCheck", label: "Approved", text: SUCCESS_TEXT, tone: "text-success" },
@@ -441,9 +430,9 @@ const CommentCard = ({ commentId, children }: { commentId: string; children: Rea
   );
 };
 
-const Card = ({ children }: { children: ReactNode }) => {
-  return <div className={CARD_CLASS}>{children}</div>;
-};
+const Card = ({ children }: { children: ReactNode }) => (
+  <div className={CARD_CLASS}>{children}</div>
+);
 
 const ReviewItem = ({ review }: { review: Extract<TimelineEntry, { kind: "review" }> }) => {
   const showFiles = useShowFiles();
@@ -543,31 +532,29 @@ const TimelineList = ({
 }: {
   older: ReactNode;
   entries: readonly TimelineEntry[];
-}) => {
-  return (
-    <ol className="relative flex flex-col gap-3 before:absolute before:inset-y-3 before:left-[9.5px] before:w-px before:bg-border">
-      {older && (
-        <RailItem kind="older" icon="MoreHorizontal" tone="text-muted-foreground" onCard={false}>
-          {older}
+}) => (
+  <ol className="relative flex flex-col gap-3 before:absolute before:inset-y-3 before:left-[9.5px] before:w-px before:bg-border">
+    {older && (
+      <RailItem kind="older" icon="MoreHorizontal" tone="text-muted-foreground" onCard={false}>
+        {older}
+      </RailItem>
+    )}
+    {entries.map((entry) => {
+      const marker = markerOf(entry);
+      return (
+        <RailItem
+          key={entry.id}
+          kind="event"
+          icon={marker.icon}
+          tone={marker.tone}
+          onCard={hasCard(entry)}
+        >
+          <TimelineItem entry={entry} />
         </RailItem>
-      )}
-      {entries.map((entry) => {
-        const marker = markerOf(entry);
-        return (
-          <RailItem
-            key={entry.id}
-            kind="event"
-            icon={marker.icon}
-            tone={marker.tone}
-            onCard={hasCard(entry)}
-          >
-            <TimelineItem entry={entry} />
-          </RailItem>
-        );
-      })}
-    </ol>
-  );
-};
+      );
+    })}
+  </ol>
+);
 
 const CommentBox = ({
   pr,

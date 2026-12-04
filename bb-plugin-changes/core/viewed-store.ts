@@ -1,6 +1,7 @@
 import { messageOf, targetKey } from "./changes";
 import type { DiffTarget } from "./changes";
 import type { UpdateViewedResult, ViewedMarks } from "./viewed-files";
+
 export interface ViewedEntry {
   marks: ViewedMarks | null;
   collapsed: ReadonlyMap<string, boolean>;

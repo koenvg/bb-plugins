@@ -48,6 +48,7 @@ export const LabelsPicker = ({
       .then(({ label }) => {
         onChange([...task.labelIds, label.id]);
         setQuery("");
+        return null;
       })
       .finally(() => setCreating(false));
   };

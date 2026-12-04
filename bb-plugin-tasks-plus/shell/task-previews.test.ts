@@ -84,11 +84,7 @@ describe("session task previews", () => {
     const previews = createTaskPreviews(fetch);
     await previews.load("TSK-1");
     await Array.fromAsync(
-      (function* () {
-        for (let n = 0; n <= TASK_PREVIEW_ENTRIES; n += 1) {
-          yield n;
-        }
-      })(),
+      Array.from({ length: TASK_PREVIEW_ENTRIES + 1 }, (_, n) => n),
       async (n) => {
         previews.invalidate("TSK-1", `save-${n}`);
         await previews.load("TSK-1");
@@ -123,11 +119,7 @@ describe("session task previews", () => {
     );
     const release = previews.subscribe("TSK-1", () => {});
     await Array.fromAsync(
-      (function* () {
-        for (let n = 1; n <= TASK_PREVIEW_ENTRIES; n += 1) {
-          yield n;
-        }
-      })(),
+      Array.from({ length: TASK_PREVIEW_ENTRIES }, (_, index) => index + 1),
       async (n) => {
         await previews.load(`TSK-${n}`);
       },

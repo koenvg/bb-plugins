@@ -58,13 +58,14 @@ export const useProjectOverview = function useProjectOverview(
       return;
     }
     readAttempt.current = attempt;
-    const request = (generation.current += 1);
+    generation.current += 1;
+    const request = generation.current;
     let current = true;
     let settled = false;
     activeRead.current = true;
     setReading(true);
     const valid = () => current && alive.current && generation.current === request;
-    const reading = rpc.call("listProjectSummaries", {}).then((result) => {
+    const readPromise = rpc.call("listProjectSummaries", {}).then((result) => {
       if (!valid()) {
         return;
       }
@@ -73,7 +74,7 @@ export const useProjectOverview = function useProjectOverview(
     });
     const handled = (async () => {
       try {
-        await reading;
+        await readPromise;
       } catch (error) {
         if (valid()) {
           setReadError(message(error));
@@ -107,14 +108,16 @@ export const useProjectOverview = function useProjectOverview(
     setPending(row.id);
     setWriteError(null);
     setSaved(null);
-    await (async () => rpc.call("setEnablement", { enabledOverride, projectId: row.id }))()
-      .then((state) => {
-        if (state.projectId !== row.id) {
-          throw new Error("Project response did not match the save target.");
+    try {
+      const state = await rpc.call("setEnablement", { enabledOverride, projectId: row.id });
+      if (state.projectId !== row.id) {
+        if (alive.current) {
+          setWriteError({
+            id: row.id,
+            message: "Project response did not match the save target.",
+          });
         }
-        if (!alive.current) {
-          return;
-        }
+      } else if (alive.current) {
         generation.current += 1;
         setRows(
           (old) =>
@@ -129,22 +132,20 @@ export const useProjectOverview = function useProjectOverview(
                 : item,
             ) ?? null,
         );
-        return setSaved(`Saved settings for ${row.name}.`);
-      })
-      .catch((error: unknown) => {
-        if (alive.current) {
-          setWriteError({ id: row.id, message: message(error) });
-        }
-      })
-      .finally(() => {
-        writeLock.current = false;
-        if (alive.current) {
-          setPending(null);
-          if (refreshAfter) {
-            refresh();
-          }
-        }
-      });
+        setSaved(`Saved settings for ${row.name}.`);
+      }
+    } catch (error: unknown) {
+      if (alive.current) {
+        setWriteError({ id: row.id, message: message(error) });
+      }
+    }
+    writeLock.current = false;
+    if (alive.current) {
+      setPending(null);
+      if (refreshAfter) {
+        refresh();
+      }
+    }
   };
   const confirmPrompt = function confirmPrompt(state: ProjectState) {
     generation.current += 1;

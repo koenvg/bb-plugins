@@ -3,6 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, copyFileSync, rmSy
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
 import { pathToFileURL } from "node:url";
+
 const { join } = nodePath;
 // Owned synthetic package proof. No installed source, real capture, account or transcript access.
 const root = mkdtempSync(join(tmpdir(), "bbp21-money-bundle-"));
@@ -77,10 +78,10 @@ try {
       .map((value) => JSON.stringify(value))
       .join("\n")}\n`,
   );
-  async function readUntilReady(remaining) {
+  const readUntilReady = async (remaining) => {
     const result = await bundled.default.handlers.historyReadiness(null, context);
     return result.collection.backlog && remaining > 1 ? readUntilReady(remaining - 1) : result;
-  }
+  };
   const ready = await readUntilReady(80);
   assert.equal(ready.collection.backlog, false);
   const bytes = readFileSync(path);
@@ -221,7 +222,7 @@ try {
     command({ action: "start" }),
     importedContext,
   );
-  async function finishImport(remaining) {
+  const finishImport = async (remaining) => {
     if (remaining === 0 || imported.generation.state === "completed") {
       return;
     }
@@ -230,7 +231,7 @@ try {
       importedContext,
     );
     await finishImport(remaining - 1);
-  }
+  };
   await finishImport(15);
   assert.equal(imported.generation.state, "completed");
   const known = await bundled.default.handlers.calendarReport(query, importedContext);

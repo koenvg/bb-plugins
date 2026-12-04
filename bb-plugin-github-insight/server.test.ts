@@ -23,7 +23,7 @@ import { failed, linkedPr, ok, prHeadResponse, setup } from "./test/plugin-harne
 import type { HostCall, PullRequestResult } from "./test/plugin-harness";
 import { requireFixtureValue } from "./require-fixture-value.test-support.js";
 
-const noop = () => undefined;
+const noop = () => {};
 
 const withPrState = function withPrState(state: "OPEN" | "MERGED" | "CLOSED") {
   return {
@@ -2869,24 +2869,24 @@ describe("drafts from the tab", () => {
   const REVIEW_THREAD = "PRRT_kwDOHI7l-86jxula";
 
   const saveDraft = function saveDraft(harness: Awaited<ReturnType<typeof setup>>, body: string) {
-    return Promise.try(() => {
-      return harness.behavior.callRpc("saveDraft", {
+    return Promise.try(() =>
+      harness.behavior.callRpc("saveDraft", {
         body,
         reviewThreadId: REVIEW_THREAD,
         threadId: "thr_1",
-      });
-    });
+      }),
+    );
   };
 
   const post = function post(harness: Awaited<ReturnType<typeof setup>>, resolve: boolean) {
-    return Promise.try(() => {
-      return harness.behavior.callRpc("reply", {
+    return Promise.try(() =>
+      harness.behavior.callRpc("reply", {
         body: "Edited",
         resolve,
         reviewThreadId: REVIEW_THREAD,
         threadId: "thr_1",
-      });
-    });
+      }),
+    );
   };
 
   it("saves the edited text as the user's draft without a GitHub write or a review update", async () => {

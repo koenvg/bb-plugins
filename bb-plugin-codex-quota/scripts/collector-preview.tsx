@@ -21,11 +21,11 @@ const legacyPhase = parameters.get("legacy");
 let history: HistoryReadiness = missing;
 const now = Date.now();
 const applyLegacyState = function applyLegacyState(
-  history: HistoryReadiness,
+  readiness: HistoryReadiness,
   action: CollectorAction,
 ): void {
   if (
-    history.health &&
+    readiness.health &&
     (legacyPhase || action === "prepare-legacy" || action === "retire-legacy")
   ) {
     let phase;
@@ -46,7 +46,7 @@ const applyLegacyState = function applyLegacyState(
         "blocked",
       ].includes(requireFixtureValue(phase))
     ) {
-      history.health.legacyRetirement = {
+      readiness.health.legacyRetirement = {
         phase: phase as NonNullable<
           NonNullable<HistoryReadiness["health"]>["legacyRetirement"]
         >["phase"],
@@ -59,14 +59,50 @@ const applyLegacyState = function applyLegacyState(
         ...(phase === "blocked" ? { reason: "source-changed" as const } : {}),
       };
       if (phase === "blocked") {
-        history.state = "unavailable";
-        history.reason = "retirement-incomplete";
+        readiness.state = "unavailable";
+        readiness.reason = "retirement-incomplete";
       }
-      requireFixtureValue(history.collection).enabled = false;
-      history.health.legacyLogsPending = phase !== "complete";
+      requireFixtureValue(readiness.collection).enabled = false;
+      readiness.health.legacyLogsPending = phase !== "complete";
     }
   }
 };
+
+const importCall = fixtureReply(({ command }: { command: { action: string } }) => {
+  document.body.dataset.importAction = command.action;
+  const job = parameters.get("job");
+  let jobState: "completed" | "canceled" | "stopped" = "stopped";
+  if (job === "completed" || job === "canceled") {
+    jobState = job;
+  }
+  return {
+    configuration: {
+      bbRoot: "/synthetic/provider-sessions",
+      ordinaryRoots: [],
+      workspaces: [`/synthetic/shared-workspace/${"long-path-".repeat(16)}`],
+    },
+    generation:
+      job === "configured"
+        ? null
+        : {
+            bytes: 128,
+            candidates: 12,
+            coverage: "partial" as const,
+            diagnostics: ["unresolved-overlap" as const],
+            endAt: "2026-10-01T00:00:00.000Z",
+            finished: 4,
+            id: "00000000-0000-4000-8000-000000000077",
+            omissions: 1,
+            records: 1,
+            replayed: 3,
+            sourceRoots: ["/synthetic/provider-sessions"],
+            startAt: "2026-08-01T00:00:00.000Z",
+            state: jobState,
+            workspaces: ["/synthetic/shared-workspace"],
+          },
+    reason: "ok" as const,
+  };
+});
 
 const Preview = () => {
   const [hostId, setHostId] = useState<string | null>("synthetic-host");
@@ -100,7 +136,9 @@ const Preview = () => {
         selectedHostId={hostId}
         hosts={[{ id: "synthetic-host", name: "Synthetic host", status: "connected" }]}
         onHostChange={setHostId}
-        onRefresh={() => undefined}
+        onRefresh={() => {
+          // Synthetic preview has no live quota refresh.
+        }}
         history={
           <HistoryReadinessPanel
             selection={{ generation: 1, hostId }}
@@ -108,41 +146,7 @@ const Preview = () => {
             onOpenThread={(threadId) => {
               document.body.dataset.openedThread = threadId;
             }}
-            importCall={fixtureReply(({ command }) => {
-              document.body.dataset.importAction = command.action;
-              const job = parameters.get("job");
-              let jobState: "completed" | "canceled" | "stopped" = "stopped";
-              if (job === "completed" || job === "canceled") {
-                jobState = job;
-              }
-              return {
-                configuration: {
-                  bbRoot: "/synthetic/provider-sessions",
-                  ordinaryRoots: [],
-                  workspaces: [`/synthetic/shared-workspace/${"long-path-".repeat(16)}`],
-                },
-                generation:
-                  job === "configured"
-                    ? null
-                    : {
-                        bytes: 128,
-                        candidates: 12,
-                        coverage: "partial",
-                        diagnostics: ["unresolved-overlap"],
-                        endAt: "2026-10-01T00:00:00.000Z",
-                        finished: 4,
-                        id: "00000000-0000-4000-8000-000000000077",
-                        omissions: 1,
-                        records: 1,
-                        replayed: 3,
-                        sourceRoots: ["/synthetic/provider-sessions"],
-                        startAt: "2026-08-01T00:00:00.000Z",
-                        state: jobState,
-                        workspaces: ["/synthetic/shared-workspace"],
-                      },
-                reason: "ok",
-              };
-            })}
+            importCall={importCall}
             control={({ action, confirmation }) =>
               resolveSyncFixture(() => {
                 if (confirmation) {

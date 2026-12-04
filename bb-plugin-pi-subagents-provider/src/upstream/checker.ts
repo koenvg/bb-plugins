@@ -263,7 +263,7 @@ export const checkUpstream = async function checkUpstream(
         );
         const d = response.data;
         const comparison = comparisonCommits(d, b.revision, branchHead, total, bound.commits);
-        total = comparison.total;
+        ({ total } = comparison);
         for (const commit of comparison.commits) {
           const id = sha(object(commit).sha);
           if (id === baseline || commits.includes(id)) {
@@ -284,7 +284,7 @@ export const checkUpstream = async function checkUpstream(
           return { kind: "break" } as const;
         }
       };
-      for await (const stepResult of (async function* () {
+      for await (const stepResult of (async function* comparisonPages() {
         for (let page = 1; ; page += 1) {
           yield runStep(page);
         }
@@ -346,7 +346,7 @@ export const checkUpstream = async function checkUpstream(
             return { kind: "break" } as const;
           }
         };
-        for await (const stepResult of (async function* () {
+        for await (const stepResult of (async function* commitFilePages() {
           for (let page = 1; ; page += 1) {
             yield runStep(page);
           }

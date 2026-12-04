@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react
 import { afterEach, describe, expect, it } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 
-const noop = () => undefined;
+const noop = () => {};
 
 const app = await loadPluginApp(() => import("./app"));
 

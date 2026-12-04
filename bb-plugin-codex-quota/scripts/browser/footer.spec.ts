@@ -1,4 +1,14 @@
-import { test, expect, sizes, viewport, noOverflow, capture, jsonEvidence } from "./fixtures.js";
+import {
+  test,
+  expect,
+  sizes,
+  viewport,
+  noOverflow,
+  capture,
+  jsonEvidence,
+  runInOrder,
+} from "./fixtures.js";
+
 const cases = [
   ["fresh", "fresh", "63%", "63%", "verified"],
   ["aged", "stale · Observation at least 5 minutes old", "63%", "63%", "verified"],
@@ -48,19 +58,18 @@ for (const width of sizes) {
       await page.getByRole("link", { exact: true, name: "Settings" }).focus();
       await page.keyboard.press("Tab");
       await expect(button).toBeFocused();
-      if (scenario === "fresh") {
-        await expect(tooltip.getByText(retained, { exact: true })).toBeVisible();
-      } else {
-        await expect(tooltip.getByText(observation, { exact: true })).toBeVisible();
-      }
+      await expect(
+        tooltip.getByText(scenario === "fresh" ? retained : observation, { exact: true }),
+      ).toBeVisible();
       await expect(button).toHaveAccessibleDescription(new RegExp(`MacBook; ${detail};`, "u"));
       const layout = await tooltip.evaluate((element) => {
         const box = element.getBoundingClientRect();
         const paragraphs = element.querySelectorAll("p");
         let overflowing = false;
-        paragraphs.forEach((paragraph) => {
+        for (let index = 0; index < paragraphs.length; index += 1) {
+          const paragraph = paragraphs.item(index);
           overflowing ||= paragraph.scrollWidth > paragraph.clientWidth;
-        });
+        }
         return {
           bottom: box.bottom,
           left: box.left,
@@ -112,7 +121,7 @@ for (const width of sizes) {
         "data-bb-plugin",
         "codex-quota",
       );
-      for (const provider of ["codex", "antigravity"] as const) {
+      await runInOrder(["codex", "antigravity"] as const, async (provider) => {
         const icon = badge.locator(`[data-provider-icon="${provider}"]`);
         await expect(icon).toBeVisible();
         const box = await icon.boundingBox();
@@ -120,7 +129,7 @@ for (const width of sizes) {
         expect(box?.width ?? 0).toBeLessThanOrEqual(16);
         expect(box?.height ?? 0).toBeGreaterThanOrEqual(12);
         expect(box?.height ?? 0).toBeLessThanOrEqual(16);
-      }
+      });
       const fit = await button.evaluate((el) => {
         const box = el.getBoundingClientRect();
         const badgeBox = el
@@ -128,7 +137,7 @@ for (const width of sizes) {
           ?.getBoundingClientRect();
         return {
           contained:
-            badgeBox != null &&
+            badgeBox !== undefined &&
             badgeBox.top >= box.top - 1 &&
             badgeBox.bottom <= box.bottom + 1 &&
             badgeBox.right <= box.right + 1,
@@ -139,9 +148,9 @@ for (const width of sizes) {
       expect(fit.overflowX).toBe(false);
       await button.hover();
       const tooltip = page.getByRole("tooltip");
-      for (const expectedText of tooltipChecks) {
+      await runInOrder(tooltipChecks, async (expectedText) => {
         await expect(tooltip.getByText(expectedText, { exact: true })).toBeVisible();
-      }
+      });
       if (scenario === "dual") {
         const weeklyCell = tooltip.getByText("72%", { exact: true }).locator("..");
         await expect(weeklyCell).toBeVisible();

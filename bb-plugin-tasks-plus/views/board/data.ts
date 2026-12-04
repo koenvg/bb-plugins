@@ -26,9 +26,9 @@ export const useBoardData = function useBoardData(projectId: string) {
     cards: BoardInventory | undefined;
     error: string | null;
   }>(
-    async (rpc) => {
+    async (queryRpc) => {
       try {
-        const tasks = await listAllTasks(rpc, { projectId });
+        const tasks = await listAllTasks(queryRpc, { projectId });
         const subProgress = new Map<string, { done: number; total: number }>();
         for (const task of tasks) {
           if (task.parentTaskId === null) {
@@ -62,12 +62,12 @@ export const useBoardData = function useBoardData(projectId: string) {
   const taskIds = current?.tasks.map((task) => task.id).toSorted() ?? [];
   const labels = useSessionLabels(projectId);
   const working = useTasksQuery(
-    async (rpc) => {
+    async (queryRpc) => {
       const byTaskId = new Map<string, TaskThread[]>();
       if (taskIds.length === 0) {
         return byTaskId;
       }
-      const active = await listAllTasks(rpc, { activeOnly: true, projectId }).then(
+      const active = await listAllTasks(queryRpc, { activeOnly: true, projectId }).then(
         (tasks) => new Set(tasks.map((task) => task.id)),
         () => new Set<string>(),
       );
@@ -75,8 +75,8 @@ export const useBoardData = function useBoardData(projectId: string) {
         taskIds
           .filter((id) => active.has(id))
           .map(async (taskId) => {
-            const threads = await rpc.call("listTaskThreads", { taskId }).then(
-              (result) => result.taskThreads,
+            const threads = await queryRpc.call("listTaskThreads", { taskId }).then(
+              (threadsResult) => threadsResult.taskThreads,
               () => [],
             );
             byTaskId.set(taskId, threads.filter(isActiveThread));
@@ -88,12 +88,12 @@ export const useBoardData = function useBoardData(projectId: string) {
     [projectId, taskIds],
   );
   const attachments = useTasksQuery(
-    async (rpc) =>
+    async (queryRpc) =>
       new Map<string, number>(
         await Promise.all(
           taskIds.map(async (taskId) => {
-            const count = await rpc.call("listAttachments", { taskId }).then(
-              (result) => result.attachments.length,
+            const count = await queryRpc.call("listAttachments", { taskId }).then(
+              (attachmentsResult) => attachmentsResult.attachments.length,
               () => 0,
             );
             return [taskId, count] as const;

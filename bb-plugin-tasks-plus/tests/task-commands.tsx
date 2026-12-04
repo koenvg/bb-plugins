@@ -70,12 +70,14 @@ const bbProjects = [
 const refreshOrder = new URLSearchParams(window.location.search).get("refreshOrder");
 let previewReads = 0;
 let deliveredEvents = 0;
-let slot: ReturnType<typeof renderSlot>;
+const slotRef: { current?: ReturnType<typeof renderSlot> } = {};
 const pause = () =>
   (() => {
-    const { promise, resolve, reject } = Promise.withResolvers<void>();
+    const { promise, resolve, reject } = Promise.withResolvers<undefined>();
     try {
-      setTimeout(resolve, 60);
+      setTimeout(() => {
+        resolve(undefined);
+      }, 60);
     } catch (setupError) {
       reject(setupError);
     }
@@ -83,7 +85,7 @@ const pause = () =>
   })();
 
 const deliverChange = async function deliverChange(changeId?: string) {
-  await slot.behavior.emitRealtime("tasks:changed", {
+  await requireFixture(slotRef.current, "slot").behavior.emitRealtime("tasks:changed", {
     taskId: "task-1",
     ...(changeId ? { changeId } : {}),
   });
@@ -149,7 +151,7 @@ const Fixture = () => {
     };
     const updated = () => refresh((value) => value + 1);
     const accepted = () => {
-      const call = slot.inspection.navigateCalls.at(-1);
+      const call = requireFixture(slotRef.current, "slot").inspection.navigateCalls.at(-1);
       if (call?.method === "toPluginPanel") {
         setSubPath(call.options?.subPath ?? "");
       }
@@ -259,7 +261,7 @@ const Fixture = () => {
     </>
   );
 };
-slot = renderSlot(
+slotRef.current = renderSlot(
   { component: Fixture },
   {},
   {
@@ -268,9 +270,11 @@ slot = renderSlot(
         delegations.push(rpcInput(raw));
         window.dispatchEvent(new Event("fixture-update"));
         await (() => {
-          const { promise, resolve, reject } = Promise.withResolvers<void>();
+          const { promise, resolve, reject } = Promise.withResolvers<undefined>();
           try {
-            window.addEventListener("fixture-finish-delegation", () => resolve(), { once: true });
+            window.addEventListener("fixture-finish-delegation", () => resolve(undefined), {
+              once: true,
+            });
           } catch (setupError) {
             reject(setupError);
           }
@@ -305,7 +309,9 @@ slot = renderSlot(
         projectUpdates.push(input);
         Object.assign(project, input);
         window.dispatchEvent(new Event("fixture-update"));
-        queueMicrotask(() => slot.emitRealtime("projects:changed", {}));
+        queueMicrotask(() =>
+          requireFixture(slotRef.current, "slot").emitRealtime("projects:changed", {}),
+        );
         return { project: { ...project } };
       },
       updateTask: async (raw) => {
@@ -341,7 +347,9 @@ slot = renderSlot(
   },
 );
 if (durationTransport) {
-  Object.assign(window, { taskDurationFixture: slot.behavior });
+  Object.assign(window, {
+    taskDurationFixture: requireFixture(slotRef.current, "slot").behavior,
+  });
 }
 if (mentionRefresh) {
   window.addEventListener("fixture-update-mention-description", () => {

@@ -76,6 +76,11 @@ const Harness = ({ source, wait }: { source: Snapshot | null; wait?: () => never
     </>
   );
 };
+const renderSuspendedHarness = (source: Snapshot, suspend?: () => never) => (
+  <Suspense fallback={<p>Loading replacement</p>}>
+    <Harness source={source} wait={suspend} />
+  </Suspense>
+);
 afterEach(cleanup);
 beforeEach(() => transport.call.mockReset());
 
@@ -165,17 +170,14 @@ describe("per-file lazy context", () => {
     const wait = vi.fn(() => {
       throw replacement.promise;
     });
-    const display = (source: Snapshot, suspend?: () => never) => (
-      <Suspense fallback={<p>Loading replacement</p>}>
-        <Harness source={source} wait={suspend} />
-      </Suspense>
-    );
     transport.call.mockReturnValue(pending.promise);
-    const screen = render(display(snapshot));
+    const screen = render(renderSuspendedHarness(snapshot));
     fireEvent.click(screen.getByRole("button", { name: "Load context" }));
     await act(() =>
       Promise.try(() => {
-        startTransition(() => screen.rerender(display({ ...snapshot, generation: 2 }, wait)));
+        startTransition(() =>
+          screen.rerender(renderSuspendedHarness({ ...snapshot, generation: 2 }, wait)),
+        );
       }),
     );
     expect(wait).toHaveBeenCalled();
@@ -199,7 +201,8 @@ describe("per-file lazy context", () => {
     );
   });
   it("offers only supported partial text, with an explicit quoted-path limit", () => {
-    const partial = parsePatchFiles(snapshot.patch)[0].files[0];
+    const [parsed] = parsePatchFiles(snapshot.patch);
+    const [partial] = parsed.files;
     expect(contextEligibility(snapshot, partial)).toBe(null);
     expect(
       contextEligibility({ ...snapshot, file: { ...snapshot.file, path: "my file.txt" } }, partial),

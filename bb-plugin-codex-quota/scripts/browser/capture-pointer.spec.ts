@@ -47,10 +47,10 @@ for (const coarse of [false, true]) {
           expect(await page.evaluate(() => matchMedia("(pointer:coarse)").matches)).toBe(coarse);
           const facts = await capture(page, info, "pointer-capture", fullPage);
           const after = await identity.evaluate(async (original) => {
-            const { promise, resolve } = Promise.withResolvers<void>();
+            const { promise, resolve } = Promise.withResolvers<undefined>();
             requestAnimationFrame(() => {
               requestAnimationFrame(() => {
-                resolve();
+                resolve(undefined);
               });
             });
             await promise;
@@ -71,7 +71,7 @@ for (const coarse of [false, true]) {
             canvas.width = image.width;
             canvas.height = image.height;
             const drawing = canvas.getContext("2d");
-            if (drawing == null) {
+            if (drawing === null) {
               throw new Error('Missing browser fixture value: canvas.getContext("2d")');
             }
             drawing.drawImage(image, 0, 0);

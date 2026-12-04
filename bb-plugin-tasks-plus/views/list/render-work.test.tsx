@@ -10,13 +10,11 @@ import { TaskRow } from "./row.js";
 import * as listDates from "./lib.js";
 import * as threadSummary from "./thread-summary.js";
 
-const List = (props: ComponentProps<typeof ListView>) => {
-  return (
-    <TasksRefreshProvider>
-      <ListView {...props} />
-    </TasksRefreshProvider>
-  );
-};
+const List = (props: ComponentProps<typeof ListView>) => (
+  <TasksRefreshProvider>
+    <ListView {...props} />
+  </TasksRefreshProvider>
+);
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -130,28 +128,26 @@ it("does not rebuild unchanged real row menus or metadata on selection", () => {
   const onEdit = vi.fn();
   const onMenu = vi.fn();
   const labels: never[] = [];
-  const Rows = ({ selected }: { selected: string }) => {
-    return (
-      <>
-        {tasks.map((task) => (
-          <TaskRow
-            key={task.id}
-            task={task}
-            meta={undefined}
-            project={undefined}
-            showProject={false}
-            projectLabels={labels}
-            onEdit={onEdit}
-            onOpen={() => {}}
-            onOpenMenuChange={onMenu}
-            openMenu={null}
-            pending={false}
-            selected={task.key === selected}
-          />
-        ))}
-      </>
-    );
-  };
+  const Rows = ({ selected }: { selected: string }) => (
+    <>
+      {tasks.map((task) => (
+        <TaskRow
+          key={task.id}
+          task={task}
+          meta={undefined}
+          project={undefined}
+          showProject={false}
+          projectLabels={labels}
+          onEdit={onEdit}
+          onOpen={() => {}}
+          onOpenMenuChange={onMenu}
+          openMenu={null}
+          pending={false}
+          selected={task.key === selected}
+        />
+      ))}
+    </>
+  );
   const slot = renderSlot({ component: Rows }, { selected: "TSK-1" });
   expect(semanticRows.size).toBe(100);
   semanticRows.clear();

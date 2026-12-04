@@ -26,13 +26,17 @@ interface ResponsiveDialogContextValue extends ResponsiveOverlayContextValue {
   registerDescriptionId: (id: string) => () => void;
 }
 
+const noop = (): void => {
+  // Default context handler when rendered outside Dialog.
+};
+
 const ResponsiveDialogContext = React.createContext<ResponsiveDialogContextValue>({
   descriptionId: "",
   isCompactViewport: false,
-  onOpenChange: () => undefined,
+  onOpenChange: noop,
   open: false,
-  registerDescriptionId: () => () => undefined,
-  registerTitleId: () => () => undefined,
+  registerDescriptionId: () => noop,
+  registerTitleId: () => noop,
   titleId: "",
 });
 
@@ -91,10 +95,10 @@ const Dialog = ({
   return <ResponsiveDialogContext.Provider value={ctx}>{body}</ResponsiveDialogContext.Provider>;
 };
 
-const DialogTrigger = React.forwardRef<
+const DialogTriggerRender: React.ForwardRefRenderFunction<
   HTMLButtonElement,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Trigger>
->(function ({ asChild, children, className, ...props }, ref) {
+> = ({ asChild, children, className, ...props }, ref) => {
   const { isCompactViewport, open, onOpenChange } = useResponsiveDialog();
 
   if (isCompactViewport) {
@@ -129,17 +133,18 @@ const DialogTrigger = React.forwardRef<
       {children}
     </DialogPrimitive.Trigger>
   );
-});
+};
+const DialogTrigger = React.forwardRef(DialogTriggerRender);
 DialogTrigger.displayName = "DialogTrigger";
 
 interface DialogCloseProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   asChild?: boolean;
 }
 
-const DialogClose = React.forwardRef<HTMLButtonElement, DialogCloseProps>(function (
+const DialogCloseRender: React.ForwardRefRenderFunction<HTMLButtonElement, DialogCloseProps> = (
   { asChild, onClick, children, ...props },
   ref,
-) {
+) => {
   const { isCompactViewport, onOpenChange } = useResponsiveDialog();
 
   if (isCompactViewport) {
@@ -162,25 +167,25 @@ const DialogClose = React.forwardRef<HTMLButtonElement, DialogCloseProps>(functi
       {children}
     </DialogPrimitive.Close>
   );
-});
+};
+const DialogClose = React.forwardRef(DialogCloseRender);
 DialogClose.displayName = "DialogClose";
 
-const DialogOverlay = React.forwardRef<
+const DialogOverlayRender: React.ForwardRefRenderFunction<
   React.ComponentRef<typeof DialogPrimitive.Overlay>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
->(function ({ className, ...props }, ref) {
-  return (
-    <DialogPrimitive.Overlay
-      ref={ref}
-      {...usePortalScopeProps()}
-      className={cn(
-        "fixed inset-0 z-50 bg-black/40 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
-        className,
-      )}
-      {...props}
-    />
-  );
-});
+> = ({ className, ...props }, ref) => (
+  <DialogPrimitive.Overlay
+    ref={ref}
+    {...usePortalScopeProps()}
+    className={cn(
+      "fixed inset-0 z-50 bg-black/40 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+      className,
+    )}
+    {...props}
+  />
+);
+const DialogOverlay = React.forwardRef(DialogOverlayRender);
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
 type DialogContentProps = React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
@@ -188,7 +193,7 @@ type DialogContentProps = React.ComponentPropsWithoutRef<typeof DialogPrimitive.
   hideCloseButton?: boolean;
 };
 
-const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps>(function (
+const DialogContentRender: React.ForwardRefRenderFunction<HTMLDivElement, DialogContentProps> = (
   {
     className,
     children,
@@ -198,7 +203,7 @@ const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps>(funct
     ...props
   },
   ref,
-) {
+) => {
   const { isCompactViewport, open, onOpenChange, titleId, descriptionId } = useResponsiveDialog();
   useBrowserDimmingModal(open);
   const scopeProps = usePortalScopeProps();
@@ -254,7 +259,8 @@ const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps>(funct
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   );
-});
+};
+const DialogContent = React.forwardRef(DialogContentRender);
 DialogContent.displayName = "DialogContent";
 
 const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
@@ -270,10 +276,10 @@ const DialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
 );
 DialogFooter.displayName = "DialogFooter";
 
-const DialogTitle = React.forwardRef<
+const DialogTitleRender: React.ForwardRefRenderFunction<
   HTMLHeadingElement,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>
->(function ({ asChild, className, id, children, ...props }, ref) {
+> = ({ asChild, className, id, children, ...props }, ref) => {
   const { isCompactViewport, titleId, registerTitleId } = useResponsiveDialog();
   const resolvedId = id ?? titleId;
   React.useLayoutEffect(() => {
@@ -313,13 +319,14 @@ const DialogTitle = React.forwardRef<
       {children}
     </DialogPrimitive.Title>
   );
-});
+};
+const DialogTitle = React.forwardRef(DialogTitleRender);
 DialogTitle.displayName = "DialogTitle";
 
-const DialogDescription = React.forwardRef<
+const DialogDescriptionRender: React.ForwardRefRenderFunction<
   React.ComponentRef<typeof DialogPrimitive.Description>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Description>
->(function ({ asChild, className, id, children, ...props }, ref) {
+> = ({ asChild, className, id, children, ...props }, ref) => {
   const { isCompactViewport, descriptionId, registerDescriptionId } = useResponsiveDialog();
   const resolvedId = id ?? descriptionId;
   React.useLayoutEffect(() => {
@@ -359,7 +366,8 @@ const DialogDescription = React.forwardRef<
       {children}
     </DialogPrimitive.Description>
   );
-});
+};
+const DialogDescription = React.forwardRef(DialogDescriptionRender);
 DialogDescription.displayName = DialogPrimitive.Description.displayName;
 
 export {

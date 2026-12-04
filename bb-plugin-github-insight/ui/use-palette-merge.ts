@@ -53,6 +53,71 @@ const unavailable = function unavailable(insight: PrInsight): string {
   );
 };
 
+const createPalette = function createPalette() {
+  let snapshot: PaletteState = IDLE;
+  const listeners = new Set<() => void>();
+  return {
+    publish(next: PaletteState) {
+      if (next === snapshot) {
+        return;
+      }
+      snapshot = next;
+      for (const listener of listeners) {
+        listener();
+      }
+    },
+    read: () => snapshot,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+};
+
+const prepareMerge = function prepareMerge(
+  result: InsightResult,
+  version: string,
+): Extract<PaletteState, { kind: "message" | "confirm" }> {
+  if (result.kind === "error") {
+    return { kind: "message", message: result.message, version };
+  }
+  if (result.kind === "no_pr") {
+    return { kind: "message", message: "No pull request for this thread", version };
+  }
+  if (result.error !== null) {
+    return { kind: "message", message: result.error, version };
+  }
+  const status = prStatusView(result.insight);
+  return status.action === null
+    ? { kind: "message", message: unavailable(result.insight), version }
+    : {
+        kind: "confirm",
+        target: {
+          action: status.action,
+          noChecks: status.detail?.kind === "no_checks",
+          pr: result.insight.pr,
+        },
+      };
+};
+
+const matchesTarget = function matchesTarget(
+  result: InsightResult | null,
+  target: Target,
+): boolean {
+  if (result?.kind !== "ok") {
+    return false;
+  }
+  const { pr } = result.insight;
+  const status = prStatusView(result.insight);
+  return (
+    pr.number === target.pr.number &&
+    pr.url === target.pr.url &&
+    pr.headOid === target.pr.headOid &&
+    (status.detail?.kind === "no_checks") === target.noChecks &&
+    JSON.stringify(status.action) === JSON.stringify(target.action)
+  );
+};
+
 export const usePaletteMerge = function usePaletteMerge(
   threadId: string,
   insight: ReturnType<typeof useInsight>,
@@ -146,69 +211,4 @@ export const usePaletteMerge = function usePaletteMerge(
     void run({ action: state.target.action.kind, expectedHeadOid: state.target.pr.headOid });
   };
   return { confirm, dismiss, operation, state };
-};
-
-const createPalette = function createPalette() {
-  let snapshot: PaletteState = IDLE;
-  const listeners = new Set<() => void>();
-  return {
-    publish(next: PaletteState) {
-      if (next === snapshot) {
-        return;
-      }
-      snapshot = next;
-      for (const listener of listeners) {
-        listener();
-      }
-    },
-    read: () => snapshot,
-    subscribe(listener: () => void) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-  };
-};
-
-const prepareMerge = function prepareMerge(
-  result: InsightResult,
-  version: string,
-): Extract<PaletteState, { kind: "message" | "confirm" }> {
-  if (result.kind === "error") {
-    return { kind: "message", message: result.message, version };
-  }
-  if (result.kind === "no_pr") {
-    return { kind: "message", message: "No pull request for this thread", version };
-  }
-  if (result.error !== null) {
-    return { kind: "message", message: result.error, version };
-  }
-  const status = prStatusView(result.insight);
-  return status.action === null
-    ? { kind: "message", message: unavailable(result.insight), version }
-    : {
-        kind: "confirm",
-        target: {
-          action: status.action,
-          noChecks: status.detail?.kind === "no_checks",
-          pr: result.insight.pr,
-        },
-      };
-};
-
-const matchesTarget = function matchesTarget(
-  result: InsightResult | null,
-  target: Target,
-): boolean {
-  if (result?.kind !== "ok") {
-    return false;
-  }
-  const { pr } = result.insight;
-  const status = prStatusView(result.insight);
-  return (
-    pr.number === target.pr.number &&
-    pr.url === target.pr.url &&
-    pr.headOid === target.pr.headOid &&
-    (status.detail?.kind === "no_checks") === target.noChecks &&
-    JSON.stringify(status.action) === JSON.stringify(target.action)
-  );
 };

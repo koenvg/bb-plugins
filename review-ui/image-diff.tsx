@@ -59,8 +59,9 @@ const ImageFigure = ({
     };
     const settle = (result: ImageState) => setSettled({ request, result });
     const { load: loadSide, side: requestedSide } = request;
-    void loadSide(requestedSide, controller.signal)
-      .then((result) => {
+    const run = async () => {
+      try {
+        const result = await loadSide(requestedSide, controller.signal);
         if (controller.signal.aborted) {
           return;
         }
@@ -70,13 +71,13 @@ const ImageFigure = ({
         } else {
           settle(result);
         }
-        return;
-      })
-      .catch(() => {
+      } catch {
         if (!controller.signal.aborted) {
           settle({ code: "read", kind: "error", message: "Could not load image" });
         }
-      });
+      }
+    };
+    void run();
     return () => {
       controller.abort();
       release();

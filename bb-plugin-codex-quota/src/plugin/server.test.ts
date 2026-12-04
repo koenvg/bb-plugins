@@ -4,6 +4,7 @@ import plugin from "./server.js";
 import { quotaFixture } from "../machines/machines.test-support.js";
 import { resolveSyncFixture } from "../fixture-reply.test-support.js";
 import { emptyActivity } from "../activity/activity-contract.js";
+import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
 const hostById = (input: { hostId: string }) =>
   resolveSyncFixture(() => makeHostResponse({ id: input.hostId }));
@@ -19,7 +20,9 @@ it.each(["missing method", "offline", "malformed reply"])(
           if (input.method === "accountObservation") {
             return { activity: emptyActivity("unavailable"), proof: "a".repeat(64), quota };
           }
-          if (failure === "malformed reply") return { quota: {} };
+          if (failure === "malformed reply") {
+            return { quota: {} };
+          }
           const missing = failure === "missing method";
           const message = missing
             ? 'unknown host method "accountObservationV2"'
@@ -116,9 +119,8 @@ it("keeps paid credits and Antigravity accounts on the versioned dashboard route
       accounts: [{ identity: "verified", quota }],
     });
     expect(legacy).toHaveProperty("accounts.length", 1);
-    expect("provider" in (legacy as { accounts: Record<string, unknown>[] }).accounts[0]!).toBe(
-      false,
-    );
+    const [legacyAccount] = (legacy as { accounts: Record<string, unknown>[] }).accounts;
+    expect("provider" in requireFixtureValue(legacyAccount)).toBe(false);
   } finally {
     await harness.lifecycle.dispose();
   }
@@ -270,10 +272,10 @@ describe("Codex Quota scaffold", () => {
 
   it("rejects a late host result after a selection generation change", async () => {
     const { promise: inFlight, resolve: complete } = Promise.withResolvers<unknown>();
-    const { promise: called, resolve: started } = Promise.withResolvers<void>();
+    const { promise: called, resolve: started } = Promise.withResolvers<undefined>();
     const { bb, harness } = createFakePluginHost({
       experimental_callHostRpc: () => {
-        started();
+        started(undefined);
         return inFlight;
       },
       pluginId: "codex-quota",
@@ -315,15 +317,15 @@ describe("Codex Quota scaffold", () => {
   });
 
   it("keeps the newest selection when an older enrollment finishes last", async () => {
-    const { promise: held, resolve: release } = Promise.withResolvers<void>();
-    const { promise: entered, resolve: started } = Promise.withResolvers<void>();
+    const { promise: held, resolve: release } = Promise.withResolvers<undefined>();
+    const { promise: entered, resolve: started } = Promise.withResolvers<undefined>();
     const { bb, harness } = createFakePluginHost({
       pluginId: "codex-quota",
       sdk: {
         hosts: {
           get: async ({ hostId }: { hostId: string }) => {
             if (hostId === "host_a") {
-              started();
+              started(undefined);
               await held;
             }
             return makeHostResponse({ id: hostId });
@@ -335,7 +337,7 @@ describe("Codex Quota scaffold", () => {
     const first = harness.behavior.callRpc("selectHost", { hostId: "host_a" });
     await entered;
     const second = await harness.behavior.callRpc("selectHost", { hostId: "host_b" });
-    release();
+    release(undefined);
     await first;
     expect(await harness.behavior.callRpc("selection", null)).toEqual(second);
     await harness.lifecycle.dispose();

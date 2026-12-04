@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import Database from "better-sqlite3";
 
-const noop = () => undefined;
+const noop = () => {};
 const { join } = path;
 const NOW = new Date("2026-10-07T15:00:00").getTime();
 const HOUR = 3_600_000;
@@ -208,16 +208,16 @@ describe("snoozes", () => {
     const sweep = harness.runSchedule(SNOOZE_WAKE_SCHEDULE);
     await vi.waitFor(() => expect(harness.sdk.callsTo("threads.markUnread")).toHaveLength(1));
     let replaced = false;
-    const replacement = harness
-      .callRpc("snooze", { threadId: "thr_1", wakeAt: NOW + 5 * HOUR })
-      .then(() => {
-        replaced = true;
-        return;
-      });
+    const replacement = (async () => {
+      await harness.callRpc("snooze", { threadId: "thr_1", wakeAt: NOW + 5 * HOUR });
+      replaced = true;
+    })();
     await (() => {
-      const { promise, resolve, reject } = Promise.withResolvers<void>();
+      const { promise, resolve, reject } = Promise.withResolvers<undefined>();
       try {
-        setImmediate(resolve);
+        setImmediate(() => {
+          resolve(undefined);
+        });
       } catch (setupError) {
         reject(setupError);
       }
@@ -431,8 +431,10 @@ describe("snoozes", () => {
       markUnread: async ({ threadId }) => {
         if (threadId === "child") {
           await (() => {
-            const { promise, resolve } = Promise.withResolvers<void>();
-            finishUnread = resolve;
+            const { promise, resolve } = Promise.withResolvers<undefined>();
+            finishUnread = () => {
+              resolve(undefined);
+            };
             return promise;
           })();
         }
@@ -455,9 +457,11 @@ describe("snoozes", () => {
     );
     const replacement = harness.callRpc("snooze", { threadId: "parent", wakeAt: NOW + 5 * HOUR });
     await (() => {
-      const { promise, resolve, reject } = Promise.withResolvers<void>();
+      const { promise, resolve, reject } = Promise.withResolvers<undefined>();
       try {
-        setImmediate(resolve);
+        setImmediate(() => {
+          resolve(undefined);
+        });
       } catch (setupError) {
         reject(setupError);
       }
@@ -544,8 +548,10 @@ describe("snoozes", () => {
       markUnread: async ({ threadId }) => {
         if (threadId === "child") {
           await (() => {
-            const { promise, resolve } = Promise.withResolvers<void>();
-            finishUnread = resolve;
+            const { promise, resolve } = Promise.withResolvers<undefined>();
+            finishUnread = () => {
+              resolve(undefined);
+            };
             return promise;
           })();
         }
@@ -559,9 +565,11 @@ describe("snoozes", () => {
     await vi.waitFor(() => expect(harness.sdk.callsTo("threads.markUnread")).toHaveLength(1));
     const replacement = harness.callRpc("snooze", { threadId: "parent", wakeAt: NOW + 5 * HOUR });
     await (() => {
-      const { promise, resolve, reject } = Promise.withResolvers<void>();
+      const { promise, resolve, reject } = Promise.withResolvers<undefined>();
       try {
-        setImmediate(resolve);
+        setImmediate(() => {
+          resolve(undefined);
+        });
       } catch (setupError) {
         reject(setupError);
       }

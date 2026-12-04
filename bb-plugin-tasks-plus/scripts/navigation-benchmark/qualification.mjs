@@ -96,6 +96,10 @@ export const createWarmthLedger = function createWarmthLedger({ now, expectedRev
   };
 };
 
+const settled = function settled() {
+  // Explicit undefined completion for promise chains.
+};
+
 export const installQualificationObservers = function installQualificationObservers(
   win,
   expectedRevisions,
@@ -166,14 +170,14 @@ export const installQualificationObservers = function installQualificationObserv
         .json()
         .then((body) => {
           if (disposed) {
-            return;
+            return settled();
           }
           if (response.ok && body.ok === true && body.result?.task?.key === token.key) {
             ledger.confirm(token, body.result.task.updatedAt);
           } else {
             ledger.failedRead(token, "Lookup did not confirm this task.");
           }
-          return;
+          return settled();
         })
         .catch(() => {
           if (!disposed) {

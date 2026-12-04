@@ -89,11 +89,10 @@ const inspectExistingStorage = async function inspectExistingStorage(
       storage = "incompatible";
     } else {
       const file = await lstat(path);
-      if (!file.isFile() || file.isSymbolicLink()) {
-        storage = "incompatible";
-      } else {
-        storage = await inspectHistoryStorage(factory, path);
-      }
+      storage =
+        !file.isFile() || file.isSymbolicLink()
+          ? "incompatible"
+          : await inspectHistoryStorage(factory, path);
     }
   } catch (error) {
     if (!missing(error)) {
@@ -148,6 +147,10 @@ type PreservedCollection = Pick<
   NonNullable<HistoryReadiness["collection"]>,
   "enabled" | "firstObservedAt" | "pauseCount"
 >;
+const validDirectory = async (target: string) => {
+  const stat = await lstat(target);
+  return stat.isDirectory() && !stat.isSymbolicLink();
+};
 const recheckRepairStorage = async function recheckRepairStorage(
   factory: HistoryDatabaseFactory,
   dataDir: string,
@@ -156,10 +159,6 @@ const recheckRepairStorage = async function recheckRepairStorage(
   backlog: boolean,
   preserved: PreservedCollection,
 ): Promise<"storage-ineligible" | "collection-invalid" | undefined> {
-  const validDirectory = async (target: string) => {
-    const stat = await lstat(target);
-    return stat.isDirectory() && !stat.isSymbolicLink();
-  };
   if (!(await validDirectory(dataDir)) || !(await validDirectory(directory))) {
     return "storage-ineligible";
   }
@@ -237,6 +236,34 @@ const verifyRepair = async function verifyRepair(
   } finally {
     verified.close();
   }
+};
+const handleReadFailure = async function handleReadFailure(
+  context: HistoryReadContext,
+  error: unknown,
+  factory: HistoryDatabaseFactory | null,
+  directory: string,
+  now: number,
+  retried: boolean,
+  retry: () => Promise<HistoryReadiness>,
+): Promise<HistoryReadiness> {
+  const { signal, dataDir } = context;
+  if (
+    !retried &&
+    !signal.aborted &&
+    factory &&
+    validHostDataDir(dataDir) &&
+    confirmedCorruption(error)
+  ) {
+    try {
+      await recoverHistory(factory, directory, now, signal, true);
+      return retry();
+    } catch {
+      /* Fixed public diagnostic below. */
+    }
+  }
+  return signal.aborted
+    ? historyUnavailable("selection-changed")
+    : { ...historyUnavailable("storage-unavailable"), storage: "unavailable" };
 };
 export const createHistoryMaintenance = function createHistoryMaintenance(
   deps: HistoryDependencies = {},
@@ -439,7 +466,7 @@ export const createHistoryMaintenance = function createHistoryMaintenance(
         const enabled = await readHistoryControl(db, directory);
         signal.throwIfAborted();
         if (enabled !== null) {
-          const refreshed = await refreshCollection(
+          const { details: refreshedDetails, retirementFailed } = await refreshCollection(
             db,
             directory,
             context,
@@ -447,10 +474,10 @@ export const createHistoryMaintenance = function createHistoryMaintenance(
             action,
             confirmation,
           );
-          if (refreshed.retirementFailed) {
+          if (retirementFailed) {
             reason = "retirement-incomplete";
           }
-          details = refreshed.details;
+          details = refreshedDetails;
         } else if (
           db
             .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='import_config'")
@@ -529,35 +556,10 @@ export const createHistoryMaintenance = function createHistoryMaintenance(
         confirmation,
       );
     } catch (error) {
-      return handleReadFailure(context, error, factory, directory, now, retried);
+      return handleReadFailure(context, error, factory, directory, now, retried, () =>
+        perform(context, undefined, true),
+      );
     }
-  };
-  const handleReadFailure = async function handleReadFailure(
-    context: HistoryReadContext,
-    error: unknown,
-    factory: HistoryDatabaseFactory | null,
-    directory: string,
-    now: number,
-    retried: boolean,
-  ): Promise<HistoryReadiness> {
-    const { signal, dataDir } = context;
-    if (
-      !retried &&
-      !signal.aborted &&
-      factory &&
-      validHostDataDir(dataDir) &&
-      confirmedCorruption(error)
-    ) {
-      try {
-        await recoverHistory(factory, directory, now, signal, true);
-        return perform(context, undefined, true);
-      } catch {
-        /* Fixed public diagnostic below. */
-      }
-    }
-    return signal.aborted
-      ? historyUnavailable("selection-changed")
-      : { ...historyUnavailable("storage-unavailable"), storage: "unavailable" };
   };
   const repairExisting = async function repairExisting(
     context: HistoryReadContext,

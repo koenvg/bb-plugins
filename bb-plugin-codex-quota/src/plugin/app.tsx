@@ -94,7 +94,8 @@ const MachineManagement = ({ machines }: { machines: Machine[] }) => {
     if (!mounted.current || !details.current?.open) {
       return;
     }
-    const request = (revision.current += 1);
+    revision.current += 1;
+    const request = revision.current;
     setSelection(null);
     setFailed(false);
     if (open === id) {

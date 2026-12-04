@@ -6,7 +6,7 @@ import { SEEN_AFTER_MS, useCommentSeen } from "./use-comment-seen";
 
 let report: (entry: Partial<IntersectionObserverEntry>) => void = () => {};
 
-const noop = () => undefined;
+const noop = () => {};
 
 class ManualObserver {
   private readonly callback: IntersectionObserverCallback;

@@ -36,7 +36,7 @@ export const createLocalHost = function createLocalHost(options: LocalHostOption
   const previous = global.__bbPluginRuntime;
   let disposed = false;
   let root: Root | null = null;
-  const identity = Symbol();
+  const identity = Symbol("local-host");
   const channels = new Map<string, Set<(payload: unknown) => void>>();
   const rpcCalls: { method: string; input: unknown }[] = [];
   const navigateCalls: {
@@ -220,16 +220,18 @@ export const createLocalHost = function createLocalHost(options: LocalHostOption
     }
     return <Icon {...props} name="Bot" />;
   };
+  const useAppPanel = function useAppPanel() {
+    useOwner();
+    return panel;
+  };
+  const usePluginId = function usePluginId() {
+    useOwner();
+    return "tasks-plus";
+  };
   const supported = {
     experimental_Icon: OwnedIcon,
-    experimental_useAppPanel: function useAppPanel() {
-      useOwner();
-      return panel;
-    },
-    experimental_usePluginId: function usePluginId() {
-      useOwner();
-      return "tasks-plus";
-    },
+    experimental_useAppPanel: useAppPanel,
+    experimental_usePluginId: usePluginId,
     useBbContext() {
       useOwner();
       return context;

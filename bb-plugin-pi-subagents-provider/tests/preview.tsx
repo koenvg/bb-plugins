@@ -202,7 +202,7 @@ if (new URLSearchParams(location.search).get("layout") === "panel") {
   root.style.width = "360px";
 }
 const app = createRoot(root);
-function render(next: ViewState, growHeader = false) {
+const render = (next: ViewState, growHeader = false) => {
   if (!boundedValue(next, VIEW_BYTES)) {
     throw new Error("Synthetic capture exceeds VIEW_BYTES");
   }
@@ -224,7 +224,7 @@ function render(next: ViewState, growHeader = false) {
       view
     ),
   );
-}
+};
 render(state);
 if (readingFixture) {
   window.addEventListener("message", (event) => {

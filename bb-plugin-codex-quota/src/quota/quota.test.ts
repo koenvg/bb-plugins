@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { normalizeQuota } from "./quota.js";
 import { fetchNormalizedQuota } from "../account/feasibility.js";
 import { fixtureReply } from "../fixture-reply.test-support.js";
+import { forEachSerial } from "../serial.js";
 
 const observedAt = Date.UTC(2026, 3, 23, 12);
 const { signal } = new AbortController();
@@ -199,23 +200,23 @@ describe("bounded quota GET", () => {
       "https://chatgpt.com/backend-api/wham/usage",
       expect.objectContaining({ method: "GET", signal }),
     );
-    await (
+    await forEachSerial(
       [
         [new Response("denied", { status: 401 }), "auth-expired"],
         [new Response("down", { status: 503 }), "service"],
         [new Response("{}"), "unsupported"],
         [new Response("x".repeat(65_537)), "unsupported"],
-      ] as const
-    ).reduce(async (previous, [failure, status]) => {
-      await previous;
-      const result = await fetchNormalizedQuota(
-        token,
-        signal,
-        () => Promise.resolve(failure),
-        observedAt,
-      );
-      expect(result).toEqual({ snapshot: null, status });
-    }, Promise.resolve());
+      ] as const,
+      async ([failure, status]) => {
+        const result = await fetchNormalizedQuota(
+          token,
+          signal,
+          () => Promise.resolve(failure),
+          observedAt,
+        );
+        expect(result).toEqual({ snapshot: null, status });
+      },
+    );
     expect(
       await fetchNormalizedQuota(
         token,

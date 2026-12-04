@@ -91,12 +91,12 @@ mock.module(vitePath, () => ({
             const plugin = server.config.plugins.find(
               (integration) => integration.name === "vite:optimized-deps",
             );
-            const { load } = plugin;
+            const originalLoad = plugin.load;
             let loading = false;
-            plugin.load = function trackLoading(...args) {
+            plugin.load = function load(...args) {
               loading = true;
               try {
-                return load.apply(this, args);
+                return originalLoad.apply(this, args);
               } finally {
                 loading = false;
               }
@@ -128,7 +128,7 @@ mock.module(vitePath, () => ({
                   for (const info of Object.values(optimizer.metadata.discovered)) {
                     observeProcessing(info);
                   }
-                  return;
+                  return null;
                 });
               },
             });

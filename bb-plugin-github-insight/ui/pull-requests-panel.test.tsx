@@ -20,7 +20,7 @@ import manifest from "../package.json";
 import type * as AppSdk from "@get-bb/plugin-sdk/app";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
-const noop = () => undefined;
+const noop = () => {};
 
 const submitOutcomes: Promise<"cleared" | "kept">[] = [];
 

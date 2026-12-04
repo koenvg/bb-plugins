@@ -15,13 +15,8 @@ interface CompactViewportOverrideProviderProps {
 export const CompactViewportOverrideProvider = ({
   children,
   isCompactViewport,
-}: CompactViewportOverrideProviderProps) => {
-  return createElement(
-    CompactViewportOverrideContext.Provider,
-    { value: isCompactViewport },
-    children,
-  );
-};
+}: CompactViewportOverrideProviderProps) =>
+  createElement(CompactViewportOverrideContext.Provider, { value: isCompactViewport }, children);
 
 export const useIsCompactViewport = function useIsCompactViewport(): boolean {
   const override = useContext(CompactViewportOverrideContext);

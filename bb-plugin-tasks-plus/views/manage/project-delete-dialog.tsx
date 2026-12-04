@@ -38,7 +38,7 @@ export const ProjectDeleteDialog = ({
     count: number | null;
     countError: string | null;
     attempt: number;
-  }>({ count: null, countError: null, attempt: 0 });
+  }>({ attempt: 0, count: null, countError: null });
   const { count, countError, attempt } = taskCount;
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const confirmed = count !== null && prefix === project.prefix && prefix.length > 0;
@@ -137,9 +137,9 @@ export const ProjectDeleteDialog = ({
                   return;
                 }
                 setTaskCount((current) => ({
+                  attempt: current.attempt + 1,
                   count: null,
                   countError: null,
-                  attempt: current.attempt + 1,
                 }));
               }}
             >

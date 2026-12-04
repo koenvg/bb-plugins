@@ -101,32 +101,22 @@ const spawnOwned = function spawnOwned(args, env, executable = process.execPath)
         if (groupExists()) {
           signalGroup("SIGTERM");
           const grace = Date.now() + 5000;
-          {
-            const runStep = async () => {
-              await delay(20);
-            };
-            for await (const _ of (async function* () {
-              while (groupExists() && Date.now() < grace) {
-                yield runStep();
-              }
-            })()) {
-              continue;
+          for await (const _ of (async function* waitForGrace() {
+            while (groupExists() && Date.now() < grace) {
+              yield delay(20);
             }
+          })()) {
+            continue;
           }
           if (groupExists()) {
             signalGroup("SIGKILL");
             const deadline = Date.now() + 2000;
-            {
-              const runStep = async () => {
-                await delay(20);
-              };
-              for await (const _ of (async function* () {
-                while (groupExists() && Date.now() < deadline) {
-                  yield runStep();
-                }
-              })()) {
-                continue;
+            for await (const _ of (async function* waitForKill() {
+              while (groupExists() && Date.now() < deadline) {
+                yield delay(20);
               }
+            })()) {
+              continue;
             }
             if (groupExists()) {
               throw new Error(

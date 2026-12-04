@@ -42,11 +42,12 @@ describe("reentrant safe task transitions", () => {
   it("rejects a request in the commit's microtask before the save flight settles", async () => {
     const { transition, edit, resolve } = setup();
     const inner = vi.fn();
-    let nested!: Promise<void>;
+    let nested!: Promise<unknown>;
     edit.stage({ title: "draft" });
     const flight = transition.request(() => {
       nested = Promise.resolve().then(() => {
-        return void expect(() => transition.request(inner)).toThrow(diagnostic);
+        expect(() => transition.request(inner)).toThrow(diagnostic);
+        return null;
       });
     });
     resolve({ ok: true });

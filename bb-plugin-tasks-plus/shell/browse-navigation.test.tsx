@@ -207,7 +207,10 @@ describe("inline Tasks navigation", () => {
       projectId: other.id,
       title: "ClassSpotter work",
     });
-    const { promise: pending, resolve: release } = Promise.withResolvers<void>();
+    const { promise: pending, resolve: resolvePending } = Promise.withResolvers<undefined>();
+    const release = () => {
+      resolvePending(undefined);
+    };
     const slot = renderSlot(
       panel,
       { subPath: project.id },

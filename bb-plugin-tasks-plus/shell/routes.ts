@@ -49,8 +49,7 @@ export const parseTasksRoute = function parseTasksRoute(rawSubPath: string): Tas
   const queryIndex = subPath.indexOf("?");
   const path = queryIndex === -1 ? subPath : subPath.slice(0, queryIndex);
   const query = queryIndex === -1 ? "" : subPath.slice(queryIndex + 1);
-  const segments = path.split("/").filter((segment) => segment.length > 0);
-  const [head] = segments;
+  const [head, routeTaskKey] = path.split("/").filter((segment) => segment.length > 0);
   if (head === undefined) {
     return { kind: "entry" };
   }
@@ -71,7 +70,6 @@ export const parseTasksRoute = function parseTasksRoute(rawSubPath: string): Tas
     return { kind: "stats", ...(projectId ? { projectId } : {}) };
   }
   if (head === "task") {
-    const [, routeTaskKey] = segments;
     if (routeTaskKey !== undefined) {
       return { kind: "task", taskKey: routeTaskKey };
     }

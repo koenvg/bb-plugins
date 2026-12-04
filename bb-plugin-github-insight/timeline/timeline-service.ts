@@ -45,16 +45,21 @@ export const createTimelineService = function createTimelineService(deps: Timeli
     if (newestPages.isFresh(key)) {
       return;
     }
-    void newestPages
-      .shared(key, () => deps.fetchTimelinePage(target, null))
-      .then(({ changed }) => {
+    const run = async () => {
+      try {
+        const { changed } = await newestPages.shared(key, () =>
+          deps.fetchTimelinePage(target, null),
+        );
         if (changed) {
           for (const viewer of known) {
             deps.publish({ threadId: viewer });
           }
         }
-      })
-      .catch(() => {});
+      } catch {
+        // Revalidation is best-effort; cached data stays visible.
+      }
+    };
+    void run();
   };
 
   const readPage = async function readPage(
@@ -69,11 +74,13 @@ export const createTimelineService = function createTimelineService(deps: Timeli
     const key = prKey(target.ref);
     const read = () => deps.fetchTimelinePage(target, null);
     if (fresh) {
-      return (await newestPages.fetch(key, read)).value;
+      const fetched = await newestPages.fetch(key, read);
+      return fetched.value;
     }
     const cached = newestPages.peek(key);
     if (cached === null) {
-      return (await newestPages.shared(key, read)).value;
+      const fetched = await newestPages.shared(key, read);
+      return fetched.value;
     }
     revalidate(target, threadId);
     return cached;

@@ -65,18 +65,11 @@ describe("SDK settings delivery to native speed decorations", () => {
             await waitFor(() => expect(spy).toHaveBeenCalled());
             const [props] = requireFixtureValue(spy.mock.lastCall);
             const factor = mode === "Fast" ? 0.75 : 1;
-            let color;
-            if (theme === "light") {
-              if (mode === "Fast") {
-                color = "#7fc9df" as const;
-              } else {
-                color = "#96d3e5" as const;
-              }
-            } else if (mode === "Fast") {
-              color = "#c8a260" as const;
-            } else {
-              color = "#e4ba6d" as const;
-            }
+            const initialColors =
+              theme === "light"
+                ? ({ fast: "#7fc9df", ultra: "#96d3e5" } as const)
+                : ({ fast: "#c8a260", ultra: "#e4ba6d" } as const);
+            const color = mode === "Fast" ? initialColors.fast : initialColors.ultra;
             if (effect === "Electric") {
               expect(props).toMatchObject({
                 chaos: theme === "light" ? 0.14 : 0.08,
@@ -107,18 +100,11 @@ describe("SDK settings delivery to native speed decorations", () => {
               expect((props.colors as string[])[0]).toBe(color);
             }
             document.documentElement.dataset.theme = theme === "light" ? "dark" : "light";
-            let switchedColor;
-            if (theme === "light") {
-              if (mode === "Fast") {
-                switchedColor = "#c8a260" as const;
-              } else {
-                switchedColor = "#e4ba6d" as const;
-              }
-            } else if (mode === "Fast") {
-              switchedColor = "#7fc9df" as const;
-            } else {
-              switchedColor = "#96d3e5" as const;
-            }
+            const nextColors =
+              theme === "light"
+                ? ({ fast: "#c8a260", ultra: "#e4ba6d" } as const)
+                : ({ fast: "#7fc9df", ultra: "#96d3e5" } as const);
+            const switchedColor = mode === "Fast" ? nextColors.fast : nextColors.ultra;
             await waitFor(() =>
               expect(
                 effect === "Electric"

@@ -13,14 +13,13 @@ import { accountsFixture } from "../machines/machines.test-support.js";
 import { resolveSyncFixture } from "../fixture-reply.test-support.js";
 import type { QuotaStatus } from "../quota/contract.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
+import { forEachSerial } from "../serial.js";
+
 const app = await loadPluginApp(() => import("../plugin/app.js"));
 const disposers: (() => void | Promise<void>)[] = [];
 afterEach(async () => {
   cleanup();
-  await disposers.splice(0).reduceRight(async (previous, dispose) => {
-    await previous;
-    await act(dispose);
-  }, Promise.resolve());
+  await forEachSerial(disposers.splice(0).toReversed(), (dispose) => act(dispose));
   document.body.replaceChildren();
   vi.restoreAllMocks();
 });
@@ -262,7 +261,7 @@ describe("Codex quota footer integration", () => {
     await waitFor(() =>
       expect(button.querySelector("[data-codex-quota-badge] > [title]")?.textContent).toBe("72%"),
     );
-    clock.mockReturnValue(initial + 61000);
+    clock.mockReturnValue(initial + 61_000);
     fireEvent.focus(window);
     await waitFor(() =>
       expect(
@@ -322,7 +321,7 @@ describe("Codex quota footer integration", () => {
     ).toBe("72");
     const clocks = timers.mock.calls.filter((args) => args[1] === 1000);
     expect(clocks).toHaveLength(1);
-    clock.mockReturnValue(initial + 6 * 60000);
+    clock.mockReturnValue(initial + 6 * 60_000);
     act(() => {
       (clocks[0][0] as () => void)();
     });
@@ -339,7 +338,7 @@ describe("Codex quota footer integration", () => {
         name: "Quota",
       }),
     ).toBe(button);
-    clock.mockReturnValue(initial + 86400001);
+    clock.mockReturnValue(initial + 86_400_001);
     act(() => (clocks[0][0] as () => void)());
     expect(within(tooltip).getByText("unavailable · Observation expired").textContent).toBe(
       "unavailable · Observation expired",
@@ -608,7 +607,7 @@ describe("Codex quota footer integration", () => {
     );
     expect(button.querySelector("[data-codex-quota-badge] > [title]")?.textContent).toBe("25%");
   });
-  it.each([6 * 60000, 86400001])(
+  it.each([6 * 60_000, 86_400_001])(
     "keeps icons neutral after owner disposal and %i ms",
     async (elapsed) => {
       const initial = Date.now();

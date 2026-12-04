@@ -89,10 +89,13 @@ const listAllTasks = async function listAllTasks(
       tasks.push(...page.tasks);
       cursor = page.nextCursor ?? undefined;
     };
-    for await (const _ of (async function* () {
-      do {
+    for await (const _ of (async function* paginateTaskPages() {
+      for (;;) {
         yield runStep();
-      } while (cursor !== undefined);
+        if (cursor === undefined) {
+          return;
+        }
+      }
     })()) {
       continue;
     }

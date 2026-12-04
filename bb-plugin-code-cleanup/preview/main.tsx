@@ -83,28 +83,45 @@ const FixtureDefault = () => {
     value: boolean;
   } | null>(null);
   const [pending, setPending] = useState(false);
-  const [loadError, setError] = useState<string | null>(null);
-  const load = useCallback(
-    (value?: boolean) =>
-      requestDefault(value)
-        .then((body) => {
-          setField(body);
-          for (const signal of body.signals) {
-            signals.dispatchEvent(new CustomEvent(signal.channel, { detail: signal.payload }));
-          }
-        })
-        .catch((error: unknown) => {
-          setError(error instanceof Error ? error.message : "Default request failed");
-        }),
-    [],
-  );
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const load = useCallback(async (value?: boolean) => {
+    try {
+      const body = await requestDefault(value);
+      setField(body);
+      for (const signal of body.signals) {
+        signals.dispatchEvent(new CustomEvent(signal.channel, { detail: signal.payload }));
+      }
+    } catch (error: unknown) {
+      setLoadError(error instanceof Error ? error.message : "Default request failed");
+    }
+  }, []);
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+    const syncInitial = async () => {
+      try {
+        const body = await requestDefault();
+        if (!active) {
+          return;
+        }
+        setField(body);
+        for (const signal of body.signals) {
+          signals.dispatchEvent(new CustomEvent(signal.channel, { detail: signal.payload }));
+        }
+      } catch (error: unknown) {
+        if (active) {
+          setLoadError(error instanceof Error ? error.message : "Default request failed");
+        }
+      }
+    };
+    void syncInitial();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const changeDefault = function changeDefault(value: boolean) {
     setPending(true);
-    setError(null);
+    setLoadError(null);
     void load(value).finally(() => setPending(false));
   };
   return (

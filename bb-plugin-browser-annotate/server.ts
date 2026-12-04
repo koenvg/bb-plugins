@@ -62,7 +62,9 @@ export default function plugin(bb: BbPluginApi) {
   const images = createImageStore(imageRoot(bb));
   const changed = (threadId: string) => bb.realtime.publish(CHANGED_CHANNEL, { threadId });
   const sweep = () =>
-    images.sweep(store.imagePaths(), Date.now() - SENT_IMAGE_GRACE_MS).catch(() => {});
+    images.sweep(store.imagePaths(), Date.now() - SENT_IMAGE_GRACE_MS).catch(() => {
+      // Best-effort background cleanup of orphaned captures.
+    });
 
   const owned = function owned(threadId: string, id: string): StoredAnnotation | null {
     const annotation = store.get(id);

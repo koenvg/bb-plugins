@@ -5,6 +5,7 @@ import type { IdentityBatch } from "./identity-contract.js";
 import { hostPreparationSchema, preparationUnavailable } from "../report-preparation-contract.js";
 import type { Preparation } from "../report-preparation-contract.js";
 import type { SqlValue } from "../storage/history-storage.js";
+
 export const createIdentityHistoryCall = function createIdentityHistoryCall(
   bb: BbPluginApi,
   call: (
@@ -25,7 +26,9 @@ export const createIdentityHistoryCall = function createIdentityHistoryCall(
   const discovery = createIdentityDiscovery(bb.sdk, () => {
     const db = bb.storage.database();
     return {
-      close: () => undefined,
+      close: () => {
+        // Managed by host storage lifecycle.
+      },
       exec: (sql) => {
         db.exec(sql);
       },

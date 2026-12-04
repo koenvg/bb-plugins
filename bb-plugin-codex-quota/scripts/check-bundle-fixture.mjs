@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import nodePath from "node:path";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
+
 const { join } = nodePath;
 const scriptDir = import.meta.dirname;
 const runCheck = async function runCheck(body) {
@@ -16,7 +17,7 @@ const runCheck = async function runCheck(body) {
       cwd: scriptDir,
       encoding: "utf-8",
       env: { ...process.env, TMPDIR: temp },
-      timeout: 10000,
+      timeout: 10_000,
     });
     assert.ifError(result.error);
     const root = result.stdout.trim();
@@ -78,7 +79,7 @@ for (const status of [0, 7]) {
           cwd: scriptDir,
           encoding: "utf-8",
           env: { ...process.env, TMPDIR: temp },
-          timeout: 10000,
+          timeout: 10_000,
         },
       );
       assert.ifError(result.error);

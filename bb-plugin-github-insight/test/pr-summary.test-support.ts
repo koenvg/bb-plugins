@@ -3,7 +3,9 @@ import type { loadPluginApp } from "@get-bb/plugin-sdk/testing/app";
 import { createElement, Fragment } from "react";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
-export function prSummarySlot(app: Awaited<ReturnType<typeof loadPluginApp>>) {
+export const prSummarySlot = function prSummarySlot(
+  app: Awaited<ReturnType<typeof loadPluginApp>>,
+) {
   const segment = requireFixtureValue(
     app.threadContextSegments.find(({ id }) => id === "pr-insight"),
   );
@@ -17,12 +19,14 @@ export function prSummarySlot(app: Awaited<ReturnType<typeof loadPluginApp>>) {
 
   const Summary = ({ threadId }: { threadId: string }) => {
     const props = {
-      threadId,
-      projectId: "proj_1",
       environment: { id: "env_1" },
-      segments: [],
       isExpanded: false,
-      onToggle() {},
+      onToggle() {
+        // Test fixture does not toggle summary expansion.
+      },
+      projectId: "proj_1",
+      segments: [],
+      threadId,
     };
     return useVisible(props) ? createElement(segment.summary, props) : null;
   };
@@ -38,4 +42,4 @@ export function prSummarySlot(app: Awaited<ReturnType<typeof loadPluginApp>>) {
       : null;
   };
   return { component: ComposerFixture };
-}
+};

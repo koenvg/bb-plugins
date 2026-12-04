@@ -6,6 +6,8 @@ import { experimental_scanPublicSdkOnly } from "@get-bb/plugin-sdk/testing";
 import type { PublicSdkOnlyScanOptions } from "@get-bb/plugin-sdk/testing";
 
 const { dirname, join, relative, resolve, sep } = nodePath;
+const normalizeTestSpecifier = (specifier: string) =>
+  specifier.replace(/^(?<viteDirective>\/\* @vite-ignore \*\/)\s*/u, "$1 ");
 const scanPluginSources = function scanPluginSources(
   packageRoot: string,
   options?: PublicSdkOnlyScanOptions,
@@ -96,8 +98,6 @@ describe("public SDK and quota-only boundary", () => {
     });
     expect(scan.privateDependencies).toEqual([]);
     // The scanner cannot resolve owned runtime artifacts.
-    const normalizeTestSpecifier = (specifier: string) =>
-      specifier.replace(/^(?<viteDirective>\/\* @vite-ignore \*\/)\s*/u, "$1 ");
     const testSeams = new Map<string, readonly string[]>([
       [
         "src/history/collection/collector-compatibility.test.ts",

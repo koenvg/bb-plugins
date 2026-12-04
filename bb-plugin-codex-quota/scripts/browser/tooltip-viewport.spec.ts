@@ -10,6 +10,7 @@ import {
 import { chart, calls, rows } from "./calendar-driver.js";
 import { layout } from "./chart-layout.js";
 import { requireFixtureValue } from "../../src/require-fixture-value.test-support.js";
+
 for (const theme of ["light", "dark"] as const) {
   for (const portalMode of ["popover", "fallback"] as const) {
     for (const state of ["model-totals", "tooltip-max"]) {
@@ -38,12 +39,12 @@ for (const theme of ["light", "dark"] as const) {
             spacer.style.height = "900px";
             document.body.append(shell);
             const element2 = document.querySelector("#root");
-            if (element2 == null) {
+            if (element2 === null) {
               throw new Error('Missing browser fixture value: document.querySelector("#root")');
             }
             shell.append(spacer, element2);
             const element3 = document.querySelector(".ts-chart");
-            if (element3 == null) {
+            if (element3 === null) {
               throw new Error('Missing browser fixture value: document.querySelector(".ts-chart")');
             }
             shell.scrollTop = element3.getBoundingClientRect().top - 492;
@@ -118,13 +119,13 @@ for (const theme of ["light", "dark"] as const) {
           }
           const geometry = await native.evaluate((element) => {
             const tooltipValue = element.querySelector<HTMLElement>('[role="tooltip"]');
-            if (tooltipValue == null) {
+            if (tooltipValue === null) {
               throw new Error(
                 "Missing browser fixture value: element.querySelector<HTMLElement>('[role=\"tooltip\"]')",
               );
             }
             const element4 = document.querySelector(".ts-chart-surface");
-            if (element4 == null) {
+            if (element4 === null) {
               throw new Error(
                 'Missing browser fixture value: document .querySelector(".ts-chart-surface")',
               );
@@ -158,7 +159,7 @@ for (const theme of ["light", "dark"] as const) {
             const originalScroll = await page.locator("#scrolling-shell").evaluate((shell) => {
               const original = shell.scrollTop;
               const element5 = document.querySelector(".ts-chart");
-              if (element5 == null) {
+              if (element5 === null) {
                 throw new Error(
                   'Missing browser fixture value: document.querySelector(".ts-chart")',
                 );
@@ -193,14 +194,14 @@ for (const theme of ["light", "dark"] as const) {
               await session.detach();
             }
             await card.evaluate((element) => {
-              const { promise, resolve } = Promise.withResolvers<void>();
+              const { promise, resolve } = Promise.withResolvers<undefined>();
               let previous = -1;
               let stableFrames = 0;
               const settled = () => {
                 stableFrames = element.scrollTop === previous ? stableFrames + 1 : 0;
                 previous = element.scrollTop;
                 if (stableFrames === 12) {
-                  resolve();
+                  resolve(undefined);
                 } else {
                   requestAnimationFrame(settled);
                 }
@@ -327,12 +328,12 @@ for (const portalMode of ["popover", "fallback"] as const) {
         spacer.style.height = "900px";
         document.body.append(shell);
         const element6 = document.querySelector("#root");
-        if (element6 == null) {
+        if (element6 === null) {
           throw new Error('Missing browser fixture value: document.querySelector("#root")');
         }
         shell.append(spacer, element6);
         const element7 = document.querySelector(".ts-chart");
-        if (element7 == null) {
+        if (element7 === null) {
           throw new Error('Missing browser fixture value: document.querySelector(".ts-chart")');
         }
         shell.scrollTop = element7.getBoundingClientRect().top - 180;

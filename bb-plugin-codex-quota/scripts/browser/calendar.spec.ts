@@ -13,6 +13,7 @@ import {
 import { chart, calls, rows, tooltip, axFacts, interactions } from "./calendar-driver.js";
 import { layout } from "./chart-layout.js";
 import { requireFixtureValue } from "../../src/require-fixture-value.test-support.js";
+
 const matrices = {
   calendar: [
     "partial",
@@ -42,7 +43,11 @@ const matrices = {
     "loading",
   ],
 };
-async function checkMetric(page: Page, state: string, metric: "tokens" | "cost") {
+const checkMetric = async function checkMetric(
+  page: Page,
+  state: string,
+  metric: "tokens" | "cost",
+) {
   await chart(page);
   const dailyRows = await rows(page);
   expect(dailyRows).toHaveLength(30);
@@ -99,7 +104,7 @@ async function checkMetric(page: Page, state: string, metric: "tokens" | "cost")
   );
   await expect(page.getByRole("button", { exact: true, name: "Next 30 days" })).toBeDisabled();
   return { ...tip, accessibility, layout: measurements, theme };
-}
+};
 for (const [suite, states] of Object.entries(matrices)) {
   for (const width of sizes) {
     for (const state of states) {

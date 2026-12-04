@@ -1,12 +1,16 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { PiRpcChild, PI_BRIDGE_ARGS_ENV, PI_BRIDGE_COMMAND_ENV } from "./rpc-child.js";
 
-const channels = vi.hoisted(() => ({ opened: vi.fn() }));
-vi.mock("./bridge-channel.js", () => ({
-  PiBridgeChannel: function PiBridgeChannel() {
-    channels.opened();
+const channels = vi.hoisted(() => {
+  const opened = vi.fn();
+  const PiBridgeChannel = function PiBridgeChannel() {
+    opened();
     return { close: () => null };
-  },
+  };
+  return { PiBridgeChannel, opened };
+});
+vi.mock("./bridge-channel.js", () => ({
+  PiBridgeChannel: channels.PiBridgeChannel,
 }));
 
 afterEach(() => {

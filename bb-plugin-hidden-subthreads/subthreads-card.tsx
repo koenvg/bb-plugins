@@ -3,10 +3,10 @@ import {
   experimental_Icon as Icon,
   experimental_ProviderIcon as ProviderIcon,
   experimental_useProviders,
-  type PluginComposerThreadRowStatus,
   useBbNavigate,
   useComposer,
 } from "@get-bb/plugin-sdk/app";
+import type { PluginComposerThreadRowStatus } from "@get-bb/plugin-sdk/app";
 import type { MouseEvent } from "react";
 import { useMemo } from "react";
 import type { HiddenChildStatus } from "./contract";

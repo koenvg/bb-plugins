@@ -76,7 +76,7 @@ const useNearness = function useNearness<T extends Element>() {
       (entries) => {
         const entry = entries.at(-1);
         if (entry !== undefined && !entry.isIntersecting) {
-          const height = entry.boundingClientRect.height;
+          const { height } = entry.boundingClientRect;
           setNearness((current) =>
             current.kind === "near" ? { height, kind: "parked" } : current,
           );
@@ -183,14 +183,12 @@ const FileNotice = ({
   file: ChangedFile;
   openFileButton: ReactNode;
   children: ReactNode;
-}) => {
-  return (
-    <div className="flex flex-col text-sm">
-      <FileHeaderRow file={file} openFileButton={openFileButton} />
-      <span className="px-4 pb-2 text-xs text-muted-foreground">{children}</span>
-    </div>
-  );
-};
+}) => (
+  <div className="flex flex-col text-sm">
+    <FileHeaderRow file={file} openFileButton={openFileButton} />
+    <span className="px-4 pb-2 text-xs text-muted-foreground">{children}</span>
+  </div>
+);
 
 const OpenFileButton = ({ environmentId, file }: { environmentId: string; file: ChangedFile }) => {
   const navigate = useBbNavigate();
@@ -341,7 +339,7 @@ const FileDiffWithComments = ({
     const focused = document.activeElement;
     if (focused && header.current?.contains(focused)) {
       const control = (["collapse", "filename", "open", "viewed"] as const).find(
-        (control) => focused.getAttribute("aria-label") === headerLabels[control],
+        (candidate) => focused.getAttribute("aria-label") === headerLabels[candidate],
       );
       headerFocus.current = control ? { control, focused } : null;
     }
@@ -412,7 +410,9 @@ const FileDiffWithComments = ({
     contextAction = (
       <button
         type="button"
-        onClick={() => void activate()}
+        onClick={() => {
+          void activate();
+        }}
         className="shrink-0 cursor-pointer rounded px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       >
         Retry context

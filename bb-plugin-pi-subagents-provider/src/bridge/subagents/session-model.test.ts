@@ -639,8 +639,10 @@ it("uses only the latest completed assistant, ignoring later selection, usage an
     ...assistant,
     message: { ...assistant.message, responseModel: "not-the-model-field" },
   };
-  const entries: Record<string, unknown>[] = [header, selection, last];
-  entries.push(
+  const entries: Record<string, unknown>[] = [
+    header,
+    selection,
+    last,
     {
       ...last,
       id: "latest",
@@ -670,7 +672,7 @@ it("uses only the latest completed assistant, ignoring later selection, usage an
       type: "usage",
       usage: last.message.usage,
     },
-  );
+  ];
   await h.save(`${entries.map((e) => JSON.stringify(e)).join("\n")}\n`);
   expect(await resolveModel(h)).toMatchObject({ model: "last-model", provider: "last-provider" });
 });
@@ -683,12 +685,7 @@ it.each([
   "conflicting-event",
 ])("rejects %s across an awaited context boundary", async (scenario) => {
   const h = await readyFixture();
-  let release!: () => void;
-  const waiting = (() => {
-    const { promise, resolve: r } = Promise.withResolvers<void>();
-    release = r;
-    return promise;
-  })();
+  const { promise: waiting, resolve: release } = Promise.withResolvers<undefined>();
   h.setContextRead(async () => {
     await waiting;
     return h.context;
@@ -713,18 +710,13 @@ it.each([
   if (scenario === "conflicting-event") {
     await h.emit("subagent:async-complete", { ...h.complete, success: false });
   }
-  release();
+  release(undefined);
   expect(await result).toBeUndefined();
 });
 it("keeps one operation gate occupied after logical timeout, including absence probes", async () => {
   const h = await readyFixture();
   let calls = 0;
-  let release!: () => void;
-  const waiting = (() => {
-    const { promise, resolve: r } = Promise.withResolvers<void>();
-    release = r;
-    return promise;
-  })();
+  const { promise: waiting, resolve: release } = Promise.withResolvers<undefined>();
   h.setContextRead(async () => {
     calls += 1;
     await waiting;
@@ -742,7 +734,7 @@ it("keeps one operation gate occupied after logical timeout, including absence p
     sessionRoot: secondRoot,
   });
   expect(calls).toBe(1);
-  release();
+  release(undefined);
   await (() => {
     const { promise, resolve: r, reject } = Promise.withResolvers<unknown>();
     try {
@@ -897,12 +889,7 @@ it.each(["unknown-completion", "foreign-duplicate", "saturated-reuse"])(
         },
       );
     }
-    let release!: () => void;
-    const waiting = (() => {
-      const { promise, resolve: r } = Promise.withResolvers<void>();
-      release = r;
-      return promise;
-    })();
+    const { promise: waiting, resolve: release } = Promise.withResolvers<undefined>();
     h.setContextRead(async () => {
       await waiting;
       return h.context;
@@ -923,7 +910,7 @@ it.each(["unknown-completion", "foreign-duplicate", "saturated-reuse"])(
         id: "33333333-3333-4333-8333-333333333333",
       });
     }
-    release();
+    release(undefined);
     expect(await read).toBeUndefined();
   },
 );

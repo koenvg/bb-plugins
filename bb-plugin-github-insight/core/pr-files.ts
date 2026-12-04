@@ -47,21 +47,24 @@ const readPages = async function readPages<T>(
   return pages.flat();
 };
 
+const isFullPage = (page: z.infer<typeof restFilePageSchema>) => page.length === PR_FILES_PER_PAGE;
+
 export const collectPrFiles = async function collectPrFiles(
   fetchPage: (page: number) => Promise<unknown>,
   fileCount: Promise<number | null> = Promise.resolve(null),
 ): Promise<ReviewFile[]> {
   const readPage = async (page: number) => restFilePageSchema.parse(await fetchPage(page));
-  const pages = [await readPage(1)];
-  const isFull = (page: z.infer<typeof restFilePageSchema>) => page.length === PR_FILES_PER_PAGE;
-  if (isFull(pages[0]!)) {
+  const firstPage = await readPage(1);
+  const pages = [firstPage];
+  if (isFullPage(firstPage)) {
     const count = await fileCount.catch(() => null);
     const pageCount = Math.min(Math.ceil((count ?? 0) / PR_FILES_PER_PAGE), MAX_PR_FILE_PAGES);
     const rest = Array.from({ length: Math.max(pageCount - 1, 0) }, (_, index) => index + 2);
     pages.push(...(await readPages(rest, readPage)));
   }
   const readRemainingPages = async function readRemainingPages(): Promise<void> {
-    if (!isFull(pages.at(-1)!) || pages.length >= MAX_PR_FILE_PAGES) {
+    const lastPage = pages.at(-1);
+    if (lastPage === undefined || !isFullPage(lastPage) || pages.length >= MAX_PR_FILE_PAGES) {
       return;
     }
     pages.push(await readPage(pages.length + 1));

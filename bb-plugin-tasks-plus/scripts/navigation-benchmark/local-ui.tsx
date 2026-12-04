@@ -42,19 +42,17 @@ if (!panel || !ticketRegistration) {
 }
 const Page = panel.component;
 const Ticket = ticketRegistration.component;
-const NativeHost = ({ subPath, ticketVisible }: { subPath: string; ticketVisible: boolean }) => {
-  return (
-    <div className="lab-workspace">
-      <section className="lab-list">
-        <Page subPath={subPath} />
-      </section>
-      <section hidden={!ticketVisible} className="lab-ticket">
-        <header>Ticket</header>
-        <Ticket subPath={subPath} />
-      </section>
-    </div>
-  );
-};
+const NativeHost = ({ subPath, ticketVisible }: { subPath: string; ticketVisible: boolean }) => (
+  <div className="lab-workspace">
+    <section className="lab-list">
+      <Page subPath={subPath} />
+    </section>
+    <section hidden={!ticketVisible} className="lab-ticket">
+      <header>Ticket</header>
+      <Ticket subPath={subPath} />
+    </section>
+  </div>
+);
 const slot: ReturnType<typeof createLocalHost> = createLocalHost({
   panel,
   async rpc(method, input) {

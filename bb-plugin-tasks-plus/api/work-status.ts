@@ -106,9 +106,11 @@ export const createWorkStatusReader = function createWorkStatusReader({
   ): Promise<T> => {
     if (active >= 8) {
       await (() => {
-        const { promise, resolve, reject } = Promise.withResolvers<void>();
+        const { promise, resolve, reject } = Promise.withResolvers<undefined>();
         try {
-          waiting.push(resolve);
+          waiting.push(() => {
+            resolve(undefined);
+          });
         } catch (setupError) {
           reject(setupError);
         }
@@ -355,69 +357,84 @@ export const createWorkStatusReader = function createWorkStatusReader({
     return result;
   };
 
+  const collectTaskAttachments = (
+    taskIds: readonly string[],
+    session: RefreshSession | null | undefined,
+  ) => {
+    const byTaskId: Record<string, TaskWorkStatus> = {};
+    const attachments = new Map<string, ReturnType<TasksStore["listTaskThreads"]>>();
+    const threadReads = new Map<string, Promise<ThreadObservation>>();
+    for (const taskId of new Set(taskIds)) {
+      byTaskId[taskId] = {
+        availability: "unavailable",
+        observedAt: now().toISOString(),
+        pullRequests: {
+          availability: "unavailable",
+          items: [],
+          unavailableThreadIds: [],
+        },
+        threads: [],
+      };
+      try {
+        if (!store.getTask(taskId)) {
+          continue;
+        }
+        const attached = store.listTaskThreads(taskId);
+        attachments.set(taskId, attached);
+        for (const { threadId } of attached) {
+          if (!threadReads.has(threadId)) {
+            threadReads.set(threadId, readThread(threadId, session));
+          }
+        }
+      } catch {
+        // One missing task or failed attachment read does not reject other rows.
+      }
+    }
+    return { attachments, byTaskId, threadReads };
+  };
+
+  const readPrObservations = async (
+    observations: ReadonlyMap<string, ThreadObservation>,
+    session: RefreshSession | null | undefined,
+  ) => {
+    const prReads = new Map<string, Promise<PrObservation>>();
+    const environmentIds: string[] = [];
+    for (const [threadId, observation] of observations) {
+      if (observation?.environmentId === null) {
+        prReads.set(threadId, Promise.resolve({ outcome: "absent" }));
+      } else if (observation?.environmentId) {
+        environmentIds.push(observation.environmentId);
+      }
+    }
+    const environmentReads = readEnvironments(environmentIds, session);
+    for (const [threadId, observation] of observations) {
+      if (observation?.environmentId) {
+        const pendingRead = environmentReads.get(observation.environmentId);
+        if (pendingRead) {
+          prReads.set(threadId, pendingRead);
+        }
+      }
+    }
+    return new Map(
+      await Promise.all(
+        [...prReads].map(async ([id, pendingRead]) => [id, await pendingRead] as const),
+      ),
+    );
+  };
+
   const read = async (
     taskIds: readonly string[],
     refresh?: WorkStatusRefresh,
   ): Promise<{ byTaskId: Record<string, TaskWorkStatus> }> => {
     const session = refresh ? refreshSession(refresh) : undefined;
     try {
-      const byTaskId: Record<string, TaskWorkStatus> = {};
-      const attachments = new Map<string, ReturnType<TasksStore["listTaskThreads"]>>();
-      const threadReads = new Map<string, Promise<ThreadObservation>>();
-      for (const taskId of new Set(taskIds)) {
-        byTaskId[taskId] = {
-          availability: "unavailable",
-          observedAt: now().toISOString(),
-          pullRequests: {
-            availability: "unavailable",
-            items: [],
-            unavailableThreadIds: [],
-          },
-          threads: [],
-        };
-        try {
-          if (!store.getTask(taskId)) {
-            continue;
-          }
-          const attached = store.listTaskThreads(taskId);
-          attachments.set(taskId, attached);
-          for (const { threadId } of attached) {
-            if (!threadReads.has(threadId)) {
-              threadReads.set(threadId, readThread(threadId, session));
-            }
-          }
-        } catch {
-          // One missing task or failed attachment read does not reject other rows.
-        }
-      }
+      const { attachments, byTaskId, threadReads } = collectTaskAttachments(taskIds, session);
       const observations = new Map(
         await Promise.all(
           [...threadReads].map(async ([id, pendingRead]) => [id, await pendingRead] as const),
         ),
       );
-      const prReads = new Map<string, Promise<PrObservation>>();
-      const environmentIds: string[] = [];
-      for (const [threadId, observation] of observations) {
-        if (observation?.environmentId === null) {
-          prReads.set(threadId, Promise.resolve({ outcome: "absent" }));
-        } else if (observation?.environmentId) {
-          environmentIds.push(observation.environmentId);
-        }
-      }
-      const environmentReads = readEnvironments(environmentIds, session);
-      for (const [threadId, observation] of observations) {
-        if (observation?.environmentId) {
-          const pendingRead = environmentReads.get(observation.environmentId);
-          if (pendingRead) {
-            prReads.set(threadId, pendingRead);
-          }
-        }
-      }
-      const prObservations = new Map(
-        await Promise.all(
-          [...prReads].map(async ([id, pendingRead]) => [id, await pendingRead] as const),
-        ),
-      );
+      const prObservations = await readPrObservations(observations, session);
       const integration = threadReads.size
         ? await detectIntegration(session)
         : "integration_absent";

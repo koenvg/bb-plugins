@@ -177,7 +177,7 @@ describe("task detail pager keys", () => {
   });
 });
 
-const ignoreUnstartedDispatch = () => undefined;
+const ignoreUnstartedDispatch = () => {};
 describe("task detail property keys", () => {
   it("opens one status menu on s", async () => {
     const slot = render("TSK-1");
@@ -299,7 +299,10 @@ describe("Markdown dialog in the full Tasks app", () => {
       const calls: string[] = [];
       const updates: Record<string, unknown>[] = [];
       let saved = { ...(TASKS[0] ?? missingValue("Expected TASKS[0]")) };
-      const { promise: saveGate, resolve: finishSave } = Promise.withResolvers<void>();
+      const { promise: saveGate, resolve: resolveSaveGate } = Promise.withResolvers<undefined>();
+      const finishSave = () => {
+        resolveSaveGate(undefined);
+      };
       const slot = render("TSK-1", {
         attachments: [attachment],
         calls,

@@ -12,6 +12,7 @@ import type { LegacyConfirmation, HistoryReadiness } from "../history-contract.j
 import { reconcileCollector } from "../storage/history-ingest.js";
 import type { IngestOptions } from "../storage/history-ingest.js";
 import { parseCompact } from "./usage-record.js";
+
 const { join } = nodePath;
 const RECEIPT = "legacy-retirement-v1.json";
 const LOCK = "legacy-retirement-v1.lock";
@@ -316,8 +317,9 @@ const copyChunk = async function copyChunk(
   signal: AbortSignal,
 ) {
   let consumed = 0;
+  let remainingRows = rows;
   const nextKeptLine = (): Buffer | null => {
-    while (consumed < bytesRead && rows > 0) {
+    while (consumed < bytesRead && remainingRows > 0) {
       signal.throwIfAborted();
       const end = chunk.indexOf(10, consumed);
       if (end === -1) {
@@ -329,7 +331,7 @@ const copyChunk = async function copyChunk(
         }
         return null;
       }
-      rows -= 1;
+      remainingRows -= 1;
       const kept =
         !input.dropping &&
         end - consumed <= MAX_LINE &&
@@ -351,7 +353,7 @@ const copyChunk = async function copyChunk(
     await writeAll(line);
     return true;
   });
-  return { bytes: consumed, rows };
+  return { bytes: consumed, rows: remainingRows };
 };
 const copy = async function copy(
   db: HistoryDatabase,
@@ -426,7 +428,7 @@ const copy = async function copy(
         const chunk = Buffer.alloc(Math.min(bytesLeft, boundary.size - input.offset));
         const { bytesRead } = await file.read(chunk, 0, chunk.length, input.offset);
         bytesLeft -= bytesRead;
-        const consumed = await copyChunk(
+        const { bytes: consumedBytes, rows: remainingRows } = await copyChunk(
           db,
           writeAll,
           group,
@@ -438,11 +440,11 @@ const copy = async function copy(
           receipt.cutoff,
           options.signal,
         );
-        rows = consumed.rows;
+        rows = remainingRows;
         if (!same(describe(await file.stat({ bigint: true })), boundary)) {
           throw new Error("Legacy retirement source changed");
         }
-        input.offset += consumed.bytes;
+        input.offset += consumedBytes;
       } finally {
         await file.close();
       }
@@ -539,10 +541,10 @@ const publish = async function publish(
   }
 };
 type LegacyAction = "prepare-legacy" | "retire-legacy";
-type RetirementResult = {
+interface RetirementResult {
   status?: Status;
   failed: boolean;
-};
+}
 const validateRetirement = async function validateRetirement(
   db: HistoryDatabase,
   directory: string,
@@ -686,7 +688,7 @@ const retirementFailure = async function retirementFailure(
     if (error.message.includes("control")) {
       receipt.reason = "control-changed";
     }
-    await save(directory, receipt, signal).catch(() => undefined);
+    await save(directory, receipt, signal).catch(() => null);
     return { failed: true, status: publicStatus(receipt) };
   }
   return { failed: true, status: { phase: "blocked", reason: "work-incomplete" } };

@@ -11,8 +11,10 @@ import {
   identityView,
 } from "./identity/identity-storage.js";
 import nodePath from "node:path";
+import { forEachSerial } from "../serial.js";
 import { reconcileCollector } from "./storage/history-ingest.js";
 import { collectorLogNames, collectorDiscoveryProgress } from "./collection/history-logs.js";
+
 const { join } = nodePath;
 export const prepareHostReport = async function prepareHostReport(
   context: HistoryReadContext,
@@ -22,14 +24,14 @@ export const prepareHostReport = async function prepareHostReport(
   try {
     let anySourceFailed = false;
     const available = sources.map(() => false);
-    for (let index = 0; index < sources.length; index += 1) {
+    await forEachSerial(sources.entries(), async ([index, source]) => {
       try {
-        available[index] = await sources[index].available();
+        available[index] = await source.available();
       } catch {
         context.signal.throwIfAborted();
         anySourceFailed = true;
       }
-    }
+    });
     const anyNativeAvailable = available.some(Boolean);
     const now = (deps.now ?? Date.now)();
     return await withRetainedHistory(
@@ -50,17 +52,17 @@ export const prepareHostReport = async function prepareHostReport(
           maintainHistory(db, now, deps.maintenanceRows);
         }
         const nativeProgress = sources.map(() => ({ pending: false, progress: "" }));
-        for (let index = 0; index < sources.length; index += 1) {
+        await forEachSerial(sources.entries(), async ([index, source]) => {
           if (!available[index]) {
-            continue;
+            return;
           }
           try {
-            nativeProgress[index] = await sources[index].prepare(db, context.signal);
+            nativeProgress[index] = await source.prepare(db, context.signal);
           } catch {
             context.signal.throwIfAborted();
             anySourceFailed = true;
           }
-        }
+        });
         const collector = !!db
           .prepare("SELECT first_observed FROM collector_meta WHERE id=1")
           .get();

@@ -354,7 +354,10 @@ describe("read-only thread protocol", () => {
     expect([initial, final]).toEqual(originals);
   });
 
-  type ThreadPage = { threads: unknown[]; nextCursor: string | null };
+  interface ThreadPage {
+    threads: unknown[];
+    nextCursor: string | null;
+  }
 
   it("pages visible summaries with 50 records, continuation and no private fields", async () => {
     const f = await setup();

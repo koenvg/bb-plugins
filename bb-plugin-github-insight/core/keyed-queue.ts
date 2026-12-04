@@ -3,7 +3,9 @@ export const createKeyedQueue = function createKeyedQueue() {
 
   return function inOrder<T>(key: string, task: () => Promise<T>): Promise<T> {
     const run = (queues.get(key) ?? Promise.resolve()).then(task, task);
-    const settled = run.catch(() => {});
+    const settled = run.catch(() => {
+      // Errors are surfaced to the caller through `run`; keep the queue moving.
+    });
     queues.set(key, settled);
     void settled.finally(() => {
       if (queues.get(key) === settled) {

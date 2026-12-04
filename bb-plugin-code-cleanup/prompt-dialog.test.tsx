@@ -29,6 +29,17 @@ const state = function state(projectId: string, prompt: string | null = source):
 const deferred = function deferred<T>() {
   return Promise.withResolvers<T>();
 };
+const runSequentially = async <T,>(
+  items: readonly T[],
+  run: (item: T) => Promise<void>,
+  index = 0,
+): Promise<void> => {
+  if (index >= items.length) {
+    return;
+  }
+  await run(items[index]);
+  await runSequentially(items, run, index + 1);
+};
 const mount = async function mount(
   overrides: Partial<PluginRpcTestHandlers<SettingsContract>> = {},
 ) {
@@ -136,14 +147,13 @@ describe("project-bound native prompt dialog", () => {
   it("retains invalid exact text without writing", async () => {
     const client = await mount();
     await open(client.trigger);
-    await ["", " \n\t", "x".repeat(4097)].reduce(async (previous, text) => {
-      await previous;
+    await runSequentially(["", " \n\t", "x".repeat(4097)], async (text) => {
       await edit(text);
       await userEvent.click(screen.getByRole("button", { name: "Save" }));
       const byRole = await screen.findByRole("alert");
       expect(byRole.textContent).toContain("nonblank");
       expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe(text);
-    }, Promise.resolve());
+    });
     expect(client.writes()).toEqual([]);
   });
   it.each(["Cancel", "Close", "Escape"])(

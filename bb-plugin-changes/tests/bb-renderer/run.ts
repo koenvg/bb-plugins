@@ -168,47 +168,53 @@ const candidate = async function candidate(
       responses.push(response);
     }
   });
-  await page.route("**/*", async (route) => {
-    const request = route.request();
-    const url = new URL(request.url());
-    if (
-      url.origin === `http://127.0.0.1:${process.env.BB_HOST_DAEMON_PORT}` &&
-      ["/status", "/workspace-open-targets"].includes(url.pathname) &&
-      request.method() === "GET"
-    ) {
-      await route.continue();
-    } else if (url.origin !== origin) {
-      unexpected.push(`Cross-origin request: ${request.method()} ${url.origin}${url.pathname}`);
-      await route.abort();
-    } else if (
-      url.pathname === threadPath &&
-      request.isNavigationRequest() &&
-      request.method() === "GET"
-    ) {
-      const response = await route.fetch({ maxRedirects: 0 });
-      const html = await response.text();
-      const body = html.replace(
-        /(<script\b[^>]*\sid="bb-plugin-list"[^>]*>)([\s\S]*?)<\/script>/u,
-        (_, tag: string, data: string) => {
-          const list = selectCandidate(JSON.parse(data) as PluginList);
-          return `${tag}${JSON.stringify(list).replaceAll("<", "\\u003c")}</script>`;
-        },
-      );
-      await route.fulfill({ body, response });
-    } else if (url.pathname === "/api/v1/plugins" && request.method() === "GET") {
+  const fulfillNavigation = async (route: Parameters<Parameters<Page["route"]>[1]>[0]) => {
+    const response = await route.fetch({ maxRedirects: 0 });
+    const html = await response.text();
+    const body = html.replace(
+      /(?<tag><script\b[^>]*\sid="bb-plugin-list"[^>]*>)(?<data>[\s\S]*?)<\/script>/u,
+      (_, tag: string, data: string) => {
+        const list = selectCandidate(JSON.parse(data) as PluginList);
+        return `${tag}${JSON.stringify(list).replaceAll("<", "\\u003c")}</script>`;
+      },
+    );
+    await route.fulfill({ body, response });
+  };
+  const tryHandleAssetOrPluginRoute = async (
+    route: Parameters<Parameters<Page["route"]>[1]>[0],
+    url: URL,
+    method: string,
+  ): Promise<boolean> => {
+    if (url.pathname === "/api/v1/plugins" && method === "GET") {
       const list = await json<PluginList>("/api/v1/plugins");
       await route.fulfill({ json: selectCandidate(list) });
-    } else if (url.pathname === jsUrl && url.search === "" && request.method() === "GET") {
+      return true;
+    }
+    if (url.pathname === jsUrl && url.search === "" && method === "GET") {
       await route.fulfill({ body: code, contentType: "text/javascript" });
-    } else if (url.pathname === cssUrl && request.method() === "GET") {
+      return true;
+    }
+    if (url.pathname === cssUrl && method === "GET") {
       await route.fulfill({ body: css, contentType: "text/css" });
-    } else if (
+      return true;
+    }
+    if (
       url.pathname.startsWith("/api/v1/plugin-app-assets/") ||
       url.pathname.startsWith("/__bb-renderer/")
     ) {
-      unexpected.push(`Unexpected plugin asset: ${request.method()} ${url.pathname}`);
+      unexpected.push(`Unexpected plugin asset: ${method} ${url.pathname}`);
       await route.abort();
-    } else if (url.pathname.startsWith("/api/v1/plugins/changes/rpc/")) {
+      return true;
+    }
+    return false;
+  };
+  const tryHandleFixtureApiRoute = async (
+    route: Parameters<Parameters<Page["route"]>[1]>[0],
+    url: URL,
+    method: string,
+  ): Promise<boolean> => {
+    const request = route.request();
+    if (url.pathname.startsWith("/api/v1/plugins/changes/rpc/")) {
       try {
         const result = await fixture.rpc(
           requireFixtureValue(url.pathname.split("/").at(-1)),
@@ -219,30 +225,61 @@ const candidate = async function candidate(
         unexpected.push(String(error));
         await route.abort();
       }
-    } else if (url.pathname === `/api/v1/threads/${threadId}/tabs`) {
+      return true;
+    }
+    if (url.pathname === `/api/v1/threads/${threadId}/tabs`) {
       await route.fulfill({
-        json: fixture.tabs(
-          request.method(),
-          request.method() === "PUT" ? request.postDataJSON() : undefined,
-        ),
+        json: fixture.tabs(method, method === "PUT" ? request.postDataJSON() : undefined),
       });
-    } else if (request.method() === "POST" && url.pathname === hostPathsExist) {
+      return true;
+    }
+    if (method === "POST" && url.pathname === hostPathsExist) {
       await route.fulfill({ json: { existence: {} } });
-    } else if (
-      request.method() === "POST" &&
-      url.pathname === "/api/v1/plugins/bb--git/rpc/status"
-    ) {
+      return true;
+    }
+    if (method === "POST" && url.pathname === "/api/v1/plugins/bb--git/rpc/status") {
       await route.fulfill({ json: { ok: true, result: {} } });
-    } else if (["GET", "HEAD"].includes(request.method())) {
+      return true;
+    }
+    return false;
+  };
+  await page.route("**/*", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const method = request.method();
+    if (
+      url.origin === `http://127.0.0.1:${process.env.BB_HOST_DAEMON_PORT}` &&
+      ["/status", "/workspace-open-targets"].includes(url.pathname) &&
+      method === "GET"
+    ) {
+      await route.continue();
+      return;
+    }
+    if (url.origin !== origin) {
+      unexpected.push(`Cross-origin request: ${method} ${url.origin}${url.pathname}`);
+      await route.abort();
+      return;
+    }
+    if (url.pathname === threadPath && request.isNavigationRequest() && method === "GET") {
+      await fulfillNavigation(route);
+      return;
+    }
+    if (await tryHandleAssetOrPluginRoute(route, url, method)) {
+      return;
+    }
+    if (await tryHandleFixtureApiRoute(route, url, method)) {
+      return;
+    }
+    if (["GET", "HEAD"].includes(method)) {
       const decoded = decodeURIComponent(url.pathname + url.search);
       if (decoded.includes(WORKSPACE_PATH) || decoded.includes(RENAMED_PATH)) {
         fileReads.push(url.pathname + url.search);
       }
       await route.continue();
-    } else {
-      unexpected.push(`${request.method()} ${url.pathname}`);
-      await route.abort();
+      return;
     }
+    unexpected.push(`${method} ${url.pathname}`);
+    await route.abort();
   });
   await page.goto(origin + threadPath);
   await page.getByRole("button", { name: /^Show right panel/u }).click();
@@ -391,7 +428,6 @@ try {
             return call.input.target;
           }
         }
-        return undefined;
       })
       .toEqual({ kind: "branch_committed" });
     const control = await filenameControl(good.page, WORKSPACE_PATH);

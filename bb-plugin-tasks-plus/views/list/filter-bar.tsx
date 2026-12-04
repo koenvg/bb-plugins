@@ -115,36 +115,34 @@ export const DependencyChip = ({
 }: {
   value: DependencyFilter | undefined;
   onChange: (value: DependencyFilter | undefined) => void;
-}) => {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button type="button" className={chipTriggerClass(value !== undefined)}>
-          <Icon name="Lock" className="size-3" />
-          Dependencies
-          {value === undefined ? null : (
-            <span className="font-medium">{DEPENDENCY_LABELS[value]}</span>
-          )}
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="min-w-44">
-        {(["all", "ready", "blocked"] as const).map((option) => (
-          <DropdownMenuCheckboxItem
-            key={option}
-            checked={(value ?? "all") === option}
-            onCheckedChange={(checked) => {
-              if (checked === true) {
-                onChange(option === "all" ? undefined : option);
-              }
-            }}
-          >
-            {DEPENDENCY_LABELS[option]}
-          </DropdownMenuCheckboxItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-};
+}) => (
+  <DropdownMenu>
+    <DropdownMenuTrigger asChild>
+      <button type="button" className={chipTriggerClass(value !== undefined)}>
+        <Icon name="Lock" className="size-3" />
+        Dependencies
+        {value === undefined ? null : (
+          <span className="font-medium">{DEPENDENCY_LABELS[value]}</span>
+        )}
+      </button>
+    </DropdownMenuTrigger>
+    <DropdownMenuContent align="start" className="min-w-44">
+      {(["all", "ready", "blocked"] as const).map((option) => (
+        <DropdownMenuCheckboxItem
+          key={option}
+          checked={(value ?? "all") === option}
+          onCheckedChange={(checked) => {
+            if (checked === true) {
+              onChange(option === "all" ? undefined : option);
+            }
+          }}
+        >
+          {DEPENDENCY_LABELS[option]}
+        </DropdownMenuCheckboxItem>
+      ))}
+    </DropdownMenuContent>
+  </DropdownMenu>
+);
 
 export const EMPTY_FILTERS: ListFilterState = {
   labelNames: [],

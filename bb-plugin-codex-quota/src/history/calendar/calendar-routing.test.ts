@@ -89,10 +89,10 @@ it.each([
 });
 it.each(["switch", "dispose"])("suppresses a late report after %s", async (action) => {
   const { promise: pendingResult, resolve: finish } = Promise.withResolvers<unknown>();
-  const { promise: started, resolve: entered } = Promise.withResolvers<void>();
+  const { promise: started, resolve: entered } = Promise.withResolvers<undefined>();
   const { bb, harness } = createFakePluginHost({
     experimental_callHostRpc: () => {
-      entered();
+      entered(undefined);
       return pendingResult;
     },
     pluginId: "codex-quota",
@@ -121,8 +121,8 @@ it.each(["switch", "dispose"])("suppresses a late report after %s", async (actio
   }
 });
 it("cancels immediately before dispatch when enrollment preparation is disposed", async () => {
-  const { promise: prepared, resolve: finish } = Promise.withResolvers<void>();
-  const { promise: started, resolve: entered } = Promise.withResolvers<void>();
+  const { promise: prepared, resolve: finish } = Promise.withResolvers<undefined>();
+  const { promise: started, resolve: entered } = Promise.withResolvers<undefined>();
   const { bb, harness } = createFakePluginHost({
     experimental_callHostRpc: () => Promise.reject(new Error("must not dispatch")),
     pluginId: "codex-quota",
@@ -135,7 +135,7 @@ it("cancels immediately before dispatch when enrollment preparation is disposed"
     generation: number;
   };
   harness.inspection.sdk.stub("hosts.get", async () => {
-    entered();
+    entered(undefined);
     await prepared;
     return makeHostResponse({ id: "host_a" });
   });
@@ -146,7 +146,7 @@ it("cancels immediately before dispatch when enrollment preparation is disposed"
   });
   await started;
   await harness.lifecycle.dispose();
-  finish();
+  finish(undefined);
   expect(await pending).toEqual({ reason: "selection-changed", state: "unavailable" });
   expect(harness.experimental_hostRpcCalls).toHaveLength(0);
 });
@@ -372,8 +372,8 @@ it.each([
   await harness.lifecycle.dispose();
 });
 it("routes a frozen comparison once and cancels it before dispatch after enrollment disposal", async () => {
-  const { promise: prepared, resolve: finish } = Promise.withResolvers<void>();
-  const { promise: started, resolve: entered } = Promise.withResolvers<void>();
+  const { promise: prepared, resolve: finish } = Promise.withResolvers<undefined>();
+  const { promise: started, resolve: entered } = Promise.withResolvers<undefined>();
   const { bb, harness } = createFakePluginHost({
     experimental_callHostRpc: () => Promise.reject(new Error("must not dispatch")),
     pluginId: "codex-quota",
@@ -386,7 +386,7 @@ it("routes a frozen comparison once and cancels it before dispatch after enrollm
     generation: number;
   };
   harness.inspection.sdk.stub("hosts.get", async () => {
-    entered();
+    entered(undefined);
     await prepared;
     return makeHostResponse({ id: "host_a" });
   });
@@ -397,7 +397,7 @@ it("routes a frozen comparison once and cancels it before dispatch after enrollm
   });
   await started;
   await harness.lifecycle.dispose();
-  finish();
+  finish(undefined);
   expect(await pending).toEqual({ reason: "selection-changed", state: "unavailable" });
   expect(harness.experimental_hostRpcCalls).toHaveLength(0);
 });

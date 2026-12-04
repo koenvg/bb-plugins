@@ -146,7 +146,7 @@ export const startFakePiBridge = async function startFakePiBridge(
               return promise;
             })();
           };
-          for await (const stepResult of (async function* () {
+          for await (const stepResult of (async function* pollResponse() {
             while (Date.now() < deadline) {
               yield runStep();
             }
@@ -220,7 +220,7 @@ export const startFakePiBridge = async function startFakePiBridge(
             return promise;
           })();
         };
-        for await (const stepResult of (async function* () {
+        for await (const stepResult of (async function* waitFor() {
           while (Date.now() < deadline) {
             yield runStep();
           }

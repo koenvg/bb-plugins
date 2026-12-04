@@ -5,6 +5,7 @@ import { combineReports } from "../machines/combined-report.js";
 import { readFile, readdir } from "node:fs/promises";
 import nodePath from "node:path";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
+
 const { dirname, resolve, join } = nodePath;
 it("publishes scalar totals and rejects obsolete fields on the strict new contract", () => {
   const report = calendarSnapshot({

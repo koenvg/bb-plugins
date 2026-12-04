@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
 import { chart, rows } from "./calendar-driver.js";
+
 const bars = (page: Page) =>
   page.locator(".ts-chart__bar rect").evaluateAll((nodes) =>
     nodes

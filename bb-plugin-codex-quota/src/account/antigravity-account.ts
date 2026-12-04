@@ -5,7 +5,7 @@ import { ANTIGRAVITY_CLI_TIMEOUT_MS } from "./antigravity-quota.js";
 
 const LOCAL_IDENTITY = "antigravity-local";
 // Live `antigravity -p "/usage"` calls take 10-13s.
-const READ_TIMEOUT_MS = ANTIGRAVITY_CLI_TIMEOUT_MS + 2_000;
+const READ_TIMEOUT_MS = ANTIGRAVITY_CLI_TIMEOUT_MS + 2000;
 
 export interface AntigravityAccountDependencies {
   now?: () => number;
@@ -31,16 +31,16 @@ export const createAntigravityAccount = function createAntigravityAccount(
       lifecycle.abort();
       cache.invalidate();
     },
-    async quota(refresh: boolean, request: AbortSignal): Promise<QuotaView> {
+    quota(refresh: boolean, request: AbortSignal): Promise<QuotaView> {
       const signal = readSignal(request);
       if (signal.aborted) {
-        return unavailable("selection-changed");
+        return Promise.resolve(unavailable("selection-changed"));
       }
       return abortable(
         cache.read(
           LOCAL_IDENTITY,
           () => deps.read(signal),
-          async () => LOCAL_IDENTITY,
+          () => Promise.resolve(LOCAL_IDENTITY),
           refresh,
           signal,
         ),

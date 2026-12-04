@@ -231,7 +231,9 @@ for (const relations of ["task-only", "mixed"]) {
         const geometry = await badge.evaluate((element) => {
           const rect = element.getBoundingClientRect();
           const matchingCard = element.closest("[data-task-key]");
-          if (!matchingCard) throw new Error("Blocker badge is outside the task card");
+          if (!matchingCard) {
+            throw new Error("Blocker badge is outside the task card");
+          }
           const cardRect = matchingCard.getBoundingClientRect();
           return {
             badgeBottom: rect.bottom,
@@ -363,7 +365,9 @@ for (const width of [320, 390, 1280]) {
       const nextTitle = [...element.querySelectorAll("span")].find(
         (entry) => entry.textContent === "Verify workspace permissions before release",
       );
-      if (!nextTitle) throw new Error("Missing subtask title inside the row");
+      if (!nextTitle) {
+        throw new Error("Missing subtask title inside the row");
+      }
       const rect = element.getBoundingClientRect();
       const titleRect = nextTitle.getBoundingClientRect();
       return {

@@ -11,6 +11,7 @@ import {
 } from "./fixtures.js";
 import { chart, rows, calls, tooltip } from "./calendar-driver.js";
 import { requireFixtureValue } from "../../src/require-fixture-value.test-support.js";
+
 const series = (page: Page, name: string) =>
   page
     .getByRole("group", { exact: true, name: "Models" })
@@ -34,7 +35,7 @@ const bars = (page: Page) =>
         continue;
       }
       const key = node.dataset.tsKey;
-      if (key == null) {
+      if (key === undefined) {
         throw new Error('Missing browser fixture value: node.getAttribute("data-ts-key")');
       }
       const { 1: identity } = JSON.parse(key.slice(key.indexOf("[")));
@@ -96,7 +97,7 @@ for (const width of [375, 1280]) {
       const daily = await rows(page);
       expect(daily[14].slice(-2)).toEqual(["100", "500"]);
       const initial = await bars(page);
-      const surface = page.getByRole("img", { name: /^Daily usage chart:/ });
+      const surface = page.getByRole("img", { name: /^Daily usage chart:/u });
       const origin = requireFixtureValue(await surface.boundingBox());
       const bar = requireFixtureValue(
         await page.locator(".ts-chart__bar rect").first().boundingBox(),
@@ -144,7 +145,7 @@ for (const width of [375, 1280]) {
           await series(page, name).evaluate((node) => {
             const style = getComputedStyle(node);
             const element = node.querySelector("span");
-            if (element == null) {
+            if (element === null) {
               throw new Error('Missing browser fixture value: node.querySelector("span")');
             }
             const swatch = getComputedStyle(element);

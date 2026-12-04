@@ -2,8 +2,11 @@ import { loadPluginApp } from "@get-bb/plugin-sdk/testing/app";
 import type { Task } from "../../shared/contract.js";
 import { makeTask } from "../../test-fixtures.js";
 
+const noop = function noop() {
+  // ResizeObserver stub for jsdom tests.
+};
+
 if (!globalThis.ResizeObserver) {
-  const noop = () => undefined;
   globalThis.ResizeObserver = class {
     observe = noop;
     unobserve = noop;

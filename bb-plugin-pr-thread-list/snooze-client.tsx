@@ -47,7 +47,8 @@ export const createSnoozeClient = function createSnoozeClient() {
   return {
     getSnapshot: () => snapshot,
     start() {
-      const token = (generation += 1);
+      generation += 1;
+      const token = generation;
       let currentControls: SnoozeControls | null = null;
       const ready = () => token === generation && snapshot.threadsReady && snapshot.snoozesReady;
       const eligible = (id: string) =>
@@ -121,7 +122,9 @@ export const SnoozeOwner = ({ client }: { client: SnoozeClient }) => {
       !archived.isFetchingNextPage &&
       !archived.isFetchNextPageError
     ) {
-      void archived.fetchNextPage().catch(() => undefined);
+      void archived.fetchNextPage().catch(() => {
+        // Archive pagination errors surface via archived.isFetchNextPageError.
+      });
     }
   }, [archived, status]);
   const snoozes = useSnoozes(threads, useNow(), status === "ready");

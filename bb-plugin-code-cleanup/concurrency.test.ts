@@ -8,15 +8,26 @@ import type { ProjectState } from "./rpc";
 import { requireFixtureValue } from "./require-fixture-value.test-support.js";
 
 const hosts: ReturnType<typeof createFakePluginHost>["harness"][] = [];
+const disposeNext = async (): Promise<void> => {
+  if (!hosts.length) {
+    return;
+  }
+  await requireFixtureValue(hosts.pop()).lifecycle.dispose();
+  await disposeNext();
+};
+const runSequentially = async <T>(
+  items: readonly T[],
+  run: (item: T) => Promise<void>,
+  index = 0,
+): Promise<void> => {
+  if (index >= items.length) {
+    return;
+  }
+  await run(items[index]);
+  await runSequentially(items, run, index + 1);
+};
 afterEach(async () => {
   vi.restoreAllMocks();
-  const disposeNext = async function disposeNext(): Promise<void> {
-    if (!hosts.length) {
-      return;
-    }
-    await requireFixtureValue(hosts.pop()).lifecycle.dispose();
-    await disposeNext();
-  };
   await disposeNext();
 });
 const setup = async function setup() {
@@ -56,15 +67,14 @@ describe("concurrent public configuration writes", () => {
     const exact = `  # CLI\r\n\n\`$(name)\` and \${HOME}\n `;
     await cli(["prompt", "set", "--project", "proj_a", "--text", exact]);
     const signals = host.harness.inspection.realtimeSignals.length;
-    await ["Stale save", null].reduce(async (previous, prompt) => {
-      await previous;
+    await runSequentially(["Stale save", null], async (prompt) => {
       expect(
         await rpc("setPrompt", { expectedPrompt: before.prompt, projectId: "proj_a", prompt }),
       ).toEqual({
         state: { ...before, effectivePrompt: exact, prompt: exact },
         status: "conflict",
       });
-    }, Promise.resolve());
+    });
     expect(host.harness.inspection.realtimeSignals).toHaveLength(signals);
     expect(await rpc("getProject", { projectId: "proj_b" })).toMatchObject({
       enabledOverride: null,
@@ -78,12 +88,11 @@ describe("concurrent public configuration writes", () => {
   it("requires an exact nullable precondition, preserves inheritance, and emits only confirmed changes", async () => {
     const host = await setup();
     const rpc = host.harness.behavior.callRpc;
-    await [undefined, false, 1].reduce(async (previous, expectedPrompt) => {
-      await previous;
+    await runSequentially([undefined, false, 1], async (expectedPrompt) => {
       await expect(
         rpc("setPrompt", { expectedPrompt, projectId: "proj_a", prompt: "Draft" }),
       ).rejects.toThrow();
-    }, Promise.resolve());
+    });
     await host.harness.behavior.setSettings({ enableByDefault: true });
     await rpc("setPrompt", { expectedPrompt: null, projectId: "proj_a", prompt: "Exact\n " });
     await rpc("setEnablement", { enabledOverride: false, projectId: "proj_b" });

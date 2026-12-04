@@ -1,6 +1,7 @@
 import type { QuotaStatus } from "../quota/contract.js";
 import type { QuotaSnapshot, QuotaWindow } from "../quota/quota.js";
-import { PROVIDER_META, type QuotaProvider } from "../quota/provider.js";
+import { PROVIDER_META } from "../quota/provider.js";
+import type { QuotaProvider } from "../quota/provider.js";
 import { formatCompactCountdown } from "../quota/reset-countdown.js";
 import type { Machine, MachineAccounts } from "./machines-contract.js";
 

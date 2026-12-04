@@ -970,9 +970,11 @@ it("shares the global eight-read SDK concurrency limit with optional detection a
     calls += 1;
     peak = Math.max(peak, (active += 1));
     await (() => {
-      const { promise, resolve, reject } = Promise.withResolvers<void>();
+      const { promise, resolve, reject } = Promise.withResolvers<undefined>();
       try {
-        releases.push(resolve);
+        releases.push(() => {
+          resolve(undefined);
+        });
       } catch (setupError) {
         reject(setupError);
       }
@@ -1002,7 +1004,7 @@ it("shares the global eight-read SDK concurrency limit with optional detection a
     read({ id: "00000000-0000-4000-8000-000000000002", step: "start" }),
   ]).then(() => {
     done = true;
-    return;
+    return null;
   });
   {
     const runStep = async () => {
@@ -1011,7 +1013,7 @@ it("shares the global eight-read SDK concurrency limit with optional detection a
       }
       await vi.advanceTimersByTimeAsync(0);
     };
-    for await (const _ of (async function* () {
+    for await (const _ of (async function* flushReleases() {
       for (;;) {
         if (done) {
           return;

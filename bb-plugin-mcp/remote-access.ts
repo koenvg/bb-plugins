@@ -35,15 +35,19 @@ const send = function send(response: ServerResponse, status: number, code: strin
 
 const unavailableCode = function unavailableCode(tool: string) {
   switch (tool) {
-    case "bb_list_projects":
+    case "bb_list_projects": {
       return "PROJECTS_UNAVAILABLE";
-    case "bb_list_providers":
+    }
+    case "bb_list_providers": {
       return "PROVIDERS_UNAVAILABLE";
+    }
     case "bb_start_thread":
-    case "bb_get_operation":
+    case "bb_get_operation": {
       return "OPERATION_UNAVAILABLE";
-    default:
+    }
+    default: {
       return "THREAD_UNAVAILABLE";
+    }
   }
 };
 
@@ -371,7 +375,9 @@ export const remoteAccess = function remoteAccess(options: {
         return closing;
       }
       closing = (async () => {
-        await starting?.catch(() => undefined);
+        await starting?.catch(() => {
+          // Ignore startup rejection while closing the listener.
+        });
         const instance = listener;
         if (!instance) {
           return;
@@ -382,9 +388,15 @@ export const remoteAccess = function remoteAccess(options: {
           send(response, 503, "ACCESS_DISABLED");
         }
         await (() => {
-          const { promise: pendingPromise3, resolve, reject: fail } = Promise.withResolvers<void>();
+          const {
+            promise: pendingPromise3,
+            resolve,
+            reject: fail,
+          } = Promise.withResolvers<undefined>();
           try {
-            instance.close(() => resolve());
+            instance.close(() => {
+              resolve(undefined);
+            });
             instance.closeAllConnections();
           } catch (error) {
             fail(error);
@@ -416,12 +428,12 @@ export const remoteAccess = function remoteAccess(options: {
       const instance = listener;
       try {
         starting = (() => {
-          const { promise: pendingPromise2, resolve, reject } = Promise.withResolvers<void>();
+          const { promise: pendingPromise2, resolve, reject } = Promise.withResolvers<undefined>();
           try {
             instance.once("error", reject);
             instance.listen(options.connection.port, "127.0.0.1", () => {
               instance.off("error", reject);
-              resolve();
+              resolve(undefined);
             });
           } catch (error) {
             reject(error);

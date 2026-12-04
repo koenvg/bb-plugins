@@ -34,11 +34,11 @@ const start = async function start() {
     .toBe("listening");
 };
 const metadata = function metadata(port: number, origin = "unrelated.example.net") {
-  return Promise.try(() => {
-    return loopbackFetch(`http://127.0.0.1:${port}/.well-known/oauth-protected-resource/mcp`, {
+  return Promise.try(() =>
+    loopbackFetch(`http://127.0.0.1:${port}/.well-known/oauth-protected-resource/mcp`, {
       headers: { host: origin },
-    });
-  });
+    }),
+  );
 };
 
 describe("BB settings and listener lifecycle", () => {
@@ -224,19 +224,27 @@ describe("BB settings and listener lifecycle", () => {
     await expect(metadata(values.port)).rejects.toThrow();
     const reuse = createServer();
     await (() => {
-      const { promise: pendingPromise, resolve, reject } = Promise.withResolvers<void>();
+      const { promise: pendingPromise, resolve, reject } = Promise.withResolvers<undefined>();
       try {
         reuse.on("error", reject);
-        reuse.listen(values.port, "127.0.0.1", resolve);
+        reuse.listen(values.port, "127.0.0.1", () => {
+          resolve(undefined);
+        });
       } catch (error) {
         reject(error);
       }
       return pendingPromise;
     })();
     await (() => {
-      const { promise: pendingPromise2, resolve, reject: fail } = Promise.withResolvers<void>();
+      const {
+        promise: pendingPromise2,
+        resolve,
+        reject: fail,
+      } = Promise.withResolvers<undefined>();
       try {
-        reuse.close(() => resolve());
+        reuse.close(() => {
+          resolve(undefined);
+        });
       } catch (error) {
         fail(error);
       }
@@ -254,19 +262,27 @@ describe("BB settings and listener lifecycle", () => {
     await expect(metadata(values.port)).rejects.toThrow();
     const reuse = createServer();
     await (() => {
-      const { promise: pendingPromise3, resolve, reject } = Promise.withResolvers<void>();
+      const { promise: pendingPromise3, resolve, reject } = Promise.withResolvers<undefined>();
       try {
         reuse.on("error", reject);
-        reuse.listen(values.port, "127.0.0.1", resolve);
+        reuse.listen(values.port, "127.0.0.1", () => {
+          resolve(undefined);
+        });
       } catch (error) {
         reject(error);
       }
       return pendingPromise3;
     })();
     await (() => {
-      const { promise: pendingPromise4, resolve, reject: fail2 } = Promise.withResolvers<void>();
+      const {
+        promise: pendingPromise4,
+        resolve,
+        reject: fail2,
+      } = Promise.withResolvers<undefined>();
       try {
-        reuse.close(() => resolve());
+        reuse.close(() => {
+          resolve(undefined);
+        });
       } catch (error) {
         fail2(error);
       }

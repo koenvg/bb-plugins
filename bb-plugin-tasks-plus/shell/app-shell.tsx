@@ -66,7 +66,7 @@ const RouteOutlet = ({
       return <BrowseWorkspace key={route.projectId} route={route} noProjects={noProjects} />;
     }
     default: {
-      return;
+      return null;
     }
   }
 };
@@ -151,7 +151,7 @@ const TasksAppShellContent = ({ subPath: requestedSubPath }: PluginNavPanelProps
           break;
         }
         default: {
-          return;
+          break;
         }
       }
     }, []),

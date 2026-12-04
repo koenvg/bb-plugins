@@ -142,7 +142,9 @@ const state: ViewState = {
   version: 1,
 };
 const container = document.querySelector("#root");
-if (!container) throw new Error("Missing viewer preview root");
+if (!container) {
+  throw new Error("Missing viewer preview root");
+}
 const root = createRoot(container);
 const render = function render(next: ViewState | undefined, loading = false, error?: string) {
   root.render(<SubagentsView state={next} loading={loading} error={error} />);

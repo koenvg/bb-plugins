@@ -63,10 +63,10 @@ const ContextMenuPortal = ContextMenuPrimitive.Portal;
 const ContextMenuSub = ContextMenuPrimitive.Sub;
 const ContextMenuRadioGroup = ContextMenuPrimitive.RadioGroup;
 
-const ContextMenuSubTrigger = React.forwardRef<
+const ContextMenuSubTriggerComponent: React.ForwardRefRenderFunction<
   ContextMenuSubTriggerElement,
   ContextMenuSubTriggerProps
->(function (
+> = (
   {
     className,
     inset,
@@ -76,7 +76,7 @@ const ContextMenuSubTrigger = React.forwardRef<
     ...props
   },
   ref,
-) {
+) => {
   const { hoverProps } = useMenuItemHover({
     onKeyDown: callerKeyDown,
     onPointerEnter: callerPointerEnter,
@@ -99,15 +99,34 @@ const ContextMenuSubTrigger = React.forwardRef<
       <Icon name="ChevronRight" className="ml-auto" />
     </ContextMenuPrimitive.SubTrigger>
   );
-});
+};
+const ContextMenuSubTrigger = React.forwardRef(ContextMenuSubTriggerComponent);
 ContextMenuSubTrigger.displayName = ContextMenuPrimitive.SubTrigger.displayName;
 
-const ContextMenuSubContent = React.forwardRef<
+const ContextMenuSubContentComponent: React.ForwardRefRenderFunction<
   ContextMenuSubContentElement,
   ContextMenuSubContentProps
->(function ({ className, ...props }, ref) {
-  return (
-    <ContextMenuPrimitive.SubContent
+> = ({ className, ...props }, ref) => (
+  <ContextMenuPrimitive.SubContent
+    ref={ref}
+    {...usePortalScopeProps()}
+    className={cn(
+      CONTEXT_MENU_LAYER_CLASS,
+      "min-w-28 overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
+      className,
+    )}
+    {...props}
+  />
+);
+const ContextMenuSubContent = React.forwardRef(ContextMenuSubContentComponent);
+ContextMenuSubContent.displayName = ContextMenuPrimitive.SubContent.displayName;
+
+const ContextMenuContentComponent: React.ForwardRefRenderFunction<
+  ContextMenuContentElement,
+  ContextMenuContentProps
+> = ({ className, children, ...props }, ref) => (
+  <ContextMenuPrimitive.Portal>
+    <ContextMenuPrimitive.Content
       ref={ref}
       {...usePortalScopeProps()}
       className={cn(
@@ -116,37 +135,21 @@ const ContextMenuSubContent = React.forwardRef<
         className,
       )}
       {...props}
-    />
-  );
-});
-ContextMenuSubContent.displayName = ContextMenuPrimitive.SubContent.displayName;
-
-const ContextMenuContent = React.forwardRef<ContextMenuContentElement, ContextMenuContentProps>(
-  function ({ className, children, ...props }, ref) {
-    return (
-      <ContextMenuPrimitive.Portal>
-        <ContextMenuPrimitive.Content
-          ref={ref}
-          {...usePortalScopeProps()}
-          className={cn(
-            CONTEXT_MENU_LAYER_CLASS,
-            "min-w-28 overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
-            className,
-          )}
-          {...props}
-        >
-          <MenuHoverProvider>{children}</MenuHoverProvider>
-        </ContextMenuPrimitive.Content>
-      </ContextMenuPrimitive.Portal>
-    );
-  },
+    >
+      <MenuHoverProvider>{children}</MenuHoverProvider>
+    </ContextMenuPrimitive.Content>
+  </ContextMenuPrimitive.Portal>
 );
+const ContextMenuContent = React.forwardRef(ContextMenuContentComponent);
 ContextMenuContent.displayName = ContextMenuPrimitive.Content.displayName;
 
-const ContextMenuItem = React.forwardRef<ContextMenuItemElement, ContextMenuItemProps>(function (
+const ContextMenuItemComponent: React.ForwardRefRenderFunction<
+  ContextMenuItemElement,
+  ContextMenuItemProps
+> = (
   { className, inset, onPointerEnter: callerPointerEnter, onKeyDown: callerKeyDown, ...props },
   ref,
-) {
+) => {
   const { hoverProps } = useMenuItemHover({
     onKeyDown: callerKeyDown,
     onPointerEnter: callerPointerEnter,
@@ -166,13 +169,14 @@ const ContextMenuItem = React.forwardRef<ContextMenuItemElement, ContextMenuItem
       {...hoverProps}
     />
   );
-});
+};
+const ContextMenuItem = React.forwardRef(ContextMenuItemComponent);
 ContextMenuItem.displayName = ContextMenuPrimitive.Item.displayName;
 
-const ContextMenuCheckboxItem = React.forwardRef<
+const ContextMenuCheckboxItemComponent: React.ForwardRefRenderFunction<
   ContextMenuCheckboxItemElement,
   ContextMenuCheckboxItemProps
->(function (
+> = (
   {
     className,
     children,
@@ -182,7 +186,7 @@ const ContextMenuCheckboxItem = React.forwardRef<
     ...props
   },
   ref,
-) {
+) => {
   const { hoverProps } = useMenuItemHover({
     onKeyDown: callerKeyDown,
     onPointerEnter: callerPointerEnter,
@@ -214,16 +218,17 @@ const ContextMenuCheckboxItem = React.forwardRef<
       {children}
     </ContextMenuPrimitive.CheckboxItem>
   );
-});
+};
+const ContextMenuCheckboxItem = React.forwardRef(ContextMenuCheckboxItemComponent);
 ContextMenuCheckboxItem.displayName = ContextMenuPrimitive.CheckboxItem.displayName;
 
-const ContextMenuRadioItem = React.forwardRef<
+const ContextMenuRadioItemComponent: React.ForwardRefRenderFunction<
   ContextMenuRadioItemElement,
   ContextMenuRadioItemProps
->(function (
+> = (
   { className, children, onPointerEnter: callerPointerEnter, onKeyDown: callerKeyDown, ...props },
   ref,
-) {
+) => {
   const { hoverProps } = useMenuItemHover({
     onKeyDown: callerKeyDown,
     onPointerEnter: callerPointerEnter,
@@ -249,46 +254,43 @@ const ContextMenuRadioItem = React.forwardRef<
       {children}
     </ContextMenuPrimitive.RadioItem>
   );
-});
+};
+const ContextMenuRadioItem = React.forwardRef(ContextMenuRadioItemComponent);
 ContextMenuRadioItem.displayName = ContextMenuPrimitive.RadioItem.displayName;
 
-const ContextMenuLabel = React.forwardRef<ContextMenuLabelElement, ContextMenuLabelProps>(function (
-  { className, inset, ...props },
-  ref,
-) {
-  return (
-    <ContextMenuPrimitive.Label
-      ref={ref}
-      className={cn(
-        "px-2 py-[0.3125rem] text-xs font-medium text-muted-foreground",
-        inset && "pl-8",
-        className,
-      )}
-      {...props}
-    />
-  );
-});
+const ContextMenuLabelComponent: React.ForwardRefRenderFunction<
+  ContextMenuLabelElement,
+  ContextMenuLabelProps
+> = ({ className, inset, ...props }, ref) => (
+  <ContextMenuPrimitive.Label
+    ref={ref}
+    className={cn(
+      "px-2 py-[0.3125rem] text-xs font-medium text-muted-foreground",
+      inset && "pl-8",
+      className,
+    )}
+    {...props}
+  />
+);
+const ContextMenuLabel = React.forwardRef(ContextMenuLabelComponent);
 ContextMenuLabel.displayName = ContextMenuPrimitive.Label.displayName;
 
-const ContextMenuSeparator = React.forwardRef<
+const ContextMenuSeparatorComponent: React.ForwardRefRenderFunction<
   ContextMenuSeparatorElement,
   ContextMenuSeparatorProps
->(function ({ className, ...props }, ref) {
-  return (
-    <ContextMenuPrimitive.Separator
-      ref={ref}
-      className={cn("-mx-1 my-1 h-px bg-muted", className)}
-      {...props}
-    />
-  );
-});
+> = ({ className, ...props }, ref) => (
+  <ContextMenuPrimitive.Separator
+    ref={ref}
+    className={cn("-mx-1 my-1 h-px bg-muted", className)}
+    {...props}
+  />
+);
+const ContextMenuSeparator = React.forwardRef(ContextMenuSeparatorComponent);
 ContextMenuSeparator.displayName = ContextMenuPrimitive.Separator.displayName;
 
-const ContextMenuShortcut = ({ className, ...props }: ContextMenuShortcutProps) => {
-  return (
-    <span className={cn("ml-auto text-xs tracking-widest opacity-60", className)} {...props} />
-  );
-};
+const ContextMenuShortcut = ({ className, ...props }: ContextMenuShortcutProps) => (
+  <span className={cn("ml-auto text-xs tracking-widest opacity-60", className)} {...props} />
+);
 ContextMenuShortcut.displayName = "ContextMenuShortcut";
 
 export {

@@ -72,7 +72,7 @@ const createWorkspaceFixture = function createWorkspaceFixture(t, css) {
     join(reviewUiDir, "styles.ts"),
     [
       'const BASE: string = "inline-flex focus-visible:ring-ring/20";',
-      "export const CARD = `${BASE} mx-2 py-2.5 [field-sizing:content] shadow-[0_1px_1px_rgb(0_0_0/0.08)]`;",
+      `export const CARD = \`\${BASE} mx-2 py-2.5 [field-sizing:content] shadow-[0_1px_1px_rgb(0_0_0/0.08)]\`;`,
     ].join("\n"),
   );
   writeFileSync(
@@ -91,7 +91,7 @@ const createWorkspaceFixture = function createWorkspaceFixture(t, css) {
       'const ERROR_TEXT = "Browser could not play this video";',
       'const BUTTON: string = "min-h-9 disabled:cursor-not-allowed";',
       "export const Card = () => (",
-      "  <div className={`${CARD} review-card review-card-active`} data-error={ERROR_TEXT}>",
+      `  <div className={\`\${CARD} review-card review-card-active\`} data-error={ERROR_TEXT}>`,
       '    <span className="review-card-box text-[11px]" />',
       "    <button className={BUTTON} />",
       "  </div>",

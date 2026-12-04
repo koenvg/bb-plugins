@@ -15,6 +15,7 @@ import type { CalendarQuery } from "./calendar-contract.js";
 import type { HistoryDatabase } from "../storage/history-storage.js";
 import type { ImportCommand } from "../import/import-contract.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
+
 const { join } = nodePath;
 const roots: string[] = [];
 const now = Date.parse("2026-10-01T12:00:00Z");
@@ -211,8 +212,7 @@ it("keeps whole-range navigation within retained bounds through today", async ()
     timezone: "UTC",
   });
   expect(oldest.previous).toBe(false);
-  await ["2026-06-04", "2026-09-03"].reduce(async (prior, startDate) => {
-    await prior;
+  const expectOutOfRange = async (startDate: string) => {
     expect(
       await f.harness.experimental_call("calendarReport", {
         group: "workspace",
@@ -221,7 +221,9 @@ it("keeps whole-range navigation within retained bounds through today", async ()
         timezone: "UTC",
       }),
     ).toEqual({ reason: "range-unavailable", state: "unavailable" });
-  }, Promise.resolve());
+  };
+  await expectOutOfRange("2026-06-04");
+  await expectOutOfRange("2026-09-03");
   await f.harness.experimental_dispose();
 });
 it("uses scoped evidence for reliable zero and keeps paused, recovery and uncovered days as gaps", async () => {

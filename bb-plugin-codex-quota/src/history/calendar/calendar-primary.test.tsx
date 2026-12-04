@@ -59,11 +59,9 @@ it.each([true, false])(
         })}
       />,
     );
-    if (includeUncertain) {
-      await screen.findByRole("group", { name: "Daily recorded values" });
-    } else {
-      await screen.findByText("The calendar report is unavailable in this host/plugin version.");
-    }
+    await (includeUncertain
+      ? screen.findByRole("group", { name: "Daily recorded values" })
+      : screen.findByText("The calendar report is unavailable in this host/plugin version."));
   },
 );
 it("removes secondary reports and instruction text from the primary view", async () => {

@@ -8,7 +8,9 @@ export interface FilesJumpRequest extends FilesJump {
   onHandled: () => void;
 }
 
-const ShowFilesContext = createContext<(jump: FilesJump) => void>(() => undefined);
+const ShowFilesContext = createContext<(jump: FilesJump) => void>(() => {
+  // Default no-op when rendered outside ShowFilesProvider.
+});
 
 export const ShowFilesProvider = ShowFilesContext.Provider;
 

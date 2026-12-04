@@ -1,5 +1,6 @@
 import type { HistoryDatabase } from "../storage/history-storage.js";
 import type { HistoryScope } from "../collection/history-coverage.js";
+
 interface Progress {
   state: string;
   records: number;
@@ -9,6 +10,22 @@ interface Progress {
   unknown: number;
   diagnostics: string;
 }
+const recordedWorkspaces = function recordedWorkspaces(serialized: string | null): string[] {
+  try {
+    const values = JSON.parse(serialized ?? "null");
+    if (
+      Array.isArray(values) &&
+      values.length > 0 &&
+      values.length <= 50 &&
+      values.every((value) => typeof value?.recorded === "string" && value.recorded.startsWith("/"))
+    ) {
+      return values.map((value) => value.recorded);
+    }
+  } catch {
+    // Unknown original scope is not absence of evidence.
+  }
+  return [];
+};
 /** Consume the import ledger committed with discovery/read/cancel progress.
  * No transcript access and no second coverage authority. Unlocated omissions
  * affect every scope; known frozen workspaces constrain other import evidence. */
@@ -61,20 +78,4 @@ export const readImportCoverage = function readImportCoverage(
     }
   }
   return result;
-};
-const recordedWorkspaces = function recordedWorkspaces(serialized: string | null): string[] {
-  try {
-    const values = JSON.parse(serialized ?? "null");
-    if (
-      Array.isArray(values) &&
-      values.length > 0 &&
-      values.length <= 50 &&
-      values.every((value) => typeof value?.recorded === "string" && value.recorded.startsWith("/"))
-    ) {
-      return values.map((value) => value.recorded);
-    }
-  } catch {
-    // Unknown original scope is not absence of evidence.
-  }
-  return [];
 };

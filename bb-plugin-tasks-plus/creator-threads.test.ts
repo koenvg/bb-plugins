@@ -12,7 +12,7 @@ afterEach(async () => {
     const runStep = async () => {
       await disposers.pop()?.();
     };
-    for await (const _ of (async function* () {
+    for await (const _ of (async function* disposeSteps() {
       while (disposers.length) {
         yield runStep();
       }
@@ -201,10 +201,13 @@ describe("creator attribution without dependency policy", () => {
           tasks.push(...page.tasks);
           cursor = page.nextCursor;
         };
-        for await (const _ of (async function* () {
-          do {
+        for await (const _ of (async function* paginateTasks() {
+          for (;;) {
             yield runStep();
-          } while (cursor);
+            if (!cursor) {
+              return;
+            }
+          }
         })()) {
           continue;
         }

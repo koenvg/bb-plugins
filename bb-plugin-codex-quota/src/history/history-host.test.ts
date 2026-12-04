@@ -113,7 +113,7 @@ describe("host-local readiness", () => {
     });
   });
   it("discards a late capability result after host lifecycle cancellation", async () => {
-    const { promise: delayed, resolve: release } = Promise.withResolvers<void>();
+    const { promise: delayed, resolve: release } = Promise.withResolvers<null>();
     const { paths } = await fixture();
     const history = createHostHistory({
       storage: async () => {
@@ -129,7 +129,7 @@ describe("host-local readiness", () => {
     const harness = experimental_createHostEntryHarness(entry, { experimental_paths: paths });
     const pending = harness.experimental_call("historyReadiness", null);
     await harness.experimental_dispose();
-    release();
+    release(null);
     expect(await pending).toMatchObject({ reason: "selection-changed" });
   });
 });

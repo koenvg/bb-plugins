@@ -14,6 +14,7 @@ import { importUnavailable } from "../src/history/import/import-contract.js";
 import { latestStart, shiftDate } from "../src/history/calendar/calendar-time.js";
 import { requireFixtureValue } from "../src/require-fixture-value.test-support.js";
 import { fixtureReply } from "../src/fixture-reply.test-support.js";
+
 const state = new URLSearchParams(location.search).get("state") ?? "partial";
 const now = Date.parse("2026-10-01T12:00:00Z");
 const latestRange = latestStart(now, "UTC");
@@ -447,8 +448,10 @@ const options = {
         throw new Error("Only synthetic import status is allowed");
       }
       if (state === "settings") {
-        const gate = Promise.withResolvers<void>();
-        pending.push(gate.resolve);
+        const gate = Promise.withResolvers<undefined>();
+        pending.push(() => {
+          gate.resolve(undefined);
+        });
         await gate.promise;
       }
       return importUnavailable("not-configured");
@@ -456,8 +459,10 @@ const options = {
     historyReadiness: async (input: unknown) => {
       record("historyReadiness", input);
       if (state === "settings") {
-        const gate = Promise.withResolvers<void>();
-        pending.push(gate.resolve);
+        const gate = Promise.withResolvers<undefined>();
+        pending.push(() => {
+          gate.resolve(undefined);
+        });
         await gate.promise;
       }
       return missing;
@@ -487,8 +492,10 @@ const options = {
         throw new Error("Synthetic failed refresh");
       }
       if (state === "cancel" && query.startDate === shiftDate(latestRange, -30)) {
-        const gate = Promise.withResolvers<void>();
-        pending.push(gate.resolve);
+        const gate = Promise.withResolvers<undefined>();
+        pending.push(() => {
+          gate.resolve(undefined);
+        });
         await gate.promise;
       }
       const unavailable =

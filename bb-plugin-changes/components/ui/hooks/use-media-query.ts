@@ -53,7 +53,12 @@ export const subscribeMediaQuery = function subscribeMediaQuery(
   query: string,
   notify: () => void,
 ): () => void {
-  return createMediaQueryRef(query)?.subscribe(notify) ?? (() => undefined);
+  return (
+    createMediaQueryRef(query)?.subscribe(notify) ??
+    (() => {
+      // No subscription when window.matchMedia is unavailable.
+    })
+  );
 };
 
 export const getMediaQuerySnapshot = function getMediaQuerySnapshot(query: string): boolean {

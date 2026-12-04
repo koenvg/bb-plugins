@@ -173,13 +173,11 @@ export const useNewComments = function useNewComments(): NewComments {
   return newComments;
 };
 
-const Pill = ({ children }: { children: ReactNode }) => {
-  return (
-    <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-muted px-2 text-muted-foreground tabular-nums">
-      {children}
-    </span>
-  );
-};
+const Pill = ({ children }: { children: ReactNode }) => (
+  <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-muted px-2 text-muted-foreground tabular-nums">
+    {children}
+  </span>
+);
 
 const DraftImages = ({
   text,

@@ -5,6 +5,8 @@ import { quotaFixture } from "../machines/machines.test-support.js";
 import { resolveSyncFixture } from "../fixture-reply.test-support.js";
 import { z } from "zod";
 import { fetchNormalizedQuota } from "./feasibility.js";
+import { forEachSerial } from "../serial.js";
+
 const legacyWindow = z.strictObject({
   id: z.string(),
   name: z.string(),
@@ -36,15 +38,12 @@ const token = (account: string, suffix: string, user = "shared-user") =>
 describe("host account observations", () => {
   it("serves old strict quota and observation clients while sharing the paid-credit reading with the dashboard", async () => {
     const upstream = vi.fn(() =>
-      resolveSyncFixture(
-        () =>
-          new Response(
-            JSON.stringify({
-              credits: { balance: "0.00", has_credits: false, unlimited: false },
-              rate_limit: { primary_window: { used_percent: 37 } },
-              rate_limit_reset_credits: { available_count: 2 },
-            }),
-          ),
+      resolveSyncFixture(() =>
+        Response.json({
+          credits: { balance: "0.00", has_credits: false, unlimited: false },
+          rate_limit: { primary_window: { used_percent: 37 } },
+          rate_limit_reset_credits: { available_count: 2 },
+        }),
       ),
     );
     const host = experimental_createHostEntryHarness(
@@ -170,8 +169,7 @@ describe("host account observations", () => {
   });
   it("does not correlate different users in the same workspace", async () => {
     const proofs: (string | null)[] = [];
-    await ["member-a", "member-b"].reduce(async (previous, user) => {
-      await previous;
+    await forEachSerial(["member-a", "member-b"], async (user) => {
       const harness = experimental_createHostEntryHarness(
         createQuotaHostEntry({
           auth: () =>
@@ -195,7 +193,7 @@ describe("host account observations", () => {
       } finally {
         await harness.experimental_dispose();
       }
-    }, Promise.resolve());
+    });
     expect(proofs.every((proof) => proof !== null)).toBe(true);
     expect(proofs[0]).not.toBe(proofs[1]);
   });

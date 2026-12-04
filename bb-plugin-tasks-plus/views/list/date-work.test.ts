@@ -10,12 +10,12 @@ afterEach(() => {
 it("reuses two formatters, parses at local midnight, and follows reference dates and New Year", async () => {
   vi.resetModules();
   const Native = Intl.DateTimeFormat;
-  function mockDateTimeFormat(
+  const mockDateTimeFormat = function mockDateTimeFormat(
     locales?: Intl.LocalesArgument,
     options?: Intl.DateTimeFormatOptions,
   ) {
     return new Native(locales, options);
-  }
+  };
   const construction = vi.spyOn(Intl, "DateTimeFormat").mockImplementation(mockDateTimeFormat);
   const descriptor =
     Object.getOwnPropertyDescriptor(Native.prototype, "format") ??

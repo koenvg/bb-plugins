@@ -270,15 +270,15 @@ for (const { width, theme, viewport, name } of cases) {
       expect(await page.evaluate("presentationFixture.inspection.navigateCalls.length")).toBe(0);
       const sentinelStyles = await page.locator(".fixture-sentinel").evaluate((e) => {
         const element = e.querySelector("h2");
-        if (element == null) {
+        if (element === null) {
           throw new Error('Missing browser fixture value: e.querySelector("h2")');
         }
         const element2 = e.querySelector("p");
-        if (element2 == null) {
+        if (element2 === null) {
           throw new Error('Missing browser fixture value: e.querySelector("p")');
         }
         const element3 = e.querySelector("button");
-        if (element3 == null) {
+        if (element3 === null) {
           throw new Error('Missing browser fixture value: e.querySelector("button")');
         }
         return {

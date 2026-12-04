@@ -1,15 +1,15 @@
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
-import type { KeyboardEvent, PointerEvent } from "react";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import { DiffStat } from "../../review-ui/diff-stat";
+import { ResizeHandle } from "../../review-ui/resize-handle";
 import type { ChangedFile } from "../core/changes";
 import { buildFileTree, visibleRows } from "../core/file-tree";
 import type { FileTreeRow } from "../core/file-tree";
 import { FileTypeIcon } from "./file-icons/file-type-icon";
 import { getFileIconName } from "./file-icons/icon-map";
 import { OUTLINE_WIDTH, useOutlineWidth } from "./use-outline-width";
-type OutlineWidth = ReturnType<typeof useOutlineWidth>;
+
 interface FileOutlineProps {
   files: readonly ChangedFile[];
   commentCounts: ReadonlyMap<string, number>;
@@ -103,25 +103,23 @@ const FileRow = ({
   commentCount: number;
   current: boolean;
   onSelect: () => void;
-}) => {
-  return (
-    <button
-      type="button"
-      title={row.file.path}
-      data-path={row.file.path}
-      aria-current={current ? "true" : undefined}
-      className={cn(ROW, "aria-[current=true]:bg-state-active")}
-      style={{ paddingLeft: rowStart(row.depth) + INDENT_PX + CHEVRON_GAP_PX }}
-      onClick={onSelect}
-    >
-      <FileTypeIcon name={getFileIconName(row.file.path)} />
-      <span className="min-w-0 flex-1 truncate">{row.label}</span>
-      <CommentCount count={commentCount} />
-      <StatusBadge status={row.file.status} />
-      <DiffStat additions={row.file.additions} deletions={row.file.deletions} />
-    </button>
-  );
-};
+}) => (
+  <button
+    type="button"
+    title={row.file.path}
+    data-path={row.file.path}
+    aria-current={current ? "true" : undefined}
+    className={cn(ROW, "aria-[current=true]:bg-state-active")}
+    style={{ paddingLeft: rowStart(row.depth) + INDENT_PX + CHEVRON_GAP_PX }}
+    onClick={onSelect}
+  >
+    <FileTypeIcon name={getFileIconName(row.file.path)} />
+    <span className="min-w-0 flex-1 truncate">{row.label}</span>
+    <CommentCount count={commentCount} />
+    <StatusBadge status={row.file.status} />
+    <DiffStat additions={row.file.additions} deletions={row.file.deletions} />
+  </button>
+);
 const FolderRow = ({
   row,
   open,
@@ -135,109 +133,32 @@ const FolderRow = ({
   >;
   open: boolean;
   onToggle: () => void;
-}) => {
-  return (
-    <button
-      type="button"
-      aria-expanded={open}
-      aria-label={row.label}
-      title={row.path}
-      className={cn(ROW, "text-muted-foreground")}
-      style={{ paddingLeft: rowStart(row.depth) }}
-      onClick={onToggle}
-    >
-      <Icon name={open ? "ChevronDown" : "ChevronRight"} className="size-4 shrink-0" />
-      <FileTypeIcon name={open ? "folder-open" : "folder"} />
-      <span className="min-w-0 flex-1 truncate">
-        {row.label.split("/").map((part, index) => (
-          <Fragment key={index}>
-            {index > 0 && (
-              <span aria-hidden className="px-1 opacity-50">
-                /
-              </span>
-            )}
-            <span>{part}</span>
-          </Fragment>
-        ))}
-      </span>
-    </button>
-  );
-};
-const renderedWidth = function renderedWidth(handle: HTMLElement): number {
-  const parent = handle.parentElement;
-  if (!parent) {
-    throw new Error("Outline resize handle has no parent.");
-  }
-  return parent.getBoundingClientRect().width;
-};
-const ResizeHandle = ({ outline, controls }: { outline: OutlineWidth; controls: string }) => {
-  const drag = useRef<{
-    startX: number;
-    startWidth: number;
-    width: number;
-  } | null>(null);
-  const [dragging, setDragging] = useState(false);
-  const onPointerDown = function onPointerDown(event: PointerEvent<HTMLHRElement>) {
-    if (event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    const startWidth = renderedWidth(event.currentTarget);
-    drag.current = { startWidth, startX: event.clientX, width: startWidth };
-    setDragging(true);
-  };
-  const onPointerMove = function onPointerMove(event: PointerEvent<HTMLHRElement>) {
-    if (drag.current === null) {
-      return;
-    }
-    drag.current.width = drag.current.startWidth + event.clientX - drag.current.startX;
-    outline.preview(drag.current.width);
-  };
-  const endDrag = function endDrag() {
-    if (drag.current === null) {
-      return;
-    }
-    outline.commit(drag.current.width);
-    drag.current = null;
-    setDragging(false);
-  };
-  const onKeyDown = function onKeyDown(event: KeyboardEvent<HTMLHRElement>) {
-    let step;
-    if (event.key === "ArrowRight") {
-      step = 10;
-    } else if (event.key === "ArrowLeft") {
-      step = -10;
-    } else {
-      step = 0;
-    }
-    if (step === 0) {
-      return;
-    }
-    event.preventDefault();
-    outline.commit(renderedWidth(event.currentTarget) + step);
-  };
-  const handleReset = outline.reset;
-  return (
-    <hr
-      aria-orientation="vertical"
-      aria-label="Resize file outline"
-      aria-controls={controls}
-      aria-valuemin={OUTLINE_WIDTH.min}
-      aria-valuemax={OUTLINE_WIDTH.max}
-      aria-valuenow={outline.width}
-      tabIndex={0}
-      data-dragging={dragging}
-      className="absolute inset-y-0 -right-0.5 z-10 m-0 border-0 w-1 cursor-col-resize touch-none transition-colors duration-150 hover:bg-ring/40 focus-visible:bg-ring/60 focus-visible:outline-none data-[dragging=true]:bg-ring/60 motion-reduce:transition-none"
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={endDrag}
-      onLostPointerCapture={endDrag}
-      onDoubleClick={handleReset}
-      onKeyDown={onKeyDown}
-    />
-  );
-};
+}) => (
+  <button
+    type="button"
+    aria-expanded={open}
+    aria-label={row.label}
+    title={row.path}
+    className={cn(ROW, "text-muted-foreground")}
+    style={{ paddingLeft: rowStart(row.depth) }}
+    onClick={onToggle}
+  >
+    <Icon name={open ? "ChevronDown" : "ChevronRight"} className="size-4 shrink-0" />
+    <FileTypeIcon name={open ? "folder-open" : "folder"} />
+    <span className="min-w-0 flex-1 truncate">
+      {row.label.split("/").map((part, index) => (
+        <Fragment key={index}>
+          {index > 0 && (
+            <span aria-hidden className="px-1 opacity-50">
+              /
+            </span>
+          )}
+          <span>{part}</span>
+        </Fragment>
+      ))}
+    </span>
+  </button>
+);
 export const FileOutline = ({ files, commentCounts, current, onSelect }: FileOutlineProps) => {
   const rows = useMemo(() => buildFileTree(files), [files]);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
@@ -259,6 +180,9 @@ export const FileOutline = ({ files, commentCounts, current, onSelect }: FileOut
       return next;
     });
   };
+  const handlePreview = outline.preview;
+  const handleCommit = outline.commit;
+  const handleReset = outline.reset;
   return (
     <div
       className="relative hidden shrink-0 border-r border-border @3xl:flex"
@@ -290,7 +214,18 @@ export const FileOutline = ({ files, commentCounts, current, onSelect }: FileOut
           ))}
         </ul>
       </nav>
-      <ResizeHandle outline={outline} controls={navId} />
+      <ResizeHandle
+        side="right"
+        label="Resize file outline"
+        controls={navId}
+        min={OUTLINE_WIDTH.min}
+        max={OUTLINE_WIDTH.max}
+        value={outline.width}
+        missingParentMessage="Outline resize handle has no parent."
+        onPreview={handlePreview}
+        onCommit={handleCommit}
+        onReset={handleReset}
+      />
     </div>
   );
 };

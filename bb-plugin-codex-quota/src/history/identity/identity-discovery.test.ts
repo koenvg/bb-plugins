@@ -21,11 +21,12 @@ const { join } = nodePath;
 
 const fixtures: { root: string; db: HistoryDatabase }[] = [];
 afterEach(async () => {
-  await fixtures.splice(0).reduce(async (previous, { root, db }) => {
-    await previous;
-    db.close();
-    await rm(root, { force: true, recursive: true });
-  }, Promise.resolve());
+  await Promise.all(
+    fixtures.splice(0).map(async ({ root, db }) => {
+      db.close();
+      await rm(root, { force: true, recursive: true });
+    }),
+  );
 });
 const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp19-discovery-"));
@@ -585,10 +586,14 @@ it("bounds source rows even when the whole previous uncertainty catalog is now r
     () => 1,
   );
   // Initialize the public module, then exercise recovery from durable carry state.
-  await Array.from({ length: 5 }).reduce(async (previous) => {
-    await previous;
+  const warmup = async (remaining: number): Promise<void> => {
+    if (remaining <= 0) {
+      return;
+    }
     await discovery.next("host_a", new AbortController().signal);
-  }, Promise.resolve());
+    await warmup(remaining - 1);
+  };
+  await warmup(5);
   const state = JSON.parse(
     (db.prepare("SELECT value FROM discovery_state").get() as { value: string }).value,
   );
@@ -709,20 +714,21 @@ it.each(["pi", "codex"])(
         total: 2,
       });
       discovery.delivered(first);
-      await Array.from({ length: 7 }, (_, index) => index + 2).reduce(
-        async (previous, generation) => {
-          await previous;
-          now = (generation - 1) * 60_000 + 1;
-          expect(await complete()).toEqual({
-            generation: 1,
-            hostId: "host_a",
-            offset: 2,
-            rows: [],
-            total: 2,
-          });
-        },
-        Promise.resolve(),
-      );
+      const advanceGenerations = async (generation: number): Promise<void> => {
+        if (generation > 8) {
+          return;
+        }
+        now = (generation - 1) * 60_000 + 1;
+        expect(await complete()).toEqual({
+          generation: 1,
+          hostId: "host_a",
+          offset: 2,
+          rows: [],
+          total: 2,
+        });
+        await advanceGenerations(generation + 1);
+      };
+      await advanceGenerations(2);
       expect(db.prepare("SELECT host_id,generation FROM discovery_targets").all()).toEqual([
         { generation: 1, host_id: "host_a" },
       ]);

@@ -268,17 +268,16 @@ export async function readCalendarTotals(
   const interval = canonicalInterval(query.start, query.end, 32);
   const state = now === undefined ? retentionState(db) : effectiveRetentionState(db, now);
   const start = interval.start < state.compact_cutoff ? state.compact_cutoff : interval.start;
-  const days =
-    start < interval.end
-      ? (
-          await aggregateDays(
-            db,
-            { ...query, end: interval.end, start },
-            state.detail_cutoff,
-            options,
-          )
-        ).filter((day) => day.events > 0)
-      : [];
+  let days: CalendarAggregate[] = [];
+  if (start < interval.end) {
+    const aggregated = await aggregateDays(
+      db,
+      { ...query, end: interval.end, start },
+      state.detail_cutoff,
+      options,
+    );
+    days = aggregated.filter((day) => day.events > 0);
+  }
   return {
     coverage: readCoverage(db, { ...query, ...interval }),
     days: query.group

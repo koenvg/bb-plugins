@@ -65,12 +65,12 @@ describe("Codex Quota host entry", () => {
       status: "ok";
       snapshot: QuotaSnapshot;
     }>();
-    const { promise: readStarted, resolve: started } = Promise.withResolvers<void>();
+    const { promise: readStarted, resolve: started } = Promise.withResolvers<undefined>();
     const entry = createQuotaHostEntry({
       auth: fixtureReply(() => ({ identity: active, status: "ok", token: "secret" })),
       now: () => observedAt,
       read: () => {
-        started();
+        started(undefined);
         return read;
       },
     });
@@ -99,15 +99,15 @@ describe("Codex Quota host entry", () => {
       observedAt: new Date(observedAt).toISOString(),
       plan: null,
     };
-    const { promise: delayed, resolve: finish } = Promise.withResolvers<void>();
-    const { promise: entered, resolve: started } = Promise.withResolvers<void>();
+    const { promise: delayed, resolve: finish } = Promise.withResolvers<undefined>();
+    const { promise: entered, resolve: started } = Promise.withResolvers<undefined>();
     let calls = 0;
     const entry = createQuotaHostEntry({
       auth: () => Promise.resolve({ identity: "account-a", status: "ok", token: "secret" }),
       now: () => observedAt,
       read: async () => {
         if ((calls += 1) === 1) {
-          started();
+          started(undefined);
           await delayed;
         }
         return { snapshot, status: "ok" };
@@ -118,7 +118,7 @@ describe("Codex Quota host entry", () => {
     const pending = harness.experimental_call("quota", {}, { signal: controller.signal });
     await entered;
     controller.abort();
-    finish();
+    finish(undefined);
     expect(await pending).toEqual({
       reason: "selection-changed",
       snapshot: null,
@@ -262,12 +262,12 @@ describe("Codex Quota host entry", () => {
 
     let currentNow = now;
     let antigravityMode: "ok" | "service" | "hang" = "ok";
-    const { promise: startedHang, resolve: markHangStarted } = Promise.withResolvers<void>();
+    const { promise: startedHang, resolve: markHangStarted } = Promise.withResolvers<undefined>();
     const antigravityHost = experimental_createHostEntryHarness(
       createQuotaHostEntry({
         antigravityRead: () => {
           if (antigravityMode === "hang") {
-            markHangStarted();
+            markHangStarted(undefined);
             return neverSettles;
           }
           if (antigravityMode === "service") {

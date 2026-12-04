@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import nodePath from "node:path";
 import { writeFileSync, readFileSync, existsSync } from "node:fs";
+
 const { join } = nodePath;
 // This process receives only the isolated fixture. Pi extensions run in Pi's Node runtime.
 const [agentDir, cwd, dataDir] = process.argv.slice(2);
@@ -54,12 +55,17 @@ const logs = join(dataDir, `history/events-v1-${new Date().toISOString().slice(0
 // Verify the exact asset fails closed without control, even when installed explicitly.
 const { unlinkSync } = await import("node:fs");
 unlinkSync(control);
-async function dispatch(eventName, payload) {
-  await collector.handlers.get(eventName).reduce(async (previous, handler) => {
-    await previous;
-    await handler(payload, context);
-  }, Promise.resolve());
-}
+const dispatch = async (eventName, payload) => {
+  const handlers = collector.handlers.get(eventName);
+  const runHandler = async (index) => {
+    if (index >= handlers.length) {
+      return;
+    }
+    await handlers[index](payload, context);
+    await runHandler(index + 1);
+  };
+  await runHandler(0);
+};
 await dispatch("message_end", event);
 assert.equal(existsSync(logs), false, "Missing control must not start a writer");
 writeFileSync(

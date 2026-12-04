@@ -65,7 +65,12 @@ const createNavigationSession = function createNavigationSession() {
   return {
     jump(area: HTMLElement, content: HTMLElement | null, current: number, stop: CommentStop) {
       pin?.release();
-      const entry: Pin = { release: () => undefined, stop };
+      const entry: Pin = {
+        release: () => {
+          // Replaced by pinToTop below once publish runs.
+        },
+        stop,
+      };
       pin = entry;
       publish({ current, jumpMark: { stop, token: (snapshot.jumpMark?.token ?? 0) + 1 } });
       entry.release = pinToTop(

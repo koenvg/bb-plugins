@@ -74,7 +74,9 @@ await runLocalHarness({
       await write("build.json", graph.metafile);
       const css = await compile(await readFile(join(tasks, "tests/preview.css"), "utf-8"), {
         base: join(tasks, "tests"),
-        onDependency: () => undefined,
+        onDependency: () => {
+          // Ignore Tailwind dependency notifications during one-shot build.
+        },
       });
       const scanner = new Scanner({
         sources: [
@@ -107,13 +109,13 @@ await runLocalHarness({
         rows: 413,
       });
       let signalIndex = backend.harness.realtimeSignals.length;
-      let origin;
       server = createServer(async (req, res) => {
         try {
-          if (req.headers.host !== new URL(origin).host) {
+          const currentOrigin = `http://127.0.0.1:${server.address().port}`;
+          if (req.headers.host !== new URL(currentOrigin).host) {
             return res.writeHead(403).end();
           }
-          const path = new URL(req.url, origin).pathname;
+          const path = new URL(req.url, currentOrigin).pathname;
           if (req.method === "POST" && path.startsWith("/api/v1/plugins/tasks-plus/rpc/")) {
             let body = "";
             for await (const chunk of req) {
@@ -169,7 +171,7 @@ await runLocalHarness({
         }
         return promise;
       })();
-      origin = `http://127.0.0.1:${server.address().port}`;
+      const origin = `http://127.0.0.1:${server.address().port}`;
       await write("ownership.json", {
         database: backend.databasePath,
         origin,

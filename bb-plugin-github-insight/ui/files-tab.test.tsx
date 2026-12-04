@@ -32,7 +32,7 @@ import reviewThreads from "../test/fixtures/pr-25259-review-threads.json";
 import type { VideoWireResult } from "../core/video-content";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
-const noop = () => undefined;
+const noop = () => {};
 
 const DiffsContainer = "diffs-container" as unknown as "div";
 
@@ -2079,7 +2079,7 @@ describe("Files tab new comment glow", () => {
 
   const WatchComments = function WatchComments(onIntersection: IntersectionObserverCallback) {
     const observer = {
-      disconnect: () => undefined,
+      disconnect: () => {},
       observe(target: Element) {
         if (target instanceof HTMLElement && Object.hasOwn(target.dataset, "reviewCommentId")) {
           watchedComments.set(target, onIntersection);
@@ -2651,7 +2651,7 @@ const reviewThread = function reviewThread(
   id: string,
   path: string,
   line: number,
-  resolved = false,
+  isResolved = false,
 ): ReviewThread {
   return {
     comments: [
@@ -2671,7 +2671,7 @@ const reviewThread = function reviewThread(
     originalLine: line,
     outdated: false,
     path,
-    resolved,
+    resolved: isResolved,
     side: "RIGHT",
   };
 };
@@ -2778,7 +2778,7 @@ describe("Files tab comment navigation", () => {
 
   const RevealOnRequest = function RevealOnRequest(onIntersection: IntersectionObserverCallback) {
     return {
-      disconnect: () => undefined,
+      disconnect: () => {},
       observe(target: Element) {
         pendingReveals.set(target, onIntersection);
       },

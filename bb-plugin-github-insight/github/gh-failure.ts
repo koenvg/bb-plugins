@@ -26,7 +26,7 @@ export const isRateLimitMessage = function isRateLimitMessage(message: string): 
 export const isGithubTimeout = function isGithubTimeout(failure: GhFailure): boolean {
   return (
     failure.kind === "failed" &&
-    GITHUB_TIMEOUT.test(failure.message.replace(/[A-Z]/gu, (letter) => letter.toLowerCase()))
+    GITHUB_TIMEOUT.test(failure.message.replaceAll(/[A-Z]/gu, (letter) => letter.toLowerCase()))
   );
 };
 

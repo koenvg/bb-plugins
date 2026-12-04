@@ -1,4 +1,5 @@
 import type { HistoryDatabase } from "./history-storage.js";
+
 type Layout = Record<string, readonly string[]>;
 const base: Layout = {
   collector_meta: ["id", "first_observed"],

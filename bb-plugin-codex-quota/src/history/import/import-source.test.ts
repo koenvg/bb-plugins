@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
 import { expect, it } from "vitest";
+
 const { join } = nodePath;
 it.each([false, true])(
   "rejects an owned FIFO within a hard deadline, replacement race=%s",

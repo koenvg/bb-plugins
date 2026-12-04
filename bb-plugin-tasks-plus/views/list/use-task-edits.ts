@@ -41,7 +41,9 @@ const createListEditStore = function createListEditStore() {
         return;
       }
       entries = next;
-      listeners.forEach((listener) => listener());
+      for (const listener of listeners) {
+        listener();
+      }
     },
   };
 };
@@ -79,7 +81,7 @@ export const useListTaskEdits = function useListTaskEdits(
             store.update((prev) => settleFailure(prev, task.id, patch, gen));
             onErrorRef.current(result.error.message);
           }
-          return;
+          return null;
         },
         (updateError: unknown) => {
           store.update((prev) => settleFailure(prev, task.id, patch, gen));

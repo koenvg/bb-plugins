@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { classifyHiddenChild, resolveHiddenSubthreadsByParent, type RollupThread } from "./model";
+import { classifyHiddenChild, resolveHiddenSubthreadsByParent } from "./model";
+import type { RollupThread } from "./model";
 
 const makeRollupThread = (overrides: Partial<RollupThread> = {}): RollupThread => {
   const status = overrides.status ?? "idle";

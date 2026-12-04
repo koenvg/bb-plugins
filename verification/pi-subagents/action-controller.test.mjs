@@ -30,7 +30,7 @@ const clock = function clock() {
           due[1].fn();
           await flush();
         };
-        for await (const stepResult of (async function* () {
+        for await (const stepResult of (async function* advance() {
           while (true) {
             yield runStep();
           }
@@ -48,7 +48,8 @@ const clock = function clock() {
       time = to;
     },
     later: (fn, ms) => {
-      const id = (next += 1);
+      next += 1;
+      const id = next;
       timers.set(id, { at: time + ms, fn });
       return id;
     },

@@ -47,6 +47,24 @@ const requestAttributes = function requestAttributes(source: DisplayImage) {
   };
 };
 
+const dismissDialog = (
+  element: HTMLDialogElement | null,
+  button: HTMLButtonElement | null,
+  close: () => void,
+) => {
+  const ownedFocus = !!element?.contains(element.ownerDocument.activeElement);
+  close();
+  if (
+    ownedFocus &&
+    button?.isConnected &&
+    !button.disabled &&
+    !button.closest("[inert], [hidden], [aria-hidden='true']") &&
+    button.getClientRects().length
+  ) {
+    button.focus({ preventScroll: true });
+  }
+};
+
 const ImageDialog = ({
   source,
   label,
@@ -63,25 +81,11 @@ const ImageDialog = ({
   const closeButton = useRef<HTMLButtonElement>(null);
   const backdrop = useRef<number | null>(null);
   const [failed, setFailed] = useState(false);
-  const dismiss = () => {
-    const element = dialog.current;
-    const ownedFocus = !!element?.contains(element.ownerDocument.activeElement);
-    close();
-    const button = trigger.current;
-    if (
-      ownedFocus &&
-      button?.isConnected &&
-      !button.disabled &&
-      !button.closest("[inert], [hidden], [aria-hidden='true']") &&
-      button.getClientRects().length
-    ) {
-      button.focus({ preventScroll: true });
-    }
-  };
-  const dismissRef = useRef(dismiss);
+  const closeRef = useRef(close);
   useLayoutEffect(() => {
-    dismissRef.current = dismiss;
-  }, [dismiss]);
+    closeRef.current = close;
+  }, [close]);
+  const dismiss = () => dismissDialog(dialog.current, trigger.current, close);
   useLayoutEffect(() => {
     const element = dialog.current;
     if (!element) {
@@ -99,14 +103,14 @@ const ImageDialog = ({
       }
       event.preventDefault();
       event.stopImmediatePropagation();
-      dismissRef.current();
+      dismissDialog(element, trigger.current, closeRef.current);
     };
     ownerWindow.addEventListener("keydown", escape, true);
     return () => {
       ownerWindow.removeEventListener("keydown", escape, true);
       element.close();
     };
-  }, [dialog]);
+  }, [dialog, trigger]);
   const outside = (x: number, y: number) => {
     const element = dialog.current;
     if (!element) {
@@ -203,11 +207,18 @@ export const ImagePresentation = ({
       }
     };
     const loaded = () => {
-      if (element.decode) {
-        void element.decode().then(decoded, () => undefined);
-      } else {
+      if (!element.decode) {
         decoded();
+        return;
       }
+      void (async () => {
+        try {
+          await element.decode();
+        } catch {
+          return;
+        }
+        decoded();
+      })();
     };
     element.addEventListener("load", loaded);
     if (element.complete && element.naturalWidth > 0) {

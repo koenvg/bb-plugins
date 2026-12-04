@@ -49,7 +49,9 @@ describe("embedded detail actions and links", () => {
       }),
       listTasks: (raw) => {
         const { parentTaskId } = rpcInput(raw);
-        if (parentTaskId === parent.id) return { nextCursor: null, tasks: [child] };
+        if (parentTaskId === parent.id) {
+          return { nextCursor: null, tasks: [child] };
+        }
         return { nextCursor: null, tasks: parentTaskId ? [] : records.slice(0, 3) };
       },
     });
@@ -88,8 +90,9 @@ describe("embedded detail actions and links", () => {
     const slot = setup(`${project.id}?view=list&task=TSK-1`, {
       listTasks: (raw) => {
         const { parentTaskId } = rpcInput(raw);
-        if (parentTaskId === (tasks[0] ?? missingValue("Expected tasks[0]")).id)
+        if (parentTaskId === (tasks[0] ?? missingValue("Expected tasks[0]")).id) {
           return { nextCursor: null, tasks: [child] };
+        }
         return { nextCursor: null, tasks: parentTaskId ? [] : [tasks[0], tasks[1], child] };
       },
     });

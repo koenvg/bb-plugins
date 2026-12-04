@@ -33,9 +33,13 @@ const MENU_ITEM_DESTRUCTIVE_STATE_CLASS =
 const MENU_ITEM_DESTRUCTIVE_TOUCH_CLASS =
   "text-destructive focus:bg-destructive/15 focus:text-destructive active:bg-destructive/20 active:text-destructive";
 
+const noop = function noop() {
+  // Default context no-op outside DropdownMenu.
+};
+
 const ResponsiveMenuContext = React.createContext<ResponsiveOverlayContextValue>({
   isCompactViewport: false,
-  onOpenChange: () => undefined,
+  onOpenChange: noop,
   open: false,
 });
 
@@ -64,10 +68,10 @@ const DropdownMenu = ({
   );
 };
 
-const DropdownMenuTrigger = React.forwardRef<
+const DropdownMenuTriggerComponent: React.ForwardRefRenderFunction<
   HTMLButtonElement,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Trigger>
->(function ({ asChild, children, className, ...props }, ref) {
+> = ({ asChild, children, className, ...props }, ref) => {
   const { isCompactViewport, open, onOpenChange } = useResponsiveMenu();
 
   if (isCompactViewport) {
@@ -102,15 +106,16 @@ const DropdownMenuTrigger = React.forwardRef<
       {children}
     </DropdownMenuPrimitive.Trigger>
   );
-});
+};
+const DropdownMenuTrigger = React.forwardRef(DropdownMenuTriggerComponent);
 DropdownMenuTrigger.displayName = "DropdownMenuTrigger";
 
-const DropdownMenuContent = React.forwardRef<
+const DropdownMenuContentComponent: React.ForwardRefRenderFunction<
   HTMLDivElement,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content> & {
     mobileTitle?: string;
   }
->(function ({ className, sideOffset = 4, children, mobileTitle, onCloseAutoFocus, ...props }, ref) {
+> = ({ className, sideOffset = 4, children, mobileTitle, onCloseAutoFocus, ...props }, ref) => {
   const { isCompactViewport, open, onOpenChange } = useResponsiveMenu();
   const scopeProps = usePortalScopeProps();
 
@@ -160,7 +165,8 @@ const DropdownMenuContent = React.forwardRef<
       </DropdownMenuPrimitive.Content>
     </DropdownMenuPrimitive.Portal>
   );
-});
+};
+const DropdownMenuContent = React.forwardRef(DropdownMenuContentComponent);
 DropdownMenuContent.displayName = "DropdownMenuContent";
 
 const createSelectEvent = function createSelectEvent(): Event {
@@ -177,10 +183,10 @@ type DropdownMenuItemProps = Omit<
   onFocus?: React.FocusEventHandler<HTMLElement>;
 };
 
-const DropdownMenuItem = React.forwardRef<
+const DropdownMenuItemComponent: React.ForwardRefRenderFunction<
   React.ComponentRef<typeof DropdownMenuPrimitive.Item>,
   DropdownMenuItemProps
->(function (
+> = (
   {
     className,
     inset,
@@ -198,7 +204,7 @@ const DropdownMenuItem = React.forwardRef<
     ...domProps
   },
   ref,
-) {
+) => {
   const { isCompactViewport, onOpenChange } = useResponsiveMenu();
   const { hoverProps } = useMenuItemHover({
     onKeyDown: callerKeyDown,
@@ -264,13 +270,14 @@ const DropdownMenuItem = React.forwardRef<
       {children}
     </DropdownMenuPrimitive.Item>
   );
-});
+};
+const DropdownMenuItem = React.forwardRef(DropdownMenuItemComponent);
 DropdownMenuItem.displayName = "DropdownMenuItem";
 
-const DropdownMenuCheckboxItem = React.forwardRef<
+const DropdownMenuCheckboxItemComponent: React.ForwardRefRenderFunction<
   React.ComponentRef<typeof DropdownMenuPrimitive.CheckboxItem>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.CheckboxItem>
->(function (
+> = (
   {
     className,
     children,
@@ -284,7 +291,7 @@ const DropdownMenuCheckboxItem = React.forwardRef<
     ...domProps
   },
   ref,
-) {
+) => {
   const { isCompactViewport, onOpenChange } = useResponsiveMenu();
   const { hoverProps } = useMenuItemHover({
     onKeyDown: callerKeyDown,
@@ -362,7 +369,8 @@ const DropdownMenuCheckboxItem = React.forwardRef<
       {children}
     </DropdownMenuPrimitive.CheckboxItem>
   );
-});
+};
+const DropdownMenuCheckboxItem = React.forwardRef(DropdownMenuCheckboxItemComponent);
 DropdownMenuCheckboxItem.displayName = "DropdownMenuCheckboxItem";
 
 const DropdownMenuRadioGroup = ({
@@ -378,13 +386,13 @@ const DropdownMenuRadioGroup = ({
   return <DropdownMenuPrimitive.RadioGroup {...props}>{children}</DropdownMenuPrimitive.RadioGroup>;
 };
 
-const DropdownMenuRadioItem = React.forwardRef<
+const DropdownMenuRadioItemComponent: React.ForwardRefRenderFunction<
   React.ComponentRef<typeof DropdownMenuPrimitive.RadioItem>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.RadioItem>
->(function (
+> = (
   { className, children, onPointerEnter: callerPointerEnter, onKeyDown: callerKeyDown, ...props },
   ref,
-) {
+) => {
   const { isCompactViewport } = useResponsiveMenu();
   const { hoverProps } = useMenuItemHover({
     onKeyDown: callerKeyDown,
@@ -415,15 +423,16 @@ const DropdownMenuRadioItem = React.forwardRef<
       {children}
     </DropdownMenuPrimitive.RadioItem>
   );
-});
+};
+const DropdownMenuRadioItem = React.forwardRef(DropdownMenuRadioItemComponent);
 DropdownMenuRadioItem.displayName = DropdownMenuPrimitive.RadioItem.displayName;
 
-const DropdownMenuLabel = React.forwardRef<
+const DropdownMenuLabelComponent: React.ForwardRefRenderFunction<
   HTMLDivElement,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Label> & {
     inset?: boolean;
   }
->(function ({ className, inset, children, ...props }, ref) {
+> = ({ className, inset, children, ...props }, ref) => {
   const { isCompactViewport } = useResponsiveMenu();
 
   if (isCompactViewport) {
@@ -454,13 +463,14 @@ const DropdownMenuLabel = React.forwardRef<
       {children}
     </DropdownMenuPrimitive.Label>
   );
-});
+};
+const DropdownMenuLabel = React.forwardRef(DropdownMenuLabelComponent);
 DropdownMenuLabel.displayName = "DropdownMenuLabel";
 
-const DropdownMenuSeparator = React.forwardRef<
+const DropdownMenuSeparatorComponent: React.ForwardRefRenderFunction<
   HTMLHRElement,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Separator>
->(function ({ className, ...props }, ref) {
+> = ({ className, ...props }, ref) => {
   const { isCompactViewport } = useResponsiveMenu();
 
   if (isCompactViewport) {
@@ -479,7 +489,8 @@ const DropdownMenuSeparator = React.forwardRef<
       {...props}
     />
   );
-});
+};
+const DropdownMenuSeparator = React.forwardRef(DropdownMenuSeparatorComponent);
 DropdownMenuSeparator.displayName = "DropdownMenuSeparator";
 
 const DropdownMenuGroup = ({
@@ -502,12 +513,12 @@ const DropdownMenuPortal = DropdownMenuPrimitive.Portal;
 
 const DropdownMenuSub = DropdownMenuPrimitive.Sub;
 
-const DropdownMenuSubTrigger = React.forwardRef<
+const DropdownMenuSubTriggerComponent: React.ForwardRefRenderFunction<
   React.ComponentRef<typeof DropdownMenuPrimitive.SubTrigger>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.SubTrigger> & {
     inset?: boolean;
   }
->(function (
+> = (
   {
     className,
     inset,
@@ -517,7 +528,7 @@ const DropdownMenuSubTrigger = React.forwardRef<
     ...props
   },
   ref,
-) {
+) => {
   const { hoverProps } = useMenuItemHover({
     onKeyDown: callerKeyDown,
     onPointerEnter: callerPointerEnter,
@@ -540,25 +551,25 @@ const DropdownMenuSubTrigger = React.forwardRef<
       <Icon name="ChevronRight" className="ml-auto" />
     </DropdownMenuPrimitive.SubTrigger>
   );
-});
+};
+const DropdownMenuSubTrigger = React.forwardRef(DropdownMenuSubTriggerComponent);
 DropdownMenuSubTrigger.displayName = DropdownMenuPrimitive.SubTrigger.displayName;
 
-const DropdownMenuSubContent = React.forwardRef<
+const DropdownMenuSubContentComponent: React.ForwardRefRenderFunction<
   React.ComponentRef<typeof DropdownMenuPrimitive.SubContent>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.SubContent>
->(function ({ className, ...props }, ref) {
-  return (
-    <DropdownMenuPrimitive.SubContent
-      ref={ref}
-      {...usePortalScopeProps()}
-      className={cn(
-        "z-50 min-w-28 overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
-        className,
-      )}
-      {...props}
-    />
-  );
-});
+> = ({ className, ...props }, ref) => (
+  <DropdownMenuPrimitive.SubContent
+    ref={ref}
+    {...usePortalScopeProps()}
+    className={cn(
+      "z-50 min-w-28 overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
+      className,
+    )}
+    {...props}
+  />
+);
+const DropdownMenuSubContent = React.forwardRef(DropdownMenuSubContentComponent);
 DropdownMenuSubContent.displayName = DropdownMenuPrimitive.SubContent.displayName;
 
 const DropdownMenuShortcut = ({ className, ...props }: React.HTMLAttributes<HTMLSpanElement>) => (

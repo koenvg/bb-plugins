@@ -63,11 +63,12 @@ const readAssistantModel = function readAssistantModel(m: Record<string, unknown
   }
 };
 
+const readName = (value: unknown) => text(value, 160) || undefined;
+
 const readCapturedMessages = function readCapturedMessages(raw: unknown, now: number) {
   const messages: NonNullable<ViewRow["capture"]>["messages"] = [];
   let resolvedModel: NonNullable<ViewRow["capture"]>["resolvedModel"];
   const rawMessages = Array.isArray(raw) ? raw : [];
-  const name = (value: unknown) => text(value, 160) || undefined;
   for (const message of rawMessages) {
     const m = record(message);
     resolvedModel = readAssistantModel(m, now) ?? resolvedModel;
@@ -84,7 +85,7 @@ const readCapturedMessages = function readCapturedMessages(raw: unknown, now: nu
         const input = p.arguments === undefined ? "" : JSON.stringify(p.arguments);
         messages.push({
           kind: "toolCall",
-          name: name(p.name),
+          name: readName(p.name),
           role,
           text: input.slice(0, 1000),
           textTruncated: input.length > 1000,
@@ -97,7 +98,7 @@ const readCapturedMessages = function readCapturedMessages(raw: unknown, now: nu
           textTruncated: p.text.length > 1000 || p.textTruncated === true,
           ...(m.role === "toolResult"
             ? {
-                name: name(m.toolName),
+                name: readName(m.toolName),
                 ...(typeof m.isError === "boolean" ? { isError: m.isError } : {}),
               }
             : {}),

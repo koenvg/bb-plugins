@@ -756,16 +756,17 @@ const waitForCompactionRelease = async function waitForCompactionRelease() {
   }
 };
 
+const announcePendingCompaction = () => {
+  announceCompaction = null;
+  event({ reason: "manual", type: "compaction_start" });
+};
+
 const startExtensionCompaction = function startExtensionCompaction(mode) {
   isCompacting = true;
-  const announce = () => {
-    announceCompaction = null;
-    event({ reason: "manual", type: "compaction_start" });
-  };
   if (mode === "/compact-on-settle") {
-    announce();
+    announcePendingCompaction();
   } else {
-    announceCompaction = announce;
+    announceCompaction = announcePendingCompaction;
   }
   const finishCompaction = async function finishCompaction() {
     await waitForCompactionRelease();
@@ -809,15 +810,16 @@ const emitSettlement = async function emitSettlement() {
   }
 };
 
+const followUpRequests = function* followUpRequests() {
+  while (followUp.length > 0) {
+    const text = followUp.shift();
+    queueUpdate();
+    yield runPrompt(text);
+  }
+};
+
 const drainFollowUps = async function drainFollowUps() {
-  const requests = function* requests() {
-    while (followUp.length > 0) {
-      const text = followUp.shift();
-      queueUpdate();
-      yield runPrompt(text);
-    }
-  };
-  await Array.fromAsync(requests());
+  await Array.fromAsync(followUpRequests());
 };
 
 const handlePrompt = async function handlePrompt(command) {
@@ -871,7 +873,6 @@ const handlePrompt = async function handlePrompt(command) {
   await runPrompt(command.message);
   await drainFollowUps();
   await emitSettlement();
-  return;
 };
 
 const handle = async function handle(command) {
@@ -1067,5 +1068,5 @@ process.stdin.on("close", () => {
   }
 });
 if (hangOnClose) {
-  setInterval(() => {}, 60_000);
+  setInterval(() => null, 60_000);
 }

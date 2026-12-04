@@ -23,7 +23,7 @@ test("large-value hover proof keeps the chart in the viewport", async ({ page })
   await page.setViewportSize({ height: 900, width: 375 });
   await page.goto("/calendar.html?state=huge");
   await chart(page);
-  await page.getByRole("img", { name: /^Daily usage chart:/ }).scrollIntoViewIfNeeded();
+  await page.getByRole("img", { name: /^Daily usage chart:/u }).scrollIntoViewIfNeeded();
   const before = await page.evaluate(() => window.scrollY);
   const facts = await tooltip(page, "tokens", await rows(page));
   expect(facts.pointer).not.toBeNull();
@@ -60,7 +60,8 @@ test("metric switch waits for keyboard frames before proving hover", async ({ pa
       }
     });
     window.requestAnimationFrame = (onFrame) => {
-      const id = (nextId += 1);
+      nextId += 1;
+      const id = nextId;
       const pending: { timer?: number; frame?: number } = {};
       pending.timer = window.setTimeout(() => {
         delete pending.timer;
@@ -125,14 +126,14 @@ for (const metric of ["tokens", "cost"] as const) {
           return;
         }
         const container = document.querySelector<HTMLElement>(".ts-chart-host");
-        if (container == null) {
+        if (container === null) {
           throw new Error(
             'Missing browser fixture value: document.querySelector<HTMLElement>(".ts-chart-host")',
           );
         }
         const before = container.getBoundingClientRect().top;
         const parentElement2 = container.parentElement;
-        if (parentElement2 == null) {
+        if (parentElement2 === null) {
           throw new Error("Missing browser fixture value: container.parentElement");
         }
         parentElement2.style.paddingTop = "60px";

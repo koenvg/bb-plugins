@@ -5,7 +5,9 @@ export const geometry = function geometry(e: HTMLElement) {
     root: ParentNode = e,
   ): T {
     const element = root.querySelector<T>(selector);
-    if (!element) throw new Error(`Missing fixture element: ${selector}`);
+    if (!element) {
+      throw new Error(`Missing fixture element: ${selector}`);
+    }
     return element;
   };
   const rect = e.getBoundingClientRect();
@@ -73,7 +75,9 @@ export const contrast = function contrast() {
   canvas.height = 1;
   canvas.width = 1;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) throw new Error("No canvas context for contrast measurement");
+  if (!ctx) {
+    throw new Error("No canvas context for contrast measurement");
+  }
   const pixel = (color: string, base: string | number[] | null = null) => {
     ctx.clearRect(0, 0, 1, 1);
     if (base) {
@@ -103,7 +107,9 @@ export const contrast = function contrast() {
   const bodyFg = pixel(fg, bg);
   const tokens = Array.from(root.querySelectorAll("pre .token"), (t) => {
     const codeBlock = t.closest("pre");
-    if (!codeBlock) throw new Error("Code token has no block");
+    if (!codeBlock) {
+      throw new Error("Code token has no block");
+    }
     const surface = getComputedStyle(codeBlock).backgroundColor;
     const background = pixel(surface, bodyBg);
     const foreground = pixel(getComputedStyle(t).color, background);

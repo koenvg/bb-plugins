@@ -80,11 +80,11 @@ const findReviewRequest = function findReviewRequest(
 const ReviewComposer = ({ pr, projectId }: { pr: LinkedQueuePr; projectId: string }) => {
   const rpc = useRpc<typeof rpcContract>();
   const navigation = usePullRequestsNavigation();
-  const [error, setError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const { settled, environment } = useReviewEnvironment();
 
   const submit = async function submit(request: NewThreadRequest) {
-    setError(null);
+    setSubmitError(null);
     try {
       const { repo, number, title, url } = pr;
       const { threadId } = await rpc.call("startReview", {
@@ -93,7 +93,7 @@ const ReviewComposer = ({ pr, projectId }: { pr: LinkedQueuePr; projectId: strin
       });
       navigation.toThread(threadId);
     } catch (error) {
-      setError(messageOf(error));
+      setSubmitError(messageOf(error));
       throw error;
     }
   };
@@ -104,13 +104,13 @@ const ReviewComposer = ({ pr, projectId }: { pr: LinkedQueuePr; projectId: strin
 
   return (
     <>
-      {error !== null && (
+      {submitError !== null && (
         <div
           role="alert"
           className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm"
         >
           <Icon name="AlertCircle" className="size-4 shrink-0 text-destructive" />
-          <span className="break-words text-destructive">{error}</span>
+          <span className="break-words text-destructive">{submitError}</span>
         </div>
       )}
       <NewThreadComposer

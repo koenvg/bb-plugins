@@ -232,7 +232,7 @@ for (const headings of ["none", "actual"]) {
       await page.locator(".mr-prose a[href]").evaluateAll((es) =>
         es.every((e) => {
           const ancestor = e.closest(".mr-prose");
-          if (ancestor == null) {
+          if (ancestor === null) {
             throw new Error('Missing browser fixture value: e.closest(".mr-prose")');
           }
           return Array.prototype.some.call(
@@ -252,7 +252,7 @@ for (const headings of ["none", "actual"]) {
       .evaluateAll((es) =>
         es.every((e) => {
           const ancestor2 = e.closest(".mr-prose");
-          if (ancestor2 == null) {
+          if (ancestor2 === null) {
             throw new Error('Missing browser fixture value: e.closest(".mr-prose")');
           }
           return Array.prototype.some.call(

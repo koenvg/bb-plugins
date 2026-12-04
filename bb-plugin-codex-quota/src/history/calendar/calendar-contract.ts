@@ -58,12 +58,18 @@ export const sameCalendarQuery = function sameCalendarQuery(
     return false;
   }
   switch (a.scope.kind) {
-    case "host":
+    case "host": {
       return b.scope.kind === "host";
-    case "workspace":
+    }
+    case "workspace": {
       return b.scope.kind === "workspace" && a.scope.workspace === b.scope.workspace;
-    case "thread":
+    }
+    case "thread": {
       return b.scope.kind === "thread" && a.scope.threadId === b.scope.threadId;
+    }
+    default: {
+      return false;
+    }
   }
 };
 export const calendarCoverageSchema = z

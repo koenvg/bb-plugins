@@ -120,28 +120,26 @@ export const CheckboxField = ({
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
   label: string;
-}) => {
-  return (
-    <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground hover:text-foreground">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(event) => onCheckedChange(event.currentTarget.checked)}
-        className="peer sr-only"
-      />
-      <span
-        aria-hidden
-        className={cn(
-          "flex size-3.5 items-center justify-center rounded-sm border peer-focus-visible:outline-2 peer-focus-visible:outline-ring",
-          checked ? "border-primary bg-primary text-primary-foreground" : "border-input",
-        )}
-      >
-        {checked ? <Icon name="Check" className="size-3" /> : null}
-      </span>
-      {label}
-    </label>
-  );
-};
+}) => (
+  <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground hover:text-foreground">
+    <input
+      type="checkbox"
+      checked={checked}
+      onChange={(event) => onCheckedChange(event.currentTarget.checked)}
+      className="peer sr-only"
+    />
+    <span
+      aria-hidden
+      className={cn(
+        "flex size-3.5 items-center justify-center rounded-sm border peer-focus-visible:outline-2 peer-focus-visible:outline-ring",
+        checked ? "border-primary bg-primary text-primary-foreground" : "border-input",
+      )}
+    >
+      {checked ? <Icon name="Check" className="size-3" /> : null}
+    </span>
+    {label}
+  </label>
+);
 
 export const Field = ({
   label,
@@ -151,12 +149,10 @@ export const Field = ({
   label: string;
   children: React.ReactNode;
   hint?: string;
-}) => {
-  return (
-    <div className="space-y-1.5">
-      <label className="block text-xs font-medium text-muted-foreground">{label}</label>
-      {children}
-      {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
-    </div>
-  );
-};
+}) => (
+  <div className="space-y-1.5">
+    <label className="block text-xs font-medium text-muted-foreground">{label}</label>
+    {children}
+    {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+  </div>
+);

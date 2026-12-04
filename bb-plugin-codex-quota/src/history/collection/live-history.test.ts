@@ -5,6 +5,7 @@ import { afterEach, expect, it } from "vitest";
 import { createHostHistory } from "../history-host.js";
 import { openHistoryDatabase } from "../storage/history-storage.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
+
 const { join } = nodePath;
 const roots: string[] = [];
 const now = () => Date.UTC(2026, 9, 1);
@@ -163,10 +164,14 @@ it("handles oversized and partial UTF-8 lines without storing body fragments or 
   await f.history.control("install", f.context);
   const id = "00000000-0000-4000-8000-000000000009";
   await writeFile(f.log, `${"x".repeat(300_000)}\n${line(id)}`);
-  await Array.from({ length: 8 }).reduce(async (previous) => {
-    await previous;
+  const drainReads = async (remaining: number): Promise<void> => {
+    if (remaining <= 0) {
+      return;
+    }
     await f.history.read(f.context);
-  }, Promise.resolve());
+    await drainReads(remaining - 1);
+  };
+  await drainReads(8);
   const storedValue = await f.history.read(f.context);
   expect(storedValue.collection).toMatchObject({
     backlog: false,
@@ -204,10 +209,16 @@ it("fails closed on lost control after pause, including repair and reinstall", a
   const control = join(f.dataDir, "history/collector-control-v1.json");
   await unlink(control);
   const asset = await readFile(join(f.agent, "extensions/bb-codex-usage/index.js"));
-  await (["repair", "install", "resume"] as const).reduce(async (previous, action) => {
-    await previous;
+  const blockedActions = ["repair", "install", "resume"] as const;
+  const expectBlocked = async (index: number): Promise<void> => {
+    const action = blockedActions[index];
+    if (!action) {
+      return;
+    }
     expect(await f.history.control(action, f.context)).toMatchObject({ state: "unavailable" });
-  }, Promise.resolve());
+    await expectBlocked(index + 1);
+  };
+  await expectBlocked(0);
   await expect(readFile(control)).rejects.toThrow();
   expect(await readFile(join(f.agent, "extensions/bb-codex-usage/index.js"))).toEqual(asset);
   expect(await f.history.read(f.context)).toMatchObject({ state: "unavailable" });

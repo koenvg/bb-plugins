@@ -2,7 +2,9 @@ import { afterEach, beforeEach, vi } from "vitest";
 import { fireEvent } from "@testing-library/react";
 import { requireFixtureValue } from "./require-fixture-value.test-support.js";
 
-let restore = () => undefined;
+let restore = () => {
+  // Replaced in beforeEach once spies are installed.
+};
 beforeEach(() => {
   const bounds = {
     bottom: 240,
@@ -10,7 +12,7 @@ beforeEach(() => {
     left: 0,
     right: 960,
     toJSON() {
-      return undefined;
+      // Unused DOMRect serializer stub.
     },
     top: 0,
     width: 960,

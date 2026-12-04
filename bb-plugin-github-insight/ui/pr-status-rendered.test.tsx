@@ -88,10 +88,10 @@ const renderTab = function renderTab(result: InsightResult) {
   );
 };
 
-describe("PR read ahead", () => {
-  const prefetches = (slot: ReturnType<typeof renderBanner>) =>
-    slot.inspection.rpcCalls.filter(({ method }) => method === "prefetchPr");
+const prefetches = (slot: ReturnType<typeof renderBanner>) =>
+  slot.inspection.rpcCalls.filter(({ method }) => method === "prefetchPr");
 
+describe("PR read ahead", () => {
   it("asks the server to read the PR tab data ahead when the thread has a PR", async () => {
     const slot = renderBanner(ok(emptyInsight));
 

@@ -8,8 +8,10 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
 const start = Date.UTC(2026, 3, 23, 12);
 const wait = (ms: number) => {
-  const { promise, resolve } = Promise.withResolvers<void>();
-  setTimeout(resolve, ms);
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  setTimeout(() => {
+    resolve(undefined);
+  }, ms);
   return promise;
 };
 

@@ -6,7 +6,9 @@ export const requireFixture = function requireFixture<T>(
   value: T | null | undefined,
   label: string,
 ): T {
-  if (value == null) throw new Error(`Missing fixture value: ${label}`);
+  if (value === null || value === undefined) {
+    throw new Error(`Missing fixture value: ${label}`);
+  }
   return value;
 };
 export const mockPrStatusRpc = function mockPrStatusRpc(

@@ -229,18 +229,14 @@ await runLocalHarness({
         });
       }
       await Array.fromAsync(
-        (function* () {
+        (function* execute() {
           for (let run = 0; run < (profile ? 1 : 5); run += 1) {
             yield run;
           }
         })(),
         async (run) => {
           await Array.fromAsync(
-            (function* () {
-              for (let i = 0; i < (profile ? 12 : 32); i += 1) {
-                yield i;
-              }
-            })(),
+            Array.from({ length: profile ? 12 : 32 }, (_, i) => i),
             async (i) => {
               const key = i % 2 === 0 ? "BENCH-26" : "BENCH-21";
               await page.focus(
@@ -268,11 +264,7 @@ await runLocalHarness({
             },
           );
           await Array.fromAsync(
-            (function* () {
-              for (let i = 0; i < (profile ? 12 : 32); i += 1) {
-                yield i;
-              }
-            })(),
+            Array.from({ length: profile ? 12 : 32 }, (_, i) => i),
             async (i) => {
               await page.click('[data-task-key="BENCH-11"] button[aria-label^="Change status"]');
               const status = i % 2 === 0 ? "todo" : "backlog";
@@ -345,7 +337,7 @@ await runLocalHarness({
               return { kind: "break" };
             }
           };
-          for await (const stepResult of (async function* () {
+          for await (const stepResult of (async function* execute() {
             while (true) {
               yield runStep();
             }

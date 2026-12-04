@@ -125,11 +125,11 @@ test("observer preserves response and socket semantics and restores its own wrap
   assert.equal(listeners.size, 0);
 });
 
-const observerWindow = function observerWindow(fetch) {
+const observerWindow = function observerWindow(fetchImpl) {
   return Object.assign(new EventTarget(), {
     WebSocket: EventTarget,
     document: new EventTarget(),
-    fetch,
+    fetch: fetchImpl,
     performance: { now: () => 10 },
   });
 };

@@ -70,16 +70,12 @@ export const isBareKey = function isBareKey(event: {
   return !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
 };
 
-const MenuHeading = ({ label, shortcut }: { label: string; shortcut: string }) => {
-  return (
-    <DropdownMenuLabel className="flex items-center gap-2">
-      <span className="flex-1">{label}</span>
-      <span className="w-3 text-right text-2xs tabular-nums text-subtle-foreground">
-        {shortcut}
-      </span>
-    </DropdownMenuLabel>
-  );
-};
+const MenuHeading = ({ label, shortcut }: { label: string; shortcut: string }) => (
+  <DropdownMenuLabel className="flex items-center gap-2">
+    <span className="flex-1">{label}</span>
+    <span className="w-3 text-right text-2xs tabular-nums text-subtle-foreground">{shortcut}</span>
+  </DropdownMenuLabel>
+);
 
 const PickerOption = ({
   icon,
@@ -91,23 +87,21 @@ const PickerOption = ({
   label: string;
   active: boolean;
   shortcut: number;
-}) => {
-  return (
-    <>
-      <span className="flex flex-1 items-center gap-2">
-        {icon}
-        {label}
-        {active ? <span className="sr-only"> (current)</span> : null}
-      </span>
-      <span aria-hidden className="flex w-4 items-center justify-center text-subtle-foreground">
-        {active ? <Icon name="Check" className="size-3.5" /> : null}
-      </span>
-      <span aria-hidden className="w-3 text-right text-2xs tabular-nums text-subtle-foreground">
-        {shortcut}
-      </span>
-    </>
-  );
-};
+}) => (
+  <>
+    <span className="flex flex-1 items-center gap-2">
+      {icon}
+      {label}
+      {active ? <span className="sr-only"> (current)</span> : null}
+    </span>
+    <span aria-hidden className="flex w-4 items-center justify-center text-subtle-foreground">
+      {active ? <Icon name="Check" className="size-3.5" /> : null}
+    </span>
+    <span aria-hidden className="w-3 text-right text-2xs tabular-nums text-subtle-foreground">
+      {shortcut}
+    </span>
+  </>
+);
 
 const TRIGGER_CLASS =
   "relative z-10 inline-flex size-5 shrink-0 items-center justify-center rounded-sm hover:bg-state-active focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring data-[state=open]:bg-state-active max-md:pointer-coarse:size-8";
@@ -417,16 +411,14 @@ export const TaskContextMenu = ({
   projectLabels: readonly Label[];
   children: ReactNode;
   referenceDate?: string;
-}) => {
-  return (
-    <ContextMenu>
-      <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
-      <TaskContextMenuContents
-        task={task}
-        onEdit={onEdit}
-        projectLabels={projectLabels}
-        referenceDate={referenceDate}
-      />
-    </ContextMenu>
-  );
-};
+}) => (
+  <ContextMenu>
+    <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
+    <TaskContextMenuContents
+      task={task}
+      onEdit={onEdit}
+      projectLabels={projectLabels}
+      referenceDate={referenceDate}
+    />
+  </ContextMenu>
+);

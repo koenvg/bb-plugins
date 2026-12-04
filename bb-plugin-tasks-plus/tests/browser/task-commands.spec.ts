@@ -251,7 +251,7 @@ for (const width of [1200, 650]) {
           return { kind: "break" } as const;
         }
       };
-      for await (const stepResult of (async function* () {
+      for await (const stepResult of (async function* tabToRemove() {
         for (let step = 0; step < 5; step += 1) {
           yield runStep();
         }
@@ -313,23 +313,17 @@ for (const width of [1200, 650]) {
         );
         await palette(page, title);
         await expect(focusTarget).toBeFocused();
-        if (role === "option") {
-          await page.keyboard.press("Enter");
-        } else {
+        if (role !== "option") {
           await Array.fromAsync(
-            (function* () {
-              for (let step = 0; step < (title === "Change status" ? 4 : 1); step += 1) {
-                yield step;
-              }
-            })(),
+            Array.from({ length: title === "Change status" ? 4 : 1 }, (_, step) => step),
             async (step) => {
               await page.keyboard.press(width === 650 ? "Tab" : "ArrowDown");
               await expect(page.getByRole("menuitem").nth(step + 1)).toBeFocused();
             },
           );
           await expect(page.getByRole(role, { exact: true, name: choice })).toBeFocused();
-          await page.keyboard.press("Enter");
         }
+        await page.keyboard.press("Enter");
         await expect
           .poll(async () =>
             JSON.parse(

@@ -24,10 +24,7 @@ const row = {
   title: "Synthetic",
 };
 afterEach(async () => {
-  await roots.splice(0).reduce(async (previous, p) => {
-    await previous;
-    await rm(p, { force: true, recursive: true });
-  }, Promise.resolve());
+  await Promise.all(roots.splice(0).map((p) => rm(p, { force: true, recursive: true })));
 });
 const fixture = async function fixture(collector = true) {
   const dataDir = await mkdtemp(join(tmpdir(), "identity-upgrade-"));

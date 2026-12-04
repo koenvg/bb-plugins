@@ -30,12 +30,12 @@ test("newline-dense Raw keeps bounded DOM, exact text, inclusive reveal and repe
   const bounds = await first.evaluate((element) => {
     const target = element.getBoundingClientRect();
     const panel = element.closest(".markdown-reader");
-    if (panel == null) {
+    if (panel === null) {
       throw new Error('Missing browser fixture value: element.closest(".markdown-reader")');
     }
     const reader = panel.getBoundingClientRect();
     const element2 = panel.querySelector(".mr-toolbar");
-    if (element2 == null) {
+    if (element2 === null) {
       throw new Error('Missing browser fixture value: panel.querySelector(".mr-toolbar")');
     }
     const toolbar = element2.getBoundingClientRect();
@@ -61,7 +61,7 @@ test("newline-dense Raw keeps bounded DOM, exact text, inclusive reveal and repe
   await capture(page, info, "dense-raw-range");
   const scrollBeforeClear = await raw.evaluate((element) => {
     const ancestor = element.closest(".markdown-reader");
-    if (ancestor == null) {
+    if (ancestor === null) {
       throw new Error('Missing browser fixture value: element.closest(".markdown-reader")');
     }
     return {
@@ -75,7 +75,7 @@ test("newline-dense Raw keeps bounded DOM, exact text, inclusive reveal and repe
   expect(
     await raw.evaluate((element) => {
       const ancestor2 = element.closest(".markdown-reader");
-      if (ancestor2 == null) {
+      if (ancestor2 === null) {
         throw new Error('Missing browser fixture value: element.closest(".markdown-reader")');
       }
       return {
@@ -98,9 +98,13 @@ for (const requested of [false, true]) {
       await page.evaluate(() => window.revealSelectionLines(30_002, 30_003));
       await expect(page.locator('[data-source-line="30002"]')).toBeFocused();
       await page.evaluate(() => {
-        const { promise: pendingPromise, resolve, reject: fail } = Promise.withResolvers<void>();
+        const {
+          promise: pendingPromise,
+          resolve,
+          reject: fail,
+        } = Promise.withResolvers<undefined>();
         try {
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined)));
         } catch (error) {
           fail(error);
         }
@@ -167,7 +171,7 @@ for (const activation of ["Enter", "Space"] as const) {
     await page.getByRole("heading", { exact: true, name: "Dense" }).waitFor();
     await page.getByRole("button", { exact: true, name: "Raw" }).click();
     const raw = page.getByLabel("Raw Markdown");
-    async function tabToRaw(remaining: number): Promise<void> {
+    const tabToRaw = async function tabToRaw(remaining: number): Promise<void> {
       if (remaining === 0) {
         return;
       }
@@ -176,7 +180,7 @@ for (const activation of ["Enter", "Space"] as const) {
         return;
       }
       await tabToRaw(remaining - 1);
-    }
+    };
     await tabToRaw(6);
     await expect(raw).toBeFocused();
     await page.getByLabel("Raw Markdown").evaluate((root) => {
@@ -190,7 +194,7 @@ for (const activation of ["Enter", "Space"] as const) {
       }
       const range = document.createRange();
       const text = node.textContent;
-      if (text == null) {
+      if (text === null) {
         throw new Error("Missing browser fixture value: node.textContent");
       }
       range.setStart(node, text.indexOf("alpha"));
@@ -210,7 +214,7 @@ for (const activation of ["Enter", "Space"] as const) {
     expect(
       await page.evaluate(() => {
         const selection = window.getSelection();
-        if (selection == null) {
+        if (selection === null) {
           throw new Error("Missing browser fixture value: window.getSelection()");
         }
         return selection.toString();
@@ -218,7 +222,7 @@ for (const activation of ["Enter", "Space"] as const) {
     ).toBe("alpha **");
     const button = page.getByRole("button", { name: "Add to chat" });
     await button.waitFor();
-    async function tabToButton(remaining: number): Promise<void> {
+    const tabToButton = async function tabToButton(remaining: number): Promise<void> {
       if (
         remaining === 0 ||
         (await button.evaluate((element) => document.activeElement === element))
@@ -227,7 +231,7 @@ for (const activation of ["Enter", "Space"] as const) {
       }
       await page.keyboard.press("Tab");
       await tabToButton(remaining - 1);
-    }
+    };
     await tabToButton(10);
     await expect(button).toBeFocused();
     expect(await button.evaluate((element) => element.matches(":focus-visible"))).toBe(true);

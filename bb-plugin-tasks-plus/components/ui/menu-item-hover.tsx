@@ -11,10 +11,14 @@ interface MenuHoverContextValue {
   clearLastHovered: () => void;
 }
 
+const noop = function noop() {
+  // Default context no-op outside MenuHoverProvider.
+};
+
 const MenuHoverContext = React.createContext<MenuHoverContextValue>({
-  clearLastHovered: () => undefined,
+  clearLastHovered: noop,
   lastHoveredId: null,
-  setLastHovered: () => undefined,
+  setLastHovered: noop,
 });
 
 export const MenuHoverProvider = ({ children }: { children: React.ReactNode }) => {

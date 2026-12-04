@@ -496,10 +496,8 @@ describe("observed output collector", () => {
   });
 
   it("keeps a contributor's cursor when list reordering omits it from a discovery sweep", async () => {
-    const rows = Array.from({ length: 501 }, (_, i) =>
-      thread(`thr_${i}`, i === 500 ? { status: "active" } : {}),
-    );
-    const target = rows[500];
+    const target = thread("thr_500", { status: "active" });
+    const rows = [...Array.from({ length: 500 }, (_, i) => thread(`thr_${i}`)), target];
     const s = setup(rows, [delta(1, epoch + 100, "abcd", target.id)]);
     await step(3000);
     expect(s.collector.snapshot()).toMatchObject({

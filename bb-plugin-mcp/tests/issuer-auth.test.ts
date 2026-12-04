@@ -30,15 +30,15 @@ const policy = function policy(issuer: string): Config {
   };
 };
 const credential = function credential(issuer: string) {
-  return Promise.try(() => {
-    return new SignJWT({ scope: "bb.read" })
+  return Promise.try(() =>
+    new SignJWT({ scope: "bb.read" })
       .setProtectedHeader({ alg: "RS256", kid: "issuer-test" })
       .setIssuer(issuer)
       .setSubject("owner-1")
       .setAudience("https://mcp.example.org/mcp")
       .setExpirationTime(Math.floor(Date.now() / 1000) + 300)
-      .sign(pair.privateKey);
-  });
+      .sign(pair.privateKey),
+  );
 };
 const discovery = function discovery(configured: string, discovered = configured) {
   const discoveryURL = `${configured.replace(/\/$/u, "")}/.well-known/openid-configuration`;

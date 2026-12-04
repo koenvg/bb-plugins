@@ -71,24 +71,17 @@ for (const width of [1280, 390]) {
     const close = viewer.getByRole("button", { name: "Close image preview" });
     await expect(image).toHaveJSProperty("naturalWidth", 1200);
     await expect(image).toHaveJSProperty("naturalHeight", 2400);
-    const bounds = await image.boundingBox();
-    expect((bounds ?? missingValue("Expected bounds")).width).toBe(width === 1280 ? 1200 : 324);
-    expect((bounds ?? missingValue("Expected bounds")).width).toBeLessThanOrEqual(1200);
+    const bounds = (await image.boundingBox()) ?? missingValue("Expected bounds");
+    const resolvedInlineBounds = inlineBounds ?? missingValue("Expected inlineBounds");
+    expect(bounds.width).toBe(width === 1280 ? 1200 : 324);
+    expect(bounds.width).toBeLessThanOrEqual(1200);
     if (width === 1280) {
-      expect((bounds ?? missingValue("Expected bounds")).width).toBeGreaterThan(
-        (inlineBounds ?? missingValue("Expected inlineBounds")).width,
-      );
+      expect(bounds.width).toBeGreaterThan(resolvedInlineBounds.width);
     }
-    expect(
-      (bounds ?? missingValue("Expected bounds")).height /
-        (bounds ?? missingValue("Expected bounds")).width,
-    ).toBeCloseTo(2, 2);
-    const viewerBounds = await viewer.boundingBox();
-    expect((viewerBounds ?? missingValue("Expected viewerBounds")).y).toBeGreaterThanOrEqual(0);
-    expect(
-      (viewerBounds ?? missingValue("Expected viewerBounds")).y +
-        (viewerBounds ?? missingValue("Expected viewerBounds")).height,
-    ).toBeLessThanOrEqual(500);
+    expect(bounds.height / bounds.width).toBeCloseTo(2, 2);
+    const viewerBounds = (await viewer.boundingBox()) ?? missingValue("Expected viewerBounds");
+    expect(viewerBounds.y).toBeGreaterThanOrEqual(0);
+    expect(viewerBounds.y + viewerBounds.height).toBeLessThanOrEqual(500);
     const scroll = () =>
       viewer.evaluate((element) => ({
         client: element.clientHeight,
@@ -101,15 +94,15 @@ for (const width of [1280, 390]) {
         if (!dialog) {
           throw new Error("Missing image dialog");
         }
-        const { promise, resolve } = Promise.withResolvers<void>();
-        dialog.addEventListener("scrollend", () => resolve(), { once: true });
+        const { promise, resolve } = Promise.withResolvers<undefined>();
+        dialog.addEventListener("scrollend", () => resolve(undefined), { once: true });
         return promise;
       });
     const initial = await scroll();
     expect(initial.height).toBeGreaterThan(initial.client);
     expect(initial.top).toBe(0);
     await expect(close).toBeFocused();
-    const closeBounds = await close.boundingBox();
+    const closeBounds = (await close.boundingBox()) ?? missingValue("Expected closeBounds");
     await page.screenshot({ path: info.outputPath(`tall-image-open-${width}.png`) });
     await Promise.all([scrollEnd(), page.keyboard.press("PageDown")]);
     const result = await scroll();
@@ -118,11 +111,7 @@ for (const width of [1280, 390]) {
     await Promise.all([scrollEnd(), page.keyboard.press("PageUp")]);
     const result2 = await scroll();
     expect(result2.top).toBe(0);
-    await page.mouse.move(
-      (bounds ?? missingValue("Expected bounds")).x +
-        (bounds ?? missingValue("Expected bounds")).width / 2,
-      350,
-    );
+    await page.mouse.move(bounds.x + bounds.width / 2, 350);
     await Promise.all([scrollEnd(), page.mouse.wheel(0, 10_000)]);
     await expect
       .poll(async () => {
@@ -132,22 +121,13 @@ for (const width of [1280, 390]) {
       .toBeLessThanOrEqual(1);
     const result3 = await scroll();
     expect(result3.top).toBeGreaterThan(100);
-    const bottom = await image.boundingBox();
-    expect(
-      (bottom ?? missingValue("Expected bottom")).y +
-        (bottom ?? missingValue("Expected bottom")).height,
-    ).toBeLessThanOrEqual(
-      (viewerBounds ?? missingValue("Expected viewerBounds")).y +
-        (viewerBounds ?? missingValue("Expected viewerBounds")).height,
-    );
-    expect(
-      (bottom ?? missingValue("Expected bottom")).y +
-        (bottom ?? missingValue("Expected bottom")).height,
-    ).toBeGreaterThan(400);
+    const bottom = (await image.boundingBox()) ?? missingValue("Expected bottom");
+    expect(bottom.y + bottom.height).toBeLessThanOrEqual(viewerBounds.y + viewerBounds.height);
+    expect(bottom.y + bottom.height).toBeGreaterThan(400);
     await expect(close).toBeInViewport({ ratio: 1 });
     expect(
       ((await close.boundingBox()) ?? missingValue("Expected (await close.boundingBox())")).y,
-    ).toBeCloseTo((closeBounds ?? missingValue("Expected closeBounds")).y, 0);
+    ).toBeCloseTo(closeBounds.y, 0);
     await page.screenshot({ path: info.outputPath(`tall-image-bottom-${width}.png`) });
     expect(await background()).toEqual(before);
     const stickyClose =
@@ -165,8 +145,8 @@ for (const width of [1280, 390]) {
     await page.keyboard.press("PageDown");
     await expect
       .poll(async () => {
-        const result = await scroll();
-        return result.top;
+        const polled = await scroll();
+        return polled.top;
       })
       .toBeGreaterThan(100);
     await page.keyboard.press("Escape");

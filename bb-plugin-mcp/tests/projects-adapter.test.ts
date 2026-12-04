@@ -123,9 +123,11 @@ const setup = async function setup(
 it("keeps the adapter fixture isolated from an occupied configured port", async () => {
   const occupied = createServer();
   await (() => {
-    const { promise: pendingPromise, resolve, reject: fail } = Promise.withResolvers<void>();
+    const { promise: pendingPromise, resolve, reject: fail } = Promise.withResolvers<undefined>();
     try {
-      occupied.listen(0, "127.0.0.1", resolve);
+      occupied.listen(0, "127.0.0.1", () => {
+        resolve(undefined);
+      });
     } catch (error) {
       fail(error);
     }
@@ -145,9 +147,9 @@ it("keeps the adapter fixture isolated from an occupied configured port", async 
     });
   } finally {
     await (() => {
-      const { promise: pendingPromise2, resolve, reject } = Promise.withResolvers<void>();
+      const { promise: pendingPromise2, resolve, reject } = Promise.withResolvers<undefined>();
       try {
-        occupied.close((error) => (error ? reject(error) : resolve()));
+        occupied.close((error) => (error ? reject(error) : resolve(undefined)));
       } catch (error) {
         reject(error);
       }

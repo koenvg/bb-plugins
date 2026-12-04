@@ -26,8 +26,8 @@ import { PiSessionChannel } from "./session-channel.js";
 const { join } = path;
 
 const deferred = function deferred() {
-  const { promise, resolve } = Promise.withResolvers<void>();
-  return { promise, resolve };
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  return { promise, resolve: () => resolve(undefined) };
 };
 
 const harness = function harness(settlement = true) {

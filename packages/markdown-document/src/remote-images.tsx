@@ -27,7 +27,7 @@ export class RemoteImages {
     let acquired = false;
     try {
       await (() => {
-        const { promise, resolve, reject } = Promise.withResolvers<void>();
+        const { promise, resolve, reject } = Promise.withResolvers<undefined>();
         try {
           const ready = () => {
             if (controller.signal.aborted) {
@@ -37,7 +37,7 @@ export class RemoteImages {
               this.queue.delete(ready);
               this.active += 1;
               acquired = true;
-              resolve();
+              resolve(undefined);
             }
           };
           this.queue.add(ready);
@@ -85,7 +85,7 @@ export class RemoteImages {
           this.bytes += value.byteLength;
           chunks.push(new Uint8Array(value));
         };
-        for await (const stepResult of (async function* () {
+        for await (const stepResult of (async function* readChunks() {
           while (true) {
             yield runStep();
           }
@@ -155,22 +155,22 @@ export const RemoteImage = ({
   useEffect(() => {
     const controller = new AbortController();
     let current: Asset | null = null;
-    void resources
-      .load(url, controller.signal)
-      .then((loaded) => {
+    const loadImage = async () => {
+      try {
+        const loaded = await resources.load(url, controller.signal);
         if (controller.signal.aborted) {
           loaded.release();
         } else {
           current = loaded;
           setImage({ asset: loaded, broken: false, resources, url });
         }
-        return;
-      })
-      .catch(() => {
+      } catch {
         if (!controller.signal.aborted) {
           setImage({ asset: null, broken: true, resources, url });
         }
-      });
+      }
+    };
+    void loadImage();
     return () => {
       controller.abort();
       current?.release();

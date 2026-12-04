@@ -90,12 +90,12 @@ export const createReportCache = function createReportCache(
   storage: SummaryStorage,
   now = Date.now,
 ) {
-  let writes = Promise.resolve();
+  let writes: Promise<unknown> = Promise.resolve();
   const serial = <T>(work: () => Promise<T>): Promise<T> => {
     const run = writes.then(work);
     writes = run.then(
-      () => {},
-      () => {},
+      () => null,
+      () => null,
     );
     return run;
   };

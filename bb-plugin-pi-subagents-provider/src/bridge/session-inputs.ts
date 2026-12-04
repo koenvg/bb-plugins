@@ -54,15 +54,15 @@ export class PiSessionInputs {
       promise: consumed,
       resolve: resolvePromise,
       reject: rejectPromise,
-    } = Promise.withResolvers<void>();
+    } = Promise.withResolvers<undefined>();
     const pending: PendingInput = {
       queue,
       queuedText: null,
       reject: rejectPromise,
-      resolve: resolvePromise,
+      resolve: () => resolvePromise(undefined),
     };
     this.pending.push(pending);
-    void consumed.catch(() => {});
+    void consumed.catch(() => null);
     return {
       acceptLocally: () => pending.resolve(),
       acknowledge: (error) => this.acknowledge(pending, error),
@@ -139,18 +139,19 @@ export class PiSessionInputs {
     if (!streaming) {
       return;
     }
-    const settlement = streaming
-      .catch(() => false)
-      .then((isStreaming) => {
-        if (this.terminalSteerSettlement !== settlement) {
-          return;
-        }
-        this.terminalSteerSettlement = null;
-        if (this.autoRetryInProgress || isStreaming) {
-          return;
-        }
-        return void this.rejectPending("Pi turn ended before steer was consumed", "steering");
-      });
+    let settlement: Promise<void> | null = null;
+    const run = async (): Promise<void> => {
+      const isStreaming = await streaming.catch(() => false);
+      if (this.terminalSteerSettlement !== settlement) {
+        return;
+      }
+      this.terminalSteerSettlement = null;
+      if (this.autoRetryInProgress || isStreaming) {
+        return;
+      }
+      this.rejectPending("Pi turn ended before steer was consumed", "steering");
+    };
+    settlement = run();
     this.terminalSteerSettlement = settlement;
   }
 

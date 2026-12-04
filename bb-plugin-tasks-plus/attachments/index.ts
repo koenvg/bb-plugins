@@ -316,7 +316,7 @@ const readRequestBody = async function readRequestBody(request: Request): Promis
       }
       chunks.push(value);
     };
-    for await (const stepResult of (async function* () {
+    for await (const stepResult of (async function* readChunks() {
       while (true) {
         yield runStep();
       }
@@ -380,16 +380,16 @@ export const saveAttachmentFromBytes = function saveAttachmentFromBytes(
   bytes: Uint8Array,
   options: SaveAttachmentFromBytesOptions,
 ): Promise<Attachment> {
-  return Promise.try(() => {
-    return persistAttachment(
+  return Promise.try(() =>
+    persistAttachment(
       store,
       normalizeOwner(options.taskId),
       options.fileName,
       options.mime ?? inferMimeFromBytes(bytes, options.fileName),
       bytes.byteLength,
       (destinationPath) => writeFile(destinationPath, bytes),
-    );
-  });
+    ),
+  );
 };
 
 export const readAttachmentContent = async function readAttachmentContent(
@@ -497,7 +497,7 @@ const readPreview = async function readPreview(root: string, attachment: Attachm
         }
         size += bytesRead;
       };
-      for await (const stepResult of (async function* () {
+      for await (const stepResult of (async function* readPreviewChunks() {
         while (size < bytes.length) {
           yield runStep();
         }

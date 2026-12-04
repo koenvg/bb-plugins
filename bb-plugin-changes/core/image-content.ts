@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 export const imageSideSchema = z.enum(["before", "after"]);
 export type ImageSide = z.infer<typeof imageSideSchema>;

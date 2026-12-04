@@ -9,6 +9,7 @@ import {
   waitFrames,
 } from "./fixtures.js";
 import type { Locator, Page } from "@playwright/test";
+
 const controlsFit = async function controlsFit(page: Page, panel: Locator, coarse: boolean) {
   await noOverflow(page);
   expect(
@@ -25,24 +26,26 @@ const controlsFit = async function controlsFit(page: Page, panel: Locator, coars
         range.selectNodeContents(control);
         const textBoxes = control.tagName === "SELECT" ? null : range.getClientRects();
         let textContained = true;
-        for (let index = 0; textBoxes && index < textBoxes.length; index += 1) {
-          const text = textBoxes.item(index);
-          if (
-            !text ||
-            !(
-              text.left >= box.left &&
-              text.right <= box.right &&
-              text.top >= box.top &&
-              text.bottom <= box.bottom
-            )
-          ) {
-            textContained = false;
-            break;
+        if (textBoxes) {
+          for (let index = 0; index < textBoxes.length; index += 1) {
+            const text = textBoxes.item(index);
+            if (
+              !text ||
+              !(
+                text.left >= box.left &&
+                text.right <= box.right &&
+                text.top >= box.top &&
+                text.bottom <= box.bottom
+              )
+            ) {
+              textContained = false;
+              break;
+            }
           }
         }
         const canvas = document.createElement("canvas");
         const context = canvas.getContext("2d");
-        if (context == null) {
+        if (context === null) {
           throw new Error('Missing browser fixture value: canvas.getContext("2d")');
         }
         context.font = style.font;

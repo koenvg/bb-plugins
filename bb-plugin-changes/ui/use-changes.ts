@@ -3,6 +3,7 @@ import { useRpc } from "@get-bb/plugin-sdk/app";
 import type { rpcContract } from "../contract";
 import type { ChangesResult, DiffTarget } from "../core/changes";
 import { messageOf } from "../core/changes";
+
 export interface ChangesState {
   result: ChangesResult | null;
   loadedTarget: DiffTarget | null;
@@ -20,7 +21,8 @@ export const useChanges = function useChanges(threadId: string, target: DiffTarg
   const latestRequest = useRef(0);
   const [generation, setGeneration] = useState(0);
   const load = useCallback(async () => {
-    const request = (latestRequest.current += 1);
+    latestRequest.current += 1;
+    const request = latestRequest.current;
     setGeneration(request);
     setLoading(true);
     const next = await rpc

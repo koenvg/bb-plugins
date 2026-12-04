@@ -13,64 +13,65 @@ const segment = requireFixtureValue(
 const useVisible = requireFixtureValue(segment.useVisible);
 const Details = requireFixtureValue(segment.details);
 const input = {
-  threadId: "thr_workspace",
-  projectId: "proj_1",
   environment: { id: "env_workspace" },
+  projectId: "proj_1",
+  threadId: "thr_workspace",
 };
 const clean = {
-  state: "clean",
-  fileCount: 0,
-  insertions: 0,
   deletions: 0,
-  lineStatsComplete: true,
+  fileCount: 0,
   files: [],
+  insertions: 0,
+  lineStatsComplete: true,
+  state: "clean",
 };
 const committed = {
-  mergeBaseBranch: "origin/release",
-  fileCount: 1,
-  insertions: 13,
   deletions: 7,
-  lineStatsComplete: true,
+  fileCount: 1,
   files: [{ path: "src/committed.ts" }],
+  insertions: 13,
+  lineStatsComplete: true,
+  mergeBaseBranch: "origin/release",
 };
 
-function renderSummary(threadContextKind?: "banner" | "card") {
+const WorkspaceFixture = () => {
+  const [expanded, setExpanded] = useState(false);
+  const props: ExperimentalThreadContextSegmentProps = {
+    ...input,
+    isExpanded: expanded,
+    onToggle: () => setExpanded(!expanded),
+    segments: [],
+  };
+  return useVisible(input) ? (
+    <>
+      <segment.summary {...props} />
+      <Details {...props} />
+    </>
+  ) : null;
+};
+
+const renderSummary = (threadContextKind?: "banner" | "card") => {
   let workspace = {
     mergeBase: committed,
-    workingTree: { ...clean, files: [] as Array<{ path: string }> },
+    workingTree: { ...clean, files: [] as { path: string }[] },
   };
   const openTab = vi.fn(() => false);
   const status = vi.fn(() => ({ env_workspace: { outcome: "available", workspace } }));
-  const WorkspaceFixture = () => {
-    const [expanded, setExpanded] = useState(false);
-    const props: ExperimentalThreadContextSegmentProps = {
-      ...input,
-      segments: [],
-      isExpanded: expanded,
-      onToggle: () => setExpanded(!expanded),
-    };
-    return useVisible(input) ? (
-      <>
-        <segment.summary {...props} />
-        <Details {...props} />
-      </>
-    ) : null;
-  };
   const slot = renderSlot(
     { component: WorkspaceFixture },
     {},
-    { rpc: { status }, experimental_panel: { openTab }, threadContextKind },
+    { experimental_panel: { openTab }, rpc: { status }, threadContextKind },
   );
   return {
     ...slot,
     openTab,
-    status,
     setWorkingTree: async (workingTree: typeof workspace.workingTree) => {
       workspace = { ...workspace, workingTree };
       await slot.behavior.experimental_invalidateRpc(["status:env_workspace"], "bb--git");
     },
+    status,
   };
-}
+};
 
 afterEach(cleanup);
 
@@ -85,12 +86,12 @@ it("uses the workspace key and refreshes the tally and file list when git invali
   expect(slot.openTab).not.toHaveBeenCalled();
 
   await slot.setWorkingTree({
-    state: "dirty_and_committed_unmerged",
-    fileCount: 1,
-    insertions: 3,
     deletions: 2,
-    lineStatsComplete: true,
+    fileCount: 1,
     files: [{ path: "src/working.ts" }],
+    insertions: 3,
+    lineStatsComplete: true,
+    state: "dirty_and_committed_unmerged",
   });
   await slot.findByRole("button", {
     name: "Uncommitted: 1 file, 3 lines added, 2 lines deleted. Open Changes",
@@ -101,13 +102,13 @@ it("uses the workspace key and refreshes the tally and file list when git invali
 
 it("only attempts to open Changes from the summary and file links, even when the host declines", async () => {
   const slot = renderSummary();
-  fireEvent.click(await slot.findByRole("button", { name: /Committed:.*Open Changes/ }));
+  fireEvent.click(await slot.findByRole("button", { name: /Committed:.*Open Changes/u }));
   expect(slot.queryByRole("button", { name: "src/committed.ts" })).toBeNull();
   fireEvent.click(slot.getByRole("button", { name: "Expand changed files" }));
   fireEvent.click(await slot.findByRole("button", { name: "src/committed.ts" }));
   expect(slot.openTab.mock.calls).toEqual([
-    [{ tab: { id: "changes", context: { kind: "thread" }, availability: "action" } }],
-    [{ tab: { id: "changes", context: { kind: "thread" }, availability: "action" } }],
+    [{ tab: { availability: "action", context: { kind: "thread" }, id: "changes" } }],
+    [{ tab: { availability: "action", context: { kind: "thread" }, id: "changes" } }],
   ]);
   fireEvent.click(slot.getByRole("button", { name: "Collapse changed files" }));
   await waitFor(() => expect(slot.queryByRole("button", { name: "src/committed.ts" })).toBeNull());

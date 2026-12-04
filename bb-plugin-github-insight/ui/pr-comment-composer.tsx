@@ -17,7 +17,7 @@ export const PrCommentComposer = ({
   const rpc = useRpc<typeof rpcContract>();
   const [body, setBody] = useState("");
   const [posting, setPosting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [postError, setPostError] = useState<string | null>(null);
   const inFlight = useRef(false);
   const errorId = useId();
 
@@ -27,7 +27,7 @@ export const PrCommentComposer = ({
     }
     inFlight.current = true;
     setPosting(true);
-    setError(null);
+    setPostError(null);
     const result = await rpc
       .call("addPrComment", { body, prNodeId, threadId })
       .catch((error: unknown): ActionResult => ({ kind: "error", message: messageOf(error) }));
@@ -35,7 +35,7 @@ export const PrCommentComposer = ({
       setBody("");
       await onPosted();
     } else {
-      setError(result.message);
+      setPostError(result.message);
     }
     inFlight.current = false;
     setPosting(false);
@@ -45,16 +45,16 @@ export const PrCommentComposer = ({
     <div className="flex flex-col gap-1.5">
       <textarea
         aria-label="Comment"
-        aria-describedby={error === null ? undefined : errorId}
+        aria-describedby={postError === null ? undefined : errorId}
         className={TEXTAREA}
         placeholder="Add a comment"
         value={body}
         disabled={posting}
         onChange={(event) => setBody(event.target.value)}
       />
-      {error !== null && (
+      {postError !== null && (
         <p id={errorId} role="alert" className="break-words text-xs text-destructive">
-          {error}
+          {postError}
         </p>
       )}
       <button

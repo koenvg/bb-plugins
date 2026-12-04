@@ -62,8 +62,8 @@ export const scalar = function scalar(raw: unknown, max = 256): string | null {
     return null;
   }
   for (let index = 0; index < raw.length; index += 1) {
-    const code = raw.charCodeAt(index);
-    if (code < 32 || code === 127) {
+    const code = raw.codePointAt(index);
+    if (code === undefined || code < 32 || code === 127) {
       return null;
     }
   }
@@ -246,7 +246,7 @@ export const readBoundedNativeFile = async function readBoundedNativeFile<TConte
     source,
   } = options;
   try {
-    let offset = source.offset;
+    let { offset } = source;
     let context = loadContext(source.context);
     let bad = source.incomplete;
     if (
@@ -280,7 +280,7 @@ export const readBoundedNativeFile = async function readBoundedNativeFile<TConte
     while (consumed < bytesRead && budget.lines > 0 && performance.now() < budget.deadline) {
       signal.throwIfAborted();
       const end = chunk.indexOf(10, consumed);
-      if (end < 0 || end >= bytesRead) {
+      if (end === -1 || end >= bytesRead) {
         if (bytesRead - consumed >= MAX_LINE) {
           bad = 1;
           oversizedLine = true;

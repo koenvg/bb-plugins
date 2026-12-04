@@ -3,6 +3,7 @@ import { useRpc } from "@get-bb/plugin-sdk/app";
 import type { rpcContract } from "../contract";
 import { messageOf } from "../core/changes";
 import type { ChangesResult } from "../core/changes";
+
 export type PatchState =
   | {
       kind: "loaded";

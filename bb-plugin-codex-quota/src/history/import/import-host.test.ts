@@ -325,10 +325,11 @@ it.each([
       if (action === "resume") {
         await f.harness.experimental_call("historicalImport", f.input({ action: "start" }));
       }
-      const { promise: wait, resolve: release } = Promise.withResolvers<void>();
-      const { promise: blocked, resolve: entered } = Promise.withResolvers<void>();
-      const { promise: accountHeld, resolve: releaseAccount } = Promise.withResolvers<void>();
-      const { promise: accountStarted, resolve: enteredAccount } = Promise.withResolvers<void>();
+      const { promise: wait, resolve: release } = Promise.withResolvers<undefined>();
+      const { promise: blocked, resolve: entered } = Promise.withResolvers<undefined>();
+      const { promise: accountHeld, resolve: releaseAccount } = Promise.withResolvers<undefined>();
+      const { promise: accountStarted, resolve: enteredAccount } =
+        Promise.withResolvers<undefined>();
       let accountSignal: AbortSignal | undefined;
       const dispatches: string[] = [];
       let pages = 0;
@@ -336,13 +337,13 @@ it.each([
         experimental_callHostRpc: async ({ method, signal, input }) => {
           if (method === "quota") {
             accountSignal = signal;
-            enteredAccount();
+            enteredAccount(undefined);
             await accountHeld;
             return { reason: "service", snapshot: null, state: "unavailable" };
           }
           if (method === "historyReadiness") {
             if (stage === "identity") {
-              entered();
+              entered(undefined);
               await wait;
             }
             return ready;
@@ -369,7 +370,7 @@ it.each([
         if ((pages += 1) === 1) {
           return Array.from({ length: 50 }, () => ({ hostId: "host-a", path: f.workspace }));
         }
-        entered();
+        entered(undefined);
         await wait;
         return [];
       });
@@ -387,15 +388,15 @@ it.each([
           ...request,
           command: { action: "cancel" },
         });
-        release();
+        release(undefined);
         expect(await pending).toMatchObject({ reason: "selection-changed" });
         expect(dispatches).toEqual(["cancel"]);
         expect(f.reads()).toBe(0);
         expect(f.harness.experimental_getRetainedWorkerLeaseCount()).toBe(0);
         expect(accountSignal?.aborted).toBe(false);
       } finally {
-        release();
-        releaseAccount();
+        release(undefined);
+        releaseAccount(undefined);
         await account;
         await server.harness.lifecycle.dispose();
       }

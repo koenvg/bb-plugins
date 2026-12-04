@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import nodePath from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
+
 const { join } = nodePath;
 // BB's public guide specifies a Node 22 ESM host artifact. Copy it away from package dependencies.
 assert.ok(Number(process.versions.node.split(".")[0]) >= 22, "Node host runtime required");
@@ -234,11 +235,13 @@ try {
   const controlPath = join(dataDir, "history/collector-control-v1.json");
   const pausedControl = readFileSync(controlPath);
   unlinkSync(controlPath);
-  await ["repair", "install", "resume"].reduce(async (previous, action) => {
-    await previous;
+  const checkUnavailableAction = async (action) => {
     const controlResult = await bundled.default.handlers.collectorControl({ action }, context);
     assert.equal(controlResult.state, "unavailable");
-  }, Promise.resolve());
+  };
+  await checkUnavailableAction("repair");
+  await checkUnavailableAction("install");
+  await checkUnavailableAction("resume");
   assert.ok(!readdirSync(join(dataDir, "history")).includes("collector-control-v1.json"));
   writeFileSync(controlPath, pausedControl);
   console.log(
@@ -311,13 +314,13 @@ try {
     },
     context,
   );
-  async function finishRetirement(remaining) {
+  const finishRetirement = async (remaining) => {
     if (remaining === 0 || retired.health.legacyRetirement.phase === "complete") {
       return;
     }
     retired = await reopened.default.handlers.historyReadiness(null, context);
     await finishRetirement(remaining - 1);
-  }
+  };
   await finishRetirement(10);
   assert.equal(retired.health.legacyRetirement.phase, "complete");
   assert.equal(retired.collection.enabled, false);

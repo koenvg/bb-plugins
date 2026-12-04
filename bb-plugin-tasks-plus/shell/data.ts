@@ -136,38 +136,41 @@ export const useTasksQueryWithRefresh = function useTasksQueryWithRefresh<T>(
   const seqRef = useRef(0);
   const previousGenerationRef = useRef(generation);
   const startRequest = useCallback((inputs: typeof requestInputs.current) => {
-    const seq = (seqRef.current += 1);
-    const { scope, fetcher, options } = inputs;
-    const { rpc, depsKey } = scope;
-    const { snapshot, reconcile } = options;
+    seqRef.current += 1;
+    const seq = seqRef.current;
+    const { scope: requestScope, fetcher: requestFetcher, options: requestOptions } = inputs;
+    const { rpc: requestRpc, depsKey: requestDepsKey } = requestScope;
+    const { snapshot, reconcile } = requestOptions;
     const snapshotRevision = snapshot === undefined ? 0 : claimQuerySnapshotRevision(snapshot.name);
-    return fetcher(rpc).then(
+    return requestFetcher(requestRpc).then(
       (data) => {
         if (snapshot !== undefined) {
           writeQuerySnapshot(snapshot.name, data, snapshotRevision);
         }
         if (seq !== seqRef.current) {
-          return;
+          return null;
         }
-        return void setState((current) => ({
+        setState((current) => ({
           data: reconcile
-            ? reconcile(current.scope.depsKey === depsKey ? current.data : undefined, data)
+            ? reconcile(current.scope.depsKey === requestDepsKey ? current.data : undefined, data)
             : data,
           error: null,
           isLoading: false,
-          scope,
+          scope: requestScope,
         }));
+        return null;
       },
       (queryError: unknown) => {
         if (seq !== seqRef.current) {
-          return;
+          return null;
         }
         setState((current) => ({
-          data: current.scope.depsKey === depsKey ? current.data : undefined,
+          data: current.scope.depsKey === requestDepsKey ? current.data : undefined,
           error: errorMessage(queryError),
           isLoading: false,
-          scope,
+          scope: requestScope,
         }));
+        return null;
       },
     );
   }, []);
@@ -180,11 +183,15 @@ export const useTasksQueryWithRefresh = function useTasksQueryWithRefresh<T>(
     if (inputs.scope !== scope) {
       return;
     }
-    const { generation, beginGenerationWork, endGenerationWork } = scope;
-    const generationBumped = previousGenerationRef.current !== generation;
-    previousGenerationRef.current = generation;
+    const {
+      generation: scopeGeneration,
+      beginGenerationWork: beginWork,
+      endGenerationWork: endWork,
+    } = scope;
+    const generationBumped = previousGenerationRef.current !== scopeGeneration;
+    previousGenerationRef.current = scopeGeneration;
     if (generationBumped) {
-      beginGenerationWork();
+      beginWork();
     }
     let settled = false;
     const finish = () => {
@@ -192,7 +199,7 @@ export const useTasksQueryWithRefresh = function useTasksQueryWithRefresh<T>(
         return;
       }
       settled = true;
-      endGenerationWork();
+      endWork();
     };
     void startRequest(inputs).finally(finish);
     return () => {

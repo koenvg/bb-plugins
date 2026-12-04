@@ -81,7 +81,7 @@ describe("reviewQueueBatchArgs", () => {
   });
 
   it("keeps each tracked PR at its own alias and variables across requests", () => {
-    const second = reviewQueueBatchArgs(trackedRefs(9))[1];
+    const [, second] = reviewQueueBatchArgs(trackedRefs(9));
 
     expect(queryOf(second)).toContain(
       "t8: repository(owner: $o8, name: $r8) { pullRequest(number: $n8)",

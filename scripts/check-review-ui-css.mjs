@@ -138,17 +138,17 @@ const splitTokens = function splitTokens(text, tokens) {
 const parseStringConstants = function parseStringConstants(sourceText) {
   const constants = new Map();
   const pattern =
-    /(?:export\s+)?const\s+([A-Za-z_$][\w$]*)(?:\s*:\s*[^=]+)?\s*=\s*(?:"([^"]*)"|'([^']*)'|`([^`]*)`)/gu;
+    /(?:export\s+)?const\s+(?<name>[A-Za-z_$][\w$]*)(?:\s*:\s*[^=]+)?\s*=\s*(?:"(?<doubleQuoted>[^"]*)"|'(?<singleQuoted>[^']*)'|`(?<templateLiteral>[^`]*)`)/gu;
   for (const match of sourceText.matchAll(pattern)) {
-    const [, name, doubleQuoted, singleQuoted, templateLiteral] = match;
-    if (templateLiteral !== undefined) {
-      const refs = [...templateLiteral.matchAll(/\$\{\s*([A-Za-z_$][\w$]*)\s*\}/gu)].map(
-        (ref) => ref[1],
-      );
-      const literal = templateLiteral.replace(/\$\{[^}]*\}/gu, " ");
-      constants.set(name, { literal, refs });
-    } else {
+    const { name, doubleQuoted, singleQuoted, templateLiteral } = match.groups;
+    if (templateLiteral === undefined) {
       constants.set(name, { literal: doubleQuoted ?? singleQuoted ?? "", refs: [] });
+    } else {
+      const refs = [...templateLiteral.matchAll(/\$\{\s*(?<ref>[A-Za-z_$][\w$]*)\s*\}/gu)].map(
+        (ref) => ref.groups.ref,
+      );
+      const literal = templateLiteral.replaceAll(/\$\{[^}]*\}/gu, " ");
+      constants.set(name, { literal, refs });
     }
   }
   return constants;
@@ -183,33 +183,37 @@ const extractClassesFromSource = function extractClassesFromSource(
     }
   }
 
-  for (const match of sourceText.matchAll(/\bclassName\s*=\s*"([^"]*)"/gu)) {
-    splitTokens(match[1], tokens);
+  for (const match of sourceText.matchAll(/\bclassName\s*=\s*"(?<classes>[^"]*)"/gu)) {
+    splitTokens(match.groups.classes, tokens);
   }
-  for (const match of sourceText.matchAll(/\bclassName\s*=\s*'([^']*)'/gu)) {
-    splitTokens(match[1], tokens);
+  for (const match of sourceText.matchAll(/\bclassName\s*=\s*'(?<classes>[^']*)'/gu)) {
+    splitTokens(match.groups.classes, tokens);
   }
-  for (const match of sourceText.matchAll(/\bclassName\s*=\s*\{`([^`]*)`\}/gu)) {
-    const template = match[1];
-    splitTokens(template.replace(/\$\{[^}]*\}/gu, " "), tokens);
-    for (const ref of template.matchAll(/\$\{\s*([A-Za-z_$][\w$]*)\s*\}/gu)) {
-      collectConstantTokens(ref[1], constants, tokens, seenConstants);
+  for (const match of sourceText.matchAll(/\bclassName\s*=\s*\{`(?<template>[^`]*)`\}/gu)) {
+    const { template } = match.groups;
+    splitTokens(template.replaceAll(/\$\{[^}]*\}/gu, " "), tokens);
+    for (const ref of template.matchAll(/\$\{\s*(?<ref>[A-Za-z_$][\w$]*)\s*\}/gu)) {
+      collectConstantTokens(ref.groups.ref, constants, tokens, seenConstants);
     }
   }
-  for (const match of sourceText.matchAll(/\bclassName\s*=\s*\{\s*([A-Za-z_$][\w$]*)\s*\}/gu)) {
-    collectConstantTokens(match[1], constants, tokens, seenConstants);
+  for (const match of sourceText.matchAll(
+    /\bclassName\s*=\s*\{\s*(?<ref>[A-Za-z_$][\w$]*)\s*\}/gu,
+  )) {
+    collectConstantTokens(match.groups.ref, constants, tokens, seenConstants);
   }
 
   return [...tokens].toSorted();
 };
 
 const extractClassesFromCss = function extractClassesFromCss(cssText) {
-  const selectorsOnly = cssText.replace(/\/\*[\s\S]*?\*\//gu, "").replace(/\{[^{}]*\}/gu, ";");
+  const selectorsOnly = cssText
+    .replaceAll(/\/\*[\s\S]*?\*\//gu, "")
+    .replaceAll(/\{[^{}]*\}/gu, ";");
   const classes = new Set();
   for (const match of selectorsOnly.matchAll(
-    /(?<!\\)\.([A-Za-z_-][A-Za-z0-9_-]*)(?=[\s,{:[>+~.);]|$)/gu,
+    /(?<!\\)\.(?<className>[A-Za-z_-][A-Za-z0-9_-]*)(?=[\s,{:[>+~.);]|$)/gu,
   )) {
-    classes.add(match[1]);
+    classes.add(match.groups.className);
   }
   return [...classes].toSorted();
 };

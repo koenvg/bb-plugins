@@ -22,7 +22,11 @@ const release = (page: Page, name: string) =>
 const chartInPanel = (page: Page) =>
   page.getByRole("region", { name: "All-machine recorded usage" }).evaluate((panel) => {
     const outer = panel.getBoundingClientRect();
-    const inner = panel.querySelector(".ts-chart-host")!.getBoundingClientRect();
+    const chartHost = panel.querySelector(".ts-chart-host");
+    if (chartHost === null) {
+      throw new Error('Missing browser fixture value: panel.querySelector(".ts-chart-host")');
+    }
+    const inner = chartHost.getBoundingClientRect();
     return { height: inner.height, width: inner.width, x: inner.x - outer.x, y: inner.y - outer.y };
   });
 for (const width of sizes) {

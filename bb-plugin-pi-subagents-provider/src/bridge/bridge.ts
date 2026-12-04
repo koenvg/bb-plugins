@@ -1235,7 +1235,7 @@ const handleRequest = async function handleRequest(
       break;
     }
     default: {
-      return;
+      break;
     }
   }
 };

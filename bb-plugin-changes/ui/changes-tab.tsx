@@ -40,32 +40,28 @@ const LoadError = ({
   message: string;
   retry: () => void;
   busy: boolean;
-}) => {
-  return (
-    <div
-      role="alert"
-      className="m-3 flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm"
+}) => (
+  <div
+    role="alert"
+    className="m-3 flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm"
+  >
+    <span className="min-w-0 break-words text-destructive">{message}</span>
+    <button
+      type="button"
+      className={cn(SECONDARY_BUTTON, "ml-auto")}
+      onClick={retry}
+      disabled={busy}
     >
-      <span className="min-w-0 break-words text-destructive">{message}</span>
-      <button
-        type="button"
-        className={cn(SECONDARY_BUTTON, "ml-auto")}
-        onClick={retry}
-        disabled={busy}
-      >
-        Retry
-      </button>
-    </div>
-  );
-};
+      Retry
+    </button>
+  </div>
+);
 
-const Notice = ({ children }: { children: ReactNode }) => {
-  return (
-    <output className="block m-3 rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
-      {children}
-    </output>
-  );
-};
+const Notice = ({ children }: { children: ReactNode }) => (
+  <output className="block m-3 rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
+    {children}
+  </output>
+);
 
 const DiffSummary = ({
   files,
@@ -97,31 +93,29 @@ const VIEWS = [
   { icon: "Columns2", label: "Split view", view: "split" },
 ] as const;
 
-const ViewToggle = ({ view, onChange }: { view: DiffView; onChange: (view: DiffView) => void }) => {
-  return (
-    <fieldset
-      aria-label="Diff view"
-      className="flex items-center gap-0.5 rounded-md border border-border p-0.5"
-    >
-      {VIEWS.map((option) => (
-        <button
-          key={option.view}
-          type="button"
-          aria-label={option.label}
-          title={option.label}
-          aria-pressed={view === option.view}
-          className={cn(
-            "inline-flex size-6 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-            view === option.view && "bg-muted text-foreground",
-          )}
-          onClick={() => onChange(option.view)}
-        >
-          <Icon name={option.icon} className="size-3.5" />
-        </button>
-      ))}
-    </fieldset>
-  );
-};
+const ViewToggle = ({ view, onChange }: { view: DiffView; onChange: (view: DiffView) => void }) => (
+  <fieldset
+    aria-label="Diff view"
+    className="flex items-center gap-0.5 rounded-md border border-border p-0.5"
+  >
+    {VIEWS.map((option) => (
+      <button
+        key={option.view}
+        type="button"
+        aria-label={option.label}
+        title={option.label}
+        aria-pressed={view === option.view}
+        className={cn(
+          "inline-flex size-6 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+          view === option.view && "bg-muted text-foreground",
+        )}
+        onClick={() => onChange(option.view)}
+      >
+        <Icon name={option.icon} className="size-3.5" />
+      </button>
+    ))}
+  </fieldset>
+);
 
 const ALL_CHANGES: DiffTarget = { kind: "all" };
 
@@ -357,46 +351,30 @@ const changesNotice = (
   return null;
 };
 
-const ChangesTabContent = ({ threadId }: { threadId: string }) => {
-  const destination = useChangesDestination(threadId);
-  const [target, setTarget] = useState<DiffTarget>(() => destination?.target ?? ALL_CHANGES);
-  const [view, setView] = useState<DiffView>("unified");
-  const { result, loadedTarget, loading, generation, refresh } = useChanges(threadId, target);
-  const review = usePendingReview(threadId);
-  const feedback = useSendFeedback(threadId);
-  const loaded = result?.kind === "ok" ? result : null;
-  const sorted = useMemo(
-    () => loaded && { ...loaded, files: loaded.files.toSorted(byPath) },
-    [loaded],
-  );
-  const patches = usePatches(threadId, sorted);
-  const viewed = useViewed(threadId, sorted?.viewedTarget ?? loadedTarget, sorted, patches);
-  const files = sorted?.files ?? NO_FILES;
-  const commentCounts = useMemo(() => countByPath(review.comments), [review.comments]);
-  const paths = useMemo(() => files.map((file) => file.path), [files]);
-  const scrollArea = useRef<HTMLDivElement>(null);
-  const content = useRef<HTMLDivElement>(null);
-  const navigation = useFileNavigation(scrollArea, content, paths);
-  const [virtualizer] = useState(() => new Virtualizer());
-  useLayoutEffect(() => {
-    virtualizer.setup(scrollArea.current!, content.current!);
-    return () => virtualizer.cleanUp();
-  }, [virtualizer]);
-
-  const handleJumpTo = (path: string) => {
-    const file = files.find((entry) => entry.path === path);
-    if (file !== undefined && canMark(file)) {
-      patches.load(path);
-    }
-    navigation.jumpTo(path);
-  };
+const useDestinationNavigation = ({
+  destination,
+  handleJumpTo,
+  loaded,
+  loadedTarget,
+  loading,
+  paths,
+  refresh,
+  target,
+  threadId,
+}: {
+  destination: ReturnType<typeof useChangesDestination>;
+  handleJumpTo: (path: string) => void;
+  loaded: LoadedChanges | null;
+  loadedTarget: DiffTarget | null;
+  loading: boolean;
+  paths: readonly string[];
+  refresh: () => void;
+  target: DiffTarget;
+  threadId: string;
+}) => {
   const refreshedDestination = useRef<typeof destination>(undefined);
   useLayoutEffect(() => {
-    if (destination === undefined) {
-      return;
-    }
-    if (targetKey(target) !== targetKey(destination.target)) {
-      setTarget(destination.target);
+    if (destination === undefined || targetKey(target) !== targetKey(destination.target)) {
       return;
     }
     if (destination.path !== undefined) {
@@ -416,13 +394,81 @@ const ChangesTabContent = ({ threadId }: { threadId: string }) => {
     }
     clearChangesDestination(threadId, destination);
   }, [destination, handleJumpTo, loaded, loadedTarget, loading, paths, refresh, target, threadId]);
+};
 
+const useDestinationTarget = (threadId: string) => {
+  const destination = useChangesDestination(threadId);
+  const [target, setTarget] = useState<DiffTarget>(() => destination?.target ?? ALL_CHANGES);
+  const [appliedDestination, setAppliedDestination] = useState(destination);
+  if (destination !== appliedDestination) {
+    setAppliedDestination(destination);
+    if (destination !== undefined && targetKey(target) !== targetKey(destination.target)) {
+      setTarget(destination.target);
+    }
+  }
   const chooseTarget = (next: DiffTarget) => {
     if (destination !== undefined) {
       clearChangesDestination(threadId, destination);
     }
     setTarget(next);
   };
+  return { chooseTarget, destination, target };
+};
+
+const ChangesTabContent = ({ threadId }: { threadId: string }) => {
+  const { chooseTarget, destination, target } = useDestinationTarget(threadId);
+  const [view, setView] = useState<DiffView>("unified");
+  const { result, loadedTarget, loading, generation, refresh } = useChanges(threadId, target);
+  const review = usePendingReview(threadId);
+  const feedback = useSendFeedback(threadId);
+  const loaded = result?.kind === "ok" ? result : null;
+  const sorted = useMemo(
+    () => loaded && { ...loaded, files: loaded.files.toSorted(byPath) },
+    [loaded],
+  );
+  const patches = usePatches(threadId, sorted);
+  const viewed = useViewed(threadId, sorted?.viewedTarget ?? loadedTarget, sorted, patches);
+  const files = sorted?.files ?? NO_FILES;
+  const commentCounts = useMemo(() => countByPath(review.comments), [review.comments]);
+  const paths = useMemo(() => files.map((file) => file.path), [files]);
+  const scrollArea = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const navigation = useFileNavigation(scrollArea, content, paths);
+  const virtualizer = useMemo(() => new Virtualizer(), []);
+  useLayoutEffect(() => {
+    const area = scrollArea.current;
+    const body = content.current;
+    if (area === null || body === null) {
+      return;
+    }
+    virtualizer.setup(area, body);
+    return () => virtualizer.cleanUp();
+  }, [virtualizer]);
+
+  const { load: loadPatch } = patches;
+  const { jumpTo } = navigation;
+  const handleJumpTo = useCallback(
+    (path: string) => {
+      const file = files.find((entry) => entry.path === path);
+      if (file !== undefined && canMark(file)) {
+        loadPatch(path);
+      }
+      jumpTo(path);
+    },
+    [files, jumpTo, loadPatch],
+  );
+  useDestinationNavigation({
+    destination,
+    handleJumpTo,
+    loaded,
+    loadedTarget,
+    loading,
+    paths,
+    refresh,
+    target,
+    threadId,
+  });
+
   const handleSend = feedback.send;
   const handleClose = feedback.close;
   return (
@@ -514,9 +560,9 @@ const ChangesTabContent = ({ threadId }: { threadId: string }) => {
   );
 };
 
-export const ChangesTab = ({ threadId }: { threadId: string }) => {
-  return <ChangesTabContent key={threadId} threadId={threadId} />;
-};
+export const ChangesTab = ({ threadId }: { threadId: string }) => (
+  <ChangesTabContent key={threadId} threadId={threadId} />
+);
 
 interface FileListProps {
   threadId: string;

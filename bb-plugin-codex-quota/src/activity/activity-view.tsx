@@ -30,6 +30,52 @@ const diagnostic = function diagnostic(view: ActivityView): string {
   }
   return `Account activity ${view.state}. Status: ${view.reason}.`;
 };
+const ActivityRows = ({
+  mode,
+  rows,
+}: {
+  mode: "daily" | "weekly" | "cumulative";
+  rows: { date: string; tokens: number }[] | null | undefined;
+}) => {
+  if (rows === null || rows === undefined) {
+    return <p className="mt-3 text-sm">{mode} activity unknown.</p>;
+  }
+  if (rows.length === 0) {
+    return (
+      <p className="mt-3 text-sm">No activity buckets returned. Unreported dates remain unknown.</p>
+    );
+  }
+  return (
+    <section
+      aria-label={`Account-wide ${mode} token table`}
+      className="mt-3 max-h-64 w-full overflow-auto focus-visible:outline-2 focus-visible:outline-ring"
+    >
+      <table className="w-full text-left text-sm tabular-nums">
+        <caption className="sr-only">Account-wide {mode} tokens, UTC dates</caption>
+        <thead>
+          <tr>
+            <th scope="col" className="px-3 py-2">
+              UTC date
+            </th>
+            <th scope="col" className="px-3 py-2 text-right">
+              Tokens
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.date} className="border-t border-border">
+              <th scope="row" className="whitespace-nowrap px-3 py-2 font-normal">
+                {row.date}
+              </th>
+              <td className="whitespace-nowrap px-3 py-2 text-right">{count(row.tokens)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+};
 export const ActivityPanel = ({
   view,
   now,
@@ -48,7 +94,7 @@ export const ActivityPanel = ({
     : visibleActivity(view, now);
   const [mode, setMode] = useState<"daily" | "weekly" | "cumulative">("daily");
   const rows = visible.snapshot?.[mode];
-  const snapshot = visible.snapshot;
+  const { snapshot } = visible;
   return (
     <section
       className="min-w-0 pt-4"
@@ -113,52 +159,6 @@ export const ActivityPanel = ({
           <ActivityRows mode={mode} rows={rows} />
         </>
       )}
-    </section>
-  );
-};
-const ActivityRows = ({
-  mode,
-  rows,
-}: {
-  mode: "daily" | "weekly" | "cumulative";
-  rows: { date: string; tokens: number }[] | null | undefined;
-}) => {
-  if (rows === null || rows === undefined) {
-    return <p className="mt-3 text-sm">{mode} activity unknown.</p>;
-  }
-  if (rows.length === 0) {
-    return (
-      <p className="mt-3 text-sm">No activity buckets returned. Unreported dates remain unknown.</p>
-    );
-  }
-  return (
-    <section
-      aria-label={`Account-wide ${mode} token table`}
-      className="mt-3 max-h-64 w-full overflow-auto focus-visible:outline-2 focus-visible:outline-ring"
-    >
-      <table className="w-full text-left text-sm tabular-nums">
-        <caption className="sr-only">Account-wide {mode} tokens, UTC dates</caption>
-        <thead>
-          <tr>
-            <th scope="col" className="px-3 py-2">
-              UTC date
-            </th>
-            <th scope="col" className="px-3 py-2 text-right">
-              Tokens
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.date} className="border-t border-border">
-              <th scope="row" className="whitespace-nowrap px-3 py-2 font-normal">
-                {row.date}
-              </th>
-              <td className="whitespace-nowrap px-3 py-2 text-right">{count(row.tokens)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </section>
   );
 };
@@ -240,7 +240,9 @@ export const AccountActivity = ({
             view={emptyActivity("selection-changed")}
             now={0}
             selectionPending
-            onRefresh={() => undefined}
+            onRefresh={() => {
+              /* Refresh is disabled while host selection is pending. */
+            }}
           />
         ) : (
           <ActivityBody

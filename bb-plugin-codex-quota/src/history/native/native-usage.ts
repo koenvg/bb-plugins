@@ -171,8 +171,9 @@ export const createNativeUsage = function createNativeUsage(
     discovery: Discovery,
     deadline: number,
     signal: AbortSignal,
-    incomplete: number,
+    initialIncomplete: number,
   ) => {
+    let incomplete = initialIncomplete;
     let discovered = 0;
     await whileAsync(async () => {
       if (discovered >= 128 || performance.now() >= deadline) {

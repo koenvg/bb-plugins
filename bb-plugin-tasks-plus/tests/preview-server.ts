@@ -57,6 +57,7 @@ try {
         if (!handled) {
           middlewares(request, response);
         }
+        return null;
       },
       () => {
         if (!response.headersSent) {
@@ -67,10 +68,12 @@ try {
     );
   });
   await (() => {
-    const { promise, resolve, reject } = Promise.withResolvers<void>();
+    const { promise, resolve, reject } = Promise.withResolvers<undefined>();
     try {
       http.once("error", reject);
-      http.listen(Number(requested), "127.0.0.1", resolve);
+      http.listen(Number(requested), "127.0.0.1", () => {
+        resolve(undefined);
+      });
     } catch (setupError) {
       reject(setupError);
     }
@@ -85,9 +88,9 @@ try {
   console.log(`Synthetic preview ready at ${origin} (${cache})`);
   reportPreviewReady(origin);
   await (() => {
-    const { promise, resolve, reject } = Promise.withResolvers<void>();
+    const { promise, resolve, reject } = Promise.withResolvers<undefined>();
     try {
-      cancellation.signal.addEventListener("abort", () => resolve(), { once: true });
+      cancellation.signal.addEventListener("abort", () => resolve(undefined), { once: true });
     } catch (setupError) {
       reject(setupError);
     }

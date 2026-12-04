@@ -254,7 +254,10 @@ export const isBuiltinIconName = function isBuiltinIconName(name: string): name 
   return ICON_NAME_SET.has(name);
 };
 
-type IconErrorBoundaryProps = { children: ReactNode; fallback: ReactNode };
+interface IconErrorBoundaryProps {
+  children: ReactNode;
+  fallback: ReactNode;
+}
 
 class IconErrorBoundary extends Component<IconErrorBoundaryProps, { failed: boolean }> {
   constructor(props: IconErrorBoundaryProps) {
@@ -282,7 +285,9 @@ const ExtendedIcon = ({
     useSyncExternalStore(subscribeExtendedIcons, getExtendedIcons, getExtendedIcons);
   const icon = extendedIcons?.[name];
   if (icon === undefined) {
-    void preloadExtendedIcons().catch(() => {});
+    void preloadExtendedIcons().catch(() => {
+      // Extended icons fall back to the empty icon when preloading fails.
+    });
   }
   return (
     <HugeiconsIcon

@@ -71,7 +71,7 @@ export const createInspectionChannel = function createInspectionChannel(options:
           }
           return promise;
         })();
-        void reply.catch(() => undefined);
+        void reply.catch(() => null);
         const response = await options.command(
           `/subagents-inspect-rpc ${requestId} ${target.asyncId}${target.childId ? ` ${target.childId}` : ""} --lines 20`,
         );

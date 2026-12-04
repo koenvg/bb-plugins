@@ -44,18 +44,16 @@ type Props = QuotaSummaryProps & {
 };
 
 /** Pure page body: the host owns the navigation row, panel chrome, and keyboard activation. */
-export const QuotaDashboard = ({ history, children, ...summary }: Props) => {
-  return (
-    <main className="h-full overflow-y-auto bg-background text-foreground">
-      <div className="@container mx-auto w-full max-w-4xl px-5 py-5 md:px-8 md:py-6">
-        <h1 className="sr-only">Usage</h1>
-        <QuotaSummary {...summary} />
-        {children}
-        {history}
-      </div>
-    </main>
-  );
-};
+export const QuotaDashboard = ({ history, children, ...summary }: Props) => (
+  <main className="h-full overflow-y-auto bg-background text-foreground">
+    <div className="@container mx-auto w-full max-w-4xl px-5 py-5 md:px-8 md:py-6">
+      <h1 className="sr-only">Usage</h1>
+      <QuotaSummary {...summary} />
+      {children}
+      {history}
+    </div>
+  </main>
+);
 export const QuotaOtherLimits = ({ view, now }: { view: QuotaStatus; now: number }) => {
   const { snapshot } = visibleView(view, now);
   return snapshot?.additional.length ? (
@@ -163,16 +161,8 @@ export const QuotaBadge = ({
   ]
     .filter(Boolean)
     .join("; ");
-  let text;
-  if (remaining === null) {
-    if (ready && visible.state === "stale") {
-      text = "Stale" as const;
-    } else {
-      text = "—" as const;
-    }
-  } else {
-    text = percentText(remaining);
-  }
+  const unavailableText = ready && visible.state === "stale" ? "Stale" : "—";
+  const text = remaining === null ? unavailableText : percentText(remaining);
   return (
     <>
       <span

@@ -4,7 +4,8 @@ import {
   makeThreadResponse,
 } from "@get-bb/plugin-sdk/testing";
 import { describe, expect, it } from "vitest";
-import { HIDDEN_SUBTHREADS_TAG, type HiddenSubthreadsSnapshot, rpcContract } from "./contract";
+import { HIDDEN_SUBTHREADS_TAG, rpcContract } from "./contract";
+import type { HiddenSubthreadsSnapshot } from "./contract";
 import type { ServerThread } from "./model";
 import plugin from "./server";
 

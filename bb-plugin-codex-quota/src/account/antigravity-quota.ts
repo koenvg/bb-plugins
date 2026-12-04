@@ -1,9 +1,13 @@
 import { execFile } from "node:child_process";
 import { accessSync, constants } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
+import { promisify } from "node:util";
 import type { QuotaSnapshot, QuotaWindow } from "../quota/quota.js";
 import type { QuotaRead } from "../quota/quota-cache.js";
+
+const { join } = nodePath;
+const execFileAsync = promisify(execFile);
 
 const CLI_ARGS = ["-p", "/usage", "--output-format", "json", "--print-timeout", "15s"] as const;
 export const ANTIGRAVITY_CLI_TIMEOUT_MS = 20_000;
@@ -11,12 +15,12 @@ const CLI_MAX_BUFFER = 512 * 1024;
 const MAX_RESET_HORIZON_MS = 366 * 86_400_000;
 const MAX_WINDOWS = 32;
 const MAX_ADDITIONAL_GROUPS = 17;
-const WINDOW_ID_PATTERN = /^[a-z][a-z0-9_]{0,47}_window$/;
-const SAFE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 ._/-]*$/;
+const WINDOW_ID_PATTERN = /^[a-z][a-z0-9_]{0,47}_window$/u;
+const SAFE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 ._/-]*$/u;
 const AUTH_ERROR_PATTERN =
-  /\b(auth(?:entication)?|sign[- ]?in|log[- ]?in|logged out|unauthenticated|unauthorized|not signed in|not logged in|oauth|credentials? required|session expired)\b/i;
+  /\b(?:auth(?:entication)?|sign[- ]?in|log[- ]?in|logged out|unauthenticated|unauthorized|not signed in|not logged in|oauth|credentials? required|session expired)\b/iu;
 const NETWORK_ERROR_PATTERN =
-  /\b(econnrefused|econnreset|enotfound|etimedout|eai_again|network|timed out|timeout|fetch failed|socket hang up|dns)\b/i;
+  /\b(?:econnrefused|econnreset|enotfound|etimedout|eai_again|network|timed out|timeout|fetch failed|socket hang up|dns)\b/iu;
 
 type RecordValue = Record<string, unknown>;
 
@@ -59,19 +63,19 @@ const normalizeWindowId = (rawWindow: unknown, rawId: unknown, usedIds: Set<stri
   if (rawWindow === "weekly" && !usedIds.has("secondary_window")) {
     return "secondary_window";
   }
-  const source =
-    typeof rawWindow === "string" && rawWindow.trim().length > 0
-      ? rawWindow
-      : typeof rawId === "string"
-        ? rawId
-        : "quota";
+  let source = "quota";
+  if (typeof rawWindow === "string" && rawWindow.trim().length > 0) {
+    source = rawWindow;
+  } else if (typeof rawId === "string") {
+    source = rawId;
+  }
   let stem = source
     .trim()
     .toLowerCase()
-    .replace(/[^a-z0-9_]+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .replace(/_window$/, "");
-  if (!stem || !/^[a-z]/.test(stem)) {
+    .replaceAll(/[^a-z0-9_]+/gu, "_")
+    .replaceAll(/^_+|_+$/gu, "")
+    .replace(/_window$/u, "");
+  if (!stem || !/^[a-z]/u.test(stem)) {
     stem = stem ? `w_${stem}` : "quota";
   }
   stem = stem.slice(0, 48);
@@ -135,10 +139,7 @@ const findGeminiGroupIndex = (groups: readonly RecordValue[]): number => {
   );
 };
 
-export const normalizeAntigravityQuota = function normalizeAntigravityQuota(
-  payload: unknown,
-  observedAtMs: number,
-): QuotaSnapshot | null {
+const extractGroupRecords = (payload: unknown, observedAtMs: number): RecordValue[] | null => {
   const root = asRecord(payload);
   if (
     !root ||
@@ -160,7 +161,25 @@ export const normalizeAntigravityQuota = function normalizeAntigravityQuota(
   const groupRecords = data.groups
     .map((entry) => asRecord(entry))
     .filter((entry): entry is RecordValue => entry !== null);
-  if (!groupRecords.length) {
+  return groupRecords.length ? groupRecords : null;
+};
+
+const selectBindingWindow = (windows: readonly QuotaWindow[]): QuotaWindow | null => {
+  let best: QuotaWindow | null = null;
+  for (const item of windows) {
+    if (best === null || item.remainingPercent < best.remainingPercent) {
+      best = item;
+    }
+  }
+  return best;
+};
+
+export const normalizeAntigravityQuota = function normalizeAntigravityQuota(
+  payload: unknown,
+  observedAtMs: number,
+): QuotaSnapshot | null {
+  const groupRecords = extractGroupRecords(payload, observedAtMs);
+  if (!groupRecords) {
     return null;
   }
 
@@ -190,16 +209,15 @@ export const normalizeAntigravityQuota = function normalizeAntigravityQuota(
   if (additional.length > MAX_ADDITIONAL_GROUPS) {
     return null;
   }
-  const totalWindows =
-    general.length + additional.reduce((sum, group) => sum + group.windows.length, 0);
+  let totalWindows = general.length;
+  for (const group of additional) {
+    totalWindows += group.windows.length;
+  }
   if (totalWindows === 0 || totalWindows > MAX_WINDOWS) {
     return null;
   }
 
-  const binding = general.reduce<QuotaWindow | null>(
-    (best, item) => (best === null || item.remainingPercent < best.remainingPercent ? item : best),
-    null,
-  );
+  const binding = selectBindingWindow(general);
   return {
     additional,
     bankedResets: null,
@@ -224,24 +242,11 @@ export interface AntigravityQuotaOptions {
 }
 
 const defaultExec: AntigravityExec = (file, args, options) =>
-  new Promise((resolve, reject) => {
-    execFile(
-      file,
-      args,
-      {
-        encoding: "utf8",
-        maxBuffer: options.maxBuffer,
-        signal: options.signal,
-        timeout: options.timeout,
-      },
-      (error, stdout, stderr) => {
-        if (error) {
-          reject(Object.assign(error, { stderr, stdout }));
-          return;
-        }
-        resolve({ stderr, stdout });
-      },
-    );
+  execFileAsync(file, [...args], {
+    encoding: "utf-8",
+    maxBuffer: options.maxBuffer,
+    signal: options.signal,
+    timeout: options.timeout,
   });
 
 const resolveAntigravityBinary = (override?: string): string => {

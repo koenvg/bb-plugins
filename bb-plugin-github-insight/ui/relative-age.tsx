@@ -18,9 +18,13 @@ export const RelativeAge = ({
   }, []);
   useLayoutEffect(() => {
     const element = node.current;
-    if (element === null) return;
+    if (element === null) {
+      return;
+    }
     const age = relativeTime(date, new Date());
-    if (element.textContent !== age) element.textContent = age;
+    if (element.textContent !== age) {
+      element.textContent = age;
+    }
   });
 
   return dateTime === undefined ? (

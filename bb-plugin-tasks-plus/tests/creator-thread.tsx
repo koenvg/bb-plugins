@@ -104,16 +104,19 @@ const updateStatus = function updateStatus(status: typeof task.status | undefine
   ).textContent = task.status;
   return { ok: true, task };
 };
+const initialSubPath = (() => {
+  if (params.has("board")) {
+    return `${project.id}?view=board`;
+  }
+  if (params.has("list")) {
+    return params.has("project") ? project.id : "all";
+  }
+  return "task/CRT-1";
+})();
 const slot = renderSlot(
   requireFixture(app.navPanels[0], "app.navPanels[0]"),
   {
-    subPath: params.has("board")
-      ? `${project.id}?view=board`
-      : params.has("list")
-        ? params.has("project")
-          ? project.id
-          : "all"
-        : "task/CRT-1",
+    subPath: initialSubPath,
   },
   {
     rpc: {

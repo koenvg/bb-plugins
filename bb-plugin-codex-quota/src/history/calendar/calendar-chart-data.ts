@@ -2,6 +2,7 @@ import type { CalendarSnapshot } from "./calendar-contract.js";
 import { projectTokenModels } from "./calendar-models.js";
 import { projectCostModels } from "./calendar-model-costs.js";
 import type { ComparisonMetric } from "./calendar-comparison.js";
+
 export type TokenMetric = ComparisonMetric;
 export type CalendarDay = CalendarSnapshot["days"][number];
 // Graphite palette: neutral cache reads with restrained category accents.

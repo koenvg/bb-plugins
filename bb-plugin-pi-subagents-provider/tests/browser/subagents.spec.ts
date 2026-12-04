@@ -107,7 +107,7 @@ for (const scenario of ["reader", "reader-layout"]) {
       node.style.setProperty("overflow-anchor", "none");
       const rect = node.getBoundingClientRect();
       const middle = (Math.max(0, rect.top) + Math.min(innerHeight, rect.bottom)) / 2;
-      const summary = Array.from(node.querySelectorAll("summary")).find((item) =>
+      const summary = [...node.querySelectorAll("summary")].find((item) =>
         item.textContent.startsWith("Captured tool 9"),
       );
       if (!summary) {

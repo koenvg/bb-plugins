@@ -107,9 +107,9 @@ const spawnCatalog = async function spawnCatalog(
         scopedModelIds,
       };
     };
-    let child: PiRpcChild;
-    const channel = new PiSessionChannel((message) => child.sendChannel(message));
-    child = new PiRpcChild({
+    let sendToChild: ((message: Record<string, unknown>) => void) | null = null;
+    const channel = new PiSessionChannel((message) => sendToChild?.(message));
+    const child = new PiRpcChild({
       args: ["--mode", "rpc", "--no-session", "--extension", extensionPath],
       cwd,
       env: buildPiChildEnv({}),
@@ -134,6 +134,7 @@ const spawnCatalog = async function spawnCatalog(
       onExit: () => channel.dispose(new Error("Pi catalog child exited")),
       recordThreadId: null,
     });
+    sendToChild = (message) => child.sendChannel(message);
     const ready = (async (): Promise<Record<string, unknown>> => {
       const data = await child.requestOk({ type: "get_state" });
       await channel.awaitReady(2000);
@@ -142,13 +143,13 @@ const spawnCatalog = async function spawnCatalog(
           promise: pendingPromise,
           resolve: resolveScope,
           reject: fail,
-        } = Promise.withResolvers<void>();
+        } = Promise.withResolvers<undefined>();
         try {
-          const timeout = setTimeout(resolveScope, 2000);
+          const timeout = setTimeout(() => resolveScope(undefined), 2000);
           timeout.unref?.();
           settleModelScopeRequest = () => {
             clearTimeout(timeout);
-            resolveScope();
+            resolveScope(undefined);
           };
           child.sendChannel({
             id: "catalog-model-scope",

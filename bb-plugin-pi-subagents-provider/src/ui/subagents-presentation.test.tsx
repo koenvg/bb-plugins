@@ -95,9 +95,10 @@ it("starts with one Agents tab and a truthful observed count, without duplicate 
   );
   const agents = view.getByRole("tab", { name: "Agents" });
   expect(agents.getAttribute("aria-selected")).toBe("true");
-  expect(document.getElementById(agents.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
-    "4 observed entries in available history. Not an active-worker count.",
-  );
+  const describedBy = agents.getAttribute("aria-describedby") ?? "";
+  expect(
+    describedBy ? document.querySelector(`[id=${JSON.stringify(describedBy)}]`)?.textContent : null,
+  ).toBe("4 observed entries in available history. Not an active-worker count.");
   expect(agents.getAttribute("title")).toBe("Agents · 4 observed entries in available history");
   const count =
     agents.querySelector(".pi-subagents-tab-count") ?? missingValue("Expected a non-null value");

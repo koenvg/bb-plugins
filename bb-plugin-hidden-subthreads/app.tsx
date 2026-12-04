@@ -1,6 +1,8 @@
-import { definePluginApp, type PluginComposerThreadRowStatus } from "@get-bb/plugin-sdk/app";
+import { definePluginApp } from "@get-bb/plugin-sdk/app";
+import type { PluginComposerThreadRowStatus } from "@get-bb/plugin-sdk/app";
 import { useEffect, useMemo } from "react";
-import { createRowStatusBridge, type RowStatusBridge } from "./row-status-bridge";
+import { createRowStatusBridge } from "./row-status-bridge";
+import type { RowStatusBridge } from "./row-status-bridge";
 import { HiddenSubthreadsBanner } from "./subthreads-card";
 import { useHiddenSubthreadsByParent } from "./use-hidden-subthreads";
 

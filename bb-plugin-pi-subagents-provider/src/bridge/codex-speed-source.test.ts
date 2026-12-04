@@ -113,8 +113,8 @@ const fixture = function fixture() {
 };
 
 const gate = function gate() {
-  const { promise, resolve: release } = Promise.withResolvers<void>();
-  return { promise, release };
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  return { promise, release: () => resolve(undefined) };
 };
 
 describe("generated speed controller at the native payload boundary", () => {

@@ -17,9 +17,7 @@ const query: CalendarQuery = {
   startDate: "2026-09-02",
   timezone: "UTC",
 };
-const deferred = <T,>() => {
-  return Promise.withResolvers<T>();
-};
+const deferred = <T,>() => Promise.withResolvers<T>();
 const observation = function observation(q: CalendarQuery, tokens = 1200, cached = false) {
   const value = reportsFixture(q, now);
   for (const row of value.machines) {

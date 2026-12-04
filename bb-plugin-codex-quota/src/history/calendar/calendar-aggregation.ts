@@ -1,3 +1,4 @@
+import { setImmediate as yieldTurn } from "node:timers/promises";
 import { metadataColumns } from "../storage/usage-metadata.js";
 import type { HistoryDatabase, SqlValue } from "../storage/history-storage.js";
 import { compareId, MODEL_LIMIT, dayModelsSchema } from "./calendar-models.js";
@@ -9,6 +10,7 @@ import { canonicalInterval } from "../collection/history-coverage.js";
 import { safeCapturedSum, eligiblePrice } from "./calendar-money.js";
 import { capturedSubtotal, dayModelCostsSchema } from "./calendar-model-costs.js";
 import type { DayModelCosts } from "./calendar-model-costs.js";
+
 export const scopeFilter = function scopeFilter(query: {
   workspace?: string;
   verifiedThread?: string;
@@ -82,10 +84,6 @@ interface ModelBucket {
   tokens: number;
 }
 const YIELD_ROW_BATCH = 4000;
-const yieldTurn = () =>
-  new Promise<void>((resolve) => {
-    setImmediate(resolve);
-  });
 const createAccumulator = () => ({
   activeEntities: new Set<string>(),
   cacheRead: 0,
@@ -174,7 +172,7 @@ const finalizeDay = function finalizeDay(
 ): CalendarAggregate {
   const tokenEntries = [...acc.models.entries()]
     .filter(([, bucket]) => bucket.tokens > 0)
-    .sort((a, b) => b[1].tokens - a[1].tokens || compareId(a[0], b[0]));
+    .toSorted((a, b) => b[1].tokens - a[1].tokens || compareId(a[0], b[0]));
   let knownTokens = 0;
   for (const [, bucket] of tokenEntries) {
     knownTokens = checkedCount(knownTokens + bucket.tokens);
@@ -187,7 +185,7 @@ const finalizeDay = function finalizeDay(
     named.push({ model, totalTokens: tokens });
   }
   const models = dayModelsSchema.parse({ named, otherTokens: knownTokens - namedTokens });
-  const costEntries = [...acc.models.entries()].sort((a, b) => {
+  const costEntries = [...acc.models.entries()].toSorted((a, b) => {
     const left = rankPrice(a[1]);
     const right = rankPrice(b[1]);
     if (left !== null && right !== null) {
@@ -315,6 +313,24 @@ const dayCacheKey = function dayCacheKey(
     detailKey,
   ]);
 };
+const resolveDayWindow = function resolveDayWindow(
+  day: { date: string; start: string; end: string },
+  interval: { start: string; end: string },
+  query: AggregateQuery,
+  detailCutoff: string,
+  observedAt: string | undefined,
+  hasCache: boolean,
+) {
+  const dayStart = day.start < interval.start ? interval.start : day.start;
+  const dayEnd = day.end > interval.end ? interval.end : day.end;
+  const completeDay =
+    dayStart === day.start &&
+    dayEnd === day.end &&
+    observedAt !== undefined &&
+    day.end <= observedAt;
+  const key = completeDay && hasCache ? dayCacheKey(query, day, detailCutoff) : null;
+  return { dayEnd, dayStart, key };
+};
 /** Fixed number of indexed SQL scans. Streams per-day JSON parse and yields so worker heartbeats stay responsive. */
 export const aggregateDays = async function aggregateDays(
   db: HistoryDatabase,
@@ -326,19 +342,23 @@ export const aggregateDays = async function aggregateDays(
     observedAt?: string;
   },
 ): Promise<CalendarAggregate[]> {
+  const { signal, cache, observedAt } = options ?? {};
+  const checkAbort = () => {
+    signal?.throwIfAborted();
+  };
   const { days, interval, rowsForDay } = prepareDayReader(db, query, detailCutoff);
   const results: CalendarAggregate[] = [];
   for (const day of days) {
-    options?.signal?.throwIfAborted();
-    const dayStart = day.start < interval.start ? interval.start : day.start;
-    const dayEnd = day.end > interval.end ? interval.end : day.end;
-    const completeDay =
-      dayStart === day.start &&
-      dayEnd === day.end &&
-      options?.observedAt !== undefined &&
-      day.end <= options.observedAt;
-    const key = completeDay && options?.cache ? dayCacheKey(query, day, detailCutoff) : null;
-    const cached = key ? options?.cache?.get(key) : undefined;
+    checkAbort();
+    const { dayStart, dayEnd, key } = resolveDayWindow(
+      day,
+      interval,
+      query,
+      detailCutoff,
+      observedAt,
+      cache !== undefined,
+    );
+    const cached = key ? cache?.get(key) : undefined;
     if (cached) {
       results.push(cached);
       continue;
@@ -349,20 +369,20 @@ export const aggregateDays = async function aggregateDays(
       addRow(acc, row);
       seen += 1;
       if (seen % YIELD_ROW_BATCH === 0) {
-        options?.signal?.throwIfAborted();
+        checkAbort();
         // oxlint-disable-next-line no-await-in-loop -- Cooperative yield inside long SQLite scan.
         await yieldTurn();
-        options?.signal?.throwIfAborted();
+        checkAbort();
       }
     }
     const aggregated = finalizeDay(day.date, acc);
     if (key) {
-      options?.cache?.set(key, aggregated);
+      cache?.set(key, aggregated);
     }
     results.push(aggregated);
     // oxlint-disable-next-line no-await-in-loop -- Cooperative yield between days keeps worker heartbeats alive.
     await yieldTurn();
-    options?.signal?.throwIfAborted();
+    checkAbort();
   }
   return results;
 };

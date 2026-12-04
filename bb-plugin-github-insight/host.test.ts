@@ -11,7 +11,7 @@ vi.mock("node:child_process", async () => {
   const execFile = Object.assign(vi.fn(), {
     [promisify.custom]: () =>
       Object.assign(Promise.resolve({ stdout: "token\n" }), {
-        child: { stdin: { end: () => undefined } },
+        child: { stdin: { end: () => {} } },
       }),
   });
   return { execFile };

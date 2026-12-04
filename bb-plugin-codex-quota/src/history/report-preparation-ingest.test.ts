@@ -26,12 +26,13 @@ import type { Preparation } from "./report-preparation-contract.js";
 import type * as FileSystemPromises from "node:fs/promises";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 import { fixtureReply } from "../fixture-reply.test-support.js";
+import { forEachSerial } from "../serial.js";
 
 const { join } = nodePath;
 const heldRead = vi.hoisted(() => ({
   gate: null as null | {
     entered: () => void;
-    wait: Promise<void>;
+    wait: Promise<unknown>;
     name?: string;
   },
 }));
@@ -66,10 +67,7 @@ const query: CalendarQuery = {
 const identities = { generation: 1, hostId: "host_a", offset: 0, rows: [], total: 0 };
 afterEach(async () => {
   vi.restoreAllMocks();
-  await roots.splice(0).reduce(async (previous, root) => {
-    await previous;
-    await rm(root, { force: true, recursive: true });
-  }, Promise.resolve());
+  await Promise.all(roots.splice(0).map((root) => rm(root, { force: true, recursive: true })));
 });
 const record = function record(n: number, capturedCost: number | null = 0.125) {
   return usageRecordSchema.parse({
@@ -114,11 +112,9 @@ const fixture = async function fixture(collector = true, ingestRows?: number) {
     );
   }
   const bodyRead = vi.fn();
-  const forbidden = vi.fn(() => {
-    return Promise.reject(
-      new Error("No management, collector assets, or account requests allowed"),
-    );
-  });
+  const forbidden = vi.fn(() =>
+    Promise.reject(new Error("No management, collector assets, or account requests allowed")),
+  );
   const history = createHostHistory({ bodyRead, collector: forbidden, ingestRows, now: () => now });
   const harness = experimental_createHostEntryHarness(
     createQuotaHostEntry({ auth: forbidden, history, read: forbidden }),
@@ -204,10 +200,7 @@ it("walks an old owned-log gap through bounded public preparation without prunin
         })}\n`,
       );
     }
-    await [...logs].reduce(async (previous, [name, body]) => {
-      await previous;
-      await writeFile(join(f.directory, name), body);
-    }, Promise.resolve());
+    await Promise.all([...logs].map(([name, body]) => writeFile(join(f.directory, name), body)));
     await f.append(100);
     const progress = new Set<string>();
     let settled = false;
@@ -236,14 +229,13 @@ it("walks an old owned-log gap through bounded public preparation without prunin
     await prepareNext(0);
     expect(settled).toBe(true);
     expect(progress.size).toBe(6);
-    await ["2026-07-01", "2026-08-01"].reduce(async (previous, startDate) => {
-      await previous;
+    await forEachSerial(["2026-07-01", "2026-08-01"], async (startDate) => {
       const view = await f.harness.experimental_call("calendarReport", { ...query, startDate });
       if (view.state === "unavailable") {
         throw new Error(view.reason);
       }
       expect(view.summary.totalTokens).toBe(startDate === "2026-07-01" ? 90 : 48);
-    }, Promise.resolve());
+    });
     const after = requireFixtureValue(await openHistoryDatabase(f.path));
     expect(
       after.prepare("SELECT count(*) AS n FROM usage_compact WHERE confirmed=1").get(),
@@ -257,10 +249,11 @@ it("walks an old owned-log gap through bounded public preparation without prunin
     const reads = f.bodyRead.mock.calls.length;
     expect(await f.prepare()).toMatchObject({ ingestionPending: false, state: "available" });
     expect(f.bodyRead).toHaveBeenCalledTimes(reads);
-    await [...logs].reduce(async (previous, [name, body]) => {
-      await previous;
-      expect(await readFile(join(f.directory, name), "utf-8")).toBe(body);
-    }, Promise.resolve());
+    await Promise.all(
+      [...logs].map(async ([name, body]) => {
+        expect(await readFile(join(f.directory, name), "utf-8")).toBe(body);
+      }),
+    );
     expect(await readFile(f.controlPath)).toEqual(control);
     expect(f.forbidden).not.toHaveBeenCalled();
   } finally {
@@ -275,50 +268,50 @@ it("keeps a partly loaded old slice until its confirmations are drained", async 
       "2026-07-01T00:00:00.000Z",
     );
     db.close();
-    await (
-      [
-        ["2026-07-01", [1, 2, 3]],
-        ["2026-07-16", [4]],
-      ] as const
-    ).reduce(async (previous, [date, ids]) => {
-      await previous;
-      await writeFile(
-        join(f.directory, `events-v1-${date}.jsonl`),
-        ids
-          .map(
-            (n) =>
-              `${JSON.stringify({
-                ...record(n),
-                occurredAt: `${date}T10:00:00.000Z`,
-              })}\n`,
-          )
-          .join(""),
-      );
-      await writeFile(
-        join(f.directory, `confirmations-v1-${date}.jsonl`),
-        ids
-          .map(
-            (n) =>
-              `${JSON.stringify({
-                entryId: `entry-${n}`,
-                eventId: record(n).eventId,
-                sessionId: record(n).sessionId,
-                version: 1,
-              })}\n`,
-          )
-          .join(""),
-      );
-    }, Promise.resolve());
+    await Promise.all(
+      (
+        [
+          ["2026-07-01", [1, 2, 3]],
+          ["2026-07-16", [4]],
+        ] as const
+      ).map(async ([date, ids]) => {
+        await writeFile(
+          join(f.directory, `events-v1-${date}.jsonl`),
+          ids
+            .map(
+              (n) =>
+                `${JSON.stringify({
+                  ...record(n),
+                  occurredAt: `${date}T10:00:00.000Z`,
+                })}\n`,
+            )
+            .join(""),
+        );
+        await writeFile(
+          join(f.directory, `confirmations-v1-${date}.jsonl`),
+          ids
+            .map(
+              (n) =>
+                `${JSON.stringify({
+                  entryId: `entry-${n}`,
+                  eventId: record(n).eventId,
+                  sessionId: record(n).sessionId,
+                  version: 1,
+                })}\n`,
+            )
+            .join(""),
+        );
+      }),
+    );
     const progress = new Set<string>();
-    await Array.from({ length: 3 }).reduce(async (previous) => {
-      await previous;
+    await forEachSerial(Array.from({ length: 3 }), async () => {
       const result = await f.prepare();
       if (result.state !== "available") {
         throw new Error(result.reason);
       }
       expect(result.ingestionPending).toBe(true);
       progress.add(result.progress);
-    }, Promise.resolve());
+    });
     expect(progress.size).toBe(3);
     const partial = await f.harness.experimental_call("calendarReport", {
       ...query,
@@ -328,10 +321,7 @@ it("keeps a partly loaded old slice until its confirmations are drained", async 
       throw new Error(partial.reason);
     }
     expect(partial.summary.totalTokens).toBe(9);
-    await Array.from({ length: 3 }).reduce(async (previous) => {
-      await previous;
-      await f.prepare();
-    }, Promise.resolve());
+    await forEachSerial(Array.from({ length: 3 }), () => f.prepare());
     expect(await f.prepare()).toMatchObject({ ingestionPending: false, state: "available" });
     const final = await f.harness.experimental_call("calendarReport", {
       ...query,
@@ -365,11 +355,19 @@ it("does not advance old discovery past a canceled source read", async () => {
       join(f.directory, name),
       `${JSON.stringify({ ...record(1), occurredAt: "2026-07-01T10:00:00.000Z" })}\n`,
     );
-    const { promise: started, resolve: entered } = Promise.withResolvers<void>();
-    const waitGate = Promise.withResolvers<void>();
-    release = waitGate.resolve;
+    const { promise: started, resolve: entered } = Promise.withResolvers<null>();
+    const waitGate = Promise.withResolvers<null>();
+    release = () => {
+      waitGate.resolve(null);
+    };
     const wait = waitGate.promise;
-    heldRead.gate = { entered, name, wait };
+    heldRead.gate = {
+      entered: () => {
+        entered(null);
+      },
+      name,
+      wait,
+    };
     const controller = new AbortController();
     const preparing = requireFixtureValue(f.history.prepare)({
       dataDir: join(f.directory, ".."),
@@ -388,10 +386,7 @@ it("does not advance old discovery past a canceled source read", async () => {
     after.close();
     const first = await f.prepare();
     expect(first).toMatchObject({ ingestionPending: true, state: "available" });
-    await Array.from({ length: 4 }).reduce(async (previous) => {
-      await previous;
-      await f.prepare();
-    }, Promise.resolve());
+    await forEachSerial(Array.from({ length: 4 }), () => f.prepare());
     expect(await f.prepare()).toMatchObject({ ingestionPending: false, state: "available" });
     const view = await f.harness.experimental_call("calendarReport", {
       ...query,
@@ -507,19 +502,19 @@ it("resumes report preparation after an archived thread disappears without losin
     expect(await readByThread("thr_gone")).toMatchObject({ summary: { totalTokens: 3 } });
     clock.mockReturnValue(now + 60_001);
     threads = [...threads, archived("thr_new"), archived("thr_visible")];
-    await (
+    await forEachSerial(
       [
         [503, "thread_not_found"],
         [404, "route_not_found"],
-      ] as const
-    ).reduce(async (previous, [status, code]) => {
-      await previous;
-      failure = Object.assign(new Error("Events lookup failed"), { code, status });
-      expect(await prepare(true)).toMatchObject({
-        reason: "discovery-unavailable",
-        state: "unavailable",
-      });
-    }, Promise.resolve());
+      ] as const,
+      async ([status, code]) => {
+        failure = Object.assign(new Error("Events lookup failed"), { code, status });
+        expect(await prepare(true)).toMatchObject({
+          reason: "discovery-unavailable",
+          state: "unavailable",
+        });
+      },
+    );
 
     await append(2, "thr_new");
     await append(2, "thr_new");
@@ -536,19 +531,19 @@ it("resumes report preparation after an archived thread disappears without losin
     expect(await f.read()).toMatchObject({
       summary: { money: { capturedCost: 0.375 }, totalTokens: 9 },
     });
-    await (
+    await forEachSerial(
       [
         ["thr_gone", 3],
         ["thr_visible", 3],
         ["thr_new", 0],
-      ] as const
-    ).reduce(async (previous, [threadId, totalTokens]) => {
-      await previous;
-      expect(await readByThread(threadId)).toMatchObject({
-        identity: "complete",
-        summary: { totalTokens },
-      });
-    }, Promise.resolve());
+      ] as const,
+      async ([threadId, totalTokens]) => {
+        expect(await readByThread(threadId)).toMatchObject({
+          identity: "complete",
+          summary: { totalTokens },
+        });
+      },
+    );
     expect(await Promise.all(rawPaths.map((path) => readFile(path, "utf-8")))).toEqual(raw);
   } finally {
     await harness.lifecycle.dispose();
@@ -587,12 +582,17 @@ it.each([false, true])(
   "keeps storage and the queue owned through a held collector read, cancel=%s",
   async (cancel) => {
     const f = await fixture();
-    const { promise: started, resolve: entered } = Promise.withResolvers<void>();
-    const { promise: wait, resolve: release } = Promise.withResolvers<void>();
+    const { promise: started, resolve: entered } = Promise.withResolvers<null>();
+    const { promise: wait, resolve: release } = Promise.withResolvers<null>();
     const controller = new AbortController();
     try {
       await f.append(1);
-      heldRead.gate = { entered, wait };
+      heldRead.gate = {
+        entered: () => {
+          entered(null);
+        },
+        wait,
+      };
       const preparing = requireFixtureValue(f.history.prepare)({
         dataDir: join(f.directory, ".."),
         identities,
@@ -610,14 +610,14 @@ it.each([false, true])(
       });
       await setImmediate();
       expect(readFinished).toBe(false);
-      release();
+      release(null);
       if (!cancel) {
         expect(await preparing).toMatchObject({ state: "available" });
       }
       const result = await queued;
       expect(result.summary.totalTokens).toBe(cancel ? 0 : 3);
     } finally {
-      release();
+      release(null);
       heldRead.gate = null;
       await f.harness.experimental_dispose();
     }
@@ -779,15 +779,14 @@ it("leaves an incomplete source pending without spinning or losing invalid-data 
     expect(await f.prepare()).toMatchObject({ ingestionPending: true, state: "available" });
     const reads = f.bodyRead.mock.calls.length;
     const progress = new Set<string>();
-    await Array.from({ length: 4 }).reduce(async (previous) => {
-      await previous;
+    await forEachSerial(Array.from({ length: 4 }), async () => {
       const result = await f.prepare();
       if (result.state !== "available") {
         throw new Error(result.reason);
       }
       expect(result.ingestionPending).toBe(true);
       progress.add(result.progress);
-    }, Promise.resolve());
+    });
     expect(progress.size).toBe(1);
     expect(f.bodyRead).toHaveBeenCalledTimes(reads);
     await appendFile(source, "\n");

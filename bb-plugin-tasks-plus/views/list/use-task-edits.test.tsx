@@ -31,14 +31,35 @@ it("keeps a confirmed priority retired when a queued edit for another task repla
     const { entries, pending, edit } = useListTaskEdits(tasks, () => {});
     return (
       <>
-        <button onClick={() => edit(first, { priority: "high" })}>Edit first</button>
-        <button onClick={() => startTransition(() => edit(second, { priority: "high" }))}>
+        <button type="button" onClick={() => edit(first, { priority: "high" })}>
+          Edit first
+        </button>
+        <button
+          type="button"
+          onClick={() => startTransition(() => edit(second, { priority: "high" }))}
+        >
           Edit second
         </button>
-        <button onClick={() => void Promise.resolve().then(() => setTasks([confirmed, second]))}>
+        <button
+          type="button"
+          onClick={() => {
+            void Promise.resolve().then(() => {
+              setTasks([confirmed, second]);
+              return null;
+            });
+          }}
+        >
           Confirm first
         </button>
-        <button onClick={() => void Promise.resolve().then(() => setTasks([newer, second]))}>
+        <button
+          type="button"
+          onClick={() => {
+            void Promise.resolve().then(() => {
+              setTasks([newer, second]);
+              return null;
+            });
+          }}
+        >
           Refresh
         </button>
         {tasks.map((task) => (

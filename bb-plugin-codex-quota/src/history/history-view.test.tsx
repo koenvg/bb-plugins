@@ -41,7 +41,7 @@ describe("visible history readiness independent from quota", () => {
                 id: "primary_window",
                 name: "Primary",
                 remainingPercent: 42,
-                resetAt: new Date(now + 3600000).toISOString(),
+                resetAt: new Date(now + 3_600_000).toISOString(),
               },
             ],
             observedAt: new Date(now).toISOString(),

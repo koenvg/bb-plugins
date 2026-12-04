@@ -37,8 +37,12 @@ createRoot(requireFixtureValue(document.querySelector("#root"))).render(
     now={Date.now()}
     selectedHostId="synthetic-host"
     hosts={[{ id: "synthetic-host", name: "Synthetic host", status: "connected" }]}
-    onHostChange={() => undefined}
-    onRefresh={() => undefined}
+    onHostChange={() => {
+      // Synthetic preview keeps a single fixed host.
+    }}
+    onRefresh={() => {
+      // Synthetic preview has no live quota refresh.
+    }}
     view={{ reason: "auth-required", snapshot: null, state: "unavailable" }}
     history={
       <HistoryReadinessPanel

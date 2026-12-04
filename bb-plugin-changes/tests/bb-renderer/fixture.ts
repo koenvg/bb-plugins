@@ -2,6 +2,7 @@ import { textRevisions } from "../../core/text-context";
 import type { ContextFailure, Snapshot } from "../../core/text-context";
 import { diffQuery } from "../../core/changes";
 import type { ChangedFile, DiffTarget } from "../../core/changes";
+
 export const WORKSPACE_PATH = "bb-plugin-changes/tests/bb-renderer/files/workspace.txt";
 export const RENAMED_PATH = "bb-plugin-changes/tests/bb-renderer/files/renamed.txt";
 export const DELETED_PATH = "bb-plugin-changes/tests/bb-renderer/files/deleted.txt";
@@ -75,13 +76,13 @@ export const rendererFixture = function rendererFixture(threadId: string, enviro
     input: Record<string, unknown>;
   }[] = [];
   let nextContextError: ContextFailure | null = null;
-  let nextContextDelay: Promise<void> | null = null;
+  let nextContextDelay: Promise<undefined> | null = null;
   return {
     calls,
     deferNextContext() {
-      const { promise, resolve } = Promise.withResolvers<void>();
+      const { promise, resolve } = Promise.withResolvers<undefined>();
       nextContextDelay = promise;
-      return () => resolve();
+      return () => resolve(undefined);
     },
     failNextContext(code: "read" | "stale") {
       nextContextError = {

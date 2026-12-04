@@ -7,6 +7,7 @@ import { parsePageMessage } from "./page/messages";
 import type { SaveMessage } from "./page/messages";
 import { annotatorCallScript, annotatorInstallScript } from "./page/script";
 import type { PageScripting, TabCapture } from "./sdk-adapter";
+
 export interface PillWriter {
   insert: (pill: { id: string; label: string }) => void;
   remove: (id: string) => void;
@@ -213,7 +214,9 @@ export const createAnnotateController = function createAnnotateController(deps: 
     dispose() {
       disposed = true;
       unsubscribe();
-      void page.evaluate(annotatorCallScript("teardown")).catch(() => {});
+      void page.evaluate(annotatorCallScript("teardown")).catch(() => {
+        // Best-effort teardown when the page is already gone.
+      });
     },
     ensureInstalled() {
       return enqueue(async () => {

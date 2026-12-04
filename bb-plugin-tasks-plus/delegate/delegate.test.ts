@@ -60,7 +60,7 @@ describe("task delegation", () => {
     "preserves %s observed during post-delegate initialization",
     async (outcome) => {
       let release!: (thread: ReturnType<typeof makeThreadResponse>) => void;
-      const { promise: readStarted, resolve: started } = Promise.withResolvers<void>();
+      const { promise: readStarted, resolve: started } = Promise.withResolvers<undefined>();
       const pending = (() => {
         const { promise, resolve } = Promise.withResolvers<ReturnType<typeof makeThreadResponse>>();
         release = resolve;
@@ -72,7 +72,7 @@ describe("task delegation", () => {
           threads: {
             get: () =>
               Promise.try(() => {
-                started();
+                started(undefined);
                 return pending;
               }),
             spawn: () => Promise.resolve({ id: "thr_worker" }),

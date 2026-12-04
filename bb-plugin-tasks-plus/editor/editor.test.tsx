@@ -290,9 +290,11 @@ describe("mention extension", () => {
 
   it("moves an open mention menu when a controlled edit moves the same suggestion", async () => {
     const instance: { editor?: Editor } = {};
-    const mentionItems = vi.fn(async () => [
-      { id: "1", key: "TSK-42", title: "Round-trip review", type: "task" as const },
-    ]);
+    const mentionItems = vi.fn(() =>
+      Promise.resolve([
+        { id: "1", key: "TSK-42", title: "Round-trip review", type: "task" as const },
+      ]),
+    );
     const onChange = vi.fn();
     const editor = (value: string) => (
       <TasksEditor
@@ -305,7 +307,7 @@ describe("mention extension", () => {
       />
     );
     const bounds = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect");
-    bounds.mockImplementation(function (this: HTMLElement) {
+    bounds.mockImplementation(function mockBoundingClientRect(this: HTMLElement) {
       const bottom = this.closest(".tiptap")?.querySelector("h2") ? 80 : 20;
       return new DOMRect(6, 0, 12, bottom);
     });

@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 export const diffTargetSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("all") }).strict(),
   z.object({ kind: z.literal("uncommitted") }).strict(),

@@ -72,23 +72,21 @@ const statusArtwork = function statusArtwork(status: TaskStatus) {
       );
     }
     default: {
-      return undefined;
+      return null;
     }
   }
 };
 
-export const StatusIcon = ({ status, className }: { status: TaskStatus; className?: string }) => {
-  return (
-    <svg
-      viewBox="0 0 14 14"
-      aria-hidden
-      data-status-icon={status}
-      className={cn("size-3.5 shrink-0", STATUS_CLASS[status], className)}
-    >
-      {statusArtwork(status)}
-    </svg>
-  );
-};
+export const StatusIcon = ({ status, className }: { status: TaskStatus; className?: string }) => (
+  <svg
+    viewBox="0 0 14 14"
+    aria-hidden
+    data-status-icon={status}
+    className={cn("size-3.5 shrink-0", STATUS_CLASS[status], className)}
+  >
+    {statusArtwork(status)}
+  </svg>
+);
 
 const PRIORITY_LIT_BARS: Record<Exclude<TaskPriority, "urgent">, number> = {
   high: 3,

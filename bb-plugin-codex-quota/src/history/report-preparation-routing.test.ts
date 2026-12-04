@@ -20,16 +20,14 @@ import nodePath from "node:path";
 import type { Preparation } from "./report-preparation-contract.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 import { fixtureReply } from "../fixture-reply.test-support.js";
+
 const { join } = nodePath;
 
 const hostById = fixtureReply(({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }));
 
 const roots: string[] = [];
 afterEach(async () => {
-  await roots.splice(0).reduce(async (previous, root) => {
-    await previous;
-    await rm(root, { force: true, recursive: true });
-  }, Promise.resolve());
+  await Promise.all(roots.splice(0).map((root) => rm(root, { force: true, recursive: true })));
 });
 it("settles a large catalog over bounded RPC batches without management, account or transcript calls", async () => {
   const root = await mkdtemp(join(tmpdir(), "bbp143-routing-"));
@@ -89,7 +87,7 @@ it("settles a large catalog over bounded RPC batches without management, account
   bb.onDispose(() => {
     discovery.close();
   });
-  const clock = vi.spyOn(Date, "now").mockReturnValue(1000000);
+  const clock = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
   try {
     plugin({
       ...bb,
@@ -108,7 +106,7 @@ it("settles a large catalog over bounded RPC batches without management, account
     };
     let calls = 0;
     let previousProgress = "";
-    async function readPreparation(): Promise<Preparation> {
+    const readPreparation = async function readPreparation(): Promise<Preparation> {
       clock.mockReturnValue(1_000_000 + calls * 10_000);
       const before = harness.inspection.sdk.calls.length;
       const result = (await harness.behavior.callRpc("reportPreparation", {
@@ -125,7 +123,7 @@ it("settles a large catalog over bounded RPC batches without management, account
         previousProgress = result.progress;
       }
       return result.state === "pending" && calls < 512 ? readPreparation() : result;
-    }
+    };
     const result = await readPreparation();
     expect(result.state).toBe("settled");
     expect(calls).toBeGreaterThan(158);
@@ -149,7 +147,7 @@ it("settles a large catalog over bounded RPC batches without management, account
       }),
     ).toMatchObject({ reason: "identity-unavailable", state: "unavailable" });
     hardUnknown = false;
-    clock.mockReturnValue(1000000 + calls * 10000 + 60000);
+    clock.mockReturnValue(1_000_000 + calls * 10_000 + 60_000);
     expect(
       await harness.behavior.callRpc("reportPreparation", {
         generation: selection.generation,
@@ -175,13 +173,13 @@ it("settles a large catalog over bounded RPC batches without management, account
 });
 it("does not deliver a late metadata page after the selected host changes", async () => {
   let finish!: (value: unknown[]) => void;
-  const { promise: entered, resolve: started } = Promise.withResolvers<void>();
+  const { promise: entered, resolve: started } = Promise.withResolvers<null>();
   const { bb, harness } = createFakePluginHost({
     pluginId: "codex-quota",
     sdk: {
       environments: {
         list: () => {
-          started();
+          started(null);
           const gate = Promise.withResolvers<unknown[]>();
           finish = gate.resolve;
           return gate.promise;
@@ -280,7 +278,7 @@ it.each([
         generation: number;
       };
       let result: Preparation | undefined;
-      async function readPreparation(batch: number): Promise<void> {
+      const readPreparation = async function readPreparation(batch: number): Promise<void> {
         if (batch >= 10) {
           return;
         }
@@ -293,7 +291,7 @@ it.each([
           return;
         }
         await readPreparation(batch + 1);
-      }
+      };
       await readPreparation(0);
       expect(result?.state).toBe(expected);
       if (expected === "unavailable") {

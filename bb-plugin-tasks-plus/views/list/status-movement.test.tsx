@@ -23,13 +23,11 @@ window.matchMedia = (query: string) => ({
 });
 window.ResizeObserver ??= NoopResizeObserver;
 
-const List = (props: ComponentProps<typeof ListView>) => {
-  return (
-    <TasksRefreshProvider>
-      <ListView {...props} />
-    </TasksRefreshProvider>
-  );
-};
+const List = (props: ComponentProps<typeof ListView>) => (
+  <TasksRefreshProvider>
+    <ListView {...props} />
+  </TasksRefreshProvider>
+);
 
 beforeEach(() => window.localStorage.clear());
 afterEach(() => {

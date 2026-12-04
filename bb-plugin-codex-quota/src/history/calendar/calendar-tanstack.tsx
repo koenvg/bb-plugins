@@ -10,6 +10,7 @@ import { portal } from "@tanstack/charts/tooltip/portal";
 import { UsageTooltip, displayValue } from "./calendar-tooltip.js";
 import { axisValue, dateTick, weekdayTick, metricName } from "./calendar-chart-data.js";
 import type { chartData, TokenMetric } from "./calendar-chart-data.js";
+
 type ChartData = ReturnType<typeof chartData>;
 type DailyRow = ChartData["rows"][number];
 interface DrawingRow {
@@ -132,26 +133,23 @@ export const CalendarChart = ({
         )
       : data.maximum;
     // Rebuild coordinates from facts; an all-model ratio may already have underflowed.
-    let rows;
-    if (modelMetric) {
-      rows = data.rows.map((row) => ({
-        ...row,
-        modelHeights: Object.fromEntries(
-          visibleModels.map(({ key }) => {
-            if ((row.modelHeights[key] ?? null) === null) {
-              return [key, null];
-            }
-            return [key, maximum ? (row.modelFacts[key] ?? 0) / maximum : 0];
-          }),
-        ),
-        uncertainHeight:
-          includeUncertain && metric === "tokens" && maximum
-            ? (row.day.uncertain?.totalTokens ?? 0) / maximum
-            : 0,
-      }));
-    } else {
-      rows = data.rows;
-    }
+    const rows = modelMetric
+      ? data.rows.map((row) => ({
+          ...row,
+          modelHeights: Object.fromEntries(
+            visibleModels.map(({ key }) => {
+              if ((row.modelHeights[key] ?? null) === null) {
+                return [key, null];
+              }
+              return [key, maximum ? (row.modelFacts[key] ?? 0) / maximum : 0];
+            }),
+          ),
+          uncertainHeight:
+            includeUncertain && metric === "tokens" && maximum
+              ? (row.day.uncertain?.totalTokens ?? 0) / maximum
+              : 0,
+        }))
+      : data.rows;
     const drawing: DrawingRow[] = rows.flatMap((row) => {
       let recorded: DrawingRow[];
       if (metric === "tokens" || metric === "cost") {

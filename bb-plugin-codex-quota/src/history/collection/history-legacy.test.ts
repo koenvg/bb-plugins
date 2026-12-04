@@ -11,13 +11,11 @@ import type { HistoryReadiness } from "../history-contract.js";
 import { COLLECTOR_ENTRY as LEGACY_ENTRY } from "../../../fixtures/legacy-collector-v1.fixture.js";
 import { writeFileSync } from "node:fs";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
+
 const { join } = nodePath;
 const roots: string[] = [];
 afterEach(async () => {
-  await roots.splice(0).reduce(async (previous, root) => {
-    await previous;
-    await rm(root, { force: true, recursive: true });
-  }, Promise.resolve());
+  await Promise.all(roots.splice(0).map((root) => rm(root, { force: true, recursive: true })));
 });
 const initial = Date.parse("2026-10-01T12:00:00.000Z");
 const record = (n: number, occurredAt = "2026-09-30T00:00:00.000Z") => ({
@@ -141,10 +139,14 @@ it("requires paused capture and a fresh explicit stopped-writer confirmation, ne
   expect(await readFile(path)).toEqual(before);
   const token = await f.prepare();
   expect(JSON.parse(await readFile(path, "utf-8"))).toMatchObject({ enabled: false, protocol: 2 });
-  await Array.from({ length: 4 }).reduce(async (previous) => {
-    await previous;
+  const expectAwaitingConfirmation = async (remaining: number): Promise<void> => {
+    if (remaining <= 0) {
+      return;
+    }
     expect(status(await f.read())?.phase).toBe("awaiting-confirmation");
-  }, Promise.resolve());
+    await expectAwaitingConfirmation(remaining - 1);
+  };
+  await expectAwaitingConfirmation(4);
   const result2 = await f.confirm(token, false);
   expect(result2.reason).toBe("retirement-incomplete");
   const result3 = await f.confirm("00000000-0000-4000-8000-000000000099");

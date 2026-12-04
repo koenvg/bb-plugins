@@ -229,7 +229,7 @@ export const useListData = function useListData({
         if (confirmed) {
           onRequestContextChange(() => editTask(task, patch));
         }
-        return;
+        return null;
       });
     },
     [onRequestContextChange, editTask, confirmBlockedWork],

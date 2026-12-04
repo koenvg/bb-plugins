@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { imageResultSchema } from "./image-content";
+
 export const MAX_VIDEO_BYTES = 8 * 1024 * 1024;
 const MAX_BASE64 = 4 * Math.ceil(MAX_VIDEO_BYTES / 3);
 export const videoResultSchema = z.discriminatedUnion("kind", [

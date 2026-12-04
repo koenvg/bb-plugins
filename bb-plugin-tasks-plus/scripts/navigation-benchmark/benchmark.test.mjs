@@ -50,7 +50,8 @@ test("cleanup refuses a foreign owner, changed contents, and extra files", async
     await rm(root, { force: true, recursive: true });
   }
 });
-const harness = function harness(mode = "latency", PerformanceObserver) {
+const harness = function harness(mode, PerformanceObserver) {
+  const resolvedMode = mode ?? "latency";
   let time = 0;
   let state = {
     detailKey: "A",
@@ -77,7 +78,7 @@ const harness = function harness(mode = "latency", PerformanceObserver) {
       return frames.length;
     },
   };
-  const probe = createProbe({ mode, read: () => state, timeoutMs: 500, window: win });
+  const probe = createProbe({ mode: resolvedMode, read: () => state, timeoutMs: 500, window: win });
   return {
     frame: (dt = 16) => {
       time += dt;
@@ -206,10 +207,16 @@ test("profiling and final runs cannot be mixed; failed warm samples block accept
     "latency",
     class {
       static supportedEntryTypes = ["resource"];
-      observe() {}
-      disconnect() {}
+      connected = false;
+      records = [{ duration: 2, name: "/task/B", startTime: 4 }];
+      observe() {
+        this.connected = true;
+      }
+      disconnect() {
+        this.connected = false;
+      }
       takeRecords() {
-        return [{ duration: 2, name: "/task/B", startTime: 4 }];
+        return this.records;
       }
     },
   );

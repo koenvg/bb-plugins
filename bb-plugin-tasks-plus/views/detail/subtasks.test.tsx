@@ -226,8 +226,8 @@ describe("sub-task rows in the parent detail view", () => {
     });
 
     await waitFor(async () => {
-      const result = await subtaskRow(slot, "ABC-2");
-      return expect(result.queryByText("Blocked by 1 task")).toBeNull();
+      const updated = await subtaskRow(slot, "ABC-2");
+      return expect(updated.queryByText("Blocked by 1 task")).toBeNull();
     });
   });
 });

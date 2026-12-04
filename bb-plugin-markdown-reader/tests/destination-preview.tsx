@@ -87,7 +87,8 @@ const slot = renderSlot(
       resolve_destinations: (input): Promise<DestinationResult> =>
         Promise.try(() => {
           const { requests } = input as { requests: DestinationRequest[] };
-          const generation = (resolutions += 1);
+          resolutions += 1;
+          const generation = resolutions;
           document.documentElement.dataset.fixtureResolutions = String(generation);
           return {
             destinations: requests.map((request) => {

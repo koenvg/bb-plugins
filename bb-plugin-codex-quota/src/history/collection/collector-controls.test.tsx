@@ -56,20 +56,27 @@ it("does no installation on mount/disclosure; explicit install, repair, pause an
   expect(control).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("Collection and privacy"));
   expect(control).not.toHaveBeenCalled();
-  await [
+  const actions: readonly [string, string][] = [
     ["Install collector", "install"],
     ["Repair collector", "repair"],
     ["Pause capture", "pause"],
     ["Resume capture", "resume"],
-  ].reduce(async (previous, [name, action]) => {
-    await previous;
+  ];
+  const runAction = async (index: number): Promise<void> => {
+    const entry = actions[index];
+    if (!entry) {
+      return;
+    }
+    const [name, action] = entry;
     await act(
       fixtureReply(() => {
         fireEvent.click(screen.getByRole("button", { name }));
       }),
     );
     expect(control).toHaveBeenLastCalledWith({ ...selection, action });
-  }, Promise.resolve());
+    await runAction(index + 1);
+  };
+  await runAction(0);
   expect(screen.getByText(/No captured usage yet/u)).toBeTruthy();
   expect(screen.getByText(/not per-thread totals/u)).toBeTruthy();
   expect(screen.getByText(/Writer activation: unconfirmed/u)).toBeTruthy();

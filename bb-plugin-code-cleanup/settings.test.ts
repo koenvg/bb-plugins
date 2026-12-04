@@ -8,14 +8,25 @@ import { defaultGuidance } from "./guidance";
 import { requireFixtureValue } from "./require-fixture-value.test-support.js";
 
 const hosts: ReturnType<typeof createFakePluginHost>["harness"][] = [];
+const disposeNext = async (): Promise<void> => {
+  if (!hosts.length) {
+    return;
+  }
+  await requireFixtureValue(hosts.pop()).lifecycle.dispose();
+  await disposeNext();
+};
+const runSequentially = async <T>(
+  items: readonly T[],
+  run: (item: T) => Promise<void>,
+  index = 0,
+): Promise<void> => {
+  if (index >= items.length) {
+    return;
+  }
+  await run(items[index]);
+  await runSequentially(items, run, index + 1);
+};
 afterEach(async () => {
-  const disposeNext = async function disposeNext(): Promise<void> {
-    if (!hosts.length) {
-      return;
-    }
-    await requireFixtureValue(hosts.pop()).lifecycle.dispose();
-    await disposeNext();
-  };
   await disposeNext();
 });
 const setup = async function setup() {
@@ -106,18 +117,20 @@ describe("Settings public operations", () => {
       makePluginAgentConfigurationContext({ project: { id: "proj_a" } }),
     );
     expect(result4.instructions).toBe(text);
-    await [
-      makePluginAgentConfigurationContext({ project: { id: "proj_a", kind: "personal" } }),
-      makePluginAgentConfigurationContext({ project: { id: "" } }),
-      makePluginAgentConfigurationContext({
-        origin: { kind: "fork", pluginId: "side-chat" },
-        project: { id: "proj_a" },
-      }),
-    ].reduce(async (previous, context) => {
-      await previous;
-      const result = await host.harness.behavior.resolveAgentConfiguration(context);
-      expect(result.instructions).toBeNull();
-    }, Promise.resolve());
+    await runSequentially(
+      [
+        makePluginAgentConfigurationContext({ project: { id: "proj_a", kind: "personal" } }),
+        makePluginAgentConfigurationContext({ project: { id: "" } }),
+        makePluginAgentConfigurationContext({
+          origin: { kind: "fork", pluginId: "side-chat" },
+          project: { id: "proj_a" },
+        }),
+      ],
+      async (context) => {
+        const excludedResult = await host.harness.behavior.resolveAgentConfiguration(context);
+        expect(excludedResult.instructions).toBeNull();
+      },
+    );
   });
 
   it("reports a failed SQLite write without changing saved choices", async () => {
@@ -148,28 +161,28 @@ describe("Settings public operations", () => {
   });
   it("rejects invalid targets and malformed inputs without writes", async () => {
     const host = await setup();
-    await ["missing", "personal", ""].reduce(async (previous, projectId) => {
-      await previous;
+    await runSequentially(["missing", "personal", ""], async (projectId) => {
       await expect(host.harness.behavior.callRpc("getProject", { projectId })).rejects.toThrow();
-      await [true, false, null].reduce(async (previous, enabledOverride) => {
-        await previous;
+      await runSequentially([true, false, null], async (enabledOverride) => {
         await expect(
           host.harness.behavior.callRpc("setEnablement", { enabledOverride, projectId }),
         ).rejects.toThrow();
-      }, Promise.resolve());
+      });
       const result = await host.harness.behavior.runCli(["disable", "--project", projectId]);
       expect(result.exitCode).toBe(1);
-    }, Promise.resolve());
-    await [
-      { enabledOverride: "true", projectId: "proj_a" },
-      { enabledOverride: true, projectId: "proj_a", prompt: "bad" },
-      { enabledOverride: true },
-      { enabled: true, projectId: "proj_a" },
-      null,
-    ].reduce(async (previous, input) => {
-      await previous;
-      await expect(host.harness.behavior.callRpc("setEnablement", input)).rejects.toThrow();
-    }, Promise.resolve());
+    });
+    await runSequentially(
+      [
+        { enabledOverride: "true", projectId: "proj_a" },
+        { enabledOverride: true, projectId: "proj_a", prompt: "bad" },
+        { enabledOverride: true },
+        { enabled: true, projectId: "proj_a" },
+        null,
+      ],
+      async (input) => {
+        await expect(host.harness.behavior.callRpc("setEnablement", input)).rejects.toThrow();
+      },
+    );
     expect(host.bb.storage.database().prepare("SELECT * FROM project_settings").all()).toEqual([]);
   });
 });

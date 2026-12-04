@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import nodePath from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+
 const { join } = nodePath;
 // Run the public bundle commands, recording only roots allocated by each child.
 const packageDir = fileURLToPath(new URL("..", import.meta.url));
@@ -25,8 +26,11 @@ const results = [];
 try {
   const sentinel = join(root, "not-a-fixture.txt");
   writeFileSync(sentinel, "Preserve unowned data");
-  await Array.from(commands.entries()).reduce(async (previous, [index, command]) => {
-    await previous;
+  const runCommand = async (index) => {
+    if (index >= commands.length) {
+      return;
+    }
+    const command = commands[index];
     assert.match(command, /^node scripts\/check-[\w-]+\.mjs(?: --[\w-]+)*$/u);
     const temp = join(root, String(index));
     mkdirSync(temp);
@@ -77,7 +81,7 @@ try {
         cwd: packageDir,
         encoding: "utf-8",
         env: { ...process.env, TMPDIR: temp },
-        timeout: 120000,
+        timeout: 120_000,
       },
     );
     const events = existsSync(ledger)
@@ -104,7 +108,9 @@ try {
       `${command}\n${result.error ?? ""}\n${result.stdout}\n${result.stderr}`,
     );
     assert.ok(owned.length > 0, `${command}: fixture ownership recorded`);
-  }, Promise.resolve());
+    await runCommand(index + 1);
+  };
+  await runCommand(0);
   assert.equal(readFileSync(sentinel, "utf-8"), "Preserve unowned data");
   assert.ok(
     results.every((result) => result.absentAtCompletion),

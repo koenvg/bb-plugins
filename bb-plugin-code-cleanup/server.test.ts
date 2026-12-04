@@ -4,14 +4,25 @@ import plugin from "./server";
 import { requireFixtureValue } from "./require-fixture-value.test-support.js";
 
 const hosts: ReturnType<typeof createFakePluginHost>["harness"][] = [];
+const disposeNext = async (): Promise<void> => {
+  if (!hosts.length) {
+    return;
+  }
+  await requireFixtureValue(hosts.pop()).lifecycle.dispose();
+  await disposeNext();
+};
+const runSequentially = async <T>(
+  items: readonly T[],
+  run: (item: T) => Promise<void>,
+  index = 0,
+): Promise<void> => {
+  if (index >= items.length) {
+    return;
+  }
+  await run(items[index]);
+  await runSequentially(items, run, index + 1);
+};
 afterEach(async () => {
-  const disposeNext = async function disposeNext(): Promise<void> {
-    if (!hosts.length) {
-      return;
-    }
-    await requireFixtureValue(hosts.pop()).lifecycle.dispose();
-    await disposeNext();
-  };
   await disposeNext();
 });
 
@@ -71,13 +82,12 @@ describe("project management CLI", () => {
   it("rejects unknown and personal projects and does not modify saved state", async () => {
     const host = await setup();
     const cli = host.harness.behavior.runCli;
-    await ["missing", "proj_personal"].reduce(async (previous, id) => {
-      await previous;
+    await runSequentially(["missing", "proj_personal"], async (id) => {
       const result = await cli(["enable", "--project", id]);
       expect(result.exitCode).toBe(1);
       const result2 = await cli(["prompt", "set", "--project", id, "--text", "bad"]);
       expect(result2.exitCode).toBe(1);
-    }, Promise.resolve());
+    });
     const result = await cli(["show", "--project", "proj_a"]);
     expect(result.stdout).toContain("disabled");
   });
@@ -87,11 +97,10 @@ describe("project management CLI", () => {
     const cli = host.harness.behavior.runCli;
     const result = await cli(["prompt", "set", "--project", "proj_a", "--text", "Good"]);
     expect(result.exitCode).toBe(0);
-    await ["  \n  ", "x".repeat(4097)].reduce(async (previous, text) => {
-      await previous;
-      const result = await cli(["prompt", "set", "--project", "proj_a", "--text", text]);
-      expect(result.exitCode).toBe(1);
-    }, Promise.resolve());
+    await runSequentially(["  \n  ", "x".repeat(4097)], async (text) => {
+      const invalidResult = await cli(["prompt", "set", "--project", "proj_a", "--text", text]);
+      expect(invalidResult.exitCode).toBe(1);
+    });
     const result2 = await cli(["prompt", "set", "--project", "proj_a"]);
     expect(result2.exitCode).toBe(1);
     const result3 = await cli(["enable", "--project", "proj_a", "--garbage"]);
@@ -120,15 +129,17 @@ describe("project management CLI", () => {
       "prompt set",
       "prompt reset",
     ]);
-    await [
-      ["prompt", "set", "--help"],
-      ["show", "--help"],
-      ["enablement", "reset", "--help"],
-    ].reduce(async (previous, args) => {
-      await previous;
-      const result = await host.harness.behavior.runCli(args);
-      expect(result.exitCode).toBe(0);
-      expect(result.stdout).toContain("--project");
-    }, Promise.resolve());
+    await runSequentially(
+      [
+        ["prompt", "set", "--help"],
+        ["show", "--help"],
+        ["enablement", "reset", "--help"],
+      ],
+      async (args) => {
+        const result = await host.harness.behavior.runCli(args);
+        expect(result.exitCode).toBe(0);
+        expect(result.stdout).toContain("--project");
+      },
+    );
   });
 });

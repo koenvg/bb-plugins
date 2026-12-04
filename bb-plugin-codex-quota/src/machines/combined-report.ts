@@ -232,10 +232,11 @@ export const combineReports = function combineReports(
   }
   sum(days.flatMap((day) => [day.totalTokens, day.uncertain?.totalTokens ?? 0]));
   const totalMoney = money(days.map((day) => day.money));
-  let observedAt = available[0].report.observedAt;
+  let { observedAt } = available[0].report;
   for (const { report } of available) {
-    if (report.observedAt < observedAt) {
-      observedAt = report.observedAt;
+    const { observedAt: reportObservedAt } = report;
+    if (reportObservedAt < observedAt) {
+      observedAt = reportObservedAt;
     }
   }
   const resolvedBounds = bounds ?? navigationBounds(Date.now(), query.timezone);

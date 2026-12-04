@@ -5,7 +5,9 @@ export interface PrTabSummary {
   unresolvedThreads: boolean;
 }
 
-const ReportSummaryContext = createContext<(summary: PrTabSummary | null) => void>(() => undefined);
+const ReportSummaryContext = createContext<(summary: PrTabSummary | null) => void>(() => {
+  // Default no-op when rendered outside ReportSummaryProvider.
+});
 
 export const ReportSummaryProvider = ReportSummaryContext.Provider;
 

@@ -535,7 +535,7 @@ export const createSessionModelReader = function createSessionModelReader(option
         check();
         return result;
       } catch {
-        return;
+        // Treat aborted or failed model probes as absent evidence.
       } finally {
         busy = false;
       }
@@ -786,7 +786,7 @@ export const createSessionModelReader = function createSessionModelReader(option
               return { kind: "return", value: paths } as const;
             }
           };
-          for await (const stepResult of (async function* () {
+          for await (const stepResult of (async function* pathProbes() {
             for (const stepInput of stepItems) {
               yield runStep(stepInput);
             }
@@ -895,7 +895,7 @@ export const createSessionModelReader = function createSessionModelReader(option
               }
               used += bytesRead;
             };
-            for await (const stepResult of (async function* () {
+            for await (const stepResult of (async function* fileChunks() {
               while (used < bytes.length) {
                 yield runStep();
               }

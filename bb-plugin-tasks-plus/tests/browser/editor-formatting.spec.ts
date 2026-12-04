@@ -107,7 +107,7 @@ test("an open mention stays 4 px below its anchor after a remote description upd
     if (!scroller) {
       throw new Error("Expected the task details scroll container");
     }
-    const bottom = node.getBoundingClientRect().bottom;
+    const { bottom } = node.getBoundingClientRect();
     scroller.scrollTo({ behavior: "instant", top: scroller.scrollTop > 20 ? 0 : 40 });
     return Math.abs(node.getBoundingClientRect().bottom - bottom);
   });

@@ -385,27 +385,28 @@ it("omits wrong-workspace, invalid headers and malformed UTF-8 records with cont
     f.db.close();
   }
 });
-it("freezes identities at header verification and omits replaced or truncated sources on resume", async () => {
-  await [false, true].reduce(async (previous, replace) => {
-    await previous;
-    const f = await fixture();
-    try {
-      await start(f);
-      await f.run({ action: "resume" }, { rows: 1 });
-      const old = f.reads();
-      if (replace) {
-        const { rename } = await import("node:fs/promises");
-        await rename(f.path, `${f.path}.old`);
-      }
-      await writeFile(f.path, `${JSON.stringify(header("pi-a", f.workspace))}\n`);
-      const v = await finish(f);
-      expect(v.generation?.diagnostics).toContain("source-changed");
-      expect(f.reads()).toBe(old);
-      expect(f.db.prepare("SELECT * FROM workspace_totals").all()).toEqual([]);
-    } finally {
-      f.db.close();
+const checkResume = async (replace: boolean) => {
+  const f = await fixture();
+  try {
+    await start(f);
+    await f.run({ action: "resume" }, { rows: 1 });
+    const old = f.reads();
+    if (replace) {
+      const { rename } = await import("node:fs/promises");
+      await rename(f.path, `${f.path}.old`);
     }
-  }, Promise.resolve());
+    await writeFile(f.path, `${JSON.stringify(header("pi-a", f.workspace))}\n`);
+    const v = await finish(f);
+    expect(v.generation?.diagnostics).toContain("source-changed");
+    expect(f.reads()).toBe(old);
+    expect(f.db.prepare("SELECT * FROM workspace_totals").all()).toEqual([]);
+  } finally {
+    f.db.close();
+  }
+};
+it("freezes identities at header verification and omits replaced or truncated sources on resume", async () => {
+  await checkResume(false);
+  await checkResume(true);
 });
 it("bounds oversized UTF-8 records, preserves original values and accepts distinct equal-valued entries", async () => {
   const f = await fixture();
@@ -757,27 +758,25 @@ it("reserves unresolved scalar exclusions across later imports and never resurre
     f.db.close();
   }
 });
+const checkHeader = async (bytes: Buffer) => {
+  const f = await fixture();
+  try {
+    await writeFile(f.path, bytes);
+    await start(f);
+    const v = await finish(f);
+    expect(v.generation?.omissions).toBe(1);
+    expect(v.generation?.diagnostics).toEqual([
+      bytes.length > 65_536 ? "oversize-record" : "invalid-record",
+    ]);
+    expect(f.db.prepare("SELECT * FROM identity_imports").all()).toEqual([]);
+    expect(JSON.stringify(v)).not.toContain("PRIVATE_");
+  } finally {
+    f.db.close();
+  }
+};
 it("classifies malformed and oversize headers without binding their claims", async () => {
-  await [Buffer.from([0xff, 10]), Buffer.from(`${"PRIVATE_HEADER".repeat(6000)}\n`)].reduce(
-    async (previous, bytes) => {
-      await previous;
-      const f = await fixture();
-      try {
-        await writeFile(f.path, bytes);
-        await start(f);
-        const v = await finish(f);
-        expect(v.generation?.omissions).toBe(1);
-        expect(v.generation?.diagnostics).toEqual([
-          bytes.length > 65_536 ? "oversize-record" : "invalid-record",
-        ]);
-        expect(f.db.prepare("SELECT * FROM identity_imports").all()).toEqual([]);
-        expect(JSON.stringify(v)).not.toContain("PRIVATE_");
-      } finally {
-        f.db.close();
-      }
-    },
-    Promise.resolve(),
-  );
+  await checkHeader(Buffer.from([0xff, 10]));
+  await checkHeader(Buffer.from(`${"PRIVATE_HEADER".repeat(6000)}\n`));
 });
 it("rejects a source replacement during the read and persists no body fragments", async () => {
   const f = await fixture();

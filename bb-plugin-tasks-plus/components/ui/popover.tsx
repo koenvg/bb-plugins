@@ -18,9 +18,13 @@ import {
 } from "./overlay-trigger.js";
 import { usePointerCoarse } from "./hooks/use-pointer-coarse.js";
 
+const noop = function noop() {
+  // Default context no-op outside Popover.
+};
+
 const ResponsivePopoverContext = React.createContext<ResponsiveOverlayContextValue>({
   isCompactViewport: false,
-  onOpenChange: () => undefined,
+  onOpenChange: noop,
   open: false,
 });
 
@@ -51,10 +55,10 @@ const Popover = ({
   );
 };
 
-const PopoverTrigger = React.forwardRef<
+const PopoverTriggerComponent: React.ForwardRefRenderFunction<
   HTMLButtonElement,
   React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Trigger>
->(function ({ asChild, children, className, ...props }, ref) {
+> = ({ asChild, children, className, ...props }, ref) => {
   const { isCompactViewport, open, onOpenChange } = useResponsivePopover();
 
   if (isCompactViewport) {
@@ -89,10 +93,11 @@ const PopoverTrigger = React.forwardRef<
       {children}
     </PopoverPrimitive.Trigger>
   );
-});
+};
+const PopoverTrigger = React.forwardRef(PopoverTriggerComponent);
 PopoverTrigger.displayName = "PopoverTrigger";
 
-const PopoverContent = React.forwardRef<
+const PopoverContentComponent: React.ForwardRefRenderFunction<
   HTMLDivElement,
   React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content> & {
     dismissOnOutsideInteraction?: boolean;
@@ -101,7 +106,7 @@ const PopoverContent = React.forwardRef<
     onMobileContentAnimationEnd?: (open: boolean) => void;
     autoFocusRef?: React.RefObject<HTMLElement | null>;
   }
->(function (
+> = (
   {
     className,
     align = "center",
@@ -118,7 +123,7 @@ const PopoverContent = React.forwardRef<
     ...props
   },
   ref,
-) {
+) => {
   const { isCompactViewport, open, onOpenChange } = useResponsivePopover();
   const isPointerCoarse = usePointerCoarse();
   const scopeProps = usePortalScopeProps();
@@ -197,13 +202,14 @@ const PopoverContent = React.forwardRef<
       </PopoverPrimitive.Content>
     </PopoverPrimitive.Portal>
   );
-});
+};
+const PopoverContent = React.forwardRef(PopoverContentComponent);
 PopoverContent.displayName = "PopoverContent";
 
-const PopoverAnchor = React.forwardRef<
+const PopoverAnchorComponent: React.ForwardRefRenderFunction<
   React.ComponentRef<typeof PopoverPrimitive.Anchor>,
   React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Anchor>
->(function ({ children, ...props }, ref) {
+> = ({ children, ...props }, ref) => {
   const { isCompactViewport } = useResponsivePopover();
 
   if (isCompactViewport) {
@@ -215,7 +221,8 @@ const PopoverAnchor = React.forwardRef<
       {children}
     </PopoverPrimitive.Anchor>
   );
-});
+};
+const PopoverAnchor = React.forwardRef(PopoverAnchorComponent);
 PopoverAnchor.displayName = "PopoverAnchor";
 
 export { Popover, PopoverTrigger, PopoverContent, PopoverAnchor };

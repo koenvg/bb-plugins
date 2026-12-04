@@ -6,6 +6,7 @@ import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import type { Annotation } from "../lib/annotation";
 import plugin from "../server";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
+
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString("base64");
 
 const setup = function setup() {
@@ -126,7 +127,7 @@ describe("annotation mention provider", () => {
     const { call, provider } = setup();
     const { id } = await call<Annotation>("create", createInput);
     const first = await provider.resolve(id);
-    const image = requireFixtureValue(first.experimental_images)[0];
+    const [image] = requireFixtureValue(first.experimental_images);
     if (image.type !== "localImage") {
       throw new Error("Expected a local image.");
     }
@@ -152,7 +153,7 @@ describe("annotation mention provider", () => {
       }
       const resolved = await provider.resolve(sent.id);
       expect(resolved.context).toContain("Too much padding");
-      const image = requireFixtureValue(resolved.experimental_images)[0];
+      const [image] = requireFixtureValue(resolved.experimental_images);
       if (image.type !== "localImage") {
         throw new Error("Expected a local image.");
       }
@@ -167,7 +168,7 @@ describe("annotation mention provider", () => {
     const unsent = await call<Annotation>("create", createInput);
     const probe = await call<Annotation>("create", { ...createInput, number: 2 });
     const resolvedValue = await provider.resolve(probe.id);
-    const image = requireFixtureValue(resolvedValue.experimental_images)[0];
+    const [image] = requireFixtureValue(resolvedValue.experimental_images);
     if (image.type !== "localImage") {
       throw new Error("Expected a local image.");
     }

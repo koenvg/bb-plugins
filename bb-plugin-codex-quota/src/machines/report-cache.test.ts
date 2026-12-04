@@ -5,6 +5,7 @@ import type { CalendarQuery } from "../history/calendar/calendar-contract.js";
 import { calendarModelCostSnapshot } from "../history/calendar/calendar-test-support.js";
 import { comparisonReasons } from "../history/calendar/calendar-comparison.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
+import { forEachSerial } from "../serial.js";
 
 const now = Date.parse("2026-10-01T12:00:00Z");
 const query: CalendarQuery = {
@@ -15,8 +16,13 @@ const query: CalendarQuery = {
   timezone: "UTC",
 };
 const deferred = () => {
-  const { promise, resolve } = Promise.withResolvers<void>();
-  return { promise, resolve };
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  return {
+    promise,
+    resolve: () => {
+      resolve(undefined);
+    },
+  };
 };
 
 it.each(["save", "removeQuery", "remove"] as const)(
@@ -77,11 +83,13 @@ it("requires the requested start to meet the compact cutoff even when cached day
 it("keeps only eight query payloads and reads chart totals from a legacy report with rankings", async () => {
   const storage = memorySummaries();
   const cache = createReportCache(storage, () => now);
-  await Array.from({ length: 9 }).reduce(async (previous, _, n) => {
-    await previous;
-    const q = { ...query, scope: { kind: "workspace" as const, workspace: `/workspace-${n}` } };
-    await cache.save("host_one", recordedFixture(q, now));
-  }, Promise.resolve());
+  await forEachSerial(
+    Array.from({ length: 9 }, (_, n) => n),
+    async (n) => {
+      const q = { ...query, scope: { kind: "workspace" as const, workspace: `/workspace-${n}` } };
+      await cache.save("host_one", recordedFixture(q, now));
+    },
+  );
   const keys = await storage.list();
   expect(keys).toHaveLength(9);
   expect(

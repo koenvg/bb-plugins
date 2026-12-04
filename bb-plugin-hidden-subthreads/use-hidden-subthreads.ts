@@ -1,5 +1,6 @@
 import { experimental_useRpcQuery } from "@get-bb/plugin-sdk/app";
-import { type ParentHiddenRollup, rpcContract } from "./contract";
+import { rpcContract } from "./contract";
+import type { ParentHiddenRollup } from "./contract";
 
 const EMPTY_BY_PARENT: Readonly<Record<string, ParentHiddenRollup>> = {};
 const EMPTY_INPUT = {};

@@ -37,8 +37,10 @@ const report = function report(query: CalendarQuery) {
 const read = async function read(query: CalendarQuery) {
   calls.push(JSON.stringify(query));
   if (first && state === "loading") {
-    const gate = Promise.withResolvers<void>();
-    pending.push(gate.resolve);
+    const gate = Promise.withResolvers<undefined>();
+    pending.push(() => {
+      gate.resolve(undefined);
+    });
     await gate.promise;
   }
   if (retryBlocked) {

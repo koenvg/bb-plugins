@@ -12,6 +12,7 @@ import type { ImportCommand, ImportView } from "./import/import-contract.js";
 import { createHistoryMaintenance } from "./history-maintenance.js";
 import type { HistoryDependencies, HistoryReadContext } from "./history-maintenance.js";
 import { abortable } from "../activity/activity-cancellation.js";
+import { forEachSerial } from "../serial.js";
 import { prepareHostReport } from "./report-preparation-host.js";
 import type { hostPreparationSchema } from "./report-preparation-contract.js";
 import type { z } from "zod";
@@ -117,12 +118,8 @@ export const createHostHistory = function createHostHistory(
       dayCache.clear();
       lifecycle.abort();
       void queue
-        .finally(async () => {
-          for (const source of nativeSources) {
-            await source.dispose();
-          }
-        })
-        .catch(() => undefined);
+        .finally(() => forEachSerial(nativeSources, (source) => source.dispose()))
+        .catch(() => null);
     },
     prepare: (context) =>
       serialize(context, (scoped) => prepareHostReport(scoped, deps, nativeSources), {

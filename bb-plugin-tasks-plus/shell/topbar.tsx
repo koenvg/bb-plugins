@@ -287,7 +287,7 @@ export const TasksTopbar = ({
         );
       }
       default: {
-        return;
+        return null;
       }
     }
   })();

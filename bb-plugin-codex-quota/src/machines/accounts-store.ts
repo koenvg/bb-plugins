@@ -234,7 +234,8 @@ export class MachineAccountsStore {
         options.onSuccess?.(parsed);
         feed.data = parsed;
         feed.failed = false;
-        feed.updatedSeq = this.sequence += 1;
+        this.sequence += 1;
+        feed.updatedSeq = this.sequence;
       } catch (error) {
         if (!valid()) {
           return;
@@ -365,13 +366,17 @@ export class MachineAccountsStore {
     if (!antigravity) {
       return codex.promise;
     }
-    return Promise.all([codex.promise, antigravity.promise]).then(() => undefined);
+    return (async () => {
+      await Promise.all([codex.promise, antigravity.promise]);
+    })();
   };
 }
 const pickLowest = (views: readonly QuotaStatus[]) => {
   const candidates = views.flatMap((view) => {
     const remaining = view.snapshot?.bindingRemainingPercent;
-    return (view.state === "fresh" || view.state === "stale") && remaining != null
+    return (view.state === "fresh" || view.state === "stale") &&
+      remaining !== null &&
+      remaining !== undefined
       ? [{ remaining, view }]
       : [];
   });

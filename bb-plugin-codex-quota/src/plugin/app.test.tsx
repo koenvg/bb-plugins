@@ -161,7 +161,7 @@ describe("all-machine Codex slots", () => {
     const page = f.dashboard();
     const allowance = page.getByRole("region", { name: "Account allowance" });
     const chart = page.getByRole("region", { name: "All-machine recorded usage" });
-    expect(allowance.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(4);
+    expect(allowance.compareDocumentPosition(chart)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     await waitFor(() => {
       expect(within(allowance).getByText("<1 credits").textContent).toBe("<1 credits");
       expect(within(chart).getByLabelText("Recorded token subtotal").textContent).toBe(

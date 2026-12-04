@@ -625,25 +625,23 @@ const ThreadListNotices = ({
   archiveError: boolean;
   empty: boolean;
   emptyCopy: string;
-}) => {
-  return (
-    <>
-      {status === "loading" ? <output className="block">Loading threads…</output> : null}
-      {status === "error" ? <p role="alert">Threads are unavailable.</p> : null}
-      {archiveLoading ? (
-        <output className="block p-2 text-muted-foreground">Loading archived threads…</output>
-      ) : null}
-      {archiveError ? (
-        <p role="alert" className="p-2 text-destructive">
-          Archived threads are unavailable.
-        </p>
-      ) : null}
-      {status === "ready" && !archiveLoading && !archiveError && empty ? (
-        <p className="p-2 text-muted-foreground">{emptyCopy}</p>
-      ) : null}
-    </>
-  );
-};
+}) => (
+  <>
+    {status === "loading" ? <output className="block">Loading threads…</output> : null}
+    {status === "error" ? <p role="alert">Threads are unavailable.</p> : null}
+    {archiveLoading ? (
+      <output className="block p-2 text-muted-foreground">Loading archived threads…</output>
+    ) : null}
+    {archiveError ? (
+      <p role="alert" className="p-2 text-destructive">
+        Archived threads are unavailable.
+      </p>
+    ) : null}
+    {status === "ready" && !archiveLoading && !archiveError && empty ? (
+      <p className="p-2 text-muted-foreground">{emptyCopy}</p>
+    ) : null}
+  </>
+);
 
 const ArchivePagination = ({
   archived,
@@ -673,7 +671,9 @@ const ArchivePagination = ({
       disabled={archived.isFetchingNextPage}
       className="mt-2 w-full rounded-md border border-border px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent disabled:opacity-50"
       onClick={() => {
-        void archived.fetchNextPage().catch(() => undefined);
+        void archived.fetchNextPage().catch(() => {
+          // Archive pagination errors surface via archived.isFetchNextPageError.
+        });
       }}
     >
       {label}
@@ -693,7 +693,7 @@ const useHeldTree = function useHeldTree(
   const priorPlacement = activeThreadId ? previous.placements.get(activeThreadId) : undefined;
   let heldTree = selected;
   if (selected && previous.heldTree?.rootId === selected.rootId) {
-    heldTree = previous.heldTree;
+    ({ heldTree } = previous);
   } else if (selected && priorPlacement?.rootId === selected.rootId) {
     heldTree = priorPlacement;
   }
@@ -705,7 +705,7 @@ const useHeldTree = function useHeldTree(
 
 const ThreadList = (props: PluginThreadListProps & { snoozeClient: SnoozeClient }) => {
   const [prefs, setPrefs] = useState(readPreferences);
-  const [nameRequest, requestName] = useState<NameRequest | null>(null);
+  const [nameRequest, setNameRequest] = useState<NameRequest | null>(null);
   const lifecycles = prefs.tab === "all" ? prefs.lifecycles : ACTIVE_ONLY;
   const {
     status,
@@ -814,7 +814,7 @@ const ThreadList = (props: PluginThreadListProps & { snoozeClient: SnoozeClient 
             title="Create section"
             className={TOOL_BUTTON}
             onClick={() => {
-              requestName({
+              setNameRequest({
                 action: "Create",
                 failure: "Could not create section.",
                 initialName: "",
@@ -863,7 +863,7 @@ const ThreadList = (props: PluginThreadListProps & { snoozeClient: SnoozeClient 
                   item={item}
                   onToggle={() => toggle("collapsedGroups", item.id)}
                   onNewThread={newThreadAction(item)}
-                  menu={groupMenuItems(item, sdk, requestName)}
+                  menu={groupMenuItems(item, sdk, setNameRequest)}
                 />
               ) : (
                 <ThreadRow
@@ -882,7 +882,7 @@ const ThreadList = (props: PluginThreadListProps & { snoozeClient: SnoozeClient 
                   pullRequest={pullRequests.get(item.thread.id) ?? null}
                   wakeAt={snoozes.snoozed.get(item.thread.id)}
                   snoozes={snoozes}
-                  requestName={requestName}
+                  requestName={setNameRequest}
                 />
               ),
             )}
@@ -900,7 +900,7 @@ const ThreadList = (props: PluginThreadListProps & { snoozeClient: SnoozeClient 
         />
       </div>
       {nameRequest ? (
-        <NameDialog request={nameRequest} onDismiss={() => requestName(null)} />
+        <NameDialog request={nameRequest} onDismiss={() => setNameRequest(null)} />
       ) : null}
     </div>
   );

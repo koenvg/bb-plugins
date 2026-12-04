@@ -37,22 +37,20 @@ interface MergeActionButtonProps {
   showError?: boolean;
 }
 
-const ActionButton = ({ icon, label, busyLabel, running, size, ...rest }: ActionButtonProps) => {
-  return (
-    <button
-      type="button"
-      className={cn(PRIMARY_CLASS, SIZE_CLASS[size])}
-      disabled={running}
-      {...rest}
-    >
-      <Icon
-        name={running ? "Spinner" : icon}
-        className={cn(ICON_SIZE_CLASS[size], running && "animate-spin motion-reduce:animate-none")}
-      />
-      {running ? busyLabel : label}
-    </button>
-  );
-};
+const ActionButton = ({ icon, label, busyLabel, running, size, ...rest }: ActionButtonProps) => (
+  <button
+    type="button"
+    className={cn(PRIMARY_CLASS, SIZE_CLASS[size])}
+    disabled={running}
+    {...rest}
+  >
+    <Icon
+      name={running ? "Spinner" : icon}
+      className={cn(ICON_SIZE_CLASS[size], running && "animate-spin motion-reduce:animate-none")}
+    />
+    {running ? busyLabel : label}
+  </button>
+);
 
 export const MergeConfirmation = ({
   pr,

@@ -6,19 +6,19 @@ import { createQuotaHostEntry } from "../plugin/host.js";
 it.each(["auth", "quota"])(
   "settles a quota read on disposal during a noncooperative %s call",
   async (phase) => {
-    const { promise: held, resolve: release } = Promise.withResolvers<void>();
-    const { promise: started, resolve: entered } = Promise.withResolvers<void>();
+    const { promise: held, resolve: release } = Promise.withResolvers<undefined>();
+    const { promise: started, resolve: entered } = Promise.withResolvers<undefined>();
     const harness = experimental_createHostEntryHarness(
       createQuotaHostEntry({
         auth: async () => {
           if (phase === "auth") {
-            entered();
+            entered(undefined);
             await held;
           }
           return { identity: "private-identity", status: "ok", token: "private-token" };
         },
         read: async () => {
-          entered();
+          entered(undefined);
           await held;
           return { snapshot: null, status: "service" };
         },
@@ -36,7 +36,7 @@ it.each(["auth", "quota"])(
       expect(result).toEqual({ reason: "selection-changed", snapshot: null, state: "unavailable" });
     } finally {
       deadline.abort();
-      release();
+      release(undefined);
       await pending;
     }
   },

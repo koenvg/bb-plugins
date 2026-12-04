@@ -5,6 +5,7 @@ import { calendarSnapshot } from "./calendar-test-support.js";
 import { chartData } from "./calendar-chart-data.js";
 import type { CapturedSubtotal } from "./calendar-model-costs.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
+
 const query: CalendarQuery = {
   group: "workspace",
   scope: { kind: "host" },

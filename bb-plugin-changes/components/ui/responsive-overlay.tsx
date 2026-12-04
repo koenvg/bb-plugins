@@ -12,6 +12,7 @@ import { useIsCompactViewport } from "./hooks/use-compact-viewport.js";
 import { usePointerCoarse } from "./hooks/use-pointer-coarse.js";
 import { usePortalScopeProps } from "../../lib/portal-scope.js";
 import { cn } from "../../lib/utils.js";
+
 export interface ResponsiveOverlayContextValue {
   isCompactViewport: boolean;
   open: boolean;
@@ -141,13 +142,10 @@ interface MobileTriggerProps {
   children: React.ReactNode;
   onClick?: React.MouseEventHandler<HTMLButtonElement>;
 }
-export const MobileTrigger = React.forwardRef<
+const renderMobileTrigger: React.ForwardRefRenderFunction<
   HTMLButtonElement,
   MobileTriggerProps & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, keyof MobileTriggerProps>
->(function (
-  { asChild, open, onOpenChange, haspopup, onClick, children, className, ...domProps },
-  ref,
-) {
+> = ({ asChild, open, onOpenChange, haspopup, onClick, children, className, ...domProps }, ref) => {
   const triggerClassName = getOverlayTriggerClassName(className);
   const handleClick: React.MouseEventHandler<HTMLButtonElement> = (e) => {
     onClick?.(e);
@@ -190,7 +188,8 @@ export const MobileTrigger = React.forwardRef<
       {children}
     </button>
   );
-});
+};
+export const MobileTrigger = React.forwardRef(renderMobileTrigger);
 MobileTrigger.displayName = "MobileTrigger";
 const RADIX_CONTENT_PROP_NAMES = [
   "side",
@@ -296,11 +295,13 @@ const getDrawerFocusableElements = function getDrawerFocusableElements(
   panel: HTMLElement,
 ): HTMLElement[] {
   const focusable: HTMLElement[] = [];
-  panel.querySelectorAll<HTMLElement>(PERSISTENT_DRAWER_FOCUSABLE_SELECTOR).forEach((element) => {
+  const elements = panel.querySelectorAll<HTMLElement>(PERSISTENT_DRAWER_FOCUSABLE_SELECTOR);
+  for (let index = 0; index < elements.length; index += 1) {
+    const element = elements.item(index);
     if (element.closest('[aria-hidden="true"], [inert]') === null) {
       focusable.push(element);
     }
-  });
+  }
   return focusable;
 };
 const handleDrawerTab = function handleDrawerTab(event: KeyboardEvent, panel: HTMLElement): void {

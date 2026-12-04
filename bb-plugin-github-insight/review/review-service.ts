@@ -139,6 +139,16 @@ const matchesPreviewBasis = function matchesPreviewBasis(
   );
 };
 
+const hasPreviewFiles = function hasPreviewFiles(files: readonly ReviewFile[]): boolean {
+  return files.some(
+    (file) =>
+      isRasterPath(file.path) ||
+      isRasterPath(file.previousPath ?? "") ||
+      isVideoPath(file.path) ||
+      isVideoPath(file.previousPath ?? ""),
+  );
+};
+
 export const createReviewService = function createReviewService(deps: ReviewServiceDeps) {
   const loadedPrs = createReadCache<LoadedPr>({ now: deps.now, sameData: samePr });
   const viewers = new Map<string, Set<string>>();
@@ -159,16 +169,6 @@ export const createReviewService = function createReviewService(deps: ReviewServ
       }
       throw error;
     }
-  };
-
-  const hasPreviewFiles = function hasPreviewFiles(files: readonly ReviewFile[]): boolean {
-    return files.some(
-      (file) =>
-        isRasterPath(file.path) ||
-        isRasterPath(file.previousPath ?? "") ||
-        isVideoPath(file.path) ||
-        isVideoPath(file.previousPath ?? ""),
-    );
   };
 
   const readImageBasis = async function readImageBasis(
@@ -232,12 +232,18 @@ export const createReviewService = function createReviewService(deps: ReviewServ
   };
 
   const fetchPr = async function fetchPr(target: PrTarget): Promise<LoadedPr> {
-    return (await loadedPrs.fetch(prKey(target.ref), () => readPr(target))).value;
+    const fetched = await loadedPrs.fetch(prKey(target.ref), () => readPr(target));
+    return fetched.value;
   };
 
   const loadedPr = async function loadedPr(target: PrTarget): Promise<LoadedPr> {
     const key = prKey(target.ref);
-    return loadedPrs.peek(key) ?? (await loadedPrs.shared(key, () => readPr(target))).value;
+    const cached = loadedPrs.peek(key);
+    if (cached !== null) {
+      return cached;
+    }
+    const fetched = await loadedPrs.shared(key, () => readPr(target));
+    return fetched.value;
   };
 
   const viewersOf = function viewersOf(key: string): Set<string> {
@@ -256,17 +262,20 @@ export const createReviewService = function createReviewService(deps: ReviewServ
     if (loadedPrs.isFresh(key)) {
       return;
     }
-    void loadedPrs
-      .shared(key, () => readPr(target))
-      .then(async ({ value, changed }) => {
+    const run = async () => {
+      try {
+        const { value, changed } = await loadedPrs.shared(key, () => readPr(target));
         if (changed) {
           for (const viewer of viewersOf(key)) {
             deps.publishReview({ threadId: viewer });
           }
         }
         await deps.drafts.liveDrafts(target.ref, value.collected);
-      })
-      .catch(() => {});
+      } catch {
+        // Revalidation is best-effort; cached data stays visible.
+      }
+    };
+    void run();
   };
 
   const prefetch = async function prefetch(threadId: string): Promise<void> {
@@ -497,18 +506,14 @@ export const createReviewService = function createReviewService(deps: ReviewServ
     set,
     remove,
   }: UpdateViewedRequest): Promise<ActionResult> {
-    return Promise.try(() => {
-      return withPrRef(threadId, (pr) => deps.viewed.update(pr, set, remove));
-    });
+    return Promise.try(() => withPrRef(threadId, (pr) => deps.viewed.update(pr, set, remove)));
   };
 
   const markCommentsSeen = function markCommentsSeen({
     threadId,
     commentIds,
   }: MarkCommentsSeenRequest): Promise<ActionResult> {
-    return Promise.try(() => {
-      return withPrRef(threadId, (pr) => deps.markCommentsSeen(pr, commentIds));
-    });
+    return Promise.try(() => withPrRef(threadId, (pr) => deps.markCommentsSeen(pr, commentIds)));
   };
 
   const sendToAgent = async function sendToAgent(

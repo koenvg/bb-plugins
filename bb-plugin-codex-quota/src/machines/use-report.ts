@@ -37,9 +37,9 @@ export const useMachineReport = function useMachineReport(
   }, [read, snapshot, query, trigger]);
   const scheduled = useRef(trigger);
   useEffect(() => {
-    const { query, trigger } = requestInputs.current;
-    scheduled.current = trigger;
-    if (!query) {
+    const { query: currentQuery, trigger: currentTrigger } = requestInputs.current;
+    scheduled.current = currentTrigger;
+    if (!currentQuery) {
       schedule.current = null;
       return;
     }
@@ -49,7 +49,7 @@ export const useMachineReport = function useMachineReport(
     let trailing = false;
     const validate = (raw: unknown) => {
       const value = reportsSchema.parse(raw);
-      combineReports(value, query);
+      combineReports(value, currentQuery);
       return value;
     };
     const request = () => {
@@ -64,7 +64,9 @@ export const useMachineReport = function useMachineReport(
       setPending(true);
       void Promise.resolve()
         .then(() =>
-          active ? requestInputs.current.read({ prepare: false, query, refresh: false }) : null,
+          active
+            ? requestInputs.current.read({ prepare: false, query: currentQuery, refresh: false })
+            : null,
         )
         .then((raw) => {
           if (!active) {
@@ -99,17 +101,17 @@ export const useMachineReport = function useMachineReport(
     // Neither optional storage nor remote collection can hold the other's first result.
     if (requestInputs.current.snapshot) {
       void Promise.resolve()
-        .then(() => (active ? requestInputs.current.snapshot?.({ query }) : null))
+        .then(() => (active ? requestInputs.current.snapshot?.({ query: currentQuery }) : null))
         .then((raw) => {
           if (!active || livePublished) {
             return;
           }
           const value = lastKnown(validate(raw));
           return setSource((old) =>
-            old?.key === key && combineReports(old.value, query) ? old : { key, value },
+            old?.key === key && combineReports(old.value, currentQuery) ? old : { key, value },
           );
         })
-        .catch(() => {});
+        .catch(() => null);
     }
     request();
     return () => {
@@ -125,7 +127,7 @@ export const useMachineReport = function useMachineReport(
     schedule.current?.();
   }, [trigger]);
   const latest = query && now !== undefined ? latestStart(now, query.timezone) : undefined;
-  const compactCutoff = now !== undefined ? compactRetentionCutoff(now) : undefined;
+  const compactCutoff = now === undefined ? undefined : compactRetentionCutoff(now);
   const bounds = useMemo(
     () => (latest && compactCutoff ? { compactCutoff, latest } : undefined),
     [compactCutoff, latest],

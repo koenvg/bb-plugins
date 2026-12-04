@@ -472,18 +472,18 @@ export const installAnnotator = function installAnnotator(
     win.addEventListener(type, onKey, true);
   }
   const api: AnnotatorApi = {
-    hide() {
+    async hide() {
       host.style.visibility = "hidden";
-      const { promise, resolve } = Promise.withResolvers<void>();
+      const { promise, resolve } = Promise.withResolvers<undefined>();
       win.requestAnimationFrame(() => {
         win.requestAnimationFrame(() => {
-          resolve();
+          resolve(undefined);
         });
       });
-      return promise;
+      await promise;
     },
     ping() {
-      return undefined;
+      // Liveness probe; no work required.
     },
     saveFailed(message) {
       pendingSave?.showError(message);
