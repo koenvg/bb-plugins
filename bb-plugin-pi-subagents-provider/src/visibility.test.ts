@@ -34,4 +34,27 @@ describe("provider visibility raw events", () => {
       kind: "error",
     });
   });
+
+  it.each([
+    "queue_update",
+    "session_info_changed",
+    "summarization_retry_attempt_start",
+    "summarization_retry_finished",
+    "summarization_retry_scheduled",
+    "thinking_level_changed",
+  ])("classifies undisplayed Pi session event %s as noise", (type) => {
+    expect(
+      piVisibilityMetadata.describeRawEvent({
+        jsonrpc: "2.0",
+        method: "sdk/message",
+        params: {
+          message: { type },
+          threadId: "t1",
+        },
+      }),
+    ).toEqual({
+      coverage: "noise",
+      kind: `sdk/${type}`,
+    });
+  });
 });
