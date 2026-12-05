@@ -266,6 +266,38 @@ describe("pi delta translation equivalence", () => {
     expect(events).toEqual([]);
   });
 
+  const undisplayedSessionEvents: AgentSessionEvent[] = [
+    { level: "medium", type: "thinking_level_changed" },
+    { followUp: [], steering: ["steer"], type: "queue_update" },
+    { name: "Renamed", type: "session_info_changed" },
+    {
+      attempt: 1,
+      delayMs: 1000,
+      errorMessage: "overloaded",
+      maxAttempts: 3,
+      type: "summarization_retry_scheduled",
+    },
+    {
+      reason: "threshold",
+      source: "compaction",
+      type: "summarization_retry_attempt_start",
+    },
+    { type: "summarization_retry_finished" },
+  ];
+
+  it.each(
+    undisplayedSessionEvents.flatMap((event) =>
+      [false, true].map((activeTurn) => ({ activeTurn, event })),
+    ),
+  )("drops $event.type as internal noise (active turn: $activeTurn)", ({ activeTurn, event }) => {
+    const harness = createHarness();
+    if (activeTurn) {
+      harness.translate(sdkMessage(loadFixture("agent-start.json")));
+    }
+
+    expect(harness.translate(sdkMessage(event))).toEqual([]);
+  });
+
   it("keeps turn_start as internal noise while agent_start owns the bb turn", () => {
     const harness = createHarness();
     harness.translate(loadFixture("agent-start.json"));

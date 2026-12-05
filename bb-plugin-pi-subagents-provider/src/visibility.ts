@@ -25,22 +25,26 @@ type PiAssistantEventType =
 
 type PiMessageBoundaryRole = "assistant" | "custom" | "system" | "toolResult" | "user" | "unknown";
 
-type PiSdkEventType =
-  | "agent_end"
-  | "agent_start"
-  | "auto_retry_end"
-  | "auto_retry_start"
-  | "compaction_end"
-  | "compaction_start"
-  | "message_end"
-  | "message_start"
-  | "message_update"
-  | "tool_execution_end"
-  | "tool_execution_start"
-  | "tool_execution_update"
-  | "turn_end"
-  | "turn_start"
-  | "unknown";
+const SIMPLE_SDK_EVENT_COVERAGE = {
+  agent_end: "normalized",
+  agent_start: "normalized",
+  auto_retry_end: "noise",
+  auto_retry_start: "noise",
+  compaction_end: "normalized",
+  compaction_start: "normalized",
+  queue_update: "noise",
+  session_info_changed: "noise",
+  summarization_retry_attempt_start: "noise",
+  summarization_retry_finished: "noise",
+  summarization_retry_scheduled: "noise",
+  thinking_level_changed: "noise",
+  tool_execution_end: "normalized",
+  tool_execution_update: "normalized",
+  turn_end: "noise",
+  turn_start: "noise",
+} as const satisfies Record<string, "noise" | "normalized">;
+
+type PiSimpleSdkEventType = keyof typeof SIMPLE_SDK_EVENT_COVERAGE;
 
 interface PiThreadIdentityRawEvent {
   kind: "thread/identity";
@@ -69,10 +73,7 @@ interface PiBookkeepingRawEvent {
 
 interface PiSimpleSdkRawEvent {
   kind: "sdk/simple";
-  sdkType: Exclude<
-    PiSdkEventType,
-    "message_end" | "message_start" | "message_update" | "tool_execution_start" | "unknown"
-  >;
+  sdkType: PiSimpleSdkEventType;
 }
 
 interface PiMessageBoundaryRawEvent {
@@ -145,28 +146,10 @@ const assertNever = function assertNever(value: never): never {
   throw new Error(`Unhandled Pi visibility value: ${String(value)}`);
 };
 
-const toPiSdkEventType = function toPiSdkEventType(type: string | undefined): PiSdkEventType {
-  switch (type) {
-    case "agent_end":
-    case "agent_start":
-    case "auto_retry_end":
-    case "auto_retry_start":
-    case "compaction_end":
-    case "compaction_start":
-    case "message_end":
-    case "message_start":
-    case "message_update":
-    case "tool_execution_end":
-    case "tool_execution_start":
-    case "tool_execution_update":
-    case "turn_end":
-    case "turn_start": {
-      return type;
-    }
-    default: {
-      return "unknown";
-    }
-  }
+const isSimpleSdkEventType = function isSimpleSdkEventType(
+  type: string | undefined,
+): type is PiSimpleSdkEventType {
+  return type !== undefined && Object.hasOwn(SIMPLE_SDK_EVENT_COVERAGE, type);
 };
 
 const toPiMessageBoundaryRole = function toPiMessageBoundaryRole(
@@ -235,63 +218,39 @@ const parsePiSdkEvent = function parsePiSdkEvent(
   event: JsonRpcMessage,
   message: Record<string, unknown>,
 ): PiRawEvent {
-  const sdkType = toPiSdkEventType(getStringProperty(message, "type"));
-  switch (sdkType) {
-    case "message_start":
-    case "message_end": {
-      const payload = getRecordProperty(message, "message");
-      return {
-        kind: "sdk/message-boundary",
-        role: toPiMessageBoundaryRole(payload ? getStringProperty(payload, "role") : undefined),
-        sdkType,
-      };
-    }
-
-    case "message_update": {
-      const assistantMessageEvent = getRecordProperty(message, "assistantMessageEvent");
-      return {
-        assistantEventType: toPiAssistantEventType(
-          assistantMessageEvent ? getStringProperty(assistantMessageEvent, "type") : undefined,
-        ),
-        content: assistantMessageEvent
-          ? getStringProperty(assistantMessageEvent, "content")
-          : undefined,
-        delta: assistantMessageEvent
-          ? getStringProperty(assistantMessageEvent, "delta")
-          : undefined,
-        hasThinkingStartContent: hasPiThinkingStartContent(event),
-        kind: "sdk/message_update",
-      };
-    }
-
-    case "tool_execution_start": {
-      return { kind: "sdk/tool_execution_start" };
-    }
-
-    case "agent_end":
-    case "agent_start":
-    case "auto_retry_end":
-    case "auto_retry_start":
-    case "compaction_end":
-    case "compaction_start":
-    case "tool_execution_end":
-    case "tool_execution_update":
-    case "turn_end":
-    case "turn_start": {
-      return {
-        kind: "sdk/simple",
-        sdkType,
-      };
-    }
-
-    case "unknown": {
-      return { kind: "sdk/unknown" };
-    }
-
-    default: {
-      return assertNever(sdkType);
-    }
+  const rawType = getStringProperty(message, "type");
+  if (rawType === "message_start" || rawType === "message_end") {
+    const payload = getRecordProperty(message, "message");
+    return {
+      kind: "sdk/message-boundary",
+      role: toPiMessageBoundaryRole(payload ? getStringProperty(payload, "role") : undefined),
+      sdkType: rawType,
+    };
   }
+  if (rawType === "message_update") {
+    const assistantMessageEvent = getRecordProperty(message, "assistantMessageEvent");
+    return {
+      assistantEventType: toPiAssistantEventType(
+        assistantMessageEvent ? getStringProperty(assistantMessageEvent, "type") : undefined,
+      ),
+      content: assistantMessageEvent
+        ? getStringProperty(assistantMessageEvent, "content")
+        : undefined,
+      delta: assistantMessageEvent ? getStringProperty(assistantMessageEvent, "delta") : undefined,
+      hasThinkingStartContent: hasPiThinkingStartContent(event),
+      kind: "sdk/message_update",
+    };
+  }
+  if (rawType === "tool_execution_start") {
+    return { kind: "sdk/tool_execution_start" };
+  }
+  if (isSimpleSdkEventType(rawType)) {
+    return {
+      kind: "sdk/simple",
+      sdkType: rawType,
+    };
+  }
+  return { kind: "sdk/unknown" };
 };
 
 const parsePiRawEvent = function parsePiRawEvent(event: JsonRpcMessage): PiRawEvent {
@@ -329,25 +288,10 @@ const parsePiRawEvent = function parsePiRawEvent(event: JsonRpcMessage): PiRawEv
 const describeSimpleSdkEvent = function describeSimpleSdkEvent(
   event: Extract<PiRawEvent, { kind: "sdk/simple" }>,
 ): ProviderRawEventDescription {
-  switch (event.sdkType) {
-    case "agent_end":
-    case "agent_start":
-    case "compaction_end":
-    case "compaction_start":
-    case "tool_execution_end":
-    case "tool_execution_update": {
-      return { coverage: "normalized", kind: `sdk/${event.sdkType}` };
-    }
-    case "auto_retry_end":
-    case "auto_retry_start":
-    case "turn_end":
-    case "turn_start": {
-      return { coverage: "noise", kind: `sdk/${event.sdkType}` };
-    }
-    default: {
-      return assertNever(event.sdkType);
-    }
-  }
+  return {
+    coverage: SIMPLE_SDK_EVENT_COVERAGE[event.sdkType],
+    kind: `sdk/${event.sdkType}`,
+  };
 };
 
 const describeSdkMessageUpdate = function describeSdkMessageUpdate(
