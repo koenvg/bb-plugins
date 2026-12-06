@@ -873,7 +873,7 @@ it("ingests PLANNER_RESPONSE events when cache_read_tokens or thinking_tokens is
   });
 });
 
-it("leaves unknown and missing Gemini models unpriced and reports partial pricing alongside priced models", async () => {
+it("leaves unknown and missing models unpriced and reports partial pricing alongside priced models", async () => {
   const f = await setup();
   await writeTranscript(
     f.antigravityHome,
@@ -897,6 +897,18 @@ it("leaves unknown and missing Gemini models unpriced and reports partial pricin
         model: undefined,
         output_tokens: 50,
       }),
+      plannerResponse(4, {
+        cache_read_tokens: 1000,
+        input_tokens: 500,
+        model: "claude-opus-5-5-medium",
+        output_tokens: 100,
+      }),
+      plannerResponse(5, {
+        cache_read_tokens: 1000,
+        input_tokens: 500,
+        model: "gemini-4-hydrogen-tiered-high",
+        output_tokens: 200,
+      }),
     ]),
   );
 
@@ -904,11 +916,11 @@ it("leaves unknown and missing Gemini models unpriced and reports partial pricin
   const report = await f.report();
 
   expect(report.summary.money).toEqual({
-    capturedCost: 0.0045,
+    capturedCost: expect.closeTo(0.011025, 12),
     pricedEntities: 1,
-    pricedRecords: 1,
+    pricedRecords: 3,
     reason: "missing-prices",
-    records: 3,
+    records: 5,
     state: "partial",
   });
   const dec2 = requireFixtureValue(report.days.find((day) => day.date === "2026-12-02"));
@@ -918,6 +930,26 @@ it("leaves unknown and missing Gemini models unpriced and reports partial pricin
         model: "gemini-4-neon-high",
         money: {
           capturedCost: 0.0045,
+          pricedRecords: 1,
+          reason: "ok",
+          records: 1,
+          state: "available",
+        },
+      },
+      {
+        model: "claude-opus-5-5-medium",
+        money: {
+          capturedCost: 0.0042,
+          pricedRecords: 1,
+          reason: "ok",
+          records: 1,
+          state: "available",
+        },
+      },
+      {
+        model: "gemini-4-hydrogen-tiered-high",
+        money: {
+          capturedCost: 0.002325,
           pricedRecords: 1,
           reason: "ok",
           records: 1,
@@ -1014,6 +1046,18 @@ it("backfills legacy unpriced Antigravity rows without repricing existing costs,
         model: "gemini-4-carbon-medium",
         output_tokens: 100,
       }),
+      plannerResponse(4, {
+        cache_read_tokens: 1000,
+        input_tokens: 500,
+        model: "claude-opus-5-5-medium",
+        output_tokens: 100,
+      }),
+      plannerResponse(5, {
+        cache_read_tokens: 1000,
+        input_tokens: 500,
+        model: "gemini-4-hydrogen-tiered-high",
+        output_tokens: 200,
+      }),
     ]),
   );
 
@@ -1065,7 +1109,11 @@ it("backfills legacy unpriced Antigravity rows without repricing existing costs,
       .all() as { event_id: string; payload: string }[];
     for (const row of rows) {
       const record = JSON.parse(row.payload) as Record<string, unknown>;
-      if (record.model === "gemini-4-neon-high") {
+      if (
+        record.model === "gemini-4-neon-high" ||
+        record.model === "claude-opus-5-5-medium" ||
+        record.model === "gemini-4-hydrogen-tiered-high"
+      ) {
         const legacyPayload = JSON.stringify({ ...record, capturedCost: null });
         db.prepare("UPDATE usage_events SET payload=? WHERE event_id=?").run(
           legacyPayload,
@@ -1099,11 +1147,11 @@ it("backfills legacy unpriced Antigravity rows without repricing existing costs,
     throw new Error(report.reason);
   }
   expect(report.summary.money).toEqual({
-    capturedCost: 0.1278,
+    capturedCost: expect.closeTo(0.134325, 12),
     pricedEntities: 1,
-    pricedRecords: 2,
+    pricedRecords: 4,
     reason: "missing-prices",
-    records: 4,
+    records: 6,
     state: "partial",
   });
 
@@ -1122,9 +1170,23 @@ it("backfills legacy unpriced Antigravity rows without repricing existing costs,
     expect(byModel).toEqual([
       {
         accepted: 1,
+        cost: 0.0042,
+        model: "claude-opus-5-5-medium",
+        payloadCost: 0.0042,
+        source: "antigravity-native",
+      },
+      {
+        accepted: 1,
         cost: 0.123,
         model: "gemini-4-carbon-medium",
         payloadCost: 0.123,
+        source: "antigravity-native",
+      },
+      {
+        accepted: 1,
+        cost: 0.002325,
+        model: "gemini-4-hydrogen-tiered-high",
+        payloadCost: 0.002325,
         source: "antigravity-native",
       },
       {
@@ -1168,11 +1230,11 @@ it("backfills legacy unpriced Antigravity rows without repricing existing costs,
     throw new Error(afterReread.reason);
   }
   expect(afterReread.summary.money).toEqual({
-    capturedCost: 0.1278,
+    capturedCost: expect.closeTo(0.134325, 12),
     pricedEntities: 1,
-    pricedRecords: 2,
+    pricedRecords: 4,
     reason: "missing-prices",
-    records: 4,
+    records: 6,
     state: "partial",
   });
 

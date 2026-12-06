@@ -11,7 +11,7 @@ import type { RecordedUsageFact } from "../recorded-usage.js";
 import { usageDigest, usageEvidence } from "../collection/usage-evidence.js";
 import { usageRecordSchema } from "../collection/usage-record.js";
 import { hash, responseKey } from "../storage/usage-metadata.js";
-import { estimateGeminiCost } from "./gemini-pricing.js";
+import { estimateAntigravityCost } from "./antigravity-pricing.js";
 import { missing, openSource, proveDirectory, stamp } from "./native-source.js";
 import { count, object, readBoundedNativeFile, scalar, uuid } from "./native-common.js";
 import type { NativeSourceReader, NativeSourceRow } from "./native-common.js";
@@ -184,7 +184,7 @@ const decodeAntigravityLine = function decodeAntigravityLine(
   const id = `${conversationId}:${stepIndex}`;
   const key = responseKey(db, id, "antigravity");
   const model = scalar(row.model, 128);
-  const capturedCost = estimateGeminiCost(model, { cacheRead, input, output });
+  const capturedCost = estimateAntigravityCost(model, { cacheRead, input, output });
   return {
     fact: {
       capturedCost,
@@ -250,7 +250,7 @@ const backfillAntigravityPrices = function backfillAntigravityPrices(
       if (!parsed.success || parsed.data.capturedCost !== null) {
         continue;
       }
-      const cost = estimateGeminiCost(parsed.data.model, {
+      const cost = estimateAntigravityCost(parsed.data.model, {
         cacheRead: parsed.data.cacheReadTokens,
         input: parsed.data.inputTokens,
         output: parsed.data.outputTokens,
