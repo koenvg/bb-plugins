@@ -45,6 +45,19 @@ const modelCostLabel = function modelCostLabel(money: CapturedSubtotal): string 
   }
   return capturedEstimate(money.capturedCost);
 };
+const modelRow = "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4";
+const ModelLabel = ({ color, label }: { color: string; label: string }) => (
+  <span className="flex min-w-0 items-center gap-2 text-muted-foreground">
+    <span
+      aria-hidden="true"
+      className="size-2.5 shrink-0 rounded-sm"
+      style={{ backgroundColor: color }}
+    />
+    <span className="min-w-0 truncate" title={label}>
+      {label}
+    </span>
+  </span>
+);
 const CapturedCostModels = ({
   series,
   facts,
@@ -60,18 +73,11 @@ const CapturedCostModels = ({
         return (
           <li
             key={item.key}
-            className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4"
+            className={modelRow}
             title={`${subtotalText(money)}${money.capturedCost === null ? "" : `; captured USD ${money.capturedCost}`}`}
           >
-            <span className="inline-flex min-w-0 items-center gap-2 text-muted-foreground">
-              <span
-                aria-hidden="true"
-                className="size-2.5 shrink-0 rounded-sm"
-                style={{ backgroundColor: item.color }}
-              />
-              {item.label}
-            </span>
-            <span className="inline-flex items-baseline justify-end gap-2 text-right tabular-nums">
+            <ModelLabel color={item.color} label={item.label} />
+            <span className="inline-flex items-baseline justify-end gap-2 whitespace-nowrap text-right tabular-nums">
               {money.state === "partial" && (
                 <span className="text-[10px] text-muted-foreground">Partial</span>
               )}
@@ -199,16 +205,12 @@ export const UsageTooltip = ({
               {positiveModels.map((series) => {
                 const text = tokenCountText(modelValues[series.key] ?? 0);
                 return (
-                  <li key={series.key} className={row}>
-                    <span className="inline-flex min-w-0 items-center gap-2 text-muted-foreground">
-                      <span
-                        aria-hidden="true"
-                        className="size-2.5 shrink-0 rounded-sm"
-                        style={{ backgroundColor: series.color }}
-                      />
-                      {series.label}
-                    </span>
-                    <span className="tabular-nums" title={`${text.exact} tokens`}>
+                  <li key={series.key} className={modelRow}>
+                    <ModelLabel color={series.color} label={series.label} />
+                    <span
+                      className="whitespace-nowrap text-right tabular-nums"
+                      title={`${text.exact} tokens`}
+                    >
                       {text.readable}
                     </span>
                   </li>

@@ -389,7 +389,14 @@ it("uses the same model counts and labels in legend, tooltip, and accessible dai
   expect(models.querySelectorAll("li")).toHaveLength(3);
   expect(
     Array.from(models.querySelectorAll("li [title]"), (node) => node.getAttribute("title")),
-  ).toEqual(["400 tokens", "100 tokens", "100 tokens"]);
+  ).toEqual([
+    "gpt.5[fast]",
+    "400 tokens",
+    "Other models",
+    "100 tokens",
+    "Unknown model",
+    "100 tokens",
+  ]);
   const table = screen.getByRole("table", { name: "Daily recorded usage" });
   expect(
     Array.from(table.querySelectorAll("thead th"), (node) => node.textContent).slice(-3),
