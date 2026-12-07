@@ -59,8 +59,14 @@ export const installAnnotator = function installAnnotator(
     isFixed: boolean;
   }
   const host = doc.createElement("bb-browser-annotate");
+  const supportsPopover =
+    typeof (host as HTMLElement & { showPopover?: unknown }).showPopover === "function" &&
+    typeof (host as HTMLElement & { hidePopover?: unknown }).hidePopover === "function";
+  if (supportsPopover) {
+    host.popover = "manual";
+  }
   host.style.cssText =
-    "all: initial; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; display: block;";
+    "all: initial; position: fixed; inset: 0; width: auto; height: auto; margin: 0; padding: 0; border: 0; background: transparent; overflow: visible; z-index: 2147483647; pointer-events: none; display: block;";
   const root = host.attachShadow({ mode: shadowMode });
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(`
@@ -69,6 +75,7 @@ export const installAnnotator = function installAnnotator(
       --bba-input: #fff; --bba-accent: #18181b; --bba-accentText: #fafafa; --bba-ring: #a1a1aa;
       --bba-danger: #dc2626; --bba-font: system-ui, -apple-system, sans-serif;
     }
+    :host::backdrop { display: none !important; }
     * { box-sizing: border-box; font: 13px/1.4 var(--bba-font); }
     .layer { position: fixed; inset: 0; pointer-events: auto; cursor: crosshair; }
     .highlight { position: fixed; pointer-events: none; border: 2px solid #fff;
@@ -104,7 +111,6 @@ export const installAnnotator = function installAnnotator(
   const pinsLayer = doc.createElement("div");
   pinsLayer.className = "pins";
   root.append(pinsLayer);
-  doc.documentElement.append(host);
   let modeOn = false;
   let pins: PagePin[] = [];
   let layer: HTMLDivElement | null = null;
@@ -123,8 +129,200 @@ export const installAnnotator = function installAnnotator(
     close: () => void;
   }
   let form: Form | null = null;
+  let activeTextarea: HTMLTextAreaElement | null = null;
   let pendingSave: Form | null = null;
   let frame = 0;
+  let hidden = false;
+  let syncingHost = false;
+  let observing = false;
+  const modalStack: Element[] = [];
+  const isModalDialog = (node: Element | null): node is HTMLDialogElement => {
+    if (!node || node.tagName !== "DIALOG" || node === host) {
+      return false;
+    }
+    try {
+      return node.matches(":modal");
+    } catch {
+      return false;
+    }
+  };
+  const isPopoverOpen = () => {
+    if (!supportsPopover) {
+      return false;
+    }
+    try {
+      return host.matches(":popover-open");
+    } catch {
+      return false;
+    }
+  };
+  const parentAcrossShadow = (node: Node): Element | null => {
+    if (node === doc.documentElement) {
+      return null;
+    }
+    if (node.parentElement) {
+      return node.parentElement;
+    }
+    const parent = node.parentNode;
+    if (parent && parent.nodeType === 11 && "host" in parent) {
+      return (parent as ShadowRoot).host;
+    }
+    return null;
+  };
+  const isHostFocused = (): boolean => {
+    let active: Element | null = doc.activeElement;
+    while (active) {
+      if (active === host) {
+        return true;
+      }
+      active = active.shadowRoot?.activeElement ?? null;
+    }
+    return false;
+  };
+  const deepElementAt = function deepElementAt(x: number, y: number): Element | null {
+    const previousDisplay = host.style.display;
+    host.style.display = "none";
+    try {
+      let found = doc.elementFromPoint(x, y);
+      while (found?.shadowRoot) {
+        const inner = found.shadowRoot.elementFromPoint(x, y);
+        if (!inner || inner === found) {
+          break;
+        }
+        found = inner;
+      }
+      return found && found !== host ? found : null;
+    } finally {
+      host.style.display = previousDisplay;
+    }
+  };
+  const closestModalDialog = (node: Element | null): HTMLDialogElement | null => {
+    for (let current = node; current; current = parentAcrossShadow(current)) {
+      if (isModalDialog(current)) {
+        return current;
+      }
+    }
+    return null;
+  };
+  const probeTopModal = (): HTMLDialogElement | null => closestModalDialog(deepElementAt(0, 0));
+  const recordModal = (dialog: Element) => {
+    const existing = modalStack.indexOf(dialog);
+    if (existing !== -1) {
+      modalStack.splice(existing, 1);
+    }
+    modalStack.push(dialog);
+  };
+  const pruneModalStack = () => {
+    for (let index = modalStack.length - 1; index >= 0; index -= 1) {
+      const candidate = modalStack[index];
+      if (!candidate.isConnected || !isModalDialog(candidate)) {
+        modalStack.splice(index, 1);
+      }
+    }
+  };
+  const queryModalDialogs = (): Element[] => {
+    try {
+      return [...doc.querySelectorAll("dialog:modal")];
+    } catch {
+      return [];
+    }
+  };
+  const topModalDialog = (): Element | null => {
+    pruneModalStack();
+    const modals = queryModalDialogs();
+    if (modals.length === 0) {
+      return probeTopModal();
+    }
+    if (modals.length === 1) {
+      return modals[0];
+    }
+    const last = modalStack.at(-1);
+    if (last && modals.every((modal) => modalStack.includes(modal))) {
+      return last;
+    }
+    return probeTopModal() ?? modals.at(-1) ?? null;
+  };
+  const Observer = (win as Window & { MutationObserver?: typeof MutationObserver })
+    .MutationObserver;
+  let observer: MutationObserver | null = null;
+  const syncObserver = () => {
+    if (!observer || !doc.documentElement) {
+      return;
+    }
+    const shouldObserve = !hidden && (modeOn || form !== null);
+    if (shouldObserve && !observing) {
+      observer.observe(doc.documentElement, {
+        attributeFilter: ["open"],
+        attributes: true,
+        childList: true,
+        subtree: true,
+      });
+      observing = true;
+    } else if (!shouldObserve && observing) {
+      observer.disconnect();
+      observing = false;
+    }
+  };
+  const syncPopover = (promote: boolean, moved: boolean) => {
+    if (!supportsPopover || !host.isConnected) {
+      return;
+    }
+    const open = isPopoverOpen();
+    if (promote && open) {
+      host.hidePopover();
+      host.showPopover();
+    } else if (!open || moved) {
+      host.showPopover();
+    }
+  };
+  const syncHost = function syncHost(promote = false) {
+    if (syncingHost || !doc.documentElement) {
+      return;
+    }
+    syncingHost = true;
+    try {
+      const needsModalHost = !hidden && (modeOn || form !== null);
+      const restoreFocus =
+        needsModalHost && form !== null && activeTextarea !== null && isHostFocused();
+      const target = (needsModalHost ? topModalDialog() : null) ?? doc.documentElement;
+      const moved = host.parentNode !== target;
+      if (moved) {
+        target.append(host);
+      }
+      syncPopover(promote, moved);
+      if (restoreFocus && activeTextarea?.isConnected) {
+        activeTextarea.focus();
+      }
+      syncObserver();
+    } finally {
+      syncingHost = false;
+    }
+  };
+  if (typeof Observer === "function") {
+    observer = new Observer((records) => {
+      if (syncingHost) {
+        return;
+      }
+      let needsSync = !host.isConnected;
+      let promote = false;
+      for (const record of records) {
+        if (record.type === "attributes" && record.target.nodeType === 1) {
+          const target = record.target as Element;
+          if (target.tagName === "DIALOG") {
+            needsSync = true;
+            if (isModalDialog(target)) {
+              recordModal(target);
+              promote = true;
+            }
+          }
+        }
+      }
+      if (needsSync) {
+        syncHost(promote);
+      }
+    });
+  }
+  syncHost();
   const element = <K extends keyof HTMLElementTagNameMap>(name: K, className: string) => {
     const created = doc.createElement(name);
     created.className = className;
@@ -150,7 +348,7 @@ export const installAnnotator = function installAnnotator(
   const toViewport = (box: Box, isFixed: boolean): Box =>
     isFixed ? box : { ...box, x: box.x - win.scrollX, y: box.y - win.scrollY };
   const isFixedElement = (target: Element | null) => {
-    for (let node = target; node && node !== doc.documentElement; node = node.parentElement) {
+    for (let node = target; node && node !== doc.documentElement; node = parentAcrossShadow(node)) {
       const { position } = win.getComputedStyle(node);
       if (position === "fixed" || position === "sticky") {
         return true;
@@ -159,10 +357,17 @@ export const installAnnotator = function installAnnotator(
     return false;
   };
   const elementAt = function elementAt(x: number, y: number): Element | null {
-    host.style.display = "none";
-    const found = doc.elementFromPoint(x, y);
-    host.style.display = "block";
-    return found && found !== host ? found : null;
+    const found = deepElementAt(x, y);
+    if (!found) {
+      return null;
+    }
+    if (isModalDialog(found)) {
+      const rect = found.getBoundingClientRect();
+      if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) {
+        return null;
+      }
+    }
+    return found;
   };
   const clearHover = function clearHover() {
     hovered = null;
@@ -259,6 +464,8 @@ export const installAnnotator = function installAnnotator(
         node.remove();
         if (form === handle) {
           form = null;
+          activeTextarea = null;
+          syncHost();
         }
         if (pendingSave === handle) {
           pendingSave = null;
@@ -300,6 +507,8 @@ export const installAnnotator = function installAnnotator(
     node.style.left = `${Math.min(Math.max(8, options.anchor.x), Math.max(8, width - 308))}px`;
     node.style.top = `${Math.min(top, Math.max(8, height - 158))}px`;
     form = handle;
+    activeTextarea = textarea;
+    syncHost();
     textarea.focus();
     return handle;
   };
@@ -397,11 +606,11 @@ export const installAnnotator = function installAnnotator(
       renderPins();
     });
   };
-  // Page key handlers would otherwise see typing in the form, retargeted to
-  // the host, as page hotkeys. Stopping propagation here also skips listeners
-  // inside the shadow root, so the form's own keys are handled here too.
   const setMode = (on: boolean) => {
     modeOn = on;
+    if (on) {
+      syncHost(true);
+    }
     if (on && !layer) {
       layer = element("div", "layer");
       pinsLayer.before(layer);
@@ -426,9 +635,12 @@ export const installAnnotator = function installAnnotator(
         form.close();
       }
     }
+    if (!on) {
+      syncHost();
+    }
   };
   const onKey = function onKey(event: KeyboardEvent) {
-    if (form && doc.activeElement === host) {
+    if (form && isHostFocused()) {
       event.stopImmediatePropagation();
       if (event.type !== "keydown" || event.isComposing) {
         return;
@@ -442,6 +654,12 @@ export const installAnnotator = function installAnnotator(
       }
       return;
     }
+    if (form && event.type === "keydown" && !event.isComposing && event.key === "Escape") {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      form.dismiss();
+      return;
+    }
     if (event.type !== "keydown" || event.key !== "Escape" || !modeOn || form) {
       return;
     }
@@ -449,6 +667,36 @@ export const installAnnotator = function installAnnotator(
     event.stopImmediatePropagation();
     setMode(false);
     post({ on: false, type: "mode" });
+  };
+  const onFocus = function onFocus(event: FocusEvent) {
+    const targetsHost =
+      event.target === host ||
+      (typeof event.composedPath === "function" && event.composedPath().includes(host));
+    if (
+      (event.type === "focusin" && targetsHost) ||
+      (event.type === "focusout" && event.relatedTarget === host)
+    ) {
+      event.stopImmediatePropagation();
+    }
+  };
+  const onToggle = function onToggle(event: Event) {
+    if (syncingHost || event.target === host || hidden) {
+      return;
+    }
+    if (
+      (event as Event & { newState?: string }).newState === "open" &&
+      (modeOn || form !== null || pins.length > 0)
+    ) {
+      syncHost(true);
+    }
+  };
+  const onClose = function onClose(event: Event) {
+    if (syncingHost || event.target === host) {
+      return;
+    }
+    if (modeOn || form !== null) {
+      syncHost();
+    }
   };
   const keyEvents = ["keydown", "keyup", "keypress"] as const;
   for (const type of [
@@ -468,11 +716,17 @@ export const installAnnotator = function installAnnotator(
   }
   win.addEventListener("scroll", onScroll, { capture: true, passive: true });
   win.addEventListener("resize", onScroll, { passive: true });
+  win.addEventListener("focusin", onFocus, true);
+  win.addEventListener("focusout", onFocus, true);
+  win.addEventListener("toggle", onToggle, true);
+  win.addEventListener("close", onClose, true);
   for (const type of keyEvents) {
     win.addEventListener(type, onKey, true);
   }
   const api: AnnotatorApi = {
     async hide() {
+      hidden = true;
+      syncHost();
       host.style.visibility = "hidden";
       const { promise, resolve } = Promise.withResolvers<undefined>();
       win.requestAnimationFrame(() => {
@@ -483,7 +737,7 @@ export const installAnnotator = function installAnnotator(
       await promise;
     },
     ping() {
-      // Liveness probe; no work required.
+      syncHost();
     },
     saveFailed(message) {
       pendingSave?.showError(message);
@@ -495,6 +749,7 @@ export const installAnnotator = function installAnnotator(
     setMode,
     setPins(next) {
       pins = next;
+      syncHost(next.length > 0);
       renderPins();
     },
     setTheme(theme) {
@@ -507,14 +762,22 @@ export const installAnnotator = function installAnnotator(
       }
     },
     show() {
+      hidden = false;
       host.style.visibility = "visible";
+      syncHost(true);
     },
     teardown() {
+      observer?.disconnect();
+      observing = false;
       if (frame) {
         win.cancelAnimationFrame(frame);
       }
       win.removeEventListener("scroll", onScroll, { capture: true });
       win.removeEventListener("resize", onScroll);
+      win.removeEventListener("focusin", onFocus, true);
+      win.removeEventListener("focusout", onFocus, true);
+      win.removeEventListener("toggle", onToggle, true);
+      win.removeEventListener("close", onClose, true);
       for (const type of keyEvents) {
         win.removeEventListener(type, onKey, true);
       }

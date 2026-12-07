@@ -410,6 +410,33 @@ describe("comment entry", () => {
     expect(posted).toEqual([]);
   });
 
+  it("dismisses an open form with Esc even when focus has left the host", () => {
+    const pageKeys = vi.fn();
+    document.addEventListener("keydown", pageKeys, true);
+    link.focus();
+
+    press(link, "Escape");
+
+    expect(textarea()).toBeNull();
+    expect(layer()).not.toBeNull();
+    expect(pageKeys).not.toHaveBeenCalled();
+    expect(posted).toEqual([]);
+    document.removeEventListener("keydown", pageKeys, true);
+  });
+
+  it("blocks capture-phase document focus traps when focusing the comment form", () => {
+    link.focus();
+    const trap = vi.fn();
+    document.addEventListener("focusin", trap, true);
+    document.addEventListener("focusout", trap, true);
+
+    textarea().focus();
+
+    expect(trap).not.toHaveBeenCalled();
+    document.removeEventListener("focusin", trap, true);
+    document.removeEventListener("focusout", trap, true);
+  });
+
   it("limits comments to 4000 characters", () => {
     expect(textarea().maxLength).toBe(4000);
   });

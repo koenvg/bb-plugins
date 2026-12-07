@@ -154,7 +154,7 @@ test("supports region drags around an open native modal and avoids highlighting 
   });
 });
 
-test("keeps pins clickable while a native modal is open and lets dialog controls work when annotate mode is off", async ({
+test("keeps pins editable over a native modal in annotate mode and leaves dialog controls untouched when annotate mode is off", async ({
   page,
 }) => {
   await installFromServer(page);
@@ -175,6 +175,7 @@ test("keeps pins clickable while a native modal is open and lets dialog controls
   await page.mouse.click(cancel.x, cancel.y);
   expect(await page.evaluate(() => window.__fixture.clicks)).toEqual(["native-cancel"]);
 
+  await page.evaluate(() => window.__bbBrowserAnnotate?.setMode(true));
   await page.mouse.click(60, 60);
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("Updated over modal");
@@ -182,6 +183,78 @@ test("keeps pins clickable while a native modal is open and lets dialog controls
 
   const messages = await page.evaluate(() => window.__fixture.messages);
   expect(messages).toEqual([{ comment: "Updated over modal", id: "pin-1", type: "update" }]);
+});
+
+test("does not alter :not(:last-child) or :last-child modal styling when annotate mode is off or during screenshot hide()", async ({
+  page,
+}) => {
+  const baseline = await page.evaluate(() => {
+    const dialog = document.querySelector<HTMLDialogElement>("#spaced-modal");
+    dialog?.showModal();
+    const last = document.querySelector<HTMLElement>("#spaced-last");
+    return {
+      height: dialog?.getBoundingClientRect().height ?? 0,
+      lastBorder: last ? getComputedStyle(last).borderBottomWidth : "",
+      lastChildId: dialog?.lastElementChild?.id ?? "",
+    };
+  });
+
+  await installFromServer(page);
+  await page.evaluate(() => {
+    window.__bbBrowserAnnotate?.ping();
+    window.__bbBrowserAnnotate?.setPins([
+      {
+        comment: "Background pin",
+        id: "pin-bg",
+        isFixed: true,
+        number: 1,
+        rect: { height: 30, width: 80, x: 40, y: 40 },
+      },
+    ]);
+  });
+
+  const whileOff = await page.evaluate(() => {
+    const dialog = document.querySelector<HTMLDialogElement>("#spaced-modal");
+    const last = document.querySelector<HTMLElement>("#spaced-last");
+    return {
+      height: dialog?.getBoundingClientRect().height ?? 0,
+      lastBorder: last ? getComputedStyle(last).borderBottomWidth : "",
+      lastChildId: dialog?.lastElementChild?.id ?? "",
+    };
+  });
+  expect(whileOff).toEqual(baseline);
+
+  await page.evaluate(async () => {
+    window.__bbBrowserAnnotate?.setMode(true);
+    await window.__bbBrowserAnnotate?.hide();
+  });
+
+  const duringCapture = await page.evaluate(() => {
+    const dialog = document.querySelector<HTMLDialogElement>("#spaced-modal");
+    const last = document.querySelector<HTMLElement>("#spaced-last");
+    return {
+      height: dialog?.getBoundingClientRect().height ?? 0,
+      lastBorder: last ? getComputedStyle(last).borderBottomWidth : "",
+      lastChildId: dialog?.lastElementChild?.id ?? "",
+    };
+  });
+  expect(duringCapture).toEqual(baseline);
+
+  await page.evaluate(() => {
+    window.__bbBrowserAnnotate?.show();
+    window.__bbBrowserAnnotate?.setMode(false);
+  });
+
+  const afterModeOff = await page.evaluate(() => {
+    const dialog = document.querySelector<HTMLDialogElement>("#spaced-modal");
+    const last = document.querySelector<HTMLElement>("#spaced-last");
+    return {
+      height: dialog?.getBoundingClientRect().height ?? 0,
+      lastBorder: last ? getComputedStyle(last).borderBottomWidth : "",
+      lastChildId: dialog?.lastElementChild?.id ?? "",
+    };
+  });
+  expect(afterModeOff).toEqual(baseline);
 });
 
 test("keeps the native modal open when pressing Escape to dismiss the comment form or exit annotate mode", async ({

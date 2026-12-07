@@ -52,6 +52,16 @@ const html = `<!doctype html>
       overflow: hidden;
       transform: translate(0px, 0px);
     }
+    dialog#spaced-modal {
+      padding: 20px;
+      width: 320px;
+    }
+    dialog#spaced-modal > :not(:last-child) {
+      margin-block-end: 16px;
+    }
+    dialog#spaced-modal > :last-child {
+      border-bottom: 2px solid #0f172a;
+    }
     dialog::backdrop {
       background: rgba(15, 23, 42, 0.5);
     }
@@ -99,6 +109,11 @@ const html = `<!doctype html>
   <dialog id="nested-modal" role="dialog" aria-modal="true">
     <h2 id="nested-title">Second Confirmation</h2>
     <button id="nested-confirm" type="button">Yes, really delete</button>
+  </dialog>
+
+  <dialog id="spaced-modal" role="dialog" aria-modal="true">
+    <p id="spaced-first">First row</p>
+    <button id="spaced-last" type="button">Last action</button>
   </dialog>
 
   <dialog id="native-modal" role="alertdialog" aria-modal="true">
