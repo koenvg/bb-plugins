@@ -23,8 +23,19 @@ for (const width of [375, 1280]) {
       const input = await tooltip(page, "tokens", dailyRows);
       const modelTip = page.getByLabel("Tokens by model", { exact: true });
       await expect(modelTip.locator("li")).toHaveText(["gpt-5.3-codex240", "gpt-5.4360"]);
-      await expect(modelTip.locator("[title]").nth(0)).toHaveAttribute("title", "240 tokens");
-      await expect(modelTip.locator("[title]").nth(1)).toHaveAttribute("title", "360 tokens");
+      await expect(modelTip.locator("li span.truncate").nth(0)).toHaveAttribute(
+        "title",
+        "gpt-5.3-codex",
+      );
+      await expect(modelTip.locator("li span.truncate").nth(1)).toHaveAttribute("title", "gpt-5.4");
+      await expect(modelTip.locator("li span.tabular-nums").nth(0)).toHaveAttribute(
+        "title",
+        "240 tokens",
+      );
+      await expect(modelTip.locator("li span.tabular-nums").nth(1)).toHaveAttribute(
+        "title",
+        "360 tokens",
+      );
       const measurements = await layout(page);
       expect(measurements.tooltipContained).toBe(true);
       await noOverflow(page);

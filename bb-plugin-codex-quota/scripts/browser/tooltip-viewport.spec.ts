@@ -115,6 +115,35 @@ for (const theme of ["light", "dark"] as const) {
               await expect(detail.last()).toHaveText("Unknown model300");
               await expect(card).toContainText("Unclassified tokens2.4 thousand");
               await expect(card).toContainText("Uncertain estimate300 tokens");
+              const rowMetrics = await detail.evaluateAll((items) =>
+                items.map((item) => {
+                  const label = item.querySelector<HTMLElement>("span.truncate");
+                  const value = item.querySelector<HTMLElement>("span.tabular-nums");
+                  if (label === null || value === null) {
+                    throw new Error("Missing model label or count element");
+                  }
+                  const labelRect = label.getBoundingClientRect();
+                  const valueRect = value.getBoundingClientRect();
+                  return {
+                    sameLine: Math.abs(valueRect.top - labelRect.top) <= 2,
+                    textOverflow: getComputedStyle(label).textOverflow,
+                    title: label.getAttribute("title"),
+                    truncated: label.scrollWidth > label.clientWidth,
+                    valueRight: Math.round(valueRect.right),
+                  };
+                }),
+              );
+              for (const row of rowMetrics) {
+                expect(row.sameLine).toBe(true);
+                expect(row.textOverflow).toBe("ellipsis");
+              }
+              expect(new Set(rowMetrics.map((row) => row.valueRight)).size).toBe(1);
+              for (const [index, row] of rowMetrics.slice(0, 8).entries()) {
+                expect(row.truncated).toBe(true);
+                expect(row.title).toBe(`model-${index}-${"x".repeat(120)}`);
+              }
+              expect(rowMetrics[8]).toMatchObject({ title: "Other models", truncated: false });
+              expect(rowMetrics[9]).toMatchObject({ title: "Unknown model", truncated: false });
             }
           }
           const geometry = await native.evaluate((element) => {
@@ -164,23 +193,34 @@ for (const theme of ["light", "dark"] as const) {
                   'Missing browser fixture value: document.querySelector(".ts-chart")',
                 );
               }
-              shell.scrollTop += element5.getBoundingClientRect().top - 180;
+              shell.scrollTop += element5.getBoundingClientRect().top - 20;
               return original;
             });
             await expect
-              .poll(async () => Math.abs(requireFixtureValue(await surface.boundingBox()).y - 180))
+              .poll(async () => Math.abs(requireFixtureValue(await surface.boundingBox()).y - 20))
               .toBeLessThanOrEqual(1);
-            await page.setViewportSize({ height: 600, width: 375 });
+            await page.setViewportSize({ height: 360, width: 375 });
+            await page.keyboard.press("Escape");
+            await expect(native).toBeHidden();
+            await surface.focus();
+            await page.keyboard.press("Home");
+            await runInOrder(Array.from({ length: 14 }), async () => {
+              await waitFrames(page, 1);
+              await page.keyboard.press("ArrowRight");
+            });
+            await page.keyboard.press("Enter");
+            await expect(native).toHaveAttribute("data-sticky", "true");
+            await expect(card).toBeFocused();
             await expect
               .poll(() => card.evaluate((element) => element.scrollHeight > element.clientHeight))
               .toBe(true);
             const session = await page.context().newCDPSession(page);
             try {
               await session.send("Input.dispatchTouchEvent", {
-                touchPoints: [{ x: 180, y: 500 }],
+                touchPoints: [{ x: 180, y: 300 }],
                 type: "touchStart",
               });
-              await runInOrder([450, 350, 250, 150, 50], async (y) => {
+              await runInOrder([260, 200, 140, 80, 40], async (y) => {
                 await session.send("Input.dispatchTouchEvent", {
                   touchPoints: [{ x: 180, y }],
                   type: "touchMove",
@@ -307,7 +347,7 @@ for (const theme of ["light", "dark"] as const) {
 for (const portalMode of ["popover", "fallback"] as const) {
   for (const textSize of ["default", "larger"] as const) {
     test(`keyboard tall content ${portalMode} ${textSize}`, async ({ page }, info) => {
-      await page.setViewportSize({ height: 600, width: 375 });
+      await page.setViewportSize({ height: 360, width: 375 });
       if (portalMode === "fallback") {
         await page.addInitScript(() => {
           Object.defineProperty(HTMLElement.prototype, "showPopover", { value: undefined });
@@ -336,11 +376,11 @@ for (const portalMode of ["popover", "fallback"] as const) {
         if (element7 === null) {
           throw new Error('Missing browser fixture value: document.querySelector(".ts-chart")');
         }
-        shell.scrollTop = element7.getBoundingClientRect().top - 180;
+        shell.scrollTop = element7.getBoundingClientRect().top - 20;
       });
       const surface = page.getByRole("img", { name: /^Daily usage chart:/u });
       await expect
-        .poll(async () => Math.abs(requireFixtureValue(await surface.boundingBox()).y - 180))
+        .poll(async () => Math.abs(requireFixtureValue(await surface.boundingBox()).y - 20))
         .toBeLessThanOrEqual(1);
       await surface.focus();
       await page.keyboard.press("Home");
@@ -425,7 +465,7 @@ for (const portalMode of ["popover", "fallback"] as const) {
       await expect(surface).toBeInViewport({ ratio: 1 });
       const bounds = requireFixtureValue(await card.boundingBox());
       expect(bounds.y).toBeGreaterThanOrEqual(8);
-      expect(bounds.y + bounds.height).toBeLessThanOrEqual(592);
+      expect(bounds.y + bounds.height).toBeLessThanOrEqual(352);
       await page.screenshot({ path: info.outputPath("keyboard-final-row.png") });
       await page.keyboard.press("Escape");
       await expect(native).toBeHidden();
