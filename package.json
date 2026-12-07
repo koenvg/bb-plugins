@@ -12,7 +12,7 @@
     "test:setup": "bun test ./scripts/environment-setup.test.mjs ./scripts/pi-compatibility.test.mjs",
     "test:workspaces": "bun test scripts/workspaces.test.mjs scripts/check-review-ui-css.test.mjs",
     "test:browser-lifecycle": "bun test scripts/browser-fixture-runner.test.mjs scripts/browser-preview-servers.test.mjs",
-    "test:browser": "bun run --cwd bb-plugin-compose-chat test:browser && bun run --cwd bb-plugin-markdown-reader test:browser && bun run --cwd bb-plugin-codex-quota test:browser && bun run --cwd bb-plugin-pi-subagents-provider test:browser",
+    "test:browser": "bun run --cwd bb-plugin-browser-annotate test:browser && bun run --cwd bb-plugin-compose-chat test:browser && bun run --cwd bb-plugin-markdown-reader test:browser && bun run --cwd bb-plugin-codex-quota test:browser && bun run --cwd bb-plugin-pi-subagents-provider test:browser",
     "lint": "oxlint",
     "lint:api-contracts": "node scripts/lint-api-contracts.mjs && node --test scripts/lint-api-contracts.test.mjs",
     "lint:fix": "oxlint --fix",

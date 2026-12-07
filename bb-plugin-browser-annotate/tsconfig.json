@@ -10,5 +10,5 @@
     "noEmit": true,
     "skipLibCheck": false
   },
-  "include": ["*.ts", "*.tsx", "lib", "tests"]
+  "include": ["*.ts", "*.tsx", "lib", "tests", "playwright.config.ts"]
 }

@@ -24,6 +24,7 @@
     "format": "bun run --cwd .. format bb-plugin-browser-annotate",
     "format:check": "bun run --cwd .. format:check bb-plugin-browser-annotate",
     "test": "vitest run",
+    "test:browser": "bun --no-install ../scripts/browser-fixture-runner.mjs tests/preview-server.ts 30000",
     "typecheck": "bun --bun tsc --noEmit",
     "build": "bb plugin build"
   },
@@ -32,6 +33,7 @@
   },
   "devDependencies": {
     "@get-bb/plugin-sdk": "0.6.216",
+    "@playwright/test": "1.64.0",
     "@testing-library/react": "^16.3.0",
     "@testing-library/user-event": "^14.6.1",
     "@types/better-sqlite3": "^7.6.12",

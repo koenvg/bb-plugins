@@ -13,6 +13,13 @@ const { basename, join } = nodePath;
 const repository = fileURLToPath(new URL("../", import.meta.url));
 const previews = [
   {
+    entry: "tests/preview-server.ts",
+    key: "BROWSER_ANNOTATE_PREVIEW_PORT",
+    marker: "Browser Annotate Modal Fixture",
+    name: "browser-annotate",
+    path: "/",
+  },
+  {
     entry: "scripts/preview-server.mjs",
     key: "CODEX_QUOTA_PREVIEW_PORT",
     marker: "calendar.js",
@@ -288,7 +295,7 @@ for (const preview of previews) {
       }
     }
   }, 45_000);
-  if (preview.name !== "compose-chat") {
+  if (!["browser-annotate", "compose-chat"].includes(preview.name)) {
     test(`${preview.name} direct cancellation adopts its fresh startup directory`, async () => {
       const parent = await mkdtemp(join(tmpdir(), "preview-startup-contract-"));
       const owner = start(preview, parent);

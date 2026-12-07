@@ -193,6 +193,7 @@ jobs:
       fail-fast: false
       matrix:
         plugin:
+          - bb-plugin-browser-annotate
           - bb-plugin-compose-chat
           - bb-plugin-markdown-reader
           - bb-plugin-codex-quota
