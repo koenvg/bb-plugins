@@ -278,6 +278,12 @@ export const createReviewService = function createReviewService(deps: ReviewServ
     void run();
   };
 
+  const rereadKept = async function rereadKept(target: PrTarget): Promise<void> {
+    if (loadedPrs.peek(prKey(target.ref)) !== null) {
+      await fetchPr(target);
+    }
+  };
+
   const prefetch = async function prefetch(threadId: string): Promise<void> {
     const resolution = await deps.resolvePr(threadId);
     if (resolution.kind === "pr") {
@@ -612,6 +618,7 @@ export const createReviewService = function createReviewService(deps: ReviewServ
     loadTarget,
     markCommentsSeen,
     prefetch,
+    rereadKept,
     saveDraft,
     saveSummaryDraft,
     sendToAgent,

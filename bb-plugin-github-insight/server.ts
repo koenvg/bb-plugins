@@ -201,6 +201,7 @@ export default function plugin(bb: BbPluginApi) {
       refreshAfterWrite: (threadId) => service.refreshAfterWrite(threadId),
       replyToThread: async ({ hostId }, threadId, body) =>
         unwrap(await host.call("replyToThread", { body, threadId }, { hostId })),
+      rereadReview: (target) => review.rereadKept(target),
       resolvePr,
       setThreadResolved: async ({ hostId }, threadId, resolved) =>
         unwrap(await host.call("setThreadResolved", { resolved, threadId }, { hostId })),

@@ -53,6 +53,7 @@ const writesWith = function writesWith(overrides: Partial<Deps> = {}) {
         refreshed.push(threadId);
       }),
     replyToThread: () => Promise.try(() => ({ data: {} })),
+    rereadReview: async () => {},
     resolvePr: () => Promise.try(() => ({ kind: "pr" as const, target })),
     setThreadResolved: () => Promise.try(() => ({ data: {} })),
     submitReview: () => Promise.try(() => ({ data: {} })),
@@ -85,6 +86,26 @@ describe("review writes", () => {
     expect(result).toEqual({ kind: "posted", pendingReviewUrl: null, resolveError: null });
     expect(warnings).toEqual([
       "Posted a reply to PRRT_a, but could not delete its draft: Error: disk full",
+    ]);
+  });
+
+  it("reports a posted reply as posted when the review cannot be reread", async () => {
+    const warnings: string[] = [];
+    const { writes } = writesWith({
+      rereadReview: failing,
+      warn: (message) => warnings.push(message),
+    });
+
+    const result = await writes.reply({
+      body: "Done",
+      resolve: false,
+      reviewThreadId: "PRRT_a",
+      threadId: "thr_1",
+    });
+
+    expect(result).toEqual({ kind: "posted", pendingReviewUrl: null, resolveError: null });
+    expect(warnings).toEqual([
+      "Could not reread the review of https://github.com/collibra/frontend/pull/25259: Error: gh down",
     ]);
   });
 
