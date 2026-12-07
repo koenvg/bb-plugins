@@ -59,6 +59,7 @@ The screenshot is taken when you save the comment, not when you send. Edits to t
 
 - Desktop app only. Web and remote clients do not show the control.
 - Content inside iframes cannot be annotated.
+- While annotate mode or a comment form is open over a native `<dialog>.showModal()` modal, the overlay temporarily attaches to that dialog so the browser does not mark it inert; it returns to `document.documentElement` when annotate mode is off and while capturing screenshots.
 - A pin marks a place on the page, not an element. If the layout changes, the pin stays where it was.
 - The plugin uses experimental BB Plugin SDK surfaces (Browser toolbar, page scripts, tab capture, mention images). A BB update can break them.
 - Pins follow the scroll of the page window. In an app that scrolls an inner panel, pins do not move with that panel.
