@@ -45,6 +45,7 @@ interface ReviewWritesDeps {
   publish: (update: ReviewUpdated) => void;
   publishDrafts: (update: ReviewUpdated) => void;
   refreshAfterWrite: (threadId: string) => Promise<void>;
+  rereadReview: (target: PrTarget) => Promise<void>;
   markReviewed: (ref: PullRequestRef, commitOid: string) => Promise<ActionResult>;
   now: () => number;
   createLocalCommentDraft: ReviewService["createCommentDraft"];
@@ -110,6 +111,12 @@ export const createReviewWrites = function createReviewWrites(deps: ReviewWrites
     });
   };
 
+  const rereadReview = async function rereadReview(target: PrTarget) {
+    await deps.rereadReview(target).catch((error: unknown) => {
+      deps.warn(`Could not reread the review of ${pullRequestUrl(target.ref)}: ${String(error)}`);
+    });
+  };
+
   const reply = async function reply({
     threadId,
     reviewThreadId,
@@ -131,9 +138,11 @@ export const createReviewWrites = function createReviewWrites(deps: ReviewWrites
     });
     const pendingReviewUrl = isPendingReply(posted.value) ? pullRequestUrl(target.value.ref) : null;
     if (!resolve) {
+      await rereadReview(target.value);
       return { kind: "posted", pendingReviewUrl, resolveError: null };
     }
     const resolved = await write(() => deps.setThreadResolved(target.value, reviewThreadId, true));
+    await rereadReview(target.value);
     if (resolved.ok) {
       await refreshAfterWrite(threadId);
     }
@@ -157,6 +166,7 @@ export const createReviewWrites = function createReviewWrites(deps: ReviewWrites
       deps.setThreadResolved(target.value, reviewThreadId, resolved),
     );
     if (written.ok) {
+      await rereadReview(target.value);
       await refreshAfterWrite(threadId);
     }
     return written.ok ? { kind: "ok" } : { kind: "error", message: written.message };
@@ -287,6 +297,7 @@ export const createReviewWrites = function createReviewWrites(deps: ReviewWrites
         `Submitted a review on thread ${threadId}, but could not delete its drafts: ${String(error)}`,
       );
     });
+    await rereadReview(loaded.target);
     deps.publish({ threadId });
     await refreshAfterWrite(threadId);
     if (loaded.review.head.viewerIsAuthor) {

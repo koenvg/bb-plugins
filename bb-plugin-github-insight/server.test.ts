@@ -3666,6 +3666,141 @@ describe("submitReview", () => {
   });
 });
 
+describe("review after a write", () => {
+  const REVIEW_THREAD = "PRRT_kwDOHI7l-86jxula";
+  const POSTED_COMMENT = "PRRC_posted";
+
+  const threadsAfterWrite = function threadsAfterWrite() {
+    const { pullRequest } = reviewThreads.data.repository;
+    const nodes = pullRequest.reviewThreads.nodes.map((node) => {
+      if (node.id !== REVIEW_THREAD) {
+        return node;
+      }
+      const [first] = node.comments.nodes;
+      return {
+        ...node,
+        comments: {
+          nodes: [...node.comments.nodes, { ...first, id: POSTED_COMMENT }],
+          totalCount: node.comments.totalCount + 1,
+        },
+        isResolved: true,
+      };
+    });
+    return {
+      data: {
+        repository: {
+          pullRequest: { ...pullRequest, reviewThreads: { ...pullRequest.reviewThreads, nodes } },
+        },
+      },
+    };
+  };
+
+  const setupGitHub = function setupGitHub() {
+    const overview = pages();
+    let written = false;
+    return setup({
+      host: (call: HostCall) => {
+        if (call.method === "replyToThread") {
+          written = true;
+          return replyResponse("SUBMITTED");
+        }
+        if (call.method === "setThreadResolved" || call.method === "submitReview") {
+          written = true;
+          return ok({ data: {} });
+        }
+        if (call.method === "fetchReviewThreads") {
+          return ok(written ? threadsAfterWrite() : reviewThreads);
+        }
+        if (call.method === "fetchOverviewPage" || call.method === "fetchCheckRunDetails") {
+          return overview(call);
+        }
+        return recordedReviewHost(call);
+      },
+      pullRequests: { env_1: linkedPr(25_259) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
+    });
+  };
+
+  const shownThread = async function shownThread(harness: Awaited<ReturnType<typeof setup>>) {
+    const { threads } = await reviewOf(harness);
+    return [...threads.placed.map(({ thread }) => thread), ...threads.outdated].find(
+      ({ id }) => id === REVIEW_THREAD,
+    );
+  };
+
+  it("shows a posted reply on the next load", async () => {
+    const harness = await setupGitHub();
+    await reviewOf(harness);
+
+    await harness.behavior.callRpc("reply", {
+      body: "Done",
+      resolve: false,
+      reviewThreadId: REVIEW_THREAD,
+      threadId: "thr_1",
+    });
+
+    const thread = await shownThread(harness);
+    expect(thread?.comments.map(({ id }) => id)).toContain(POSTED_COMMENT);
+  });
+
+  it("shows a posted and resolved reply on the next load", async () => {
+    const harness = await setupGitHub();
+    await reviewOf(harness);
+
+    await harness.behavior.callRpc("reply", {
+      body: "Done",
+      resolve: true,
+      reviewThreadId: REVIEW_THREAD,
+      threadId: "thr_1",
+    });
+
+    const thread = await shownThread(harness);
+    expect(thread?.comments.map(({ id }) => id)).toContain(POSTED_COMMENT);
+    expect(thread?.resolved).toBe(true);
+  });
+
+  it("shows a resolved thread on the next load", async () => {
+    const harness = await setupGitHub();
+    await reviewOf(harness);
+
+    await harness.behavior.callRpc("setResolved", {
+      resolved: true,
+      reviewThreadId: REVIEW_THREAD,
+      threadId: "thr_1",
+    });
+
+    expect(await shownThread(harness)).toMatchObject({ resolved: true });
+  });
+
+  it("shows a submitted review on the next load", async () => {
+    const harness = await setupGitHub();
+    await reviewOf(harness);
+
+    await harness.behavior.callRpc("submitReview", {
+      body: "Ship it",
+      event: "COMMENT",
+      threadId: "thr_1",
+    });
+
+    const thread = await shownThread(harness);
+    expect(thread?.comments.map(({ id }) => id)).toContain(POSTED_COMMENT);
+  });
+
+  it("reads GitHub no extra time after a write when no review is kept", async () => {
+    const harness = await setupGitHub();
+
+    await harness.behavior.callRpc("setResolved", {
+      resolved: true,
+      reviewThreadId: REVIEW_THREAD,
+      threadId: "thr_1",
+    });
+
+    expect(
+      harness.experimental_hostRpcCalls.filter(({ method }) => method === "fetchReviewThreads"),
+    ).toHaveLength(0);
+  });
+});
+
 const acmeApiPr = function acmeApiPr(number: number): PullRequestResult {
   const linked = linkedPr(number);
   return {
