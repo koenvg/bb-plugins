@@ -113,7 +113,7 @@ it("follows Pi's nested minimatch copy rather than either fixed root decoy", () 
   expect(result.status, result.stderr).toBe(0);
   expect(result.stdout).toContain(pathToFileURL(braceDir).href);
 });
-it.each(["10.2.6", "11.0.3", "11.0.6", "11.0.7", "11.0.8-rc.1", "unknown"])(
+it.each(["10.2.6", "11.0.3", "11.0.6", "11.0.7", "11.0.8", "11.0.9", "11.0.10-rc.1", "unknown"])(
   "rejects installed minimatch %s even when a fixed root decoy exists",
   (version) => {
     const path = join(minimatchDir, "package.json");
@@ -122,7 +122,7 @@ it.each(["10.2.6", "11.0.3", "11.0.6", "11.0.7", "11.0.8-rc.1", "unknown"])(
     expect(result.error).toBeUndefined();
     expect(result.status).toBe(1);
     expect(result.stderr).toContain(`installed ${version} at ${pathToFileURL(path).href}`);
-    expect(result.stderr).toContain("requires stable >=11.0.8");
+    expect(result.stderr).toContain("requires stable >=11.0.10");
     expect(result.stderr).toContain("Parent lockfile edits or audit output are not proof");
     expect(result.stdout).toBe("");
   },
