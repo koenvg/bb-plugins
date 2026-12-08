@@ -471,4 +471,50 @@ describe("createPrLookup", () => {
       expect(lookup.callRpc).toHaveBeenCalledTimes(2);
     });
   });
+
+  describe("closed PR replacement", () => {
+    it("re-refreshes a newly closed PR once so bb discovers a replacement PR on the branch", async () => {
+      const lookup = setup(linkedPr(417, "open"));
+      await lookup.resolveEnvironmentPr("env_1");
+
+      let refreshes = 0;
+      lookup.refresh.mockImplementation(() => {
+        refreshes += 1;
+        lookup.answer(refreshes === 1 ? linkedPr(417, "closed") : linkedPr(420, "open"));
+        return Promise.try(() => ({ ok: true as const }));
+      });
+
+      const resolved = await lookup.resolveEnvironmentPr("env_1", { fresh: true });
+      expect(resolved).toEqual({
+        kind: "pr",
+        target: {
+          hostId: "host-1",
+          openOnBb: true,
+          ref: { number: 420, owner: "collibra", repo: "frontend" },
+        },
+      });
+      expect(lookup.refresh).toHaveBeenCalledTimes(2);
+    });
+
+    it("stops after one replacement refresh when no new PR exists and does not double-refresh settled closed PRs", async () => {
+      const lookup = setup(linkedPr(417, "open"));
+      await lookup.resolveEnvironmentPr("env_1");
+      lookup.answer(linkedPr(417, "closed"));
+
+      const closed = await lookup.resolveEnvironmentPr("env_1", { fresh: true });
+      expect(closed).toEqual({
+        closedOnBb: true,
+        kind: "pr",
+        target: {
+          hostId: "host-1",
+          openOnBb: false,
+          ref: { number: 417, owner: "collibra", repo: "frontend" },
+        },
+      });
+      expect(lookup.refresh).toHaveBeenCalledTimes(2);
+
+      await lookup.resolveEnvironmentPr("env_1", { forceRefresh: true, recheckSettled: true });
+      expect(lookup.refresh).toHaveBeenCalledTimes(3);
+    });
+  });
 });
