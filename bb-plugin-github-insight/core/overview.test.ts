@@ -5,6 +5,8 @@ import checkRunDetails from "../test/fixtures/pr-25337-check-run-details.json";
 import readyToEnqueuePage from "../test/fixtures/pr-25693-overview-ready-to-enqueue.json";
 import inMergeQueuePage from "../test/fixtures/pr-25597-overview-in-merge-queue.json";
 import requiredChecksPage from "../test/fixtures/pr-cli-14583-overview-required-checks.json";
+import supersededPageOne from "../test/fixtures/pr-27951-overview-page-1.json";
+import supersededPageTwo from "../test/fixtures/pr-27951-overview-page-2.json";
 import { MAX_CONTEXT_PAGES, collectInsight } from "./overview";
 import type { GitHubReader } from "./overview";
 
@@ -132,7 +134,6 @@ describe("collectInsight on PR 25337", () => {
 
     expect(counts).toMatchInlineSnapshot(`
       {
-        "cancelled": 1,
         "failed": 1,
         "passed": 98,
         "skipped": 8,
@@ -153,7 +154,7 @@ describe("collectInsight on PR 25337", () => {
       }),
     );
 
-    expect(requested).toEqual([["CR_kwDOHI7l-88AAAAZCnAPSQ", "CR_kwDOHI7l-88AAAAZCnoC7g"]]);
+    expect(requested).toEqual([["CR_kwDOHI7l-88AAAAZCnoC7g"]]);
   });
 
   it("gives the failed Actions check its annotation as reason", async () => {
@@ -178,7 +179,13 @@ describe("collectInsight on PR 25337", () => {
   });
 
   it("keeps the link of a cancelled check without reason text", async () => {
-    const { insight } = await collectInsight(recordedGitHub());
+    const page = structuredClone(pageOne);
+    const { contexts } = page.data.repository.pullRequest.commits.nodes[0].commit.statusCheckRollup;
+    contexts.nodes = contexts.nodes.filter((node) => node.name === "run-e2e-tests-v4");
+    contexts.pageInfo.hasNextPage = false;
+    const { insight } = await collectInsight(
+      recordedGitHub({ fetchOverviewPage: () => Promise.try(() => page) }),
+    );
     const e2e = insight.checks.find((check) => check.name === "run-e2e-tests-v4");
 
     expect(e2e).toMatchObject({
@@ -213,7 +220,7 @@ describe("collectInsight on PR 25337", () => {
     const { insight } = await collectInsight(recordedGitHub());
 
     expect(insight.blockers).toEqual([
-      { code: "checks_failed", text: "1 check failed, 1 check cancelled" },
+      { code: "checks_failed", text: "1 check failed" },
       { code: "behind", text: "Branch out of date" },
       { code: "review_required", text: "Review required" },
     ]);
@@ -356,6 +363,22 @@ const readyPage = function readyPage(
   };
 };
 
+describe("collectInsight superseded runs", () => {
+  it("drops the cancelled jobs of workflow runs that a later run replaced on the same commit", async () => {
+    const { insight } = await collectInsight(
+      recordedGitHub({
+        fetchCheckRunDetails: () => Promise.try(() => ({ data: { nodes: [] } })),
+        fetchOverviewPage: (after) =>
+          Promise.try(() => (after === null ? supersededPageOne : supersededPageTwo)),
+      }),
+    );
+
+    expect(insight.checks.filter((check) => check.status === "cancelled")).toEqual([]);
+    expect(insight.checks.map((check) => check.name)).toContain("run-e2e-tests-v4 (1, 4)");
+    expect(insight.checks.map((check) => check.name)).not.toContain("run-e2e-tests-v4");
+  });
+});
+
 describe("collectInsight merge action", () => {
   const cancelledRun = {
     ...requiredChecksPage.data.repository.pullRequest.commits.nodes[0].commit.statusCheckRollup
@@ -403,7 +426,9 @@ describe("collectInsight merge action", () => {
         }),
       );
 
-      expect(insight.blockers).toEqual([{ code: "checks_failed", text }]);
+      expect(insight.blockers).toEqual([
+        { code: failed > 0 ? "checks_failed" : "checks_cancelled", text },
+      ]);
       expect(insight.mergeAction).toEqual({ kind: "none" });
       expect(insight.autoMergeAction).toEqual({ kind: "none" });
     },
@@ -437,7 +462,9 @@ describe("collectInsight merge action", () => {
 
       const result = await read();
       const initial = result.insight;
-      expect.soft(initial.blockers).toEqual([{ code: "checks_failed", text: "1 check cancelled" }]);
+      expect
+        .soft(initial.blockers)
+        .toEqual([{ code: "checks_cancelled", text: "1 check cancelled" }]);
       expect.soft(initial.mergeAction).toEqual({ kind: "none" });
       expect.soft(initial.autoMergeAction).toEqual({ kind: "none" });
 

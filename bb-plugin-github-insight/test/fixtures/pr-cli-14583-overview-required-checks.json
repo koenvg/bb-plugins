@@ -68,6 +68,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDODKw3uc8AAAAZ3C8jrA",
                         "databaseId": 111068259244,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 37076749099,
+                            "workflow": {
+                              "databaseId": 25016
+                            }
+                          }
+                        },
                         "name": "build (ubuntu-latest)",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -81,6 +89,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDODKw3uc8AAAAZ3C8j-g",
                         "databaseId": 111068259322,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 37076749099,
+                            "workflow": {
+                              "databaseId": 25016
+                            }
+                          }
+                        },
                         "name": "build (windows-latest)",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -94,6 +110,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDODKw3uc8AAAAZ3C8jpw",
                         "databaseId": 111068259239,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 37076749099,
+                            "workflow": {
+                              "databaseId": 25016
+                            }
+                          }
+                        },
                         "name": "build (macos-latest)",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -107,6 +131,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDODKw3uc8AAAAZ3C8k7g",
                         "databaseId": 111068259566,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 37076749668,
+                            "workflow": {
+                              "databaseId": 235394921
+                            }
+                          }
+                        },
                         "name": "label-external / label_issues",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -120,6 +152,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDODKw3uc8AAAAZ3C8qbA",
                         "databaseId": 111068260972,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 37076749668,
+                            "workflow": {
+                              "databaseId": 235394921
+                            }
+                          }
+                        },
                         "name": "close-from-default-branch / close-from-default-branch",
                         "status": "COMPLETED",
                         "conclusion": "SKIPPED",

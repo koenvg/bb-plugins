@@ -135,6 +135,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCm_yhQ",
                         "databaseId": 107549291141,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768811,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "renovate-gate",
                         "status": "COMPLETED",
                         "conclusion": "CANCELLED",
@@ -148,6 +156,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCm_i5Q",
                         "databaseId": 107549287141,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973767639,
+                            "workflow": {
+                              "databaseId": 215396677
+                            }
+                          }
+                        },
                         "name": "renovate-gate",
                         "status": "COMPLETED",
                         "conclusion": "CANCELLED",
@@ -161,6 +177,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCm_qzQ",
                         "databaseId": 107549289165,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768019,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "renovate-gate",
                         "status": "COMPLETED",
                         "conclusion": "CANCELLED",
@@ -174,6 +198,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCm_tyg",
                         "databaseId": 107549289930,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768525,
+                            "workflow": {
+                              "databaseId": 105427511
+                            }
+                          }
+                        },
                         "name": "renovate-gate",
                         "status": "COMPLETED",
                         "conclusion": "CANCELLED",
@@ -187,6 +219,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnALMw",
                         "databaseId": 107549297459,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "renovate-gate",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -200,6 +240,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCm_9wg",
                         "databaseId": 107549294018,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973767873,
+                            "workflow": {
+                              "databaseId": 215396677
+                            }
+                          }
+                        },
                         "name": "renovate-gate",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -213,6 +261,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnAZ2g",
                         "databaseId": 107549301210,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768491,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "renovate-gate",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -226,6 +282,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnAOZw",
                         "databaseId": 107549298279,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768712,
+                            "workflow": {
+                              "databaseId": 105427511
+                            }
+                          }
+                        },
                         "name": "renovate-gate",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -239,6 +303,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCm_4BQ",
                         "databaseId": 107549292549,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973767639,
+                            "workflow": {
+                              "databaseId": 215396677
+                            }
+                          }
+                        },
                         "name": "preliminary-checks",
                         "status": "COMPLETED",
                         "conclusion": "CANCELLED",
@@ -252,6 +324,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnAJ-w",
                         "databaseId": 107549297147,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768019,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "analyze-changes",
                         "status": "COMPLETED",
                         "conclusion": "CANCELLED",
@@ -265,6 +345,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnAEIQ",
                         "databaseId": 107549295649,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768811,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "prepare",
                         "status": "COMPLETED",
                         "conclusion": "SKIPPED",
@@ -278,6 +366,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnAI7A",
                         "databaseId": 107549296876,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768525,
+                            "workflow": {
+                              "databaseId": 105427511
+                            }
+                          }
+                        },
                         "name": "snyk-scan",
                         "status": "COMPLETED",
                         "conclusion": "SKIPPED",
@@ -291,6 +387,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnIf9A",
                         "databaseId": 107549433844,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "prepare / prepare",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -304,6 +408,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnIEPQ",
                         "databaseId": 107549426749,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973767873,
+                            "workflow": {
+                              "databaseId": 215396677
+                            }
+                          }
+                        },
                         "name": "preliminary-checks",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -317,6 +429,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnIrLw",
                         "databaseId": 107549436719,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768491,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "analyze-changes",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -330,6 +450,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnIkiw",
                         "databaseId": 107549435019,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768712,
+                            "workflow": {
+                              "databaseId": 105427511
+                            }
+                          }
+                        },
                         "name": "snyk-scan / prepare",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -343,6 +471,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnAI_g",
                         "databaseId": 107549296894,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768019,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "fast-gate",
                         "status": "COMPLETED",
                         "conclusion": "CANCELLED",
@@ -356,6 +492,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnAGXw",
                         "databaseId": 107549296223,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768811,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "validate-repo",
                         "status": "COMPLETED",
                         "conclusion": "SKIPPED",
@@ -369,6 +513,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnIfzg",
                         "databaseId": 107549433806,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "validate-repo / validate-repo",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -382,6 +534,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnIrZg",
                         "databaseId": 107549436774,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768491,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "fast-gate",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -395,6 +555,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnjEfQ",
                         "databaseId": 107549869181,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768712,
+                            "workflow": {
+                              "databaseId": 105427511
+                            }
+                          }
+                        },
                         "name": "snyk-scan / sca",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -408,6 +576,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnAMsw",
                         "databaseId": 107549297843,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768019,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "Build and Publish",
                         "status": "COMPLETED",
                         "conclusion": "CANCELLED",
@@ -421,6 +597,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnAJNQ",
                         "databaseId": 107549296949,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768811,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing",
                         "status": "COMPLETED",
                         "conclusion": "SKIPPED",
@@ -434,6 +618,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnZ5Kw",
                         "databaseId": 107549718827,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / nx-checks / nx-checks",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -447,6 +639,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCn3Fbg",
                         "databaseId": 107550197102,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768491,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "Build and Publish",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -460,6 +660,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnjEYA",
                         "databaseId": 107549869152,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768712,
+                            "workflow": {
+                              "databaseId": 105427511
+                            }
+                          }
+                        },
                         "name": "snyk-scan / sast",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -473,6 +681,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnAKtw",
                         "databaseId": 107549297335,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768019,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "create-environment-v4",
                         "status": "COMPLETED",
                         "conclusion": "CANCELLED",
@@ -486,6 +702,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnjMiQ",
                         "databaseId": 107549871241,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768712,
+                            "workflow": {
+                              "databaseId": 105427511
+                            }
+                          }
+                        },
                         "name": "snyk-scan / container (${{ matrix.image }})",
                         "status": "COMPLETED",
                         "conclusion": "SKIPPED",
@@ -499,6 +723,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnZ3Xg",
                         "databaseId": 107549718366,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / fast-matrix",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -512,6 +744,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCn3FjA",
                         "databaseId": 107550197132,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768491,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "create-environment-v4",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -525,6 +765,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnANAA",
                         "databaseId": 107549297920,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768019,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "trigger-lighthouse",
                         "status": "COMPLETED",
                         "conclusion": "SKIPPED",
@@ -538,6 +786,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnZ5Jg",
                         "databaseId": 107549718822,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / oxlint / oxlint",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -551,6 +807,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCpiiRw",
                         "databaseId": 107551957575,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768491,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "trigger-lighthouse / affected-pages",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -564,6 +828,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCrgtxw",
                         "databaseId": 107554024903,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768712,
+                            "workflow": {
+                              "databaseId": 105427511
+                            }
+                          }
+                        },
                         "name": "snyk-scan / comment-findings",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -577,6 +849,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnZ5OQ",
                         "databaseId": 107549718841,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / typecheck / typecheck",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -590,6 +870,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCqZwHA",
                         "databaseId": 107552862236,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768491,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "trigger-lighthouse / lighthouse-shard (0)",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -603,6 +891,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCqZvIg",
                         "databaseId": 107552861986,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768491,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "trigger-lighthouse / lighthouse-shard (1)",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -616,6 +912,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCqZvKA",
                         "databaseId": 107552861992,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768491,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "trigger-lighthouse / lighthouse-shard (2)",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -629,6 +933,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCqZvWw",
                         "databaseId": 107552862043,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768491,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "trigger-lighthouse / lighthouse-shard (3)",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -642,6 +954,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCqZvag",
                         "databaseId": 107552862058,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768491,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "trigger-lighthouse / lighthouse-shard (4)",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -655,6 +975,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCqZvKw",
                         "databaseId": 107552861995,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768491,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "trigger-lighthouse / lighthouse-shard (5)",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -668,6 +996,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCqZvyw",
                         "databaseId": 107552862155,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768491,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "trigger-lighthouse / lighthouse-shard (6)",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -681,6 +1017,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCqZvHw",
                         "databaseId": 107552861983,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768491,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "trigger-lighthouse / lighthouse-shard (7)",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -694,6 +1038,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCoWRRQ",
                         "databaseId": 107550708037,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / quarantine-monitor / quarantine-monitor",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -707,6 +1059,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCu3zCw",
                         "databaseId": 107557548811,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768491,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "trigger-lighthouse / lighthouse-report",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -720,6 +1080,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnAPSQ",
                         "databaseId": 107549298505,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768019,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "run-e2e-tests-v4",
                         "status": "COMPLETED",
                         "conclusion": "CANCELLED",
@@ -733,6 +1101,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCoWRbg",
                         "databaseId": 107550708078,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / build / build",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -746,6 +1122,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCp3SAg",
                         "databaseId": 107552297474,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768491,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "run-e2e-tests-v4 (1, 4)",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -759,6 +1143,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCp3STA",
                         "databaseId": 107552297548,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768491,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "run-e2e-tests-v4 (2, 4)",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -772,6 +1164,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCp3R5g",
                         "databaseId": 107552297446,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768491,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "run-e2e-tests-v4 (3, 4)",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -785,6 +1185,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCp3RnA",
                         "databaseId": 107552297372,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768491,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "run-e2e-tests-v4 (4, 4)",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -798,6 +1206,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnARmg",
                         "databaseId": 107549299098,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768019,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "merge-reports-v4",
                         "status": "COMPLETED",
                         "conclusion": "CANCELLED",
@@ -811,6 +1227,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnn_cA",
                         "databaseId": 107549949808,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / lint (1) / lint",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -824,6 +1248,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCtPIog",
                         "databaseId": 107555834018,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768491,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "merge-reports-v4",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -837,6 +1269,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnn_OA",
                         "databaseId": 107549949752,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / lint (2) / lint",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -850,6 +1290,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnn-nw",
                         "databaseId": 107549949599,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / lint (3) / lint",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -863,6 +1311,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnn_Eg",
                         "databaseId": 107549949714,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / lint (4) / lint",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -876,6 +1332,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnn_qw",
                         "databaseId": 107549949867,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / lint (5) / lint",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -889,6 +1353,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnASgw",
                         "databaseId": 107549299331,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768019,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "destroy-environment-v4",
                         "status": "COMPLETED",
                         "conclusion": "CANCELLED",
@@ -902,6 +1374,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoCZw",
                         "databaseId": 107549950567,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / test (1) / test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -915,6 +1395,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCtPI2A",
                         "databaseId": 107555834072,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768491,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "destroy-environment-v4",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -928,6 +1416,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoB5w",
                         "databaseId": 107549950439,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / test (2) / test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -941,6 +1437,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoBBQ",
                         "databaseId": 107549950213,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / test (3) / test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -954,6 +1458,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoB_A",
                         "databaseId": 107549950460,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / test (4) / test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -967,6 +1479,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoAZg",
                         "databaseId": 107549950054,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / test (5) / test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -980,6 +1500,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoAhw",
                         "databaseId": 107549950087,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / test (6) / test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -993,6 +1521,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnn-3A",
                         "databaseId": 107549949660,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / test (7) / test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -1006,6 +1542,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoAqQ",
                         "databaseId": 107549950121,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / test (8) / test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -1019,6 +1563,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnn_bw",
                         "databaseId": 107549949807,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / test (9) / test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -1032,6 +1584,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoA6w",
                         "databaseId": 107549950187,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / test (10) / test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -1045,6 +1605,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoBMA",
                         "databaseId": 107549950256,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / test (11) / test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -1058,6 +1626,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoADg",
                         "databaseId": 107549949966,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / test (12) / test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -1071,6 +1647,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoCBw",
                         "databaseId": 107549950471,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / test (13) / test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -1084,6 +1668,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnn_9w",
                         "databaseId": 107549949943,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / test (14) / test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -1097,6 +1689,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnAQcA",
                         "databaseId": 107549298800,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768019,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "validate-pr-p0-tests",
                         "status": "COMPLETED",
                         "conclusion": "CANCELLED",
@@ -1110,6 +1710,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoDBA",
                         "databaseId": 107549950724,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / component-test (1) / component-test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -1123,6 +1731,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCtPIcA",
                         "databaseId": 107555833968,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768491,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "validate-pr-p0-tests",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -1136,6 +1752,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoDHA",
                         "databaseId": 107549950748,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / component-test (2) / component-test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -1149,6 +1773,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoDcA",
                         "databaseId": 107549950832,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / component-test (3) / component-test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -1162,6 +1794,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoEzA",
                         "databaseId": 107549951180,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / component-test (4) / component-test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -1175,6 +1815,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoELg",
                         "databaseId": 107549951022,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / component-test (5) / component-test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -1188,6 +1836,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoDyw",
                         "databaseId": 107549950923,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / component-test (6) / component-test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -1201,6 +1857,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoDYQ",
                         "databaseId": 107549950817,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / component-test (7) / component-test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -1214,6 +1878,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoEFQ",
                         "databaseId": 107549950997,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / component-test (8) / component-test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -1227,6 +1899,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoElg",
                         "databaseId": 107549951126,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / component-test (9) / component-test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -1240,6 +1920,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoFsA",
                         "databaseId": 107549951408,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / component-test (10) / component-test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -1253,6 +1941,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoEnA",
                         "databaseId": 107549951132,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / component-test (11) / component-test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -1266,6 +1962,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoFBA",
                         "databaseId": 107549951236,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / component-test (12) / component-test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -1279,6 +1983,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoFig",
                         "databaseId": 107549951370,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / component-test (13) / component-test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -1292,6 +2004,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoFpQ",
                         "databaseId": 107549951397,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / component-test (14) / component-test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -1305,6 +2025,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoFnw",
                         "databaseId": 107549951391,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / component-test (15) / component-test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -1318,6 +2046,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoFYw",
                         "databaseId": 107549951331,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / component-test (16) / component-test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -1331,6 +2067,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoGfA",
                         "databaseId": 107549951612,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / component-test (17) / component-test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -1344,6 +2088,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoEWw",
                         "databaseId": 107549951067,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / component-test (18) / component-test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -1357,6 +2109,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoE7g",
                         "databaseId": 107549951214,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / component-test (19) / component-test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -1370,6 +2130,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoC7g",
                         "databaseId": 107549950702,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / a11y-test (1) / a11y-test",
                         "status": "COMPLETED",
                         "conclusion": "FAILURE",
@@ -1383,6 +2151,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoBeA",
                         "databaseId": 107549950328,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / a11y-test (2) / a11y-test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -1396,6 +2172,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoCog",
                         "databaseId": 107549950626,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / a11y-test (3) / a11y-test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -1409,6 +2193,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoBww",
                         "databaseId": 107549950403,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / a11y-test (4) / a11y-test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -1422,6 +2214,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZCnoB9w",
                         "databaseId": 107549950455,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 35973768789,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
                         "name": "trigger-testing / a11y-test (5) / a11y-test",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",

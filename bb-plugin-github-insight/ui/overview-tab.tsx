@@ -219,6 +219,7 @@ interface MergeStatusCardProps {
 }
 
 const CHECK_STATUS_OF_BLOCKER: Partial<Record<Blocker["code"], CheckStatus>> = {
+  checks_cancelled: "cancelled",
   checks_failed: "failed",
   checks_running: "running",
   checks_waiting: "waiting",

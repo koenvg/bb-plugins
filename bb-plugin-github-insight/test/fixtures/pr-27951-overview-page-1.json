@@ -1,0 +1,2263 @@
+{
+  "data": {
+    "repository": {
+      "viewerDefaultMergeMethod": "REBASE",
+      "mergeCommitAllowed": false,
+      "squashMergeAllowed": false,
+      "rebaseMergeAllowed": true,
+      "autoMergeAllowed": false,
+      "pullRequest": {
+        "number": 27951,
+        "title": "test(libs-asset-pages): replace module mocks in AI governance asset page tabs DEV-171930",
+        "state": "OPEN",
+        "isDraft": false,
+        "url": "https://github.com/collibra/frontend/pull/27951",
+        "id": "PR_kwDOHI7l-88AAAABSDXEBg",
+        "headRefOid": "c745c8f97abc890481884ffab613822bc172ef6b",
+        "isMergeQueueEnabled": true,
+        "mergeable": "MERGEABLE",
+        "mergeStateStatus": "BEHIND",
+        "mergeQueueEntry": null,
+        "headRefName": "kvg/fft-158-5-8-no-module-mocking-asset-pages-team-t-thr_ptbpes7zpg",
+        "baseRefName": "main",
+        "isCrossRepository": false,
+        "headRepositoryOwner": {
+          "login": "collibra"
+        },
+        "author": {
+          "login": "koenvangeert"
+        },
+        "additions": 859,
+        "deletions": 927,
+        "changedFiles": 21,
+        "autoMergeRequest": null,
+        "reviewDecision": "REVIEW_REQUIRED",
+        "reviewRequests": {
+          "nodes": [
+            {
+              "asCodeOwner": false,
+              "requestedReviewer": {
+                "__typename": "User",
+                "login": "melwyn-furtado"
+              }
+            },
+            {
+              "asCodeOwner": false,
+              "requestedReviewer": {
+                "__typename": "User",
+                "login": "anton-kostiuchkov"
+              }
+            },
+            {
+              "asCodeOwner": false,
+              "requestedReviewer": {
+                "__typename": "User",
+                "login": "b4u7"
+              }
+            },
+            {
+              "asCodeOwner": false,
+              "requestedReviewer": {
+                "__typename": "Team",
+                "slug": "central-frontend-team"
+              }
+            },
+            {
+              "asCodeOwner": false,
+              "requestedReviewer": {
+                "__typename": "Team",
+                "slug": "knowledge-graph-visualization-frontend"
+              }
+            },
+            {
+              "asCodeOwner": false,
+              "requestedReviewer": {
+                "__typename": "User",
+                "login": "Avivhdr"
+              }
+            },
+            {
+              "asCodeOwner": false,
+              "requestedReviewer": {
+                "__typename": "User",
+                "login": "salman-collibra"
+              }
+            },
+            {
+              "asCodeOwner": false,
+              "requestedReviewer": {
+                "__typename": "Team",
+                "slug": "dq-frontend"
+              }
+            },
+            {
+              "asCodeOwner": false,
+              "requestedReviewer": {
+                "__typename": "User",
+                "login": "willBradleyCollibra"
+              }
+            },
+            {
+              "asCodeOwner": false,
+              "requestedReviewer": {
+                "__typename": "Team",
+                "slug": "ai-governance"
+              }
+            }
+          ]
+        },
+        "latestOpinionatedReviews": {
+          "nodes": [
+            {
+              "state": "APPROVED",
+              "author": {
+                "__typename": "User",
+                "login": "gbrari"
+              }
+            }
+          ]
+        },
+        "reviewThreads": {
+          "nodes": [
+            {
+              "isResolved": true
+            },
+            {
+              "isResolved": true
+            },
+            {
+              "isResolved": true
+            },
+            {
+              "isResolved": true
+            },
+            {
+              "isResolved": true
+            },
+            {
+              "isResolved": true
+            },
+            {
+              "isResolved": true
+            },
+            {
+              "isResolved": true
+            },
+            {
+              "isResolved": true
+            },
+            {
+              "isResolved": true
+            },
+            {
+              "isResolved": true
+            },
+            {
+              "isResolved": true
+            },
+            {
+              "isResolved": true
+            },
+            {
+              "isResolved": true
+            },
+            {
+              "isResolved": true
+            },
+            {
+              "isResolved": true
+            },
+            {
+              "isResolved": false
+            },
+            {
+              "isResolved": false
+            }
+          ]
+        },
+        "commits": {
+          "nodes": [
+            {
+              "commit": {
+                "statusCheckRollup": {
+                  "contexts": {
+                    "pageInfo": {
+                      "hasNextPage": true,
+                      "endCursor": "MTAw"
+                    },
+                    "nodes": [
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIdGUQ",
+                        "databaseId": 147312821841,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331357,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "renovate-gate",
+                        "status": "COMPLETED",
+                        "conclusion": "CANCELLED",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331357/job/147312821841",
+                        "startedAt": "2026-12-08T08:18:28Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIdDzg",
+                        "databaseId": 147312821198,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331244,
+                            "workflow": {
+                              "databaseId": 215396677
+                            }
+                          }
+                        },
+                        "name": "renovate-gate",
+                        "status": "COMPLETED",
+                        "conclusion": "CANCELLED",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331244/job/147312821198",
+                        "startedAt": "2026-12-08T08:18:27Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIdJIg",
+                        "databaseId": 147312822562,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331762,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "renovate-gate",
+                        "status": "COMPLETED",
+                        "conclusion": "CANCELLED",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331762/job/147312822562",
+                        "startedAt": "2026-12-08T08:18:28Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIdIBA",
+                        "databaseId": 147312822276,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331695,
+                            "workflow": {
+                              "databaseId": 105427511
+                            }
+                          }
+                        },
+                        "name": "renovate-gate",
+                        "status": "COMPLETED",
+                        "conclusion": "CANCELLED",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331695/job/147312822276",
+                        "startedAt": "2026-12-08T08:18:28Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIdtcw",
+                        "databaseId": 147312831859,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "renovate-gate",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147312831859",
+                        "startedAt": "2026-12-08T08:18:51Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIds1Q",
+                        "databaseId": 147312831701,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331421,
+                            "workflow": {
+                              "databaseId": 215396677
+                            }
+                          }
+                        },
+                        "name": "renovate-gate",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331421/job/147312831701",
+                        "startedAt": "2026-12-08T08:18:51Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTId3WA",
+                        "databaseId": 147312834392,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331711,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "renovate-gate",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331711/job/147312834392",
+                        "startedAt": "2026-12-08T08:18:51Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIdp0g",
+                        "databaseId": 147312830930,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331829,
+                            "workflow": {
+                              "databaseId": 105427511
+                            }
+                          }
+                        },
+                        "name": "renovate-gate",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331829/job/147312830930",
+                        "startedAt": "2026-12-08T08:18:51Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIdonA",
+                        "databaseId": 147312830620,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331244,
+                            "workflow": {
+                              "databaseId": 215396677
+                            }
+                          }
+                        },
+                        "name": "preliminary-checks",
+                        "status": "COMPLETED",
+                        "conclusion": "CANCELLED",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331244/job/147312830620",
+                        "startedAt": "2026-12-08T08:18:29Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": true
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIdLMQ",
+                        "databaseId": 147312823089,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331762,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "create-environment-v4",
+                        "status": "COMPLETED",
+                        "conclusion": "CANCELLED",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331762/job/147312823089",
+                        "startedAt": "2026-12-08T08:18:28Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIdhnA",
+                        "databaseId": 147312828828,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331357,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "prepare",
+                        "status": "COMPLETED",
+                        "conclusion": "SKIPPED",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331357/job/147312828828",
+                        "startedAt": "2026-12-08T08:18:28Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIdqkg",
+                        "databaseId": 147312831122,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331695,
+                            "workflow": {
+                              "databaseId": 105427511
+                            }
+                          }
+                        },
+                        "name": "snyk-scan",
+                        "status": "COMPLETED",
+                        "conclusion": "SKIPPED",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331695/job/147312831122",
+                        "startedAt": "2026-12-08T08:18:29Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIsY6A",
+                        "databaseId": 147313072360,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "prepare / prepare",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313072360",
+                        "startedAt": "2026-12-08T08:19:18Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": true
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIsmEg",
+                        "databaseId": 147313075730,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331421,
+                            "workflow": {
+                              "databaseId": 215396677
+                            }
+                          }
+                        },
+                        "name": "preliminary-checks",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331421/job/147313075730",
+                        "startedAt": "2026-12-08T08:19:19Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": true
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTId2Ug",
+                        "databaseId": 147312834130,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331711,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "create-environment-v4",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331711/job/147312834130",
+                        "startedAt": "2026-12-08T08:18:52Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIsiZg",
+                        "databaseId": 147313074790,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331829,
+                            "workflow": {
+                              "databaseId": 105427511
+                            }
+                          }
+                        },
+                        "name": "snyk-scan / prepare",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331829/job/147313074790",
+                        "startedAt": "2026-12-08T08:19:19Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIdKeQ",
+                        "databaseId": 147312822905,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331762,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "playwright-version / resolve",
+                        "status": "COMPLETED",
+                        "conclusion": "CANCELLED",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331762/job/147312822905",
+                        "startedAt": "2026-12-08T08:18:28Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIdhAQ",
+                        "databaseId": 147312828673,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331357,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "validate-repo",
+                        "status": "COMPLETED",
+                        "conclusion": "SKIPPED",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331357/job/147312828673",
+                        "startedAt": "2026-12-08T08:18:28Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIsZIg",
+                        "databaseId": 147313072418,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "validate-repo / validate-repo",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313072418",
+                        "startedAt": "2026-12-08T08:19:16Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTId3ag",
+                        "databaseId": 147312834410,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331711,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "playwright-version / resolve",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331711/job/147312834410",
+                        "startedAt": "2026-12-08T08:18:52Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJfBvg",
+                        "databaseId": 147313902014,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331829,
+                            "workflow": {
+                              "databaseId": 105427511
+                            }
+                          }
+                        },
+                        "name": "snyk-scan / sca",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331829/job/147313902014",
+                        "startedAt": "2026-12-08T08:21:05Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIdsFw",
+                        "databaseId": 147312831511,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331762,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "analyze-changes",
+                        "status": "COMPLETED",
+                        "conclusion": "CANCELLED",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331762/job/147312831511",
+                        "startedAt": "2026-12-08T08:18:29Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIdjag",
+                        "databaseId": 147312829290,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331357,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing",
+                        "status": "COMPLETED",
+                        "conclusion": "SKIPPED",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331357/job/147312829290",
+                        "startedAt": "2026-12-08T08:18:28Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJKu_Q",
+                        "databaseId": 147313569533,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / nx-checks / nx-checks",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313569533",
+                        "startedAt": "2026-12-08T08:20:14Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": true
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIsZoA",
+                        "databaseId": 147313072544,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331711,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "analyze-changes",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331711/job/147313072544",
+                        "startedAt": "2026-12-08T08:19:18Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJfCIA",
+                        "databaseId": 147313902112,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331829,
+                            "workflow": {
+                              "databaseId": 105427511
+                            }
+                          }
+                        },
+                        "name": "snyk-scan / sast",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331829/job/147313902112",
+                        "startedAt": "2026-12-08T08:21:06Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIdwQg",
+                        "databaseId": 147312832578,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331762,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "fast-gate",
+                        "status": "COMPLETED",
+                        "conclusion": "CANCELLED",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331762/job/147312832578",
+                        "startedAt": "2026-12-08T08:18:29Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJfNEg",
+                        "databaseId": 147313904914,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331829,
+                            "workflow": {
+                              "databaseId": 105427511
+                            }
+                          }
+                        },
+                        "name": "snyk-scan / container (${{ matrix.image }})",
+                        "status": "COMPLETED",
+                        "conclusion": "SKIPPED",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331829/job/147313904914",
+                        "startedAt": "2026-12-08T08:20:31Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJKtvg",
+                        "databaseId": 147313569214,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / fast-matrix",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313569214",
+                        "startedAt": "2026-12-08T08:20:15Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIsZVA",
+                        "databaseId": 147313072468,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331711,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "fast-gate",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331711/job/147313072468",
+                        "startedAt": "2026-12-08T08:19:29Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIdwBg",
+                        "databaseId": 147312832518,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331762,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "destroy-environment-v4",
+                        "status": "COMPLETED",
+                        "conclusion": "CANCELLED",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331762/job/147312832518",
+                        "startedAt": "2026-12-08T08:18:29Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJKvBA",
+                        "databaseId": 147313569540,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / oxlint / oxlint",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313569540",
+                        "startedAt": "2026-12-08T08:20:14Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": true
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTLgS3g",
+                        "databaseId": 147316019934,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331711,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "destroy-environment-v4",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331711/job/147316019934",
+                        "startedAt": "2026-12-08T08:24:51Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTNCzQg",
+                        "databaseId": 147317633858,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331829,
+                            "workflow": {
+                              "databaseId": 105427511
+                            }
+                          }
+                        },
+                        "name": "snyk-scan / comment-findings",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331829/job/147317633858",
+                        "startedAt": "2026-12-08T08:27:52Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIdyFw",
+                        "databaseId": 147312833047,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331762,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "merge-reports-v4",
+                        "status": "COMPLETED",
+                        "conclusion": "CANCELLED",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331762/job/147312833047",
+                        "startedAt": "2026-12-08T08:18:29Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJKusw",
+                        "databaseId": 147313569459,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / knip / knip",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313569459",
+                        "startedAt": "2026-12-08T08:20:14Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTLgSzA",
+                        "databaseId": 147316019916,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331711,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "merge-reports-v4",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331711/job/147316019916",
+                        "startedAt": "2026-12-08T08:24:51Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIdv4A",
+                        "databaseId": 147312832480,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331762,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "Build and Publish",
+                        "status": "COMPLETED",
+                        "conclusion": "CANCELLED",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331762/job/147312832480",
+                        "startedAt": "2026-12-08T08:18:29Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJKu-w",
+                        "databaseId": 147313569531,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / typecheck / typecheck",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313569531",
+                        "startedAt": "2026-12-08T08:20:14Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": true
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJdz7w",
+                        "databaseId": 147313882095,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331711,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "Build and Publish",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331711/job/147313882095",
+                        "startedAt": "2026-12-08T08:20:49Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIdxqg",
+                        "databaseId": 147312832938,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331762,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "run-e2e-tests-v4",
+                        "status": "COMPLETED",
+                        "conclusion": "CANCELLED",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331762/job/147312832938",
+                        "startedAt": "2026-12-08T08:18:29Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTKJ1kQ",
+                        "databaseId": 147314603409,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / quarantine-monitor / quarantine-monitor",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147314603409",
+                        "startedAt": "2026-12-08T08:22:11Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJd0QQ",
+                        "databaseId": 147313882177,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331711,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "run-e2e-tests-v4 (1, 4)",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331711/job/147313882177",
+                        "startedAt": "2026-12-08T08:20:52Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJd0Vg",
+                        "databaseId": 147313882198,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331711,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "run-e2e-tests-v4 (2, 4)",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331711/job/147313882198",
+                        "startedAt": "2026-12-08T08:20:52Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJd0UQ",
+                        "databaseId": 147313882193,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331711,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "run-e2e-tests-v4 (3, 4)",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331711/job/147313882193",
+                        "startedAt": "2026-12-08T08:20:51Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJd0GQ",
+                        "databaseId": 147313882137,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331711,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "run-e2e-tests-v4 (4, 4)",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331711/job/147313882137",
+                        "startedAt": "2026-12-08T08:20:51Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIdx-w",
+                        "databaseId": 147312833019,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331762,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "trigger-lighthouse",
+                        "status": "COMPLETED",
+                        "conclusion": "SKIPPED",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331762/job/147312833019",
+                        "startedAt": "2026-12-08T08:18:29Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTKJ1Jw",
+                        "databaseId": 147314603303,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / build / build",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147314603303",
+                        "startedAt": "2026-12-08T08:22:11Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": true
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTK7QqA",
+                        "databaseId": 147315413160,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331711,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "trigger-lighthouse / affected-pages",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331711/job/147315413160",
+                        "startedAt": "2026-12-08T08:23:43Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJeKug",
+                        "databaseId": 147313887930,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / lint (1) / lint",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313887930",
+                        "startedAt": "2026-12-08T08:20:57Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": true
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTLn9eA",
+                        "databaseId": 147316145528,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331711,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "trigger-lighthouse / lighthouse-shard (0)",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331711/job/147316145528",
+                        "startedAt": "2026-12-08T08:25:05Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTLn92w",
+                        "databaseId": 147316145627,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331711,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "trigger-lighthouse / lighthouse-shard (1)",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331711/job/147316145627",
+                        "startedAt": "2026-12-08T08:25:06Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTLn9kQ",
+                        "databaseId": 147316145553,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331711,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "trigger-lighthouse / lighthouse-shard (2)",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331711/job/147316145553",
+                        "startedAt": "2026-12-08T08:25:06Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTLn-aQ",
+                        "databaseId": 147316145769,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331711,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "trigger-lighthouse / lighthouse-shard (3)",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331711/job/147316145769",
+                        "startedAt": "2026-12-08T08:25:05Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTLn9qw",
+                        "databaseId": 147316145579,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331711,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "trigger-lighthouse / lighthouse-shard (4)",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331711/job/147316145579",
+                        "startedAt": "2026-12-08T08:25:14Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTLn9tA",
+                        "databaseId": 147316145588,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331711,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "trigger-lighthouse / lighthouse-shard (5)",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331711/job/147316145588",
+                        "startedAt": "2026-12-08T08:25:06Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTLn9og",
+                        "databaseId": 147316145570,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331711,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "trigger-lighthouse / lighthouse-shard (6)",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331711/job/147316145570",
+                        "startedAt": "2026-12-08T08:25:07Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTLn9hQ",
+                        "databaseId": 147316145541,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331711,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "trigger-lighthouse / lighthouse-shard (7)",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331711/job/147316145541",
+                        "startedAt": "2026-12-08T08:25:05Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJeKSQ",
+                        "databaseId": 147313887817,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / lint (2) / lint",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313887817",
+                        "startedAt": "2026-12-08T08:20:55Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJeL9w",
+                        "databaseId": 147313888247,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / test (1) / test",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313888247",
+                        "startedAt": "2026-12-08T08:21:03Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": true
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTS7TkQ",
+                        "databaseId": 147323802513,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331711,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "trigger-lighthouse / lighthouse-report",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331711/job/147323802513",
+                        "startedAt": "2026-12-08T08:39:44Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJeK6g",
+                        "databaseId": 147313887978,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / test (2) / test",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313887978",
+                        "startedAt": "2026-12-08T08:21:05Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJeMjg",
+                        "databaseId": 147313888398,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / test (3) / test",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313888398",
+                        "startedAt": "2026-12-08T08:21:03Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJeLqA",
+                        "databaseId": 147313888168,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / test (4) / test",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313888168",
+                        "startedAt": "2026-12-08T08:20:53Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJeLew",
+                        "databaseId": 147313888123,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / test (5) / test",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313888123",
+                        "startedAt": "2026-12-08T08:21:06Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJeLiQ",
+                        "databaseId": 147313888137,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / test (6) / test",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313888137",
+                        "startedAt": "2026-12-08T08:20:58Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIdzAQ",
+                        "databaseId": 147312833281,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331762,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "validate-pr-p0-tests",
+                        "status": "COMPLETED",
+                        "conclusion": "CANCELLED",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331762/job/147312833281",
+                        "startedAt": "2026-12-08T08:18:29Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": true
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJeNTw",
+                        "databaseId": 147313888591,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / component-test (1) / component-test",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313888591",
+                        "startedAt": "2026-12-08T08:21:00Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": true
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTPTL3g",
+                        "databaseId": 147319999454,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331711,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
+                        "name": "validate-pr-p0-tests",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331711/job/147319999454",
+                        "startedAt": "2026-12-08T08:32:19Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": true
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJeNBA",
+                        "databaseId": 147313888516,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / component-test (2) / component-test",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313888516",
+                        "startedAt": "2026-12-08T08:20:56Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJeMqA",
+                        "databaseId": 147313888424,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / component-test (3) / component-test",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313888424",
+                        "startedAt": "2026-12-08T08:20:59Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJeMww",
+                        "databaseId": 147313888451,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / component-test (4) / component-test",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313888451",
+                        "startedAt": "2026-12-08T08:21:00Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJeMIw",
+                        "databaseId": 147313888291,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / component-test (5) / component-test",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313888291",
+                        "startedAt": "2026-12-08T08:20:57Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJeNbA",
+                        "databaseId": 147313888620,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / component-test (6) / component-test",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313888620",
+                        "startedAt": "2026-12-08T08:20:56Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJeNag",
+                        "databaseId": 147313888618,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / component-test (7) / component-test",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313888618",
+                        "startedAt": "2026-12-08T08:21:03Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJeNmw",
+                        "databaseId": 147313888667,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / component-test (8) / component-test",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313888667",
+                        "startedAt": "2026-12-08T08:21:01Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJeNaw",
+                        "databaseId": 147313888619,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / component-test (9) / component-test",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313888619",
+                        "startedAt": "2026-12-08T08:21:01Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJeM3g",
+                        "databaseId": 147313888478,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / component-test (10) / component-test",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313888478",
+                        "startedAt": "2026-12-08T08:21:01Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJeOTA",
+                        "databaseId": 147313888844,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / component-test (11) / component-test",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313888844",
+                        "startedAt": "2026-12-08T08:20:59Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJeMZQ",
+                        "databaseId": 147313888357,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / component-test (12) / component-test",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313888357",
+                        "startedAt": "2026-12-08T08:21:01Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJeMUg",
+                        "databaseId": 147313888338,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / component-test (13) / component-test",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313888338",
+                        "startedAt": "2026-12-08T08:20:55Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJeNgw",
+                        "databaseId": 147313888643,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / component-test (14) / component-test",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313888643",
+                        "startedAt": "2026-12-08T08:20:57Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJeMFg",
+                        "databaseId": 147313888278,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / component-test (15) / component-test",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313888278",
+                        "startedAt": "2026-12-08T08:21:06Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJeMvQ",
+                        "databaseId": 147313888445,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / component-test (16) / component-test",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313888445",
+                        "startedAt": "2026-12-08T08:21:03Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJeJsw",
+                        "databaseId": 147313887667,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / a11y-test (1) / a11y-test",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313887667",
+                        "startedAt": "2026-12-08T08:20:53Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": true
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJeLZQ",
+                        "databaseId": 147313888101,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / a11y-test (2) / a11y-test",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313888101",
+                        "startedAt": "2026-12-08T08:21:05Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJeJqQ",
+                        "databaseId": 147313887657,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / a11y-test (3) / a11y-test",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313887657",
+                        "startedAt": "2026-12-08T08:20:54Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJeKNA",
+                        "databaseId": 147313887796,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / a11y-test (4) / a11y-test",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313887796",
+                        "startedAt": "2026-12-08T08:21:01Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJeJ-g",
+                        "databaseId": 147313887738,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / a11y-test (5) / a11y-test",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147313887738",
+                        "startedAt": "2026-12-08T08:20:54Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTOXd7w",
+                        "databaseId": 147319021039,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / component-tests-report",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147319021039",
+                        "startedAt": "2026-12-08T08:30:31Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTOXeRg",
+                        "databaseId": 147319021126,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / vitest-tests-report",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147319021126",
+                        "startedAt": "2026-12-08T08:30:31Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTOXdVg",
+                        "databaseId": 147319020886,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / sonarqube",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147319020886",
+                        "startedAt": "2026-12-08T08:30:30Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": true
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTOXeQA",
+                        "databaseId": 147319021120,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-testing / collect-pr-metrics",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147319021120",
+                        "startedAt": "2026-12-08T08:30:32Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIdmoQ",
+                        "databaseId": 147312830113,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331357,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-chromatic-check",
+                        "status": "COMPLETED",
+                        "conclusion": "SKIPPED",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331357/job/147312830113",
+                        "startedAt": "2026-12-08T08:18:28Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTJ0qlw",
+                        "databaseId": 147314256535,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "trigger-chromatic-check / publish-chromatic",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147314256535",
+                        "startedAt": "2026-12-08T08:21:30Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": true
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIdvbQ",
+                        "databaseId": 147312832365,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331357,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "e2e-only-skip-results",
+                        "status": "COMPLETED",
+                        "conclusion": "CANCELLED",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331357/job/147312832365",
+                        "startedAt": "2026-12-08T08:18:29Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTPiWNw",
+                        "databaseId": 147320247863,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 48018331893,
+                            "workflow": {
+                              "databaseId": 58412735
+                            }
+                          }
+                        },
+                        "name": "e2e-only-skip-results",
+                        "status": "COMPLETED",
+                        "conclusion": "SKIPPED",
+                        "detailsUrl": "https://github.com/collibra/frontend/actions/runs/48018331893/job/147320247863",
+                        "startedAt": "2026-12-08T08:32:25Z",
+                        "title": null,
+                        "summary": null,
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "StatusContext",
+                        "context": "Storybook Publish",
+                        "state": "SUCCESS",
+                        "description": "1852 stories published",
+                        "targetUrl": "https://6357ed1fad45d873a4da9213-fbxhzgbicr.chromatic.com/",
+                        "createdAt": "2026-12-08T08:27:35Z",
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "StatusContext",
+                        "context": "UI Review",
+                        "state": "SUCCESS",
+                        "description": "1852 stories published -- no changes",
+                        "targetUrl": "https://www.chromatic.com/review?appId=6357ed1fad45d873a4da9213&number=27951&type=linked",
+                        "createdAt": "2026-12-08T08:29:43Z",
+                        "isRequired": true
+                      },
+                      {
+                        "__typename": "StatusContext",
+                        "context": "UI Tests",
+                        "state": "SUCCESS",
+                        "description": "2029 tests unchanged",
+                        "targetUrl": "https://www.chromatic.com/build?appId=6357ed1fad45d873a4da9213&number=98136",
+                        "createdAt": "2026-12-08T08:29:28Z",
+                        "isRequired": true
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

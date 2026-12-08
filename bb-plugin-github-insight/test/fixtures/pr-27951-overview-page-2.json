@@ -1,0 +1,127 @@
+{
+  "data": {
+    "repository": {
+      "pullRequest": {
+        "number": 27951,
+        "title": "test(libs-asset-pages): replace module mocks in AI governance asset page tabs DEV-171930",
+        "state": "OPEN",
+        "isDraft": false,
+        "url": "https://github.com/collibra/frontend/pull/27951",
+        "commits": {
+          "nodes": [
+            {
+              "commit": {
+                "statusCheckRollup": {
+                  "contexts": {
+                    "pageInfo": {
+                      "hasNextPage": false,
+                      "endCursor": "MTA2"
+                    },
+                    "nodes": [
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIdp9g",
+                        "databaseId": 147312830966,
+                        "checkSuite": {
+                          "workflowRun": null
+                        },
+                        "name": "Wiz Data Scanner",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://app.wiz.io/findings/code-cicd-scans#~(event~(~%27006b17bd-530b-8ea8-a3b2-345d889a860f*2cCI_CD_SCAN*2c2026-12-08T08*3a18*3a27.672874738Z))",
+                        "startedAt": "2026-12-08T08:18:29Z",
+                        "title": "Wiz Data Scanner",
+                        "summary": "#### Wiz has not detected any Data Findings\n\n*<a href=\"https://app.wiz.io/findings/code-cicd-scans#~(event~(~%27006b17bd-530b-8ea8-a3b2-345d889a860f*2cCI_CD_SCAN*2c2026-12-08T08*3a18*3a27.672874738Z))\" target=\"_blank\">View scan details in Wiz</a>*",
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIdqAQ",
+                        "databaseId": 147312830977,
+                        "checkSuite": {
+                          "workflowRun": null
+                        },
+                        "name": "Wiz IaC Scanner",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://app.wiz.io/findings/code-cicd-scans#~(event~(~%27006b17bd-530b-8ea8-a3b2-345d889a860f*2cCI_CD_SCAN*2c2026-12-08T08*3a18*3a27.672874738Z))",
+                        "startedAt": "2026-12-08T08:18:29Z",
+                        "title": "Wiz IaC Scanner",
+                        "summary": "#### Wiz has not detected any IaC Findings\n\n*<a href=\"https://app.wiz.io/findings/code-cicd-scans#~(event~(~%27006b17bd-530b-8ea8-a3b2-345d889a860f*2cCI_CD_SCAN*2c2026-12-08T08*3a18*3a27.672874738Z))\" target=\"_blank\">View scan details in Wiz</a>*",
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIdtuQ",
+                        "databaseId": 147312831929,
+                        "checkSuite": {
+                          "workflowRun": null
+                        },
+                        "name": "Wiz SAST Scanner",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://app.wiz.io/findings/code-cicd-scans#~(event~(~%27006b17bd-530b-8ea8-a3b2-345d889a860f*2cCI_CD_SCAN*2c2026-12-08T08*3a18*3a27.672874738Z))",
+                        "startedAt": "2026-12-08T08:18:29Z",
+                        "title": "Wiz SAST Scanner",
+                        "summary": "#### Wiz has not detected any SAST Findings\n\n*<a href=\"https://app.wiz.io/findings/code-cicd-scans#~(event~(~%27006b17bd-530b-8ea8-a3b2-345d889a860f*2cCI_CD_SCAN*2c2026-12-08T08*3a18*3a27.672874738Z))\" target=\"_blank\">View scan details in Wiz</a>*",
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIdp_A",
+                        "databaseId": 147312830972,
+                        "checkSuite": {
+                          "workflowRun": null
+                        },
+                        "name": "Wiz Secret Scanner",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://app.wiz.io/findings/code-cicd-scans#~(event~(~%27006b17bd-530b-8ea8-a3b2-345d889a860f*2cCI_CD_SCAN*2c2026-12-08T08*3a18*3a27.672874738Z))",
+                        "startedAt": "2026-12-08T08:18:29Z",
+                        "title": "Wiz Secret Scanner",
+                        "summary": "#### Wiz has not detected any Secret Findings\n\n*<a href=\"https://app.wiz.io/findings/code-cicd-scans#~(event~(~%27006b17bd-530b-8ea8-a3b2-345d889a860f*2cCI_CD_SCAN*2c2026-12-08T08*3a18*3a27.672874738Z))\" target=\"_blank\">View scan details in Wiz</a>*",
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIdrqw",
+                        "databaseId": 147312831403,
+                        "checkSuite": {
+                          "workflowRun": null
+                        },
+                        "name": "Wiz Software Management Scanner",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://app.wiz.io/findings/code-cicd-scans#~(event~(~%27006b17bd-530b-8ea8-a3b2-345d889a860f*2cCI_CD_SCAN*2c2026-12-08T08*3a18*3a27.672874738Z))",
+                        "startedAt": "2026-12-08T08:18:29Z",
+                        "title": "Wiz Software Management Scanner",
+                        "summary": "#### Wiz has not detected any Software Management Findings\n\n*<a href=\"https://app.wiz.io/findings/code-cicd-scans#~(event~(~%27006b17bd-530b-8ea8-a3b2-345d889a860f*2cCI_CD_SCAN*2c2026-12-08T08*3a18*3a27.672874738Z))\" target=\"_blank\">View scan details in Wiz</a>*",
+                        "isRequired": false
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "id": "CR_kwDOHI7l-88AAAAiTIdpoA",
+                        "databaseId": 147312830880,
+                        "checkSuite": {
+                          "workflowRun": null
+                        },
+                        "name": "Wiz Vulnerability Scanner",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "detailsUrl": "https://app.wiz.io/findings/code-cicd-scans#~(event~(~%27006b17bd-530b-8ea8-a3b2-345d889a860f*2cCI_CD_SCAN*2c2026-12-08T08*3a18*3a27.672874738Z))",
+                        "startedAt": "2026-12-08T08:18:29Z",
+                        "title": "Wiz Vulnerability Scanner",
+                        "summary": "#### Wiz has not detected any Vulnerability Findings\n\n*<a href=\"https://app.wiz.io/findings/code-cicd-scans#~(event~(~%27006b17bd-530b-8ea8-a3b2-345d889a860f*2cCI_CD_SCAN*2c2026-12-08T08*3a18*3a27.672874738Z))\" target=\"_blank\">View scan details in Wiz</a>*",
+                        "isRequired": false
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

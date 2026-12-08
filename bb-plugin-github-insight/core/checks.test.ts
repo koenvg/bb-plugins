@@ -13,6 +13,7 @@ import type { CheckNode, CheckRunNode, StatusContextNode } from "./checks";
 const checkRun = function checkRun(overrides: Partial<CheckRunNode> = {}): CheckRunNode {
   return {
     __typename: "CheckRun",
+    checkSuite: { workflowRun: { databaseId: 1, workflow: { databaseId: 10 } } },
     conclusion: "SUCCESS",
     databaseId: 1,
     detailsUrl: "https://github.com/o/r/actions/runs/1/job/1",
@@ -90,7 +91,88 @@ const threeNodeOrders = [
   [2, 1, 0],
 ] as const;
 
+const inRun = (runId: number, workflowId: number) => ({
+  checkSuite: { workflowRun: { databaseId: runId, workflow: { databaseId: workflowId } } },
+});
+
 describe("latestCheckCandidates", () => {
+  it("drops a cancelled job that a later run of its workflow replaced under another job name", () => {
+    const checks = buildChecks([
+      checkRun({
+        ...inRun(48_018_331_762, 134_009_931),
+        conclusion: "CANCELLED",
+        databaseId: 147_312_832_938,
+        name: "run-e2e-tests-v4",
+        startedAt: "2026-12-08T08:18:29Z",
+      }),
+      checkRun({
+        ...inRun(48_018_331_711, 134_009_931),
+        conclusion: "SUCCESS",
+        databaseId: 147_313_882_177,
+        name: "run-e2e-tests-v4 (1, 4)",
+        startedAt: "2026-12-08T08:20:52Z",
+      }),
+    ]);
+
+    expect(checks.map(({ name, status }) => [name, status])).toEqual([
+      ["run-e2e-tests-v4 (1, 4)", "passed"],
+    ]);
+  });
+
+  it("drops a cancelled job when the later run of its workflow has not started that job yet", () => {
+    const checks = buildChecks([
+      checkRun({
+        ...inRun(2, 10),
+        conclusion: "CANCELLED",
+        name: "validate-pr-p0-tests",
+        startedAt: "2026-12-08T08:18:29Z",
+      }),
+      checkRun({
+        ...inRun(1, 10),
+        conclusion: null,
+        databaseId: 2,
+        name: "Build and Publish",
+        startedAt: "2026-12-08T08:20:49Z",
+        status: "IN_PROGRESS",
+      }),
+    ]);
+
+    expect(checks.map(({ name, status }) => [name, status])).toEqual([
+      ["Build and Publish", "running"],
+    ]);
+  });
+
+  it("keeps a cancelled job when only another workflow ran later", () => {
+    const checks = buildChecks([
+      checkRun({
+        ...inRun(1, 10),
+        conclusion: "CANCELLED",
+        name: "e2e",
+        startedAt: "2026-12-08T08:18:29Z",
+      }),
+      checkRun({
+        ...inRun(2, 20),
+        databaseId: 2,
+        name: "lint",
+        startedAt: "2026-12-08T08:20:00Z",
+      }),
+    ]);
+
+    expect(checks.map(({ name, status }) => [name, status])).toEqual([
+      ["e2e", "cancelled"],
+      ["lint", "passed"],
+    ]);
+  });
+
+  it("keeps a cancelled job when its own run started the later jobs", () => {
+    const checks = buildChecks([
+      checkRun({ conclusion: "CANCELLED", name: "e2e", startedAt: "2026-12-08T08:18:29Z" }),
+      checkRun({ databaseId: 2, name: "report", startedAt: "2026-12-08T08:20:00Z" }),
+    ]);
+
+    expect(checks.map(({ status }) => status)).toEqual(["cancelled", "passed"]);
+  });
+
   it("shows a check re-run after a cancel once, as passed", () => {
     const checks = buildChecks([
       checkRun({

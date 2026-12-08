@@ -77,7 +77,7 @@ describe("buildSummary on PR 25337", () => {
           "review_required",
         ],
         "checks": {
-          "cancelled": 1,
+          "cancelled": 0,
           "failed": 1,
           "failedNames": [
             "trigger-testing / a11y-test (1) / a11y-test",
