@@ -7,6 +7,7 @@ import type {
   LoadedReviewQueue,
   QueueSection,
   ReviewQueueResult,
+  ReviewPrompts,
   ReviewQueueView,
 } from "../contract";
 
@@ -82,6 +83,7 @@ export const unusedRpc = {
   getPrVideo: () => ({ code: "read" as const, kind: "error" as const, message: "unavailable" }),
   getReview: () => ({ kind: "no_pr" as const }),
   getTimeline: () => ({ kind: "no_pr" as const }),
+  listReviewPrompts: () => ({ defaultPrompt: "", projects: [] }),
   localCommitsAhead: () => ({ kind: "unknown" as const }),
   markCommentsSeen: () => ({ kind: "error" as const, message: "unused" }),
   prefetchPr: () => ({}),
@@ -91,6 +93,7 @@ export const unusedRpc = {
   runPrAction: () => ({ kind: "error" as const, message: "unused" }),
   saveCommentDraft: () => ({ kind: "error" as const, message: "unused" }),
   saveDraft: () => ({ kind: "error" as const, message: "unused" }),
+  saveReviewPrompt: () => ({ defaultPrompt: "", projects: [] }),
   saveSummaryDraft: () => ({ kind: "error" as const, message: "unused" }),
   sendToAgent: () => ({ kind: "error" as const, message: "unused" }),
   setResolved: () => ({ kind: "error" as const, message: "unused" }),
@@ -106,9 +109,15 @@ export interface PanelRpc {
   getPrimaryHost: () => { hostId: string | null } | Promise<{ hostId: string | null }>;
   getReviewPrompt: (pr: {
     number: number;
+    projectId: string;
     title: string;
     url: string;
   }) => { prompt: string } | Promise<{ prompt: string }>;
+  listReviewPrompts: () => ReviewPrompts | Promise<ReviewPrompts>;
+  saveReviewPrompt: (request: {
+    projectId: string;
+    prompt: string | null;
+  }) => ReviewPrompts | Promise<ReviewPrompts>;
   archiveReview: () => ActionResult | Promise<ActionResult>;
   markReviewed: () => ActionResult | Promise<ActionResult>;
   markNeedsReview: () => ActionResult | Promise<ActionResult>;

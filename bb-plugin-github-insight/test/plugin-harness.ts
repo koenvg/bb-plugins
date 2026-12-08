@@ -81,7 +81,8 @@ export const setup = async function setup(options: {
   pullRequests?: Record<string, PullRequestResult>;
   onRefreshPullRequest?: (environmentId: string) => void;
   host?: (call: HostCall) => unknown;
-  projects?: Pick<ProjectListItem, "id" | "kind" | "gitRemoteUrl" | "updatedAt">[];
+  projects?: (Pick<ProjectListItem, "id" | "kind" | "gitRemoteUrl" | "updatedAt"> &
+    Partial<Pick<ProjectListItem, "name">>)[];
   primaryHostId?: string | null;
   spawn?: BbPluginApi["sdk"]["threads"]["spawn"];
   pluginMetadata?: Record<string, unknown>;

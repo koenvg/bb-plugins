@@ -18,7 +18,7 @@ import type { IconName } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import { messageOf } from "./error-message";
 import { IconTooltip } from "./icon-tooltip";
-import { Notice, RefreshButton, RefreshError } from "./feedback";
+import { BUTTON_CLASS, Notice, RefreshButton, RefreshError } from "./feedback";
 import { usePullRequestsNavigation } from "./pull-requests-routes";
 import { ACTION_CLASS, COUNT_CLASS, ICON_ACTION_CLASS, LABEL_CLASS } from "./queue-styles";
 import type { ReviewQueueState } from "./use-review-queue";
@@ -620,6 +620,7 @@ export const ReviewQueueLists = ({
 }) => {
   const { view, error: queueError, refreshing, refresh } = queue;
   const rpc = useRpc<typeof rpcContract>();
+  const navigation = usePullRequestsNavigation();
   const [archiveScope, setArchiveScope] = useState({ view });
   const committedArchiveScope = useRef(archiveScope);
   const [archived, setArchived] = useState(() => ({ ids: new Set<string>(), scope: archiveScope }));
@@ -763,6 +764,14 @@ export const ReviewQueueLists = ({
                     title={new Date(view.loadedAt).toLocaleString()}
                   />
                 </span>
+                <button
+                  type="button"
+                  className={BUTTON_CLASS}
+                  onClick={() => navigation.go({ kind: "prompts" })}
+                >
+                  <Icon name="Settings" className="size-3.5" />
+                  Review prompts
+                </button>
                 <RefreshButton refreshing={refreshing} refresh={refresh} />
               </>
             }

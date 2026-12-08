@@ -505,8 +505,23 @@ export type StartReviewResult = z.infer<typeof startReviewResultSchema>;
 const primaryHostSchema = z.object({ hostId: z.string().nullable() });
 const reviewPromptRequestSchema = reviewPrSchema
   .pick({ number: true, title: true, url: true })
+  .extend({ projectId: z.string().min(1) })
   .strict();
 const reviewPromptSchema = z.object({ prompt: z.string() });
+export const projectReviewPromptSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  prompt: z.string().nullable(),
+});
+export type ProjectReviewPrompt = z.infer<typeof projectReviewPromptSchema>;
+const reviewPromptsSchema = z.object({
+  defaultPrompt: z.string(),
+  projects: z.array(projectReviewPromptSchema),
+});
+export type ReviewPrompts = z.infer<typeof reviewPromptsSchema>;
+const saveReviewPromptRequestSchema = z
+  .object({ projectId: z.string().min(1), prompt: z.string().nullable() })
+  .strict();
 
 export const prActionSchema = z.enum([
   "merge",
@@ -570,6 +585,7 @@ export const rpcContract = defineRpcContract({
   getReviewPrompt: { input: reviewPromptRequestSchema, output: reviewPromptSchema },
   getReviewQueue: { input: z.object({}).strict(), output: reviewQueueResultSchema },
   getTimeline: { input: timelineRequestSchema, output: timelineResultSchema },
+  listReviewPrompts: { input: z.object({}).strict(), output: reviewPromptsSchema },
   localCommitsAhead: { input: threadRequestSchema, output: localCommitsAheadSchema },
   markCommentsSeen: { input: markCommentsSeenRequestSchema, output: actionResultSchema },
   markNeedsReview: { input: markNeedsReviewRequestSchema, output: actionResultSchema },
@@ -584,6 +600,7 @@ export const rpcContract = defineRpcContract({
   runPrAction: { input: runPrActionRequestSchema, output: actionResultSchema },
   saveCommentDraft: { input: saveCommentDraftRequestSchema, output: actionResultSchema },
   saveDraft: { input: saveDraftRequestSchema, output: actionResultSchema },
+  saveReviewPrompt: { input: saveReviewPromptRequestSchema, output: reviewPromptsSchema },
   saveSummaryDraft: { input: saveSummaryDraftRequestSchema, output: actionResultSchema },
   sendToAgent: { input: sendToAgentRequestSchema, output: sendToAgentResultSchema },
   setResolved: { input: setResolvedRequestSchema, output: actionResultSchema },

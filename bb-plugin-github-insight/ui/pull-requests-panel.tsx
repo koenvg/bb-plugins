@@ -13,6 +13,7 @@ import {
 } from "./pull-requests-routes";
 import { ICON_ACTION_CLASS } from "./queue-styles";
 import { ReviewComposerPage } from "./review-composer";
+import { ReviewPromptEditorPage, ReviewPromptsPage } from "./review-prompts-page";
 import { ReviewQueueLists } from "./review-queue-list";
 import { usePrInsight } from "./use-pr-insight";
 import { useReviewQueue } from "./use-review-queue";
@@ -89,6 +90,17 @@ export const PullRequestsPanel = ({ subPath }: PluginNavPanelProps) => {
   const queue = useReviewQueue();
   const overview = useOverviewLayout();
   const route = parsePullRequestsRoute(subPath);
+  if (route.kind === "prompts" || route.kind === "prompt") {
+    return (
+      <div className="flex h-full min-h-0 flex-col overflow-y-auto p-4">
+        {route.kind === "prompts" ? (
+          <ReviewPromptsPage />
+        ) : (
+          <ReviewPromptEditorPage key={route.projectId} projectId={route.projectId} />
+        )}
+      </div>
+    );
+  }
   if (route.kind === "review") {
     return (
       <div className="flex h-full min-h-0 flex-col overflow-y-auto p-4">

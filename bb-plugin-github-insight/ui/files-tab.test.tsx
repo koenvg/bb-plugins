@@ -261,6 +261,7 @@ const renderTabFor = function renderTabFor(
         getReviewPrompt: () => ({ prompt: "" }),
         getReviewQueue: () => ({ kind: "error", lastGood: null, message: "unused" }),
         getTimeline: () => ({ kind: "no_pr" }),
+        listReviewPrompts: () => ({ defaultPrompt: "", projects: [] }),
         localCommitsAhead: () => ({ kind: "unknown" }),
         markCommentsSeen: handlers.markCommentsSeen ?? (() => ({ kind: "ok" })),
         markNeedsReview: () => ({ kind: "error", message: "unused" }),
@@ -277,6 +278,7 @@ const renderTabFor = function renderTabFor(
         runPrAction: () => ({ kind: "error", message: "unused" }),
         saveCommentDraft: handlers.saveCommentDraft ?? (() => ({ kind: "ok" })),
         saveDraft: handlers.saveDraft ?? (() => ({ kind: "ok" })),
+        saveReviewPrompt: () => ({ defaultPrompt: "", projects: [] }),
         saveSummaryDraft: handlers.saveSummaryDraft ?? (() => ({ kind: "ok" })),
         sendToAgent:
           handlers.sendToAgent ?? (() => ({ delivery: "sent", kind: "sent", threadCount: 1 })),
