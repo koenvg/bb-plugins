@@ -464,10 +464,11 @@ test("confirming blocked work cannot move a card reparented while the prompt was
   await page.getByRole("menuitem", { exact: true, name: "Done" }).click();
   await expect(page.locator('[data-board-column="done"]')).toContainText("Second card");
   await expect
-    .poll(() =>
-      fixture.requests
+    .poll(() => ({
+      completedMoves: fixture.state.completedMoves,
+      requestedTaskIds: fixture.requests
         .filter(({ method }) => method === "boardMove")
         .map(({ input }) => input.taskId),
-    )
-    .toEqual(["task-2"]);
+    }))
+    .toEqual({ completedMoves: 1, requestedTaskIds: ["task-2"] });
 });

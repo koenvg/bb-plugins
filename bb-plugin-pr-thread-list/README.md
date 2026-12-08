@@ -19,6 +19,7 @@ The tabs above the rows are **Needs attention**, **In flight**, and **All**. The
 | -------------------------------------------------------------------------------------------------------- | ------------------------------------- |
 | Is snoozed                                                                                               | Neither (shows in **Snoozed** in All) |
 | Waits for an approval or an answer, has an unread error, or has a queued message that failed to send     | Needs attention                       |
+| Has a plugin row status with the error tone (for example a BETTY run that needs a decision)              | Needs attention                       |
 | Has unread output                                                                                        | Needs attention                       |
 | Runs, has background work, or has a queued message that waits                                            | In flight                             |
 | Has an active child thread, at any depth (runs, has background work, has a queued message, or needs you) | In flight                             |
@@ -31,7 +32,7 @@ The tabs above the rows are **Needs attention**, **In flight**, and **All**. The
 
 A thread tree moves as one unit. The first matching tree-wide rule decides its tab:
 
-1. If any eligible member needs input or approval, has unread output or an unread error, or has a failed queued message, the whole tree shows in **Needs attention**.
+1. If any eligible member needs input or approval, has unread output or an unread error, has a failed queued message, or has a plugin row status with the error tone, the whole tree shows in **Needs attention**.
 2. Otherwise, if any eligible member runs, has background work, or has a queued message waiting, the whole tree shows in **In flight**, even when another member has conflicts, failed checks, requested changes, unresolved comments, or a failed merge queue entry.
 3. Otherwise, the existing idle-thread and PR rules apply. The top eligible thread can put the tree in **Needs attention**, and a child's PR problem can pull it there. A finished child with no PR, or with a ready, draft, merged, or closed PR, does not move its tree.
 
