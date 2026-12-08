@@ -26,16 +26,25 @@ import { requireFixtureValue } from "./require-fixture-value.test-support.js";
 
 const noop = () => {};
 
-const withPrState = function withPrState(state: "OPEN" | "MERGED" | "CLOSED") {
+const withPr = function withPr(number: number, state: "OPEN" | "MERGED" | "CLOSED") {
   return {
     ...pageOne,
     data: {
       repository: {
         ...pageOne.data.repository,
-        pullRequest: { ...pageOne.data.repository.pullRequest, state },
+        pullRequest: {
+          ...pageOne.data.repository.pullRequest,
+          number,
+          state,
+          url: `https://github.com/collibra/frontend/pull/${number}`,
+        },
       },
     },
   };
+};
+
+const withPrState = function withPrState(state: "OPEN" | "MERGED" | "CLOSED") {
+  return withPr(pageOne.data.repository.pullRequest.number, state);
 };
 
 const pages = function pages(first: unknown = pageOne) {
@@ -1059,6 +1068,46 @@ describe("pr-poller", () => {
     run.controller.abort();
   });
 
+  it("replaces a closed PR during background polling when a replacement PR opens on the same branch", async () => {
+    const pullRequests: Record<string, PullRequestResult> = { env_1: linkedPr(417, "open") };
+    let pr417State: "OPEN" | "CLOSED" = "OPEN";
+    let refreshes = 0;
+    const harness = await setup({
+      host: (call) =>
+        (call.input as { number?: number }).number === 420
+          ? pages(withPr(420, "OPEN"))(call)
+          : pages(withPr(417, pr417State))(call),
+      onRefreshPullRequest: (environmentId) => {
+        if (environmentId !== "env_1") {
+          return;
+        }
+        refreshes += 1;
+        pullRequests.env_1 = refreshes === 1 ? linkedPr(417, "closed") : linkedPr(420, "open");
+      },
+      pullRequests,
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
+    });
+    const run = harness.behavior.runService("pr-poller");
+    await settle();
+
+    pr417State = "CLOSED";
+    await advance(60_000);
+
+    expect(await harness.behavior.callRpc("getInsight", { threadId: "thr_1" })).toMatchObject({
+      insight: { pr: { number: 420, state: "open" } },
+      kind: "ok",
+    });
+    expect(metadataUpdates(harness).at(-1)).toMatchObject({
+      set: {
+        prSummary: expect.objectContaining({
+          pr: expect.objectContaining({ number: 420, state: "open" }),
+        }),
+      },
+      threadId: "thr_1",
+    });
+    run.controller.abort();
+  });
+
   it("makes no PR lookup or GitHub call after bb's PR lookup is rate limited, until the reset time", async () => {
     const pullRequests: Record<string, PullRequestResult> = {
       env_1: { message: HOST_RATE_LIMIT_MESSAGE, outcome: "unavailable" },
@@ -1714,6 +1763,96 @@ describe("refresh on idle", () => {
       insight: { pr: { number: 25_337, state: "open" } },
       kind: "ok",
     });
+  });
+
+  it("replaces a cached open PR on idle when a turn closes it and opens a new PR on the same branch", async () => {
+    const pullRequests: Record<string, PullRequestResult> = { env_1: linkedPr(417, "open") };
+    let pr417State: "OPEN" | "CLOSED" = "OPEN";
+    let refreshes = 0;
+    const harness = await setup({
+      host: (call) =>
+        (call.input as { number?: number }).number === 420
+          ? pages(withPr(420, "OPEN"))(call)
+          : pages(withPr(417, pr417State))(call),
+      onRefreshPullRequest: (environmentId) => {
+        if (environmentId !== "env_1") {
+          return;
+        }
+        refreshes += 1;
+        pullRequests.env_1 = refreshes === 1 ? linkedPr(417, "closed") : linkedPr(420, "open");
+      },
+      pullRequests,
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
+    });
+    expect(await harness.behavior.callRpc("getInsight", { threadId: "thr_1" })).toMatchObject({
+      insight: { pr: { number: 417, state: "open" } },
+      kind: "ok",
+    });
+
+    pr417State = "CLOSED";
+    await goIdle(harness, "thr_1");
+
+    expect(await harness.behavior.callRpc("getInsight", { threadId: "thr_1" })).toMatchObject({
+      insight: { pr: { number: 420, state: "open" } },
+      kind: "ok",
+    });
+    expect(metadataUpdates(harness).at(-1)).toMatchObject({
+      set: {
+        prSummary: expect.objectContaining({
+          pr: expect.objectContaining({ number: 420, state: "open" }),
+        }),
+      },
+      threadId: "thr_1",
+    });
+    expect(harness.realtimeSignals.at(-1)).toEqual({
+      channel: "insight.updated",
+      payload: { prKeys: ["collibra/frontend#420"], threadIds: ["thr_1"] },
+    });
+
+    const updatesBeforeOldPrRefresh = metadataUpdates(harness).length;
+    await harness.behavior.callRpc("refreshPrInsight", {
+      number: 417,
+      owner: "collibra",
+      repo: "frontend",
+    });
+    expect(metadataUpdates(harness)).toHaveLength(updatesBeforeOldPrRefresh);
+  });
+
+  it("retries once after 10 seconds on idle when a closed PR is replaced shortly after the turn", async () => {
+    const pullRequests: Record<string, PullRequestResult> = { env_1: linkedPr(417, "closed") };
+    const harness = await setup({
+      host: (call) =>
+        (call.input as { number?: number }).number === 420
+          ? pages(withPr(420, "OPEN"))(call)
+          : pages(withPr(417, "CLOSED"))(call),
+      pullRequests,
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
+    });
+    const run = harness.behavior.runService("pr-poller");
+    await settle();
+    run.controller.abort();
+
+    await goIdle(harness, "thr_1");
+    pullRequests.env_1 = linkedPr(420, "open");
+    await advance(9999);
+    expect(await harness.behavior.callRpc("getInsight", { threadId: "thr_1" })).toMatchObject({
+      insight: { pr: { number: 417, state: "closed" } },
+      kind: "ok",
+    });
+
+    await advance(1);
+    expect(await harness.behavior.callRpc("getInsight", { threadId: "thr_1" })).toMatchObject({
+      insight: { pr: { number: 420, state: "open" } },
+      kind: "ok",
+    });
+
+    const updatesBeforeOldPrRefresh = metadataUpdates(harness).length;
+    await harness.behavior.callRpc("refreshPrInsight", {
+      number: 417,
+      owner: "collibra",
+      repo: "frontend",
+    });
+    expect(metadataUpdates(harness)).toHaveLength(updatesBeforeOldPrRefresh);
   });
 });
 

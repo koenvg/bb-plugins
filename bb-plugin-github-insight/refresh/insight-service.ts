@@ -71,9 +71,17 @@ export type CachedPr =
   | { kind: "not_cached" }
   | { kind: "cached"; target: PrTarget; insight: PrInsight; pullRequestId: string };
 
+const shouldRetryIdleLookup = function shouldRetryIdleLookup(resolution: PrResolution): boolean {
+  return (
+    (resolution.kind === "no_pr" && resolution.noGitRemote !== true) ||
+    (resolution.kind === "pr" && resolution.closedOnBb === true)
+  );
+};
+
 interface PrGroup {
   target: PrTarget;
   threadIds: Set<string>;
+  environments?: Map<string, string[]>;
 }
 
 interface ThreadsByPr {
@@ -295,8 +303,35 @@ export const createInsightService = function createInsightService(deps: InsightS
     return next;
   };
 
+  const detachThreadsFromOtherPrs = function detachThreadsFromOtherPrs(
+    activeKey: string,
+    threadIds: Iterable<string>,
+  ) {
+    const moved = [...threadIds];
+    if (moved.length === 0) {
+      return;
+    }
+    for (const [key, entry] of entries) {
+      if (key === activeKey) {
+        continue;
+      }
+      for (const threadId of moved) {
+        entry.threadIds.delete(threadId);
+      }
+    }
+    for (const [key, active] of running) {
+      if (key === activeKey) {
+        continue;
+      }
+      for (const threadId of moved) {
+        active.group.threadIds.delete(threadId);
+      }
+    }
+  };
+
   const refreshPr = function refreshPr(group: PrGroup): Promise<CacheEntry> {
     const key = prKey(group.target.ref);
+    detachThreadsFromOtherPrs(key, group.threadIds);
     const current = running.get(key);
     if (current !== undefined) {
       for (const threadId of group.threadIds) {
@@ -342,13 +377,44 @@ export const createInsightService = function createInsightService(deps: InsightS
         continue;
       }
       const key = prKey(resolution.target.ref);
-      const group = groups.get(key) ?? { target: resolution.target, threadIds: new Set() };
+      const group = groups.get(key) ?? {
+        environments: new Map(),
+        target: resolution.target,
+        threadIds: new Set(),
+      };
+      group.environments?.set(environmentId, threadIds);
       for (const threadId of threadIds) {
         group.threadIds.add(threadId);
       }
       groups.set(key, group);
     }
     return { everyPrResolved, groups: [...groups.values()], threadIdsWithoutPr };
+  };
+
+  const refreshThreads = function refreshThreads(
+    threadIds: Iterable<string>,
+    target: PrTarget,
+  ): Promise<CacheEntry> {
+    return Promise.try(() => {
+      const merged = new Set([...(entries.get(prKey(target.ref))?.threadIds ?? []), ...threadIds]);
+      return refreshPr({ target, threadIds: merged });
+    });
+  };
+
+  const refreshReplacementTarget = function refreshReplacementTarget(
+    oldRef: PullRequestRef,
+    threadIds: Iterable<string>,
+    replacement: PrResolution,
+  ): Promise<CacheEntry | null> {
+    if (
+      replacement.kind !== "pr" ||
+      prKey(replacement.target.ref) === prKey(oldRef) ||
+      isSettled(replacement.target) ||
+      isPaused()
+    ) {
+      return Promise.resolve(null);
+    }
+    return refreshThreads(threadIds, replacement.target);
   };
 
   const poll = async function poll(): Promise<void> {
@@ -361,21 +427,32 @@ export const createInsightService = function createInsightService(deps: InsightS
       removeSummaries(threadIdsWithoutPr),
       everyPrResolved ? pruneStoredReadings(groups) : undefined,
       forEachLimited(due, MAX_PARALLEL_REFRESHES, async (group) => {
-        if (!isPaused()) {
-          await refreshPr(group);
+        if (isPaused()) {
+          return;
         }
+        const entry = await refreshPr(group);
+        if (
+          !group.target.openOnBb ||
+          entry.good?.insight.pr.state !== "closed" ||
+          group.environments === undefined ||
+          isPaused()
+        ) {
+          return;
+        }
+        const replacements = await deps.resolveEnvironmentPrs(
+          [...group.environments.keys()],
+          FRESH,
+        );
+        await Promise.all(
+          [...group.environments].map(([environmentId, envThreads]) => {
+            const replacement = replacements.get(environmentId);
+            return replacement === undefined
+              ? undefined
+              : refreshReplacementTarget(group.target.ref, envThreads, replacement);
+          }),
+        );
       }),
     ]);
-  };
-
-  const refreshThreads = function refreshThreads(
-    threadIds: Iterable<string>,
-    target: PrTarget,
-  ): Promise<CacheEntry> {
-    return Promise.try(() => {
-      const merged = new Set([...(entries.get(prKey(target.ref))?.threadIds ?? []), ...threadIds]);
-      return refreshPr({ target, threadIds: merged });
-    });
   };
 
   const refreshThread = function refreshThread(
@@ -414,6 +491,32 @@ export const createInsightService = function createInsightService(deps: InsightS
     return { ...result, error: RATE_LIMITED_TEXT };
   };
 
+  const runDedupedIdleLookup = async function runDedupedIdleLookup(
+    environmentId: string,
+    threadId: string,
+    threadIds: Set<string>,
+    run: () => Promise<PrResolution>,
+  ): Promise<{ joined: true } | { joined: false; resolution: PrResolution }> {
+    const existing = idleRefreshes.get(environmentId);
+    if (existing !== undefined) {
+      existing.threadIds.add(threadId);
+      await existing.done;
+      return { joined: true };
+    }
+    const lookupPromise = run();
+    const done = (async () => {
+      await lookupPromise;
+    })();
+    idleRefreshes.set(environmentId, { done, threadIds });
+    try {
+      return { joined: false, resolution: await lookupPromise };
+    } finally {
+      if (idleRefreshes.get(environmentId)?.done === done) {
+        idleRefreshes.delete(environmentId);
+      }
+    }
+  };
+
   const safePoll = async function safePoll(): Promise<void> {
     try {
       await poll();
@@ -446,6 +549,7 @@ export const createInsightService = function createInsightService(deps: InsightS
         return nonPrResult(resolution);
       }
       const key = prKey(resolution.target.ref);
+      detachThreadsFromOtherPrs(key, [threadId]);
       const entry = entries.get(key);
       if (entry !== undefined) {
         entry.threadIds.add(threadId);
@@ -497,7 +601,19 @@ export const createInsightService = function createInsightService(deps: InsightS
       if (resolution.kind !== "pr") {
         return nonPrResult(resolution);
       }
-      return toResult(await refreshThread(threadId, resolution.target));
+      const entry = await refreshThread(threadId, resolution.target);
+      if (resolution.target.openOnBb && entry.good?.insight.pr.state === "closed" && !isPaused()) {
+        const replacement = await deps.resolvePr(threadId, FRESH);
+        const updated = await refreshReplacementTarget(
+          resolution.target.ref,
+          [threadId],
+          replacement,
+        );
+        if (updated !== null) {
+          return toResult(updated);
+        }
+      }
+      return toResult(entry);
     },
 
     async refreshAfterWrite(threadId: string): Promise<void> {
@@ -518,45 +634,54 @@ export const createInsightService = function createInsightService(deps: InsightS
         if (environmentId === null || signal.aborted || isPaused()) {
           return;
         }
-        const existing = idleRefreshes.get(environmentId);
-        if (existing !== undefined) {
-          existing.threadIds.add(threadId);
-          await existing.done;
+        const threadIds = new Set([threadId]);
+        const retryIdle = async (initial: PrResolution): Promise<PrResolution> => {
+          if (!shouldRetryIdleLookup(initial) || signal.aborted || isPaused()) {
+            return initial;
+          }
+          await sleep(IDLE_RETRY_MS, signal);
+          if (signal.aborted || isPaused()) {
+            return initial;
+          }
+          return deps.resolveEnvironmentPr(environmentId, IDLE_LOOKUP);
+        };
+        const initialLookup = await runDedupedIdleLookup(
+          environmentId,
+          threadId,
+          threadIds,
+          async () => retryIdle(await deps.resolveEnvironmentPr(environmentId, IDLE_LOOKUP)),
+        );
+        if (initialLookup.joined) {
           return;
         }
-        const threadIds = new Set([threadId]);
-        let resolution: PrResolution;
-        const resolveIdle = async () => {
-          let current = await deps.resolveEnvironmentPr(environmentId, IDLE_LOOKUP);
-          // BB can link a PR that the agent just opened a few seconds after the turn ends.
-          if (current.kind === "no_pr" && current.noGitRemote !== true) {
-            await sleep(IDLE_RETRY_MS, signal);
-            if (signal.aborted || isPaused()) {
-              return { kind: "no_pr" as const };
-            }
-            current = await deps.resolveEnvironmentPr(environmentId, IDLE_LOOKUP);
-          }
-          return current;
-        };
-        const lookupPromise = resolveIdle();
-        const done = (async () => {
-          await lookupPromise;
-        })();
-        idleRefreshes.set(environmentId, { done, threadIds });
-        try {
-          resolution = await lookupPromise;
-        } finally {
-          if (idleRefreshes.get(environmentId)?.done === done) {
-            idleRefreshes.delete(environmentId);
-          }
-        }
+        const { resolution } = initialLookup;
         if (resolution.kind === "error") {
           throw new Error(resolution.message);
         }
         if (resolution.kind !== "pr" || isSettled(resolution.target) || isPaused()) {
           return;
         }
-        await refreshThreads(threadIds, resolution.target);
+        const entry = await refreshThreads(threadIds, resolution.target);
+        if (
+          resolution.target.openOnBb &&
+          entry.good?.insight.pr.state === "closed" &&
+          !signal.aborted &&
+          !isPaused()
+        ) {
+          const replacementLookup = await runDedupedIdleLookup(
+            environmentId,
+            threadId,
+            threadIds,
+            async () => retryIdle(await deps.resolveEnvironmentPr(environmentId, FRESH)),
+          );
+          if (!replacementLookup.joined && !signal.aborted) {
+            await refreshReplacementTarget(
+              resolution.target.ref,
+              threadIds,
+              replacementLookup.resolution,
+            );
+          }
+        }
       } catch (error) {
         deps.warn(`PR refresh on idle for thread ${threadId} failed: ${errorText(error)}`);
       }
