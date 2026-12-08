@@ -18,6 +18,7 @@ import type {
 } from "./contract";
 import type { PrSummary } from "./core/summary";
 import { makeThreadResponse } from "@get-bb/plugin-sdk/testing";
+import { buildReviewPrompt, DEFAULT_REVIEW_PROMPT } from "./core/review-prompt";
 import plugin from "./server";
 import { failed, linkedPr, ok, prHeadResponse, setup } from "./test/plugin-harness";
 import type { HostCall, PullRequestResult } from "./test/plugin-harness";
@@ -4252,6 +4253,94 @@ describe("getPrimaryHost", () => {
     const harness = await setup({ primaryHostId: null, threads: [] });
 
     expect(await harness.behavior.callRpc("getPrimaryHost", {})).toEqual({ hostId: null });
+  });
+});
+
+describe("review prompts", () => {
+  const pr = {
+    number: 15,
+    projectId: "prj_api",
+    title: "Add rate limits",
+    url: "https://github.com/acme/api/pull/15",
+  };
+  const projects = [
+    { gitRemoteUrl: null, id: "prj_web", kind: "standard" as const, name: "web", updatedAt: 1 },
+    { gitRemoteUrl: null, id: "prj_api", kind: "standard" as const, name: "api", updatedAt: 1 },
+    { gitRemoteUrl: null, id: "prj_me", kind: "personal" as const, name: "Personal", updatedAt: 1 },
+  ];
+
+  it("returns the default prompt without a saved prompt", async () => {
+    const harness = await setup({ threads: [] });
+
+    expect(await harness.behavior.callRpc("getReviewPrompt", pr)).toEqual({
+      prompt: buildReviewPrompt(pr),
+    });
+  });
+
+  it("fills the Settings prompt when the project has none", async () => {
+    const harness = await setup({
+      settings: { reviewPrompt: "Review #{number} ({title}) at {url}" },
+      threads: [],
+    });
+
+    expect(await harness.behavior.callRpc("getReviewPrompt", pr)).toEqual({
+      prompt: "Review #15 (Add rate limits) at https://github.com/acme/api/pull/15",
+    });
+  });
+
+  it("uses a Settings prompt saved after load", async () => {
+    const harness = await setup({ threads: [] });
+    await harness.behavior.setSettings({ reviewPrompt: "Look at {url}" });
+
+    expect(await harness.behavior.callRpc("getReviewPrompt", pr)).toEqual({
+      prompt: "Look at https://github.com/acme/api/pull/15",
+    });
+  });
+
+  it("prefers the project prompt over the Settings prompt", async () => {
+    const harness = await setup({
+      projects,
+      settings: { reviewPrompt: "Settings prompt" },
+      threads: [],
+    });
+    await harness.behavior.callRpc("saveReviewPrompt", {
+      projectId: "prj_api",
+      prompt: "/koen-review #{number}",
+    });
+
+    expect(await harness.behavior.callRpc("getReviewPrompt", pr)).toEqual({
+      prompt: "/koen-review #15",
+    });
+    expect(
+      await harness.behavior.callRpc("getReviewPrompt", { ...pr, projectId: "prj_web" }),
+    ).toEqual({ prompt: "Settings prompt" });
+  });
+
+  it("lists standard projects by name with their saved prompt", async () => {
+    const harness = await setup({ projects, threads: [] });
+
+    expect(
+      await harness.behavior.callRpc("saveReviewPrompt", { projectId: "prj_web", prompt: "Web" }),
+    ).toEqual({
+      defaultPrompt: DEFAULT_REVIEW_PROMPT,
+      projects: [
+        { id: "prj_api", name: "api", prompt: null },
+        { id: "prj_web", name: "web", prompt: "Web" },
+      ],
+    });
+  });
+
+  it.each([null, "  \n"])("goes back to the default for %j", async (prompt) => {
+    const harness = await setup({ projects, threads: [] });
+    await harness.behavior.callRpc("saveReviewPrompt", { projectId: "prj_api", prompt: "Mine" });
+    await harness.behavior.callRpc("saveReviewPrompt", { projectId: "prj_api", prompt });
+
+    expect(await harness.behavior.callRpc("getReviewPrompt", pr)).toEqual({
+      prompt: buildReviewPrompt(pr),
+    });
+    expect(await harness.behavior.callRpc("listReviewPrompts", {})).toMatchObject({
+      projects: [{ id: "prj_api", prompt: null }, { id: "prj_web" }],
+    });
   });
 });
 

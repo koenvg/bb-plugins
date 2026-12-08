@@ -84,3 +84,27 @@ export const Notice = ({ children }: { children: ReactNode }) => (
     {children}
   </output>
 );
+
+export const ErrorAlert = ({ message }: { message: string }) => (
+  <div
+    role="alert"
+    className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm"
+  >
+    <Icon name="AlertCircle" className="size-4 shrink-0 text-destructive" />
+    <span className="break-words text-destructive">{message}</span>
+  </div>
+);
+
+export const PageHeader = ({ back, children }: { back: () => void; children: ReactNode }) => (
+  <header className="flex min-w-0 items-center gap-2">
+    <button
+      type="button"
+      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors duration-150 hover:bg-state-hover hover:duration-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+      onClick={back}
+    >
+      <Icon name="ChevronLeft" className="size-4" />
+      Back
+    </button>
+    <h1 className="min-w-0 truncate text-sm font-semibold">{children}</h1>
+  </header>
+);

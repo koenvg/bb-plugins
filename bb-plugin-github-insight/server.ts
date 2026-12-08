@@ -14,6 +14,7 @@ import {
 } from "./core/review-updated";
 import type { ReviewUpdated } from "./core/review-updated";
 import { newCommentDraftId } from "./core/review-drafts";
+import { buildReviewPrompt, DEFAULT_REVIEW_PROMPT } from "./core/review-prompt";
 import { createMediaSigner } from "./core/signed-media";
 import { reviewPrMetadata } from "./core/review-pr";
 import type { RepoFile } from "./core/repo-file";
@@ -29,6 +30,7 @@ import { createReviewQueueService } from "./queue/review-queue-service";
 import { createInsightService } from "./refresh/insight-service";
 import { createDraftStore } from "./review/draft-store";
 import { createReviewCli } from "./review/review-cli";
+import { createReviewPromptStore } from "./review/review-prompt-store";
 import { createReviewService } from "./review/review-service";
 import { createReviewWrites } from "./review/review-writes";
 import { createTimelineService } from "./timeline/timeline-service";
@@ -46,6 +48,16 @@ const unwrap = function unwrap(result: GhResult): unknown {
 export default function plugin(bb: BbPluginApi) {
   return Promise.try(() => {
     const host = bb.hosts.experimental_client({ contract: hostContract });
+    const settings = bb.settings.define({
+      reviewPrompt: {
+        default: DEFAULT_REVIEW_PROMPT,
+        description:
+          "The first message of a review thread from Start review. {number}, {title}, and {url} become the PR's number, title, and URL. Leave it empty to use the default prompt.",
+        experimental_multiline: true,
+        label: "Review prompt",
+        type: "string",
+      },
+    });
     const pause = createRateLimitPause();
     const primaryHostId = async () => {
       const result2 = await bb.sdk.system.config();
@@ -277,6 +289,26 @@ export default function plugin(bb: BbPluginApi) {
       );
     };
 
+    const reviewPrompts = createReviewPromptStore(bb.storage.kv);
+    const defaultPrompt = async () => {
+      const { reviewPrompt } = await settings.get();
+      return reviewPrompt.trim() === "" ? DEFAULT_REVIEW_PROMPT : reviewPrompt;
+    };
+    const listReviewPrompts = async () => {
+      const [projects, saved, fallback] = await Promise.all([
+        bb.sdk.projects.list(),
+        reviewPrompts.list(),
+        defaultPrompt(),
+      ]);
+      return {
+        defaultPrompt: fallback,
+        projects: projects
+          .filter((project) => project.kind === "standard")
+          .map(({ id, name }) => ({ id, name, prompt: saved.get(id) ?? null }))
+          .toSorted((a, b) => a.name.localeCompare(b.name)),
+      };
+    };
+
     bb.rpc.register(rpcContract, {
       addPrComment: (request) => timeline.addPrComment(request),
       archiveReview: ({ threadId }) => reviewQueue.archiveReview(threadId),
@@ -293,8 +325,13 @@ export default function plugin(bb: BbPluginApi) {
         review.getPrVideo(threadId, expectedBasisKey, path, side),
       getPrimaryHost: async () => ({ hostId: await primaryHostId() }),
       getReview: ({ threadId, fresh }) => getReview(threadId, fresh),
+      getReviewPrompt: async ({ projectId, ...pr }) => {
+        const template = (await reviewPrompts.read(projectId)) ?? (await defaultPrompt());
+        return { prompt: buildReviewPrompt(pr, template) };
+      },
       getReviewQueue: () => reviewQueue.getReviewQueue(),
       getTimeline: ({ threadId, before, fresh }) => timeline.getTimeline(threadId, before, fresh),
+      listReviewPrompts: () => listReviewPrompts(),
       localCommitsAhead: ({ threadId }) => localCommits.localCommitsAhead(threadId),
       markCommentsSeen: (request) => review.markCommentsSeen(request),
       markNeedsReview: (request) => reviewQueue.markNeedsReview(request),
@@ -312,6 +349,10 @@ export default function plugin(bb: BbPluginApi) {
       runPrAction: (request) => prWrites.runPrAction(request),
       saveCommentDraft: (request) => writes.saveCommentDraft(request),
       saveDraft: (request) => writes.saveDraft(request),
+      saveReviewPrompt: async ({ projectId, prompt }) => {
+        await reviewPrompts.save(projectId, prompt);
+        return listReviewPrompts();
+      },
       saveSummaryDraft: (request) => writes.saveSummaryDraft(request),
       sendToAgent: ({ threadId, reviewThreadIds }) => review.sendToAgent(threadId, reviewThreadIds),
       setResolved: (request) => writes.setResolved(request),

@@ -38,3 +38,25 @@ describe("buildReviewPrompt", () => {
     expect(prompt).not.toContain("Report your findings here");
   });
 });
+
+describe("buildReviewPrompt with a custom template", () => {
+  const pr = {
+    number: 15,
+    title: "Add {url} rate limits",
+    url: "https://github.com/acme/api/pull/15",
+  };
+
+  it("fills each placeholder from the PR", () => {
+    expect(buildReviewPrompt(pr, "Check #{number} at {url}, then #{number} again: {title}")).toBe(
+      "Check #15 at https://github.com/acme/api/pull/15, then #15 again: Add {url} rate limits",
+    );
+  });
+
+  it("keeps other braces as they are", () => {
+    expect(buildReviewPrompt(pr, "Use {branch} and {}")).toBe("Use {branch} and {}");
+  });
+
+  it("uses the default prompt for a blank template", () => {
+    expect(buildReviewPrompt(pr, "  \n")).toBe(buildReviewPrompt(pr));
+  });
+});

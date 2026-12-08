@@ -81,12 +81,14 @@ export const setup = async function setup(options: {
   pullRequests?: Record<string, PullRequestResult>;
   onRefreshPullRequest?: (environmentId: string) => void;
   host?: (call: HostCall) => unknown;
-  projects?: Pick<ProjectListItem, "id" | "kind" | "gitRemoteUrl" | "updatedAt">[];
+  projects?: (Pick<ProjectListItem, "id" | "kind" | "gitRemoteUrl" | "updatedAt"> &
+    Partial<Pick<ProjectListItem, "name">>)[];
   primaryHostId?: string | null;
   spawn?: BbPluginApi["sdk"]["threads"]["spawn"];
   pluginMetadata?: Record<string, unknown>;
   kv?: Record<string, unknown>;
   environments?: Record<string, Partial<Environment>>;
+  settings?: Record<string, string>;
 }) {
   const threadResponse = (id: string) => {
     const thread = requireFixtureValue(options.threads.find((candidate) => candidate.id === id));
@@ -172,6 +174,7 @@ export const setup = async function setup(options: {
         updatePluginMetadata: () => Promise.try(() => ({})),
       },
     },
+    settings: options.settings,
   });
   await Array.fromAsync(Object.entries(options.kv ?? {}), async ([key, value]) => {
     await bb.storage.kv.set(key, value);

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import type { NewThreadComposerProps, PluginNavPanelProps } from "@get-bb/plugin-sdk/app";
 import type {
@@ -926,6 +926,30 @@ describe("Review composer", () => {
     ).toBe(buildReviewPrompt(pr));
   });
 
+  it("seeds the composer with the prompt from the server", async () => {
+    const slot = renderPanel("review/acme/api/15", () => ok(view([queuePr()])), {
+      getReviewPrompt: ({ number, title, url }) => ({ prompt: `Saved #${number} ${title} ${url}` }),
+    });
+
+    const composer = await slot.findByTestId("bb-new-thread-composer");
+    expect(
+      (within(composer).getByTestId("bb-new-thread-composer-input") as HTMLTextAreaElement).value,
+    ).toBe("Saved #15 Add rate limits https://github.com/acme/api/pull/15");
+  });
+
+  it("seeds the default prompt when the prompt lookup fails", async () => {
+    const slot = renderPanel("review/acme/api/15", () => ok(view([queuePr()])), {
+      getReviewPrompt: () => {
+        throw new Error("no settings");
+      },
+    });
+
+    const composer = await slot.findByTestId("bb-new-thread-composer");
+    expect(
+      (within(composer).getByTestId("bb-new-thread-composer-input") as HTMLTextAreaElement).value,
+    ).toBe(buildReviewPrompt(queuePr()));
+  });
+
   it("seeds no environment without a primary host", async () => {
     const slot = renderPanel("review/acme/api/15", () => ok(view([queuePr()])), {
       getPrimaryHost: () => ({ hostId: null }),
@@ -1583,5 +1607,135 @@ describe("Row control tooltips", () => {
       return pendingPromise3;
     })();
     expect(slot.queryByRole("tooltip")).toBeNull();
+  });
+});
+
+const composerInput = async function composerInput(slot: ReturnType<typeof renderPanel>) {
+  const composer = await slot.findByTestId("bb-new-thread-composer");
+  return within(composer).getByTestId("bb-new-thread-composer-input") as HTMLTextAreaElement;
+};
+
+describe("Review prompts", () => {
+  const prompts = {
+    defaultPrompt: "Default for #{number}",
+    projects: [
+      { id: "prj_api", name: "api", prompt: "/koen-review #{number}" },
+      { id: "prj_web", name: "web", prompt: null },
+    ],
+  };
+
+  it("opens the prompts page from the queue", async () => {
+    const slot = renderPanel("", () => ok(view([queuePr()])));
+
+    fireEvent.click(await slot.findByRole("button", { name: "Review prompts" }));
+
+    expect(slot.inspection.navigateCalls).toContainEqual({
+      method: "toPluginPanel",
+      options: { subPath: "prompts" },
+      path: "pull-requests",
+    });
+  });
+
+  it("shows which projects have their own prompt", async () => {
+    const slot = renderPanel("prompts", () => ok(view([])), { listReviewPrompts: () => prompts });
+
+    const list = await slot.findByRole("list", { name: "Projects" });
+    expect(
+      within(within(list).getByRole("listitem", { name: "api" })).getByText("Custom"),
+    ).toBeTruthy();
+    expect(
+      within(within(list).getByRole("listitem", { name: "web" })).getByText("Default"),
+    ).toBeTruthy();
+    expect(slot.queryByRole("button", { name: "Use default prompt for web" })).toBeNull();
+  });
+
+  it("puts a project back on the default prompt", async () => {
+    const saveReviewPrompt = vi.fn(() => ({
+      ...prompts,
+      projects: prompts.projects.map((project) => ({ ...project, prompt: null })),
+    }));
+    const slot = renderPanel("prompts", () => ok(view([])), {
+      listReviewPrompts: () => prompts,
+      saveReviewPrompt,
+    });
+
+    fireEvent.click(await slot.findByRole("button", { name: "Use default prompt for api" }));
+
+    await waitFor(() => expect(slot.getAllByText("Default")).toHaveLength(2));
+    expect(saveReviewPrompt).toHaveBeenCalledWith({ projectId: "prj_api", prompt: null });
+  });
+
+  it("opens the editor for a project", async () => {
+    const slot = renderPanel("prompts", () => ok(view([])), { listReviewPrompts: () => prompts });
+
+    fireEvent.click(await slot.findByRole("button", { name: "Edit prompt for web" }));
+
+    expect(slot.inspection.navigateCalls).toContainEqual({
+      method: "toPluginPanel",
+      options: { subPath: "prompts/prj_web" },
+      path: "pull-requests",
+    });
+  });
+
+  it.each([
+    ["prj_api", "/koen-review #{number}"],
+    ["prj_web", "Default for #{number}"],
+  ])("seeds the editor for %s with its prompt", async (projectId, expected) => {
+    const slot = renderPanel(`prompts/${projectId}`, () => ok(view([])), {
+      listReviewPrompts: () => prompts,
+    });
+
+    const input = await composerInput(slot);
+    expect(input.value).toBe(expected);
+    expect(slot.getByTestId("bb-new-thread-composer").dataset.defaultProjectId).toBe(projectId);
+  });
+
+  it("saves the composer text for the project and does not start a thread", async () => {
+    const saveReviewPrompt = vi.fn(() => prompts);
+    const slot = renderPanel("prompts/prj_web", () => ok(view([])), {
+      listReviewPrompts: () => prompts,
+      saveReviewPrompt,
+    });
+    fireEvent.change(await composerInput(slot), { target: { value: "/unslop {url}" } });
+
+    fireEvent.click(slot.getByTestId("bb-new-thread-composer-submit"));
+
+    expect(await submitOutcomes[0]).toBe("cleared");
+    expect(saveReviewPrompt).toHaveBeenCalledWith({
+      projectId: "prj_web",
+      prompt: "/unslop {url}",
+    });
+    expect(slot.inspection.rpcCalls.some((call) => call.method === "startReview")).toBe(false);
+    expect(slot.inspection.navigateCalls).toContainEqual({
+      method: "toPluginPanel",
+      options: { subPath: "prompts" },
+      path: "pull-requests",
+    });
+  });
+
+  it("keeps the draft and shows the error when the save fails", async () => {
+    const slot = renderPanel("prompts/prj_web", () => ok(view([])), {
+      listReviewPrompts: () => prompts,
+      saveReviewPrompt: () => {
+        throw new Error("kv full");
+      },
+    });
+
+    fireEvent.click(await slot.findByTestId("bb-new-thread-composer-submit"));
+
+    expect(await submitOutcomes[0]).toBe("kept");
+    const alert = await slot.findByRole("alert");
+    expect(alert.textContent).toContain("kv full");
+  });
+
+  it("asks for the project of the PR when Start review seeds the prompt", async () => {
+    const getReviewPrompt = vi.fn(() => ({ prompt: "Seeded" }));
+    const slot = renderPanel("review/acme/api/15", () => ok(view([queuePr()])), {
+      getReviewPrompt,
+    });
+
+    const input = await composerInput(slot);
+    expect(input.value).toBe("Seeded");
+    expect(getReviewPrompt).toHaveBeenCalledWith(expect.objectContaining({ projectId: "prj_api" }));
   });
 });

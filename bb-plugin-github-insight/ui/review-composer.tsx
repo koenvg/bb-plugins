@@ -6,9 +6,8 @@ import {
 import type { NewThreadComposerProps, NewThreadRequest } from "@get-bb/plugin-sdk/app";
 import type { LinkedQueuePr, ReviewQueueView, rpcContract } from "../contract";
 import { buildReviewPrompt } from "../core/review-prompt";
-import { Icon } from "@/components/ui/icon";
 import { messageOf } from "./error-message";
-import { Notice } from "./feedback";
+import { ErrorAlert, Notice, PageHeader } from "./feedback";
 import { LIST_ROUTE, usePullRequestsNavigation } from "./pull-requests-routes";
 import type { PullRequestsRoute } from "./pull-requests-routes";
 import type { ReviewQueueState } from "./use-review-queue";
@@ -27,18 +26,17 @@ const reviewEnvironment = function reviewEnvironment(hostId: string | null): Rev
   };
 };
 
-const useReviewEnvironment = function useReviewEnvironment(): {
-  settled: boolean;
-  environment: ReviewEnvironment;
-} {
+type ReviewSeed =
+  | { settled: false }
+  | { settled: true; environment: ReviewEnvironment; prompt: string };
+
+const useReviewSeed = function useReviewSeed(pr: LinkedQueuePr, projectId: string): ReviewSeed {
   const rpc = useRpc<typeof rpcContract>();
-  const [state, setState] = useState<{ settled: boolean; environment: ReviewEnvironment }>({
-    environment: undefined,
-    settled: false,
-  });
+  const [seed, setSeed] = useState<ReviewSeed>({ settled: false });
+  const { number, title, url } = pr;
   useEffect(() => {
     let current = true;
-    const readEnvironment = async function readEnvironment() {
+    const readEnvironment = async function readEnvironment(): Promise<ReviewEnvironment> {
       let environment: ReviewEnvironment;
       try {
         const { hostId } = await rpc.call("getPrimaryHost", {});
@@ -46,16 +44,28 @@ const useReviewEnvironment = function useReviewEnvironment(): {
       } catch {
         environment = undefined;
       }
-      if (current) {
-        setState({ environment, settled: true });
+      return environment;
+    };
+    const readPrompt = async function readPrompt() {
+      try {
+        const { prompt } = await rpc.call("getReviewPrompt", { number, projectId, title, url });
+        return prompt;
+      } catch {
+        return buildReviewPrompt({ number, title, url });
       }
     };
-    void readEnvironment();
+    const readSeed = async function readSeed() {
+      const [environment, prompt] = await Promise.all([readEnvironment(), readPrompt()]);
+      if (current) {
+        setSeed({ environment, prompt, settled: true });
+      }
+    };
+    void readSeed();
     return () => {
       current = false;
     };
-  }, [rpc]);
-  return state;
+  }, [rpc, number, projectId, title, url]);
+  return seed;
 };
 
 type ReviewRoute = Extract<PullRequestsRoute, { kind: "review" }>;
@@ -81,7 +91,7 @@ const ReviewComposer = ({ pr, projectId }: { pr: LinkedQueuePr; projectId: strin
   const rpc = useRpc<typeof rpcContract>();
   const navigation = usePullRequestsNavigation();
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const { settled, environment } = useReviewEnvironment();
+  const seed = useReviewSeed(pr, projectId);
 
   const submit = async function submit(request: NewThreadRequest) {
     setSubmitError(null);
@@ -98,26 +108,18 @@ const ReviewComposer = ({ pr, projectId }: { pr: LinkedQueuePr; projectId: strin
     }
   };
 
-  if (!settled) {
+  if (!seed.settled) {
     return <Notice>Loading pull request…</Notice>;
   }
 
   return (
     <>
-      {submitError !== null && (
-        <div
-          role="alert"
-          className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm"
-        >
-          <Icon name="AlertCircle" className="size-4 shrink-0 text-destructive" />
-          <span className="break-words text-destructive">{submitError}</span>
-        </div>
-      )}
+      {submitError !== null && <ErrorAlert message={submitError} />}
       <NewThreadComposer
         className="min-h-0 flex-1"
         defaultProjectId={projectId}
-        defaultEnvironment={environment}
-        initialPrompt={buildReviewPrompt(pr)}
+        defaultEnvironment={seed.environment}
+        initialPrompt={seed.prompt}
         draftKey={`github-insight:review:${pr.repo}#${pr.number}`}
         onSubmit={submit}
       />
@@ -154,20 +156,10 @@ export const ReviewComposerPage = ({
   }
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
-      <header className="flex min-w-0 items-center gap-2">
-        <button
-          type="button"
-          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors duration-150 hover:bg-state-hover hover:duration-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-          onClick={() => navigation.go(LIST_ROUTE)}
-        >
-          <Icon name="ChevronLeft" className="size-4" />
-          Back
-        </button>
-        <h1 className="min-w-0 truncate text-sm font-semibold">
-          Review {route.repo}
-          <span className="font-mono tabular-nums"> #{route.number}</span>
-        </h1>
-      </header>
+      <PageHeader back={() => navigation.go(LIST_ROUTE)}>
+        Review {route.repo}
+        <span className="font-mono tabular-nums"> #{route.number}</span>
+      </PageHeader>
       {content}
     </div>
   );
