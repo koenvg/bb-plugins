@@ -156,6 +156,19 @@ const fixture = async function fixture(
     };
     return await finish(500);
   };
+  const prepareUntilRead = async function prepareUntilRead(readContext = context) {
+    const preparePage = requireFixtureValue(history.prepare);
+    const next = async function next(
+      remaining: number,
+    ): Promise<Awaited<ReturnType<typeof preparePage>>> {
+      if (remaining === 0) {
+        throw new Error("Fixture did not reach the native read");
+      }
+      const result = await preparePage(readContext);
+      return result.state === "available" && result.ingestionPending ? next(remaining - 1) : result;
+    };
+    return await next(500);
+  };
   const report = async function report(q = query, h = history) {
     const result = await h.report(q, context);
     if (result.state === "unavailable") {
@@ -163,7 +176,20 @@ const fixture = async function fixture(
     }
     return result;
   };
-  return { context, dataDir, file, history, home, make, path, prepare, report, root, sessions };
+  return {
+    context,
+    dataDir,
+    file,
+    history,
+    home,
+    make,
+    path,
+    prepare,
+    prepareUntilRead,
+    report,
+    root,
+    sessions,
+  };
 };
 it("feeds public prepare/report with mixed legacy Pi and native usage, preserving prices and subset classes", async () => {
   const small = usage("unknown", 10);
@@ -477,9 +503,7 @@ it("rolls back unacknowledged admission on cancellation and reopens without repl
       }
     },
   });
-  expect(
-    await requireFixtureValue(f.history.prepare)({ ...f.context, signal: controller.signal }),
-  ).toEqual({
+  expect(await f.prepareUntilRead({ ...f.context, signal: controller.signal })).toEqual({
     reason: "selection-changed",
     state: "unavailable",
   });
@@ -663,7 +687,7 @@ it("does not acknowledge or admit a source replaced after its descriptor opens",
       writeFileSync(f.file, text([header(), turn(), usage("replacement")]));
     },
   });
-  expect(await requireFixtureValue(f.history.prepare)(f.context)).toEqual({
+  expect(await f.prepareUntilRead()).toEqual({
     reason: "storage-unavailable",
     state: "unavailable",
   });
@@ -740,7 +764,7 @@ it("drains the 80-token Pi backlog when native descriptor replacement fails and 
   await writeFile(join(f.dataDir, "history", "events-v1-2026-10-01.jsonl"), text([pi(3, 80)]));
   await appendFile(f.file, text([usage("unacknowledged")]));
   replace = true;
-  expect(await requireFixtureValue(f.history.prepare)(f.context)).toEqual({
+  expect(await f.prepareUntilRead()).toEqual({
     reason: "storage-unavailable",
     state: "unavailable",
   });
