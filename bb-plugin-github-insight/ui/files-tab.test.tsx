@@ -258,6 +258,7 @@ const renderTabFor = function renderTabFor(
           handlers.getPrVideo ?? (() => ({ code: "read", kind: "error", message: "unavailable" })),
         getPrimaryHost: () => ({ hostId: null }),
         getReview: handlers.getReview ?? getReview,
+        getReviewPrompt: () => ({ prompt: "" }),
         getReviewQueue: () => ({ kind: "error", lastGood: null, message: "unused" }),
         getTimeline: () => ({ kind: "no_pr" }),
         localCommitsAhead: () => ({ kind: "unknown" }),

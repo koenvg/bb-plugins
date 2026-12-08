@@ -503,6 +503,10 @@ export type StartReviewRequest = z.infer<typeof startReviewRequestSchema>;
 export const startReviewResultSchema = z.object({ threadId: z.string() });
 export type StartReviewResult = z.infer<typeof startReviewResultSchema>;
 const primaryHostSchema = z.object({ hostId: z.string().nullable() });
+const reviewPromptRequestSchema = reviewPrSchema
+  .pick({ number: true, title: true, url: true })
+  .strict();
+const reviewPromptSchema = z.object({ prompt: z.string() });
 
 export const prActionSchema = z.enum([
   "merge",
@@ -563,6 +567,7 @@ export const rpcContract = defineRpcContract({
   },
   getPrimaryHost: { input: z.object({}).strict(), output: primaryHostSchema },
   getReview: { input: reviewRequestSchema, output: reviewResultSchema },
+  getReviewPrompt: { input: reviewPromptRequestSchema, output: reviewPromptSchema },
   getReviewQueue: { input: z.object({}).strict(), output: reviewQueueResultSchema },
   getTimeline: { input: timelineRequestSchema, output: timelineResultSchema },
   localCommitsAhead: { input: threadRequestSchema, output: localCommitsAheadSchema },

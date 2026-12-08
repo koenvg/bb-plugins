@@ -27,18 +27,17 @@ const reviewEnvironment = function reviewEnvironment(hostId: string | null): Rev
   };
 };
 
-const useReviewEnvironment = function useReviewEnvironment(): {
-  settled: boolean;
-  environment: ReviewEnvironment;
-} {
+type ReviewSeed =
+  | { settled: false }
+  | { settled: true; environment: ReviewEnvironment; prompt: string };
+
+const useReviewSeed = function useReviewSeed(pr: LinkedQueuePr): ReviewSeed {
   const rpc = useRpc<typeof rpcContract>();
-  const [state, setState] = useState<{ settled: boolean; environment: ReviewEnvironment }>({
-    environment: undefined,
-    settled: false,
-  });
+  const [seed, setSeed] = useState<ReviewSeed>({ settled: false });
+  const { number, title, url } = pr;
   useEffect(() => {
     let current = true;
-    const readEnvironment = async function readEnvironment() {
+    const readEnvironment = async function readEnvironment(): Promise<ReviewEnvironment> {
       let environment: ReviewEnvironment;
       try {
         const { hostId } = await rpc.call("getPrimaryHost", {});
@@ -46,16 +45,28 @@ const useReviewEnvironment = function useReviewEnvironment(): {
       } catch {
         environment = undefined;
       }
-      if (current) {
-        setState({ environment, settled: true });
+      return environment;
+    };
+    const readPrompt = async function readPrompt() {
+      try {
+        const { prompt } = await rpc.call("getReviewPrompt", { number, title, url });
+        return prompt;
+      } catch {
+        return buildReviewPrompt({ number, title, url });
       }
     };
-    void readEnvironment();
+    const readSeed = async function readSeed() {
+      const [environment, prompt] = await Promise.all([readEnvironment(), readPrompt()]);
+      if (current) {
+        setSeed({ environment, prompt, settled: true });
+      }
+    };
+    void readSeed();
     return () => {
       current = false;
     };
-  }, [rpc]);
-  return state;
+  }, [rpc, number, title, url]);
+  return seed;
 };
 
 type ReviewRoute = Extract<PullRequestsRoute, { kind: "review" }>;
@@ -81,7 +92,7 @@ const ReviewComposer = ({ pr, projectId }: { pr: LinkedQueuePr; projectId: strin
   const rpc = useRpc<typeof rpcContract>();
   const navigation = usePullRequestsNavigation();
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const { settled, environment } = useReviewEnvironment();
+  const seed = useReviewSeed(pr);
 
   const submit = async function submit(request: NewThreadRequest) {
     setSubmitError(null);
@@ -98,7 +109,7 @@ const ReviewComposer = ({ pr, projectId }: { pr: LinkedQueuePr; projectId: strin
     }
   };
 
-  if (!settled) {
+  if (!seed.settled) {
     return <Notice>Loading pull request…</Notice>;
   }
 
@@ -116,8 +127,8 @@ const ReviewComposer = ({ pr, projectId }: { pr: LinkedQueuePr; projectId: strin
       <NewThreadComposer
         className="min-h-0 flex-1"
         defaultProjectId={projectId}
-        defaultEnvironment={environment}
-        initialPrompt={buildReviewPrompt(pr)}
+        defaultEnvironment={seed.environment}
+        initialPrompt={seed.prompt}
         draftKey={`github-insight:review:${pr.repo}#${pr.number}`}
         onSubmit={submit}
       />

@@ -1,3 +1,4 @@
+import { buildReviewPrompt } from "../core/review-prompt";
 import { isReviewed } from "../core/review-queue-view";
 import type {
   ActionResult,
@@ -103,6 +104,11 @@ export interface PanelRpc {
   refreshReviewQueue: () => LoadedReviewQueue | Promise<LoadedReviewQueue>;
   startReview: () => { threadId: string } | Promise<{ threadId: string }>;
   getPrimaryHost: () => { hostId: string | null } | Promise<{ hostId: string | null }>;
+  getReviewPrompt: (pr: {
+    number: number;
+    title: string;
+    url: string;
+  }) => { prompt: string } | Promise<{ prompt: string }>;
   archiveReview: () => ActionResult | Promise<ActionResult>;
   markReviewed: () => ActionResult | Promise<ActionResult>;
   markNeedsReview: () => ActionResult | Promise<ActionResult>;
@@ -120,6 +126,9 @@ export const panelRpc = function panelRpc(
     ...unusedRpc,
     archiveReview: () => ({ kind: "ok" as const }),
     getPrimaryHost: () => ({ hostId: "host-1" }),
+    getReviewPrompt: (pr: { number: number; title: string; url: string }) => ({
+      prompt: buildReviewPrompt(pr),
+    }),
     getReviewQueue,
     markNeedsReview: () => ({ kind: "ok" as const }),
     markQueueSeen: () => ({ kind: "ok" as const }),

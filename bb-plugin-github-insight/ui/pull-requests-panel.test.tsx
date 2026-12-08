@@ -926,6 +926,30 @@ describe("Review composer", () => {
     ).toBe(buildReviewPrompt(pr));
   });
 
+  it("seeds the composer with the prompt from the server", async () => {
+    const slot = renderPanel("review/acme/api/15", () => ok(view([queuePr()])), {
+      getReviewPrompt: ({ number, title, url }) => ({ prompt: `Saved #${number} ${title} ${url}` }),
+    });
+
+    const composer = await slot.findByTestId("bb-new-thread-composer");
+    expect(
+      (within(composer).getByTestId("bb-new-thread-composer-input") as HTMLTextAreaElement).value,
+    ).toBe("Saved #15 Add rate limits https://github.com/acme/api/pull/15");
+  });
+
+  it("seeds the default prompt when the prompt lookup fails", async () => {
+    const slot = renderPanel("review/acme/api/15", () => ok(view([queuePr()])), {
+      getReviewPrompt: () => {
+        throw new Error("no settings");
+      },
+    });
+
+    const composer = await slot.findByTestId("bb-new-thread-composer");
+    expect(
+      (within(composer).getByTestId("bb-new-thread-composer-input") as HTMLTextAreaElement).value,
+    ).toBe(buildReviewPrompt(queuePr()));
+  });
+
   it("seeds no environment without a primary host", async () => {
     const slot = renderPanel("review/acme/api/15", () => ok(view([queuePr()])), {
       getPrimaryHost: () => ({ hostId: null }),

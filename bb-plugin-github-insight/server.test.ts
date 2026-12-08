@@ -18,6 +18,7 @@ import type {
 } from "./contract";
 import type { PrSummary } from "./core/summary";
 import { makeThreadResponse } from "@get-bb/plugin-sdk/testing";
+import { buildReviewPrompt } from "./core/review-prompt";
 import plugin from "./server";
 import { failed, linkedPr, ok, prHeadResponse, setup } from "./test/plugin-harness";
 import type { HostCall, PullRequestResult } from "./test/plugin-harness";
@@ -4252,6 +4253,38 @@ describe("getPrimaryHost", () => {
     const harness = await setup({ primaryHostId: null, threads: [] });
 
     expect(await harness.behavior.callRpc("getPrimaryHost", {})).toEqual({ hostId: null });
+  });
+});
+
+describe("getReviewPrompt", () => {
+  const pr = { number: 15, title: "Add rate limits", url: "https://github.com/acme/api/pull/15" };
+
+  it("returns the default prompt without a saved setting", async () => {
+    const harness = await setup({ threads: [] });
+
+    expect(await harness.behavior.callRpc("getReviewPrompt", pr)).toEqual({
+      prompt: buildReviewPrompt(pr),
+    });
+  });
+
+  it("fills the saved prompt with the PR", async () => {
+    const harness = await setup({
+      settings: { reviewPrompt: "Review #{number} ({title}) at {url}" },
+      threads: [],
+    });
+
+    expect(await harness.behavior.callRpc("getReviewPrompt", pr)).toEqual({
+      prompt: "Review #15 (Add rate limits) at https://github.com/acme/api/pull/15",
+    });
+  });
+
+  it("uses a prompt saved after load", async () => {
+    const harness = await setup({ threads: [] });
+    await harness.behavior.setSettings({ reviewPrompt: "Look at {url}" });
+
+    expect(await harness.behavior.callRpc("getReviewPrompt", pr)).toEqual({
+      prompt: "Look at https://github.com/acme/api/pull/15",
+    });
   });
 });
 

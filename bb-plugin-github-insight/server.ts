@@ -14,6 +14,7 @@ import {
 } from "./core/review-updated";
 import type { ReviewUpdated } from "./core/review-updated";
 import { newCommentDraftId } from "./core/review-drafts";
+import { buildReviewPrompt, DEFAULT_REVIEW_PROMPT } from "./core/review-prompt";
 import { createMediaSigner } from "./core/signed-media";
 import { reviewPrMetadata } from "./core/review-pr";
 import type { RepoFile } from "./core/repo-file";
@@ -46,6 +47,16 @@ const unwrap = function unwrap(result: GhResult): unknown {
 export default function plugin(bb: BbPluginApi) {
   return Promise.try(() => {
     const host = bb.hosts.experimental_client({ contract: hostContract });
+    const settings = bb.settings.define({
+      reviewPrompt: {
+        default: DEFAULT_REVIEW_PROMPT,
+        description:
+          "The first message of a review thread from Start review. {number}, {title}, and {url} become the PR's number, title, and URL. Leave it empty to use the default prompt.",
+        experimental_multiline: true,
+        label: "Review prompt",
+        type: "string",
+      },
+    });
     const pause = createRateLimitPause();
     const primaryHostId = async () => {
       const result2 = await bb.sdk.system.config();
@@ -293,6 +304,10 @@ export default function plugin(bb: BbPluginApi) {
         review.getPrVideo(threadId, expectedBasisKey, path, side),
       getPrimaryHost: async () => ({ hostId: await primaryHostId() }),
       getReview: ({ threadId, fresh }) => getReview(threadId, fresh),
+      getReviewPrompt: async (pr) => {
+        const { reviewPrompt } = await settings.get();
+        return { prompt: buildReviewPrompt(pr, reviewPrompt) };
+      },
       getReviewQueue: () => reviewQueue.getReviewQueue(),
       getTimeline: ({ threadId, before, fresh }) => timeline.getTimeline(threadId, before, fresh),
       localCommitsAhead: ({ threadId }) => localCommits.localCommitsAhead(threadId),

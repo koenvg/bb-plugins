@@ -87,6 +87,7 @@ export const setup = async function setup(options: {
   pluginMetadata?: Record<string, unknown>;
   kv?: Record<string, unknown>;
   environments?: Record<string, Partial<Environment>>;
+  settings?: Record<string, string>;
 }) {
   const threadResponse = (id: string) => {
     const thread = requireFixtureValue(options.threads.find((candidate) => candidate.id === id));
@@ -172,6 +173,7 @@ export const setup = async function setup(options: {
         updatePluginMetadata: () => Promise.try(() => ({})),
       },
     },
+    settings: options.settings,
   });
   await Array.fromAsync(Object.entries(options.kv ?? {}), async ([key, value]) => {
     await bb.storage.kv.set(key, value);

@@ -105,6 +105,7 @@ const renderPanel = function renderPanel(threadId = "thr_1", handlers: Handlers 
         getPrVideo: () => ({ code: "read", kind: "error", message: "unavailable" }),
         getPrimaryHost: () => ({ hostId: null }),
         getReview: handlers.getReview ?? (() => emptyReview),
+        getReviewPrompt: () => ({ prompt: "" }),
         getReviewQueue: () => ({ kind: "error", lastGood: null, message: "unused" }),
         getTimeline: handlers.getTimeline ?? (() => ({ kind: "no_pr" })),
         localCommitsAhead: () => ({ kind: "unknown" }),

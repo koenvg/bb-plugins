@@ -92,6 +92,7 @@ const unusedReviewRpc = {
   getPrVideo: () => ({ code: "read" as const, kind: "error" as const, message: "unavailable" }),
   getPrimaryHost: () => ({ hostId: null }),
   getReview: () => ({ kind: "no_pr" as const }),
+  getReviewPrompt: () => ({ prompt: "" }),
   getReviewQueue: () => ({ kind: "error" as const, lastGood: null, message: "unused" }),
   getTimeline: () => ({ kind: "no_pr" as const }),
   localCommitsAhead: () => ({ kind: "unknown" as const }),
