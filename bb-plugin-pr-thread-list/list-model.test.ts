@@ -1,5 +1,6 @@
 import { fail as missingValue } from "node:assert/strict";
 import { describe, expect, it } from "vitest";
+import type { PluginSidebarThreadRowStatus } from "@get-bb/plugin-sdk/app";
 import { project, thread } from "./fixtures";
 import { visibleItems } from "./list-model";
 import type { ListOptions } from "./list-model";
@@ -15,6 +16,8 @@ const defaults: ListOptions = {
   sort: "updated",
   tab: "all",
 };
+const childStatus = (tone: PluginSidebarThreadRowStatus["tone"]) =>
+  new Map<string, PluginSidebarThreadRowStatus>([["child", { icon: "Hand", label: "Run", tone }]]);
 const titles = (items: ReturnType<typeof visibleItems>) =>
   items.filter((item) => item.kind === "thread").map((item) => item.thread.displayTitle);
 
@@ -180,6 +183,27 @@ describe("visibleItems", () => {
     expect(items.filter((item) => item.kind === "group").map((item) => item.id)).toEqual([
       "attention",
     ]);
+  });
+
+  it("lifts a tree with an error rowStatus into the Needs you group", () => {
+    const parent = thread({ displayTitle: "Parent", id: "parent" });
+    const child = thread({ displayTitle: "Child", id: "child", parentThreadId: "parent" });
+    const groupsOf = (rowStatuses: ReadonlyMap<string, PluginSidebarThreadRowStatus>) =>
+      visibleItems(
+        [parent, child],
+        [project],
+        [],
+        defaults,
+        new Map(),
+        new Map(),
+        undefined,
+        rowStatuses,
+      )
+        .filter((item) => item.kind === "group")
+        .map((item) => [item.id, item.count]);
+    expect(groupsOf(childStatus("error"))).toEqual([["attention", 2]]);
+    expect(groupsOf(childStatus("running"))).toEqual([["project:p1", 2]]);
+    expect(groupsOf(new Map())).toEqual([["project:p1", 2]]);
   });
 
   describe("thread trees", () => {

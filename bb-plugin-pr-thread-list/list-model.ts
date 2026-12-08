@@ -4,7 +4,7 @@ import type {
   PluginSidebarThread,
   PluginSidebarThreadRowStatus,
 } from "@get-bb/plugin-sdk/app";
-import { isActive, isBusy, needsAttention } from "./row-cues";
+import { isActive, isAttentionRowStatus, isBusy, needsAttention } from "./row-cues";
 import { pullsTreeToAttention } from "./tabs";
 import type { AttentionTab, Tab } from "./tabs";
 import type { PrSummary } from "./pr-insight";
@@ -218,7 +218,11 @@ const tabOfTree = function tabOfTree(
   pullRequests: ReadonlyMap<string, PrSummary | null>,
   rowStatuses: ReadonlyMap<string, PluginSidebarThreadRowStatus>,
 ): AttentionTab {
-  if (members.some((t) => needsAttention(t) || t.isUnread)) {
+  if (
+    members.some(
+      (t) => needsAttention(t) || t.isUnread || isAttentionRowStatus(rowStatuses.get(t.id)),
+    )
+  ) {
     return "attention";
   }
   if (members.some((t) => isActive(t, rowStatuses.get(t.id)))) {
@@ -290,7 +294,10 @@ export const visibleItems = function visibleItems(
     root: PluginSidebarThread,
     members: readonly PluginSidebarThread[],
   ): GroupScope => {
-    if (tab === "all" && members.some(needsAttention)) {
+    if (
+      tab === "all" &&
+      members.some((t) => needsAttention(t) || isAttentionRowStatus(rowStatuses.get(t.id)))
+    ) {
       return { kind: "attention" };
     }
     if (root.isPinned) {

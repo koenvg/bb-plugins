@@ -192,7 +192,6 @@ describe("plugin row status", () => {
 
   it.each<[string, PluginSidebarThreadRowStatus]>([
     ["default", { icon: "Clock", label: "Scheduled", tone: "default" }],
-    ["error", { icon: "AlertCircle", label: "Failed", tone: "error" }],
     ["success", { icon: "Check", label: "Done", tone: "success" }],
     ["omitted tone", { icon: "Clock", label: "Scheduled" }],
   ])("does not treat a %s rowStatus as running work", (_name, status) => {
@@ -202,6 +201,26 @@ describe("plugin row status", () => {
     expect(isActive(idle, status)).toBe(false);
     expect(isSettled(idle, status)).toBe(true);
     expect(rowState(idle, false, status)).toBeNull();
+  });
+
+  it("shows an error rowStatus as Needs you without making the thread busy", () => {
+    const errorStatus: PluginSidebarThreadRowStatus = {
+      icon: "Hand",
+      label: "BETTY run needs a decision",
+      tone: "error",
+    };
+    const idle = thread();
+    expect(isRunningRowStatus(errorStatus)).toBe(false);
+    expect(isBusy(idle, errorStatus)).toBe(false);
+    expect(rowState(idle, true, errorStatus)).toEqual({
+      label: "Needs you",
+      title: "BETTY run needs a decision",
+      tone: "danger",
+    });
+    expect(rowState(thread({ indicator: "unread-error" }), false, errorStatus)).toMatchObject({
+      label: "Failed",
+      tone: "danger",
+    });
   });
 
   it.each<[string, Partial<PluginSidebarThread>, string]>([

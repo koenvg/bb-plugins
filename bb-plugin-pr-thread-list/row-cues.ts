@@ -4,6 +4,10 @@ export const isRunningRowStatus = (
   rowStatus?: PluginSidebarThreadRowStatus | null,
 ): rowStatus is PluginSidebarThreadRowStatus => rowStatus?.tone === "running";
 
+export const isAttentionRowStatus = (
+  rowStatus?: PluginSidebarThreadRowStatus | null,
+): rowStatus is PluginSidebarThreadRowStatus & { tone: "error" } => rowStatus?.tone === "error";
+
 export const isBusy = (
   thread: PluginSidebarThread,
   rowStatus: PluginSidebarThreadRowStatus | null = null,
@@ -219,6 +223,9 @@ export const rowState = function rowState(
   const own = threadState(thread);
   if (own) {
     return { ...own, title: describeIndicator(thread) ?? own.title };
+  }
+  if (isAttentionRowStatus(rowStatus)) {
+    return { label: "Needs you", title: rowStatus.label, tone: "danger" };
   }
   if (isRunningRowStatus(rowStatus)) {
     return { label: "Working", title: rowStatus.label, tone: "live" };

@@ -87,6 +87,27 @@ describe("tree-wide tab priority", () => {
     });
   });
 
+  describe.each(["top", "mid", "leaf"])("rowStatus at %s", (id) => {
+    const statuses = (tone: PluginSidebarThreadRowStatus["tone"]) =>
+      new Map<string, PluginSidebarThreadRowStatus>([[id, { icon: "Hand", label: "Run", tone }]]);
+    const tabOf = (rowStatuses: ReadonlyMap<string, PluginSidebarThreadRowStatus>) =>
+      naturalTreePlacements(
+        rows({ problem: { status: "active" } }),
+        prs,
+        new Map(),
+        rowStatuses,
+      ).get(id)?.tab;
+
+    it("puts the running, conflicted tree in Needs attention for an error rowStatus on an idle, read thread", () => {
+      expect(tabOf(statuses("error"))).toBe("attention");
+    });
+
+    it("keeps the running, conflicted tree in flight for a running rowStatus or none", () => {
+      expect(tabOf(statuses("running"))).toBe("inflight");
+      expect(tabOf(new Map())).toBe("inflight");
+    });
+  });
+
   describe.each(["top", "mid", "leaf"])("attention at %s", (id) => {
     it.each(directAttention)(
       "keeps the running, conflicted tree in Needs attention for %s",
