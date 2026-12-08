@@ -4,6 +4,7 @@ import { presentPullRequest } from "./pr-status";
 import { Tip } from "./tip";
 
 const CHECKS_TONE = {
+  cancelled: "text-muted-foreground",
   failed: "text-destructive",
   none: "text-muted-foreground",
   passed: "text-success",

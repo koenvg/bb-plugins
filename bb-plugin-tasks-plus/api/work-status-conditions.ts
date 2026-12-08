@@ -6,6 +6,7 @@ type Reason = TaskWorkStatus["pullRequests"]["items"][number]["detailsReason"];
 const KNOWN = new Set([
   "conflicts",
   "checks_failed",
+  "checks_cancelled",
   "checks_waiting",
   "changes_requested",
   "behind",

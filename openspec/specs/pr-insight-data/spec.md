@@ -45,6 +45,13 @@ The plugin SHALL show one entry per check name. When GitHub has more than one ru
 - **WHEN** check `renovate-gate` has a cancelled run and a newer successful run on the head commit
 - **THEN** the plugin shows `renovate-gate` one time, as passed
 
+A cancelled check run SHALL NOT be shown when another run of the same workflow on the head commit has a check run that started later, or has not started yet. GitHub can cancel the run it numbered last, and the replacing run can give its jobs other names, so neither the run number nor the check name decides.
+
+#### Scenario: Cancelled job replaced by a renamed matrix job
+
+- **WHEN** workflow run A of `Release (pr)` has a cancelled check `run-e2e-tests-v4`, and a later run B of the same workflow has check `run-e2e-tests-v4 (1, 4)`
+- **THEN** the plugin does not show `run-e2e-tests-v4`
+
 ### Requirement: Check status
 
 The plugin SHALL give each check exactly one status: `failed`, `running`, `cancelled`, `passed`, or `skipped`. It SHALL map both check runs and commit status contexts to these statuses. Conclusions `failure`, `timed_out`, `action_required`, `startup_failure`, and status `error` or `failure` SHALL map to `failed`. Checks that are queued, in progress, waiting, or pending SHALL map to `running`. `cancelled` and `stale` SHALL map to `cancelled`. `success` SHALL map to `passed`. `skipped` and `neutral` SHALL map to `skipped`.
@@ -102,7 +109,8 @@ The plugin SHALL list each requested reviewer and each reviewer with a latest ap
 
 The plugin SHALL give the list of reasons why the PR cannot merge now. Each blocker SHALL have a code and a short text. The codes SHALL be:
 
-- `checks_failed`: at least one check has status `failed` or `cancelled`; one blocker gives separate failed and cancelled counts
+- `checks_failed`: at least one check has status `failed`; the text also gives the cancelled count when there is one
+- `checks_cancelled`: no check has status `failed` and at least one has status `cancelled`; this blocker is neutral, not a failure
 - `checks_running`: at least one check has status `running`
 - `review_required`: GitHub reports that a review is required
 - `changes_requested`: GitHub reports that changes are requested

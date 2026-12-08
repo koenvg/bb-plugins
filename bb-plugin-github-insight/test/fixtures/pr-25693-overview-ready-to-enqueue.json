@@ -94,6 +94,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZyoM_9g",
                         "databaseId": 110771781622,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 36986128903,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "Build and Publish",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -107,6 +115,9 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZyn4jrw",
                         "databaseId": 110771446703,
+                        "checkSuite": {
+                          "workflowRun": null
+                        },
                         "name": "Wiz Data Scanner",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -120,6 +131,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZyoc7bg",
                         "databaseId": 110772042606,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 36986129341,
+                            "workflow": {
+                              "databaseId": 105427511
+                            }
+                          }
+                        },
                         "name": "snyk-scan / container (${{ matrix.image }})",
                         "status": "COMPLETED",
                         "conclusion": "SKIPPED",

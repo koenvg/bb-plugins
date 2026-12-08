@@ -187,7 +187,7 @@ describe("getInsight", () => {
       }),
       expect.objectContaining({
         hostId: "host-1",
-        input: { ids: ["CR_kwDOHI7l-88AAAAZCnAPSQ", "CR_kwDOHI7l-88AAAAZCnoC7g"] },
+        input: { ids: ["CR_kwDOHI7l-88AAAAZCnoC7g"] },
         method: "fetchCheckRunDetails",
       }),
     ]);

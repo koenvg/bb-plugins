@@ -7,6 +7,7 @@ type Reason =
   | "closed"
   | "checks_running"
   | "checks_failed"
+  | "checks_cancelled"
   | "checks_waiting"
   | "review"
   | "changes_requested"
@@ -35,6 +36,7 @@ export type ChecksState =
   | "waiting"
   | "running"
   | "failed"
+  | "cancelled"
   | "none"
   | "unknown";
 
@@ -68,6 +70,7 @@ const REASONS: Record<
     tone: "problem",
     word: "Changes requested",
   },
+  checks_cancelled: { status: "checks cancelled", tone: "neutral", word: "Checks cancelled" },
   checks_failed: {
     mark: "CircleX",
     status: "checks failed",
@@ -113,6 +116,7 @@ const BLOCKER_REASON: Record<BlockerCode, Reason> = {
   behind: "behind",
   blocked: "blocked",
   changes_requested: "changes_requested",
+  checks_cancelled: "checks_cancelled",
   checks_failed: "checks_failed",
   checks_running: "checks_running",
   checks_waiting: "checks_waiting",
@@ -127,6 +131,7 @@ const REASON_ORDER: Reason[] = [
   "checks_waiting",
   "changes_requested",
   "blocked",
+  "checks_cancelled",
   "checks_running",
   "review",
   "unresolved_threads",
@@ -140,6 +145,9 @@ const checksState = function checksState(pr: PrSummary): ChecksState {
   }
   if (pr.failedChecks > 0 || pr.blockers.includes("checks_failed")) {
     return "failed";
+  }
+  if (pr.blockers.includes("checks_cancelled")) {
+    return "cancelled";
   }
   if (pr.waitingChecks > 0) {
     return "waiting";
@@ -215,6 +223,7 @@ const counted = function counted(reason: Reason, pr: PrSummary): Counted | null 
 };
 
 const CHECKS_TEXT: Record<ChecksState, string | null> = {
+  cancelled: "Checks cancelled",
   failed: "Checks failed",
   none: "No checks",
   passed: "All checks passed",

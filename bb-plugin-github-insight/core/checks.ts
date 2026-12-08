@@ -4,6 +4,14 @@ import type { Annotation } from "./failure";
 
 export const checkRunNodeSchema = z.object({
   __typename: z.literal("CheckRun"),
+  checkSuite: z.object({
+    workflowRun: z
+      .object({
+        databaseId: z.number(),
+        workflow: z.object({ databaseId: z.number() }),
+      })
+      .nullable(),
+  }),
   conclusion: z
     .enum([
       "ACTION_REQUIRED",
@@ -110,6 +118,7 @@ export interface CheckCandidate {
   required: boolean;
   reasonTexts: readonly (string | null)[];
   recency: readonly [time: number, tieBreak: number];
+  workflowRun: { runId: number; workflowId: number } | null;
 }
 
 const toCandidate = function toCandidate(node: CheckNode): CheckCandidate {
@@ -126,6 +135,13 @@ const toCandidate = function toCandidate(node: CheckNode): CheckCandidate {
       source: "check_run",
       status: mapCheckRunStatus(node.status, node.conclusion),
       url: node.detailsUrl,
+      workflowRun:
+        node.checkSuite.workflowRun === null
+          ? null
+          : {
+              runId: node.checkSuite.workflowRun.databaseId,
+              workflowId: node.checkSuite.workflowRun.workflow.databaseId,
+            },
     };
   }
   return {
@@ -138,6 +154,7 @@ const toCandidate = function toCandidate(node: CheckNode): CheckCandidate {
     source: "status",
     status: mapStatusContextState(node.state),
     url: node.targetUrl,
+    workflowRun: null,
   };
 };
 
@@ -150,11 +167,31 @@ const isNewer = function isNewer(candidate: CheckCandidate, current: CheckCandid
   return candidateTieBreak > currentTieBreak;
 };
 
+// Concurrency can cancel the run GitHub numbered last, and the replacing run
+// can rename its jobs (matrix suffixes) or not have started them yet.
+const isSuperseded = function isSuperseded(
+  candidate: CheckCandidate,
+  candidates: readonly CheckCandidate[],
+): boolean {
+  const run = candidate.workflowRun;
+  if (candidate.status !== "cancelled" || run === null) {
+    return false;
+  }
+  return candidates.some(
+    (other) =>
+      other.workflowRun !== null &&
+      other.workflowRun.workflowId === run.workflowId &&
+      other.workflowRun.runId !== run.runId &&
+      other.recency[0] > candidate.recency[0],
+  );
+};
+
 export const latestCheckCandidates = function latestCheckCandidates(
   nodes: readonly CheckNode[],
 ): CheckCandidate[] {
+  const all = nodes.map(toCandidate);
   const newestByName = new Map<string, Map<CheckCandidate["source"], CheckCandidate>>();
-  for (const candidate of nodes.map(toCandidate)) {
+  for (const candidate of all.filter((each) => !isSuperseded(each, all))) {
     const newestBySource =
       newestByName.get(candidate.name) ?? new Map<CheckCandidate["source"], CheckCandidate>();
     const current = newestBySource.get(candidate.source);

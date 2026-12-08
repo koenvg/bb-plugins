@@ -20,6 +20,7 @@ export const reviewDecisionSchema = z
 export const blockerCodeSchema = z.enum([
   "conflicts",
   "checks_failed",
+  "checks_cancelled",
   "checks_waiting",
   "changes_requested",
   "behind",
@@ -74,14 +75,18 @@ export const buildBlockers = function buildBlockers(input: BlockerInput): Blocke
       { code: "conflicts", text: "Merge conflicts" },
     ],
     [
-      failed + cancelled > 0,
+      failed > 0,
       {
         code: "checks_failed",
         text: [
-          ...(failed > 0 ? [`${countOf(failed, "check")} failed`] : []),
+          `${countOf(failed, "check")} failed`,
           ...(cancelled > 0 ? [`${countOf(cancelled, "check")} cancelled`] : []),
         ].join(", "),
       },
+    ],
+    [
+      failed === 0 && cancelled > 0,
+      { code: "checks_cancelled", text: `${countOf(cancelled, "check")} cancelled` },
     ],
     [
       waiting.length > 0,

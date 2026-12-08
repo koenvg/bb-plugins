@@ -6,6 +6,7 @@ const MAX_OPEN_AGE_MS = 60 * 60_000;
 const BLOCKERS = [
   "conflicts",
   "checks_failed",
+  "checks_cancelled",
   "checks_waiting",
   "changes_requested",
   "behind",

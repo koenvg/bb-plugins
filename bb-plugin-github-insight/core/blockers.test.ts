@@ -132,6 +132,31 @@ describe("buildBlockers", () => {
     ]);
   });
 
+  it("gives a neutral checks_cancelled, not checks_failed, when the only problem checks are cancelled", () => {
+    expect(
+      buildBlockers(input({ checks: [check("e2e", "cancelled"), check("unit", "passed")] })),
+    ).toEqual([{ code: "checks_cancelled", text: "1 check cancelled" }]);
+  });
+
+  it("gives checks_failed for a failed check", () => {
+    expect(buildBlockers(input({ checks: [check("lint", "failed")] }))).toEqual([
+      { code: "checks_failed", text: "1 check failed" },
+    ]);
+  });
+
+  it("gives checks_failed naming both counts when a check failed and another was cancelled", () => {
+    const mixed = [check("lint", "failed"), check("e2e", "cancelled"), check("p0", "cancelled")];
+    expect(buildBlockers(input({ checks: mixed }))).toEqual([
+      { code: "checks_failed", text: "1 check failed, 2 checks cancelled" },
+    ]);
+  });
+
+  it("keeps a cancelled check blocking a PR GitHub reports as clean", () => {
+    expect(codes({ checks: [check("e2e", "cancelled")], mergeStateStatus: "CLEAN" })).toEqual([
+      "checks_cancelled",
+    ]);
+  });
+
   it("gives conflicts when GitHub reports the merge state as dirty", () => {
     expect(codes({ mergeStateStatus: "DIRTY", mergeable: "UNKNOWN" })).toEqual(["conflicts"]);
   });

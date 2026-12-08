@@ -4,6 +4,7 @@ const TONE: Record<Blocker["code"], string> = {
   behind: "text-attention",
   blocked: "text-attention",
   changes_requested: "text-destructive",
+  checks_cancelled: "text-muted-foreground",
   checks_failed: "text-destructive",
   checks_running: "text-attention",
   checks_waiting: "text-attention",

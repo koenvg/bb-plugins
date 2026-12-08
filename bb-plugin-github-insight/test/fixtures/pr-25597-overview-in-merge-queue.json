@@ -90,6 +90,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZyaEp4g",
                         "databaseId": 110756964834,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 36981180829,
+                            "workflow": {
+                              "databaseId": 134009931
+                            }
+                          }
+                        },
                         "name": "Build and Publish",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -103,6 +111,9 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZyY99lw",
                         "databaseId": 110755806615,
+                        "checkSuite": {
+                          "workflowRun": null
+                        },
                         "name": "Wiz Data Scanner",
                         "status": "COMPLETED",
                         "conclusion": "SUCCESS",
@@ -116,6 +127,14 @@
                         "__typename": "CheckRun",
                         "id": "CR_kwDOHI7l-88AAAAZy1UVHg",
                         "databaseId": 110785533214,
+                        "checkSuite": {
+                          "workflowRun": {
+                            "databaseId": 36990562475,
+                            "workflow": {
+                              "databaseId": 328555615
+                            }
+                          }
+                        },
                         "name": "review-pr / Review code changes using Claude",
                         "status": "COMPLETED",
                         "conclusion": "SKIPPED",

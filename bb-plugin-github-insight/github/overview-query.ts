@@ -60,7 +60,7 @@ query ($owner: String!, $repo: String!, $number: Int!, $after: String, $firstPag
                 pageInfo { hasNextPage endCursor }
                 nodes {
                   __typename
-                  ... on CheckRun { id databaseId name status conclusion detailsUrl startedAt title summary isRequired(pullRequestNumber: $number) }
+                  ... on CheckRun { id databaseId checkSuite { workflowRun { databaseId workflow { databaseId } } } name status conclusion detailsUrl startedAt title summary isRequired(pullRequestNumber: $number) }
                   ... on StatusContext { context state description targetUrl createdAt isRequired(pullRequestNumber: $number) }
                 }
               }

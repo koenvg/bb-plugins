@@ -26,11 +26,31 @@ const pr = (
 const icons = (view: ReturnType<typeof presentPullRequest>) => view.marks.map((mark) => mark.icon);
 
 describe("pull request presentation", () => {
+  it("shows cancelled checks as neutral, not failed or passed", () => {
+    const view = presentPullRequest(
+      pr("open", ["checks_cancelled", "checks_running"], { passedChecks: 3, runningChecks: 18 }),
+    );
+
+    expect(view).toMatchObject({
+      checks: "cancelled",
+      leadTitle: "PR #42\nChecks cancelled",
+      tone: "neutral",
+      word: "Checks cancelled",
+    });
+  });
+
+  it("shows failed checks as a problem", () => {
+    const view = presentPullRequest(pr("open", ["checks_failed"], { failedChecks: 1 }));
+
+    expect(view).toMatchObject({ checks: "failed", tone: "problem", word: "Checks failed" });
+  });
+
   it.each([
     ["draft", [], "GitPullRequestDraft", [], null, "draft"],
     ["open", ["behind"], "GitPullRequest", [], null, "branch out of date"],
     ["open", ["checks_running"], "GitPullRequest", ["Spinner"], null, "checks running"],
     ["open", ["checks_failed"], "GitPullRequest", ["CircleX"], "Checks failed", "checks failed"],
+    ["open", ["checks_cancelled"], "GitPullRequest", [], "Checks cancelled", "checks cancelled"],
     ["open", ["review_required"], "GitPullRequest", ["Eye"], null, "awaiting review"],
     [
       "open",
