@@ -1,5 +1,5 @@
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
-import { parsePullRequestUrl } from "./core/pr-ref";
+import { parsePullRequestUrl, prKey } from "./core/pr-ref";
 import type { PullRequestRef } from "./core/pr-ref";
 import { isRateLimitMessage, RATE_LIMITED_TEXT } from "./github/gh-failure";
 import type { RateLimitPause } from "./github/rate-limit-pause";
@@ -15,7 +15,7 @@ export interface PrTarget {
 export type PrResolution =
   | { kind: "no_pr"; noGitRemote?: true }
   | { kind: "error"; message: string }
-  | { kind: "pr"; target: PrTarget };
+  | { kind: "pr"; target: PrTarget; closedOnBb?: true };
 
 export interface LookupOptions {
   forceRefresh?: boolean;
@@ -40,6 +40,21 @@ const PR_TTL_MS: Record<LinkedPrState, number> = {
 };
 
 const RATE_LIMITED: PrResolution = { kind: "error", message: RATE_LIMITED_TEXT };
+
+const shouldRecheckClosedPr = function shouldRecheckClosedPr(
+  previous: PrResolution | undefined,
+  ref: PullRequestRef,
+  state: LinkedPrState,
+  forceRefresh: boolean,
+): boolean {
+  if (state !== "closed") {
+    return false;
+  }
+  if (previous?.kind === "pr") {
+    return previous.target.openOnBb || (forceRefresh && prKey(previous.target.ref) !== prKey(ref));
+  }
+  return forceRefresh;
+};
 
 const unwrapOutcome = function unwrapOutcome(
   environmentId: string,
@@ -90,21 +105,12 @@ export const createPrLookup = function createPrLookup({
     pause.pauseUntilReset(resetAt);
   };
 
-  const settleLookup = async function settleLookup(
+  const settleLinked = async function settleLinked(
     environmentId: string,
-    linkedPromise: Promise<PullRequestResult>,
+    linked: PullRequestResult,
+    environment: Awaited<ReturnType<typeof sdk.environments.get>>,
+    options: { allowClosedRecheck: boolean; forceRefresh: boolean; previous?: PrResolution },
   ): Promise<PrResolution> {
-    let linked: PullRequestResult;
-    let environment: Awaited<ReturnType<typeof sdk.environments.get>>;
-    try {
-      [linked, environment] = await Promise.all([
-        linkedPromise,
-        sdk.environments.get({ environmentId }),
-      ]);
-    } catch (error) {
-      stored.delete(environmentId);
-      return { kind: "error", message: error instanceof Error ? error.message : String(error) };
-    }
     if (linked.outcome === "absent") {
       return store(environmentId, { kind: "no_pr" }, NO_PR_TTL_MS);
     }
@@ -131,7 +137,46 @@ export const createPrLookup = function createPrLookup({
       openOnBb: state === "open" || state === "draft",
       ref,
     };
-    return store(environmentId, { kind: "pr", target }, PR_TTL_MS[state]);
+    const resolution: PrResolution =
+      state === "closed" ? { closedOnBb: true, kind: "pr", target } : { kind: "pr", target };
+    if (
+      options.allowClosedRecheck &&
+      shouldRecheckClosedPr(options.previous, ref, state, options.forceRefresh)
+    ) {
+      store(environmentId, resolution, PR_TTL_MS.closed);
+      const outcomes = await lookupPullRequests(sdk.plugins, [environmentId], {
+        forceRefresh: true,
+      });
+      const rechecked = await unwrapOutcome(environmentId, outcomes.get(environmentId));
+      return settleLinked(environmentId, rechecked, environment, {
+        allowClosedRecheck: false,
+        forceRefresh: true,
+        previous: resolution,
+      });
+    }
+    return store(environmentId, resolution, PR_TTL_MS[state]);
+  };
+
+  const settleLookup = async function settleLookup(
+    environmentId: string,
+    linkedPromise: Promise<PullRequestResult>,
+    forceRefresh: boolean,
+  ): Promise<PrResolution> {
+    const previous = stored.get(environmentId)?.resolution;
+    try {
+      const [linked, environment] = await Promise.all([
+        linkedPromise,
+        sdk.environments.get({ environmentId }),
+      ]);
+      return await settleLinked(environmentId, linked, environment, {
+        allowClosedRecheck: true,
+        forceRefresh,
+        previous,
+      });
+    } catch (error) {
+      stored.delete(environmentId);
+      return { kind: "error", message: error instanceof Error ? error.message : String(error) };
+    }
   };
 
   const registerRunning = function registerRunning(
@@ -180,7 +225,9 @@ export const createPrLookup = function createPrLookup({
         );
         promises.set(
           environmentId,
-          registerRunning(environmentId, () => settleLookup(environmentId, linkedPromise)),
+          registerRunning(environmentId, () =>
+            settleLookup(environmentId, linkedPromise, forceRefresh),
+          ),
         );
       }
     }
