@@ -222,4 +222,192 @@ describe("host account observations", () => {
       await harness.experimental_dispose();
     }
   });
+  it("forces an auth refresh and replaces a cached free-plan window when upstream returns 401", async () => {
+    let clock = now;
+    let activeToken = token("account-a", "free-token");
+    let activeIdentity = "free-identity";
+    const refreshedToken = token("account-a", "plus-token");
+    const authCalls: ({ rejectedToken?: string } | undefined)[] = [];
+    const upstream = vi.fn((_url: string, init: RequestInit) => {
+      const headers = init.headers as Record<string, string>;
+      if (headers.Authorization === `Bearer ${refreshedToken}`) {
+        return resolveSyncFixture(() =>
+          Response.json({
+            plan_type: "plus",
+            rate_limit: {
+              primary_window: { limit_window_seconds: 18_000, used_percent: 7 },
+              secondary_window: { limit_window_seconds: 604_800, used_percent: 1 },
+            },
+          }),
+        );
+      }
+      if (clock === now) {
+        return resolveSyncFixture(() =>
+          Response.json({
+            plan_type: "free",
+            rate_limit: {
+              primary_window: { limit_window_seconds: 2_592_000, used_percent: 34 },
+            },
+          }),
+        );
+      }
+      return resolveSyncFixture(() =>
+        Response.json({ error: { code: "token_expired" } }, { status: 401 }),
+      );
+    });
+    const harness = experimental_createHostEntryHarness(
+      createQuotaHostEntry({
+        auth: (_signal, options) => {
+          authCalls.push(options);
+          if (options?.rejectedToken === activeToken) {
+            activeToken = refreshedToken;
+            activeIdentity = "plus-identity";
+          }
+          return resolveSyncFixture(() => ({
+            identity: activeIdentity,
+            status: "ok",
+            token: activeToken,
+          }));
+        },
+        now: () => clock,
+        read: (access, signal) => fetchNormalizedQuota(access, signal, upstream, clock),
+      }),
+    );
+    try {
+      const request = { challenge: "c".repeat(64), includeActivity: false, refresh: false };
+      const initial = await harness.experimental_call("accountObservationV2", request);
+      expect(initial.quota.state).toBe("fresh");
+      expect(initial.quota.snapshot?.general.map((window) => window.name)).toEqual(["30 days"]);
+
+      clock += 31_000;
+      const recovered = await harness.experimental_call("accountObservationV2", {
+        ...request,
+        refresh: true,
+      });
+      expect(recovered.proof).toBe(initial.proof);
+      expect(recovered.quota.state).toBe("fresh");
+      expect(recovered.quota.snapshot?.plan).toBe("plus");
+      expect(recovered.quota.snapshot?.general.map((window) => window.name)).toEqual([
+        "5 hours",
+        "7 days",
+      ]);
+      expect(
+        authCalls.some((options) => options?.rejectedToken === token("account-a", "free-token")),
+      ).toBe(true);
+    } finally {
+      await harness.experimental_dispose();
+    }
+  });
+  it("clears the stale snapshot and throttles retries when forced refresh after 401 fails", async () => {
+    let clock = now;
+    const staleToken = token("account-a", "revoked-token");
+    let refreshAttempts = 0;
+    const upstream = vi.fn(() => {
+      if (clock === now) {
+        return resolveSyncFixture(() =>
+          Response.json({
+            plan_type: "free",
+            rate_limit: {
+              primary_window: { limit_window_seconds: 2_592_000, used_percent: 34 },
+            },
+          }),
+        );
+      }
+      return resolveSyncFixture(() => Response.json({}, { status: 401 }));
+    });
+    const harness = experimental_createHostEntryHarness(
+      createQuotaHostEntry({
+        auth: (_signal, options) => {
+          if (options?.rejectedToken === staleToken) {
+            refreshAttempts += 1;
+            return resolveSyncFixture(() => ({ status: "oauth-refresh-failed" }));
+          }
+          return resolveSyncFixture(() => ({
+            identity: "revoked-identity",
+            status: "ok",
+            token: staleToken,
+          }));
+        },
+        now: () => clock,
+        read: (access, signal) => fetchNormalizedQuota(access, signal, upstream, clock),
+      }),
+    );
+    try {
+      const request = { challenge: "c".repeat(64), includeActivity: false, refresh: false };
+      const initial = await harness.experimental_call("accountObservationV2", request);
+      expect(initial.quota.snapshot?.general.map((window) => window.name)).toEqual(["30 days"]);
+
+      clock += 31_000;
+      const failed = await harness.experimental_call("accountObservationV2", {
+        ...request,
+        refresh: true,
+      });
+      expect(failed.quota).toEqual({
+        reason: "oauth-refresh-failed",
+        snapshot: null,
+        state: "unavailable",
+      });
+      expect(refreshAttempts).toBe(1);
+
+      clock += 5000;
+      const throttled = await harness.experimental_call("accountObservationV2", {
+        ...request,
+        refresh: true,
+      });
+      expect(throttled.quota).toEqual({
+        reason: "oauth-refresh-failed",
+        snapshot: null,
+        state: "unavailable",
+      });
+      expect(refreshAttempts).toBe(1);
+    } finally {
+      await harness.experimental_dispose();
+    }
+  });
+  it("does not repeatedly rotate tokens when upstream keeps rejecting a newly refreshed token", async () => {
+    let clock = now;
+    let generation = 0;
+    let activeToken = token("account-a", "token-0");
+    let refreshAttempts = 0;
+    const upstream = vi.fn(() => resolveSyncFixture(() => Response.json({}, { status: 401 })));
+    const harness = experimental_createHostEntryHarness(
+      createQuotaHostEntry({
+        auth: (_signal, options) => {
+          if (options?.rejectedToken === activeToken) {
+            refreshAttempts += 1;
+            generation += 1;
+            activeToken = token("account-a", `token-${generation}`);
+          }
+          return resolveSyncFixture(() => ({
+            identity: `identity-${generation}`,
+            status: "ok",
+            token: activeToken,
+          }));
+        },
+        now: () => clock,
+        read: (access, signal) => fetchNormalizedQuota(access, signal, upstream, clock),
+      }),
+    );
+    try {
+      const request = { challenge: "c".repeat(64), includeActivity: false, refresh: true };
+      const first = await harness.experimental_call("accountObservationV2", request);
+      expect(first.quota).toEqual({
+        reason: "auth-expired",
+        snapshot: null,
+        state: "unavailable",
+      });
+      expect(refreshAttempts).toBe(1);
+
+      clock += 60_000;
+      const second = await harness.experimental_call("accountObservationV2", request);
+      expect(second.quota).toEqual({
+        reason: "auth-expired",
+        snapshot: null,
+        state: "unavailable",
+      });
+      expect(refreshAttempts).toBe(1);
+    } finally {
+      await harness.experimental_dispose();
+    }
+  });
 });

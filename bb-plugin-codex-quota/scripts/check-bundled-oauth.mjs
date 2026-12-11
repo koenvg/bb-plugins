@@ -5,9 +5,9 @@ import { createBundleFixture } from "./bundle-fixture.mjs";
 import { experimental_createHostEntryHarness } from "@get-bb/plugin-sdk/testing/host";
 
 const { join } = nodePath;
-// Run against bb plugin build's actual self-contained host artifact. No real credentials or network.
 const agentDir = createBundleFixture("codex-quota-oauth-");
 const refresh = process.argv.includes("--refresh");
+const rejected = process.argv.includes("--rejected");
 const access = "synthetic-access-token-do-not-log";
 const refreshedAccess = `e30.${Buffer.from(
   JSON.stringify({
@@ -55,11 +55,28 @@ try {
       }
       assert.equal(url, "https://chatgpt.com/backend-api/wham/usage");
       assert.equal(init?.method, "GET");
-      assert.equal(init?.headers?.Authorization, `Bearer ${refresh ? refreshedAccess : access}`);
       quotaCalls += 1;
+      if (rejected && quotaCalls === 1) {
+        assert.equal(init?.headers?.Authorization, `Bearer ${access}`);
+        return Promise.resolve(
+          Response.json(
+            { error: { code: "token_expired", message: "token expired" } },
+            { status: 401 },
+          ),
+        );
+      }
+      assert.equal(
+        init?.headers?.Authorization,
+        `Bearer ${refresh || rejected ? refreshedAccess : access}`,
+      );
       return Promise.resolve(
         Response.json({
-          rate_limit: { primary_window: { used_percent: 20 } },
+          rate_limit: rejected
+            ? {
+                primary_window: { limit_window_seconds: 18_000, used_percent: 20 },
+                secondary_window: { limit_window_seconds: 604_800, used_percent: 10 },
+              }
+            : { primary_window: { used_percent: 20 } },
           rate_limit_reset_credits: { available_count: 0 },
         }),
       );
@@ -81,16 +98,26 @@ try {
     );
   }
   assert.equal(result.state, "fresh");
-  assert.equal(result.snapshot?.general.length, 1);
+  assert.equal(result.snapshot?.general.length, rejected ? 2 : 1);
   assert.equal(result.snapshot?.general[0]?.remainingPercent, 80);
+  if (rejected) {
+    assert.deepEqual(
+      result.snapshot?.general.map((window) => window.name),
+      ["5 hours", "7 days"],
+    );
+  }
   assert.equal(result.snapshot?.bankedResets, 0);
-  assert.equal(quotaCalls, 1);
-  assert.equal(refreshCalls, refresh ? 1 : 0);
+  assert.equal(quotaCalls, rejected ? 2 : 1);
+  assert.equal(refreshCalls, refresh || rejected ? 1 : 0);
   const stored = JSON.parse(readFileSync(join(agentDir, "auth.json"), "utf-8"))["openai-codex"];
-  assert.equal(stored.access, refresh ? refreshedAccess : access);
-  console.log(
-    `Bundled OAuth ${refresh ? "refresh" : "fresh-token"} + bounded quota read: passed (synthetic)`,
-  );
+  assert.equal(stored.access, refresh || rejected ? refreshedAccess : access);
+  let mode = "fresh-token";
+  if (rejected) {
+    mode = "401-refresh";
+  } else if (refresh) {
+    mode = "refresh";
+  }
+  console.log(`Bundled OAuth ${mode} + bounded quota read: passed (synthetic)`);
 } finally {
   await harness?.experimental_dispose();
   if (previousDir === undefined) {
