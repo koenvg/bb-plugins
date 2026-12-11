@@ -1,4 +1,7 @@
+import { z } from "zod";
+import { blockerSchema } from "./blockers";
 import type { CheckStatus } from "./checks";
+import { mergeQueueSchema } from "./merge-queue";
 import type { PrInsight } from "./overview";
 import type { Reviewer } from "./reviewers";
 
@@ -7,6 +10,34 @@ export const MAX_SUMMARY_BYTES = 4096;
 export const SUMMARY_HEARTBEAT_MS = 30 * 60_000;
 const MAX_NAMES = 5;
 const MAX_TEXT_BYTES = 200;
+
+export const prSummarySchema = z.object({
+  blockers: z.array(blockerSchema.shape.code),
+  checks: z.object({
+    cancelled: z.number().int().nonnegative(),
+    failed: z.number().int().nonnegative(),
+    failedNames: z.array(z.string()),
+    passed: z.number().int().nonnegative(),
+    running: z.number().int().nonnegative(),
+    skipped: z.number().int().nonnegative(),
+    waiting: z.number().int().nonnegative(),
+  }),
+  error: z.string().nullable(),
+  mergeQueue: mergeQueueSchema,
+  pr: z.object({
+    number: z.number().int().positive(),
+    state: z.enum(["open", "draft", "closed", "merged"]),
+    url: z.string(),
+  }),
+  reviewers: z.object({
+    approved: z.number().int().nonnegative(),
+    changesRequested: z.number().int().nonnegative(),
+    pending: z.number().int().nonnegative(),
+    pendingNames: z.array(z.string()),
+  }),
+  updatedAt: z.string(),
+  version: z.literal(1),
+});
 
 export interface PrSummary {
   version: 1;

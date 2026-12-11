@@ -102,6 +102,7 @@ const renderPanel = function renderPanel(threadId = "thr_1", handlers: Handlers 
           (() => ({ code: "read", kind: "error", message: "unavailable" })),
         getPrImage: () => ({ code: "read", kind: "error", message: "unavailable" }),
         getPrInsight: () => ({ kind: "no_pr" }),
+        getPrSummary: () => ({ kind: "no_pr" }),
         getPrVideo: () => ({ code: "read", kind: "error", message: "unavailable" }),
         getPrimaryHost: () => ({ hostId: null }),
         getReview: handlers.getReview ?? (() => emptyReview),

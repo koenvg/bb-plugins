@@ -8,6 +8,7 @@ import { z } from "zod";
 import { draftsSchema } from "./core/drafts";
 import { mergeMethodSchema } from "./core/merge-action";
 import { prInsightSchema } from "./core/overview";
+import { prSummarySchema } from "./core/summary";
 import { reviewFileSchema } from "./core/pr-files";
 import { viewedMarksSchema } from "./core/viewed-marks";
 import { prHeadSchema } from "./core/pr-head";
@@ -328,6 +329,22 @@ const reviewRequestSchema = threadRequestSchema.extend({ fresh: z.boolean().opti
 const prInsightRequestSchema = z.object(prRequestFields).strict();
 export type PrInsightRequest = z.infer<typeof prInsightRequestSchema>;
 
+const prSummaryRequestSchema = z
+  .object({ ...prRequestFields, fresh: z.boolean().optional() })
+  .strict();
+export type PrSummaryRequest = z.infer<typeof prSummaryRequestSchema>;
+
+export const prSummaryResultSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("no_pr") }),
+  z.object({ kind: z.literal("error"), message: z.string() }),
+  z.object({
+    kind: z.literal("ok"),
+    summary: prSummarySchema,
+    title: z.string(),
+  }),
+]);
+export type PrSummaryResult = z.infer<typeof prSummaryResultSchema>;
+
 const sendToAgentRequestSchema = z
   .object({ reviewThreadIds: z.array(z.string().min(1)).min(1), threadId: z.string().min(1) })
   .strict();
@@ -569,6 +586,7 @@ export const rpcContract = defineRpcContract({
     output: imageResultSchema,
   },
   getPrInsight: { input: prInsightRequestSchema, output: insightResultSchema },
+  getPrSummary: { input: prSummaryRequestSchema, output: prSummaryResultSchema },
   getPrVideo: {
     input: z
       .object({

@@ -50,7 +50,9 @@ const setup = function setup(initial: PullRequestResult = linkedPr(7), rpcResult
     },
   );
   const lookup = createPrLookup({
+    lookupExplicitThreadPrs: () => Promise.resolve(new Map()),
     pause,
+    primaryHostId: () => Promise.resolve("host-1"),
     readRateLimitReset,
     sdk: {
       environments: { get },

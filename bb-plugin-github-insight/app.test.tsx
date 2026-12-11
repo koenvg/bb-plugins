@@ -89,6 +89,7 @@ const unusedReviewRpc = {
   getPrBodyImage: () => ({ code: "read" as const, kind: "error" as const, message: "unavailable" }),
   getPrImage: () => ({ code: "read" as const, kind: "error" as const, message: "unavailable" }),
   getPrInsight: () => ({ kind: "no_pr" as const }),
+  getPrSummary: () => ({ kind: "no_pr" as const }),
   getPrVideo: () => ({ code: "read" as const, kind: "error" as const, message: "unavailable" }),
   getPrimaryHost: () => ({ hostId: null }),
   getReview: () => ({ kind: "no_pr" as const }),

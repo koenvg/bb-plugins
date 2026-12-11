@@ -24,6 +24,7 @@ import { parseReviewQueue } from "./core/review-queue";
 import { scanTeamPrs } from "./core/team-prs";
 import { createLocalCommitsLookup } from "./merge/local-commits-lookup";
 import { createPrWrites } from "./merge/pr-writes";
+import { createExplicitThreadPrLookup } from "./explicit-pr-links";
 import { createPrLookup } from "./pr-lookup";
 import { createRateLimitPause } from "./github/rate-limit-pause";
 import { createReviewQueueService } from "./queue/review-queue-service";
@@ -67,14 +68,21 @@ export default function plugin(bb: BbPluginApi) {
       const result = await bb.sdk.threads.get({ threadId });
       return result.environmentId;
     };
-    const { resolveEnvironmentPr, resolveEnvironmentPrs, resolvePr } = createPrLookup({
-      pause,
-      readRateLimitReset: async (hostId) => {
-        const result3 = await host.call("readRateLimitReset", {}, { hostId });
-        return result3.resetAt;
-      },
-      sdk: bb.sdk,
+    const readExplicitThreadPrs = createExplicitThreadPrLookup({
+      plugins: bb.sdk.plugins,
+      warn: (message) => bb.log.warn(message),
     });
+    const { resolveEnvironmentPr, resolveEnvironmentPrs, resolvePr, resolveThreadPrs } =
+      createPrLookup({
+        lookupExplicitThreadPrs: readExplicitThreadPrs,
+        pause,
+        primaryHostId,
+        readRateLimitReset: async (hostId) => {
+          const result3 = await host.call("readRateLimitReset", {}, { hostId });
+          return result3.resetAt;
+        },
+        sdk: bb.sdk,
+      });
 
     const service = createInsightService({
       environmentIdOf,
@@ -99,6 +107,7 @@ export default function plugin(bb: BbPluginApi) {
       resolveEnvironmentPr,
       resolveEnvironmentPrs,
       resolvePr,
+      resolveThreadPrs,
       warn: (message) => bb.log.warn(message),
       writeSummary: async (threadId, summary) => {
         await bb.sdk.threads.updatePluginMetadata({
@@ -321,6 +330,7 @@ export default function plugin(bb: BbPluginApi) {
       getPrImage: ({ threadId, expectedBasisKey, path, side }) =>
         review.getPrImage(threadId, expectedBasisKey, path, side),
       getPrInsight: (ref) => service.getPrInsight(ref),
+      getPrSummary: ({ fresh, ...ref }) => service.getPrSummary(ref, fresh),
       getPrVideo: ({ threadId, expectedBasisKey, path, side }) =>
         review.getPrVideo(threadId, expectedBasisKey, path, side),
       getPrimaryHost: async () => ({ hostId: await primaryHostId() }),
