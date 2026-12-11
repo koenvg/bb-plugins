@@ -52,10 +52,10 @@ start its execution.
 
 Continuation and handoff threads (forks with `sourceThreadId` or prompts starting
 with `Continue from @thread:<id>`) automatically inherit the source thread's task
-attachments while keeping the source thread's links intact. To opt out for a
-spawned or forked thread via the BB SDK, seed `tasks-plus` plugin metadata with
-`{ inheritTaskLinks: false }` (or call `threads.updatePluginMetadata` before
-activation). Manual detachments are preserved.
+attachments while keeping the source thread's links intact. When `tasks-plus`
+plugin metadata carries `{ inheritTaskLinks: false }`, automatic inheritance is
+skipped (forks run on `thread.created`, while prompt handoffs check on
+activation). Manual detachments are always preserved.
 
 ## Link cross-branch pull requests
 

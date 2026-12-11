@@ -43,24 +43,20 @@ const isMissingPluginError = function isMissingPluginError(error: unknown): bool
 export const createExplicitThreadPrLookup = function createExplicitThreadPrLookup({
   plugins,
   warn,
-  pluginId = TASKS_PLUGIN_ID,
-  now = Date.now,
 }: {
   plugins: PluginsSdk;
   warn: (message: string) => void;
-  pluginId?: string;
-  now?: () => number;
 }) {
   let cachedAvailable: { value: boolean; expiresAt: number } | null = null;
 
   const isTasksPluginAvailable = async function isTasksPluginAvailable(): Promise<boolean> {
-    const currentTime = now();
+    const currentTime = Date.now();
     if (cachedAvailable !== null && currentTime < cachedAvailable.expiresAt) {
       return cachedAvailable.value;
     }
     try {
       const result = await plugins.list();
-      const entry = result.plugins.find((plugin) => plugin.id === pluginId);
+      const entry = result.plugins.find((plugin) => plugin.id === TASKS_PLUGIN_ID);
       const available = entry !== undefined && entry.enabled && LIVE_STATUSES.has(entry.status);
       cachedAvailable = { expiresAt: currentTime + AVAILABILITY_CACHE_MS, value: available };
       return available;
@@ -92,7 +88,7 @@ export const createExplicitThreadPrLookup = function createExplicitThreadPrLooku
             input: { threadIds: chunk },
             method: "listThreadPullRequestLinks",
             outputSchema: responseSchema,
-            pluginId,
+            pluginId: TASKS_PLUGIN_ID,
           });
           for (const [threadId, entry] of Object.entries(response.byThreadId)) {
             resolved.set(threadId, {
@@ -114,11 +110,11 @@ export const createExplicitThreadPrLookup = function createExplicitThreadPrLooku
           }
         } catch (error) {
           if (isMissingPluginError(error)) {
-            cachedAvailable = { expiresAt: now() + AVAILABILITY_CACHE_MS, value: false };
+            cachedAvailable = { expiresAt: Date.now() + AVAILABILITY_CACHE_MS, value: false };
             return;
           }
           warn(
-            `Explicit PR link lookup via ${pluginId} failed: ${
+            `Explicit PR link lookup via ${TASKS_PLUGIN_ID} failed: ${
               error instanceof Error ? error.message : String(error)
             }`,
           );

@@ -1,6 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { createFakePluginHost, makeThreadResponse } from "@get-bb/plugin-sdk/testing";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import plugin from "./server";
 import { linkedPr, ok } from "./test/plugin-harness";
@@ -8,6 +8,7 @@ import overviewFixture from "./test/fixtures/pr-25337-overview-page-1.json";
 
 const disposers: (() => Promise<void>)[] = [];
 afterEach(async () => {
+  vi.useRealTimers();
   await Array.fromAsync(disposers.splice(0).toReversed(), (dispose) => dispose());
 });
 
@@ -38,6 +39,8 @@ const setup = async function setup(options: {
   envPullRequests?: Record<string, unknown>;
   explicitByThread: Record<string, ExplicitThreadEntry>;
   tasksPluginRunning?: boolean;
+  onPullRequestsLookup?: () => Promise<void>;
+  onExplicitLookup?: (threadIds: readonly string[]) => Promise<void>;
 }) {
   const metadataWrites: { threadId: string; set?: Record<string, unknown>; remove?: string[] }[] =
     [];
@@ -66,29 +69,33 @@ const setup = async function setup(options: {
           Promise.resolve({ hostId: "host-1", id: environmentId } as never),
       },
       plugins: {
-        callRpc: ({ pluginId, method, input, outputSchema }) =>
-          Promise.try(() => {
-            if (pluginId === "bb--github-pr-status" && method === "pullRequests") {
-              const { keys } = z.object({ keys: z.array(z.string()) }).parse(input);
-              return outputSchema.parse(
-                Object.fromEntries(
-                  keys.map((key) => [key, options.envPullRequests?.[key] ?? { outcome: "absent" }]),
-                ),
-              );
-            }
-            if (pluginId === "tasks-plus" && method === "listThreadPullRequestLinks") {
-              const { threadIds } = z.object({ threadIds: z.array(z.string()) }).parse(input);
-              const byThreadId: Record<string, ExplicitThreadEntry> = {};
-              for (const threadId of threadIds) {
-                const entry = options.explicitByThread[threadId];
-                if (entry) {
-                  byThreadId[threadId] = entry;
-                }
+        callRpc: async ({ pluginId, method, input, outputSchema }) => {
+          if (pluginId === "bb--github-pr-status" && method === "refresh") {
+            return outputSchema.parse({ ok: true });
+          }
+          if (pluginId === "bb--github-pr-status" && method === "pullRequests") {
+            await options.onPullRequestsLookup?.();
+            const { keys } = z.object({ keys: z.array(z.string()) }).parse(input);
+            return outputSchema.parse(
+              Object.fromEntries(
+                keys.map((key) => [key, options.envPullRequests?.[key] ?? { outcome: "absent" }]),
+              ),
+            );
+          }
+          if (pluginId === "tasks-plus" && method === "listThreadPullRequestLinks") {
+            const { threadIds } = z.object({ threadIds: z.array(z.string()) }).parse(input);
+            await options.onExplicitLookup?.(threadIds);
+            const byThreadId: Record<string, ExplicitThreadEntry> = {};
+            for (const threadId of threadIds) {
+              const entry = options.explicitByThread[threadId];
+              if (entry) {
+                byThreadId[threadId] = entry;
               }
-              return outputSchema.parse({ byThreadId });
             }
-            throw new Error(`Unexpected plugin RPC ${pluginId}.${method}`);
-          }),
+            return outputSchema.parse({ byThreadId });
+          }
+          throw new Error(`Unexpected plugin RPC ${pluginId}.${method}`);
+        },
         list: () =>
           Promise.resolve({
             plugins:
@@ -348,5 +355,110 @@ describe("cross-branch explicit PR links in github-insight", () => {
     });
     expect(fresh).toMatchObject({ kind: "ok", title: "PR #2169" });
     expect(fetchedPrs).toHaveLength(2);
+  });
+
+  it("does not overwrite a sibling thread sharing an environment when one thread has a direct PR link on idle", async () => {
+    const envGate = Promise.withResolvers<undefined>();
+    const explicitGate = Promise.withResolvers<undefined>();
+    const { harness, metadataWrites } = await setup({
+      envPullRequests: {
+        env_shared: linkedPr(2100, "open"),
+      },
+      explicitByThread: {
+        thr_direct: {
+          direct: {
+            number: 2169,
+            owner: "koen-the-company",
+            repo: "classspotter",
+            url: "https://github.com/koen-the-company/classspotter/pull/2169",
+          },
+          taskFallback: null,
+        },
+      },
+      onExplicitLookup: async (threadIds) => {
+        if (threadIds.includes("thr_direct")) {
+          await explicitGate.promise;
+        }
+      },
+      onPullRequestsLookup: async () => {
+        await envGate.promise;
+      },
+      threads: [
+        { environmentId: "env_shared", id: "thr_direct" },
+        { environmentId: "env_shared", id: "thr_branch" },
+      ],
+    });
+
+    const emitIdle = (threadId: string) =>
+      harness.behavior.emitThreadEvent("thread.idle", {
+        lastAssistantText: null,
+        thread: makeThreadResponse({
+          archivedAt: null,
+          environmentId: "env_shared",
+          id: threadId,
+          status: "idle",
+        }),
+      });
+
+    await Promise.all([emitIdle("thr_direct"), emitIdle("thr_branch")]);
+    explicitGate.resolve(undefined);
+    envGate.resolve(undefined);
+    await delay(25);
+
+    const writtenNumbersFor = (threadId: string) =>
+      metadataWrites
+        .filter((write) => write.threadId === threadId && write.set?.prSummary)
+        .map((write) => (write.set?.prSummary as { pr?: { number?: number } })?.pr?.number);
+
+    expect(writtenNumbersFor("thr_direct")).toEqual([2169]);
+    expect(writtenNumbersFor("thr_branch")).toEqual([2100]);
+  });
+
+  it("keeps taskFallback scoped to the linked thread when two threads share an environment with no branch PR on idle", async () => {
+    vi.useFakeTimers();
+    const { harness, metadataWrites } = await setup({
+      envPullRequests: {
+        env_shared: { outcome: "absent" },
+      },
+      explicitByThread: {
+        thr_task: {
+          direct: null,
+          taskFallback: {
+            number: 273,
+            owner: "koen-the-company",
+            repo: "vagelco-visuals",
+            url: "https://github.com/koen-the-company/vagelco-visuals/pull/273",
+          },
+        },
+      },
+      threads: [
+        { environmentId: "env_shared", id: "thr_task" },
+        { environmentId: "env_shared", id: "thr_plain" },
+      ],
+    });
+
+    const emitIdle = (threadId: string) =>
+      harness.behavior.emitThreadEvent("thread.idle", {
+        lastAssistantText: null,
+        thread: makeThreadResponse({
+          archivedAt: null,
+          environmentId: "env_shared",
+          id: threadId,
+          status: "idle",
+        }),
+      });
+
+    await emitIdle("thr_task");
+    await vi.advanceTimersByTimeAsync(2000);
+    await emitIdle("thr_plain");
+    await vi.advanceTimersByTimeAsync(8000);
+
+    const writtenNumbersFor = (threadId: string) =>
+      metadataWrites
+        .filter((write) => write.threadId === threadId && write.set?.prSummary)
+        .map((write) => (write.set?.prSummary as { pr?: { number?: number } })?.pr?.number);
+
+    expect(writtenNumbersFor("thr_task")).toEqual([273]);
+    expect(writtenNumbersFor("thr_plain")).toEqual([]);
   });
 });

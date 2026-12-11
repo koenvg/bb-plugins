@@ -370,6 +370,10 @@ export const createPrLookup = function createPrLookup({
   const resolveThreadPrs = async function resolveThreadPrs(
     threads: readonly ThreadLookupInput[],
     options?: LookupOptions,
+    lookupEnvironments: (
+      environmentIds: readonly string[],
+      lookupOptions?: LookupOptions,
+    ) => Promise<Map<string, PrResolution>> = resolveEnvironmentPrs,
   ): Promise<Map<string, PrResolution>> {
     const resolved = new Map<string, PrResolution>();
     if (threads.length === 0) {
@@ -392,10 +396,13 @@ export const createPrLookup = function createPrLookup({
       }
     }
 
-    const envResolutions = await resolveEnvironmentPrs(
-      envThreads.map((thread) => thread.environmentId as string),
-      options,
-    );
+    const envResolutions =
+      envThreads.length > 0
+        ? await lookupEnvironments(
+            envThreads.map((thread) => thread.environmentId as string),
+            options,
+          )
+        : new Map<string, PrResolution>();
 
     const fallbackResolutions: { thread: ThreadLookupInput; ref: PullRequestRef }[] = [];
     for (const thread of noEnvThreads) {

@@ -8,7 +8,6 @@ export interface CanonicalPullRequestRef {
 const PR_PATH_PATTERN =
   /^\/(?<owner>[a-z\d_.-]+)\/(?<repo>[a-z\d_.-]+)\/pull\/(?<number>[1-9]\d*)\/?$/iu;
 
-/** GitHub URL is the identity, not the PR number or an attachment. */
 export const parseCanonicalPullRequestUrl = function parseCanonicalPullRequestUrl(
   urlValue: unknown,
 ): CanonicalPullRequestRef | null {
@@ -49,7 +48,6 @@ export const parseCanonicalPullRequestUrl = function parseCanonicalPullRequestUr
   }
 };
 
-/** GitHub URL is the identity, not the PR number or an attachment. */
 export const canonicalPrIdentity = function canonicalPrIdentity(
   urlValue: unknown,
   number: unknown,

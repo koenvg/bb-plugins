@@ -49,6 +49,10 @@ export interface InsightServiceDeps {
   resolveThreadPrs: (
     threads: readonly ThreadLookupInput[],
     options?: LookupOptions,
+    lookupEnvironments?: (
+      environmentIds: readonly string[],
+      lookupOptions?: LookupOptions,
+    ) => Promise<Map<string, PrResolution>>,
   ) => Promise<Map<string, PrResolution>>;
   resolveEnvironmentPr: (environmentId: string, options?: LookupOptions) => Promise<PrResolution>;
   resolveEnvironmentPrs: (
@@ -167,7 +171,7 @@ const forEachLimited = async function forEachLimited<T>(
 export const createInsightService = function createInsightService(deps: InsightServiceDeps) {
   const entries = new Map<string, CacheEntry>();
   const running = new Map<string, { group: PrGroup; done: Promise<CacheEntry> }>();
-  const idleRefreshes = new Map<string, { done: Promise<void>; threadIds: Set<string> }>();
+  const idleEnvLookups = new Map<string, Promise<PrResolution>>();
   const writtenSummaries = new Map<string, WrittenSummary>();
   const removedSummaries = new Set<string>();
   const { isPaused } = deps.pause;
@@ -373,7 +377,6 @@ export const createInsightService = function createInsightService(deps: InsightS
       }
       const key = prKey(resolution.target.ref);
       const group = groups.get(key) ?? {
-        ...(resolution.explicit ? {} : { environments: new Map() }),
         target: resolution.target,
         threadIds: new Set(),
       };
@@ -489,47 +492,30 @@ export const createInsightService = function createInsightService(deps: InsightS
     return { ...result, error: RATE_LIMITED_TEXT };
   };
 
-  const runDedupedIdleLookup = async function runDedupedIdleLookup(
+  const runDedupedEnvLookup = function runDedupedEnvLookup(
     environmentId: string,
-    threadId: string,
-    threadIds: Set<string>,
     run: () => Promise<PrResolution>,
-  ): Promise<{ joined: true } | { joined: false; resolution: PrResolution }> {
-    const existing = idleRefreshes.get(environmentId);
-    if (existing !== undefined) {
-      existing.threadIds.add(threadId);
-      await existing.done;
-      return { joined: true };
-    }
-    const lookupPromise = run();
-    const done = (async () => {
-      await lookupPromise;
-    })();
-    idleRefreshes.set(environmentId, { done, threadIds });
-    try {
-      return { joined: false, resolution: await lookupPromise };
-    } finally {
-      if (idleRefreshes.get(environmentId)?.done === done) {
-        idleRefreshes.delete(environmentId);
-      }
-    }
-  };
-
-  const resolveIdleThread = async function resolveIdleThread(
-    threadId: string,
-    environmentId: string | null,
   ): Promise<PrResolution> {
-    const resolutions = await deps.resolveThreadPrs([{ environmentId, id: threadId }], IDLE_LOOKUP);
-    return resolutions.get(threadId) ?? { kind: "no_pr" };
+    const existing = idleEnvLookups.get(environmentId);
+    if (existing !== undefined) {
+      return existing;
+    }
+    const pending = run().finally(() => {
+      if (idleEnvLookups.get(environmentId) === pending) {
+        idleEnvLookups.delete(environmentId);
+      }
+    });
+    idleEnvLookups.set(environmentId, pending);
+    return pending;
   };
 
-  const refreshEnvironmentOnIdle = async function refreshEnvironmentOnIdle(
-    threadId: string,
+  const resolveIdleEnvironment = function resolveIdleEnvironment(
     environmentId: string,
+    options: LookupOptions,
     signal: AbortSignal,
-  ): Promise<void> {
-    const threadIds = new Set([threadId]);
-    const retryIdle = async (initial: PrResolution): Promise<PrResolution> => {
+  ): Promise<PrResolution> {
+    return runDedupedEnvLookup(environmentId, async () => {
+      const initial = await deps.resolveEnvironmentPr(environmentId, options);
       if (!shouldRetryIdleLookup(initial) || signal.aborted || isPaused()) {
         return initial;
       }
@@ -537,43 +523,8 @@ export const createInsightService = function createInsightService(deps: InsightS
       if (signal.aborted || isPaused()) {
         return initial;
       }
-      return resolveIdleThread(threadId, environmentId);
-    };
-    const initialLookup = await runDedupedIdleLookup(environmentId, threadId, threadIds, async () =>
-      retryIdle(await resolveIdleThread(threadId, environmentId)),
-    );
-    if (initialLookup.joined) {
-      return;
-    }
-    const { resolution } = initialLookup;
-    if (resolution.kind === "error") {
-      throw new Error(resolution.message);
-    }
-    if (resolution.kind !== "pr" || isSettled(resolution.target) || isPaused()) {
-      return;
-    }
-    const entry = await refreshThreads(threadIds, resolution.target);
-    if (
-      !resolution.explicit &&
-      resolution.target.openOnBb &&
-      entry.good?.insight.pr.state === "closed" &&
-      !signal.aborted &&
-      !isPaused()
-    ) {
-      const replacementLookup = await runDedupedIdleLookup(
-        environmentId,
-        threadId,
-        threadIds,
-        async () => retryIdle(await deps.resolveEnvironmentPr(environmentId, FRESH)),
-      );
-      if (!replacementLookup.joined && !signal.aborted) {
-        await refreshReplacementTarget(
-          resolution.target.ref,
-          threadIds,
-          replacementLookup.resolution,
-        );
-      }
-    }
+      return deps.resolveEnvironmentPr(environmentId, options);
+    });
   };
 
   const safePoll = async function safePoll(): Promise<void> {
@@ -734,19 +685,46 @@ export const createInsightService = function createInsightService(deps: InsightS
         if (signal.aborted || isPaused()) {
           return;
         }
-        if (environmentId === null) {
-          const resolution = await resolveIdleThread(threadId, null);
-          if (
-            resolution.kind === "pr" &&
-            !isSettled(resolution.target) &&
-            !signal.aborted &&
-            !isPaused()
-          ) {
-            await refreshThread(threadId, resolution.target);
-          }
+        const resolutions = await deps.resolveThreadPrs(
+          [{ environmentId, id: threadId }],
+          IDLE_LOOKUP,
+          async (environmentIds, options) => {
+            const lookupOptions = options ?? IDLE_LOOKUP;
+            const pairs = await Promise.all(
+              environmentIds.map(
+                async (envId) =>
+                  [envId, await resolveIdleEnvironment(envId, lookupOptions, signal)] as const,
+              ),
+            );
+            return new Map(pairs);
+          },
+        );
+        const resolution = resolutions.get(threadId) ?? { kind: "no_pr" };
+        if (resolution.kind === "error") {
+          throw new Error(resolution.message);
+        }
+        if (
+          resolution.kind !== "pr" ||
+          isSettled(resolution.target) ||
+          signal.aborted ||
+          isPaused()
+        ) {
           return;
         }
-        await refreshEnvironmentOnIdle(threadId, environmentId, signal);
+        const entry = await refreshThread(threadId, resolution.target);
+        if (
+          environmentId !== null &&
+          !resolution.explicit &&
+          resolution.target.openOnBb &&
+          entry.good?.insight.pr.state === "closed" &&
+          !signal.aborted &&
+          !isPaused()
+        ) {
+          const replacement = await resolveIdleEnvironment(environmentId, FRESH, signal);
+          if (!signal.aborted) {
+            await refreshReplacementTarget(resolution.target.ref, [threadId], replacement);
+          }
+        }
       } catch (error) {
         deps.warn(`PR refresh on idle for thread ${threadId} failed: ${errorText(error)}`);
       }
