@@ -49,3 +49,27 @@ when the user explicitly requests removal of that task-to-thread link, with
 Detaching does not stop the thread or change the task status. Retained links
 grant no new ownership or reporting authority. Attaching a thread does not
 start its execution.
+
+Continuation and handoff threads (forks with `sourceThreadId` or prompts starting
+with `Continue from @thread:<id>`) automatically inherit the source thread's task
+attachments while keeping the source thread's links intact. To opt out for a
+spawned or forked thread via the BB SDK, seed `tasks-plus` plugin metadata with
+`{ inheritTaskLinks: false }` (or call `threads.updatePluginMetadata` before
+activation). Manual detachments are preserved.
+
+## Link cross-branch pull requests
+
+When a pull request is opened from a branch or worktree that differs from the
+attached thread's checkout, link it explicitly to the task:
+
+```sh
+bb tasks pr link ABC-12 https://github.com/owner/repo/pull/123
+bb tasks pr list ABC-12
+bb tasks pr unlink ABC-12 https://github.com/owner/repo/pull/123
+```
+
+`pr link` defaults `--thread` to the invoking thread (`BB_THREAD_ID`). A direct
+thread link takes precedence over that thread's branch checkout in GitHub Insight
+and the sidebar PR badge. Pass `--no-thread` to link the PR at the task level
+only; task-level links show on the task and act as a fallback for attached
+threads whose environment has no branch PR.

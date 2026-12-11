@@ -310,7 +310,7 @@ const workPullRequestSchema = orderedStrictObject(
   ["title", z.string()],
   ["state", z.enum(["open", "draft", "merged", "closed", "unknown"])],
   ["updatedAt", z.string()],
-  ["threadIds", z.array(z.string().startsWith("thr_")).min(1)],
+  ["threadIds", z.array(z.string().startsWith("thr_"))],
   ["details", z.enum(["available", "incomplete", "stale", "unavailable"])],
   [
     "detailsReason",
@@ -360,9 +360,29 @@ const taskPullRequestSchema = orderedStrictObject(
   ["url", z.string().url()],
   ["number", z.number().int().positive()],
   ["title", z.string()],
-  ["state", z.enum(["open", "draft", "merged", "closed"])],
+  ["state", z.enum(["open", "draft", "merged", "closed", "unknown"])],
   ["updatedAt", z.string()],
-  ["threadIds", z.array(z.string().startsWith("thr_")).min(1)],
+  ["threadIds", z.array(z.string().startsWith("thr_"))],
+);
+const taskPullRequestLinkSchema = orderedStrictObject(
+  ["id", idSchema],
+  ["taskId", idSchema],
+  ["url", z.string().url()],
+  ["owner", z.string().min(1)],
+  ["repo", z.string().min(1)],
+  ["number", z.number().int().positive()],
+  ["threadId", z.string().startsWith("thr_").nullable()],
+  ["createdAt", z.string()],
+);
+const threadPullRequestRefSchema = orderedStrictObject(
+  ["url", z.string().url()],
+  ["owner", z.string().min(1)],
+  ["repo", z.string().min(1)],
+  ["number", z.number().int().positive()],
+);
+const threadPullRequestLinksSchema = orderedStrictObject(
+  ["direct", threadPullRequestRefSchema.nullable()],
+  ["taskFallback", threadPullRequestRefSchema.nullable()],
 );
 
 const presetSchema = orderedStrictObject(
@@ -395,6 +415,7 @@ const tasksDomainErrorSchema = z
       "dependency_cycle",
       "task_pr_open",
       "task_pr_unavailable",
+      "invalid_pull_request_url",
     ]),
     message: z.string(),
   })
@@ -834,6 +855,55 @@ export const tasksRpcContract = defineRpcContract(
       },
     ],
     [
+      "linkTaskPullRequest",
+      {
+        input: orderedStrictObject(
+          ["taskId", idSchema],
+          ["url", nonBlankStringSchema],
+          ["threadId", z.string().startsWith("thr_").nullable().optional()],
+        ),
+        output: z.discriminatedUnion("ok", [
+          orderedStrictObject(
+            ["ok", z.literal(true)],
+            ["pullRequestLink", taskPullRequestLinkSchema],
+          ),
+          orderedStrictObject(["ok", z.literal(false)], ["error", tasksDomainErrorSchema]),
+        ]),
+      },
+    ],
+    [
+      "unlinkTaskPullRequest",
+      {
+        input: orderedStrictObject(["taskId", idSchema], ["url", nonBlankStringSchema]),
+        output: orderedStrictObject(["removed", z.boolean()], ["url", z.string().nullable()]),
+      },
+    ],
+    [
+      "listTaskPullRequestLinks",
+      {
+        input: z.object({ taskId: idSchema }).strict(),
+        output: z.object({ pullRequestLinks: z.array(taskPullRequestLinkSchema) }).strict(),
+      },
+    ],
+    [
+      "listThreadPullRequestLinks",
+      {
+        input: z
+          .object({
+            threadIds: z
+              .array(z.string().startsWith("thr_"))
+              .max(500)
+              .transform((ids) => [...new Set(ids)]),
+          })
+          .strict(),
+        output: z
+          .object({
+            byThreadId: z.record(z.string(), threadPullRequestLinksSchema),
+          })
+          .strict(),
+      },
+    ],
+    [
       "createPreset",
       {
         input: orderedStrictObject(
@@ -970,6 +1040,9 @@ export type Label = z.infer<typeof labelSchema>;
 export type Attachment = z.infer<typeof attachmentSchema>;
 export type TaskThread = z.infer<typeof taskThreadSchema>;
 export type TaskPullRequest = z.infer<typeof taskPullRequestSchema>;
+export type TaskPullRequestLink = z.infer<typeof taskPullRequestLinkSchema>;
+export type ThreadPullRequestRef = z.infer<typeof threadPullRequestRefSchema>;
+export type ThreadPullRequestLinks = z.infer<typeof threadPullRequestLinksSchema>;
 export type TaskWorkThread = z.infer<typeof taskWorkThreadSchema>;
 export type ThreadExecution = TaskWorkThread["execution"];
 export type TaskWorkStatus = z.infer<typeof taskWorkStatusSchema>;

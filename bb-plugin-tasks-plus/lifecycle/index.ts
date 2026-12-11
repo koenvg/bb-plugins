@@ -5,6 +5,7 @@ import { isTerminalTaskThreadStatus } from "../db/tracked-thread-index";
 import { publishThreadsChanged } from "../delegate";
 import { errorMessage } from "../shared/errors";
 import { projectThreadActivity } from "../shared/thread-activity";
+import { createHandoffInheritance } from "./handoff-inheritance";
 
 export const THREAD_STATUS_RECONCILE_INTERVAL_MS = 5 * 60_000;
 export const THREAD_STATUS_IDLE_INTERVAL_MS = 60_000;
@@ -88,10 +89,12 @@ export const registerLifecycle = async function registerLifecycle(
   store: TasksApiStore,
 ): Promise<void> {
   const pendingReads = new Map<string, symbol>();
+  const handoffInheritance = createHandoffInheritance(bb, store);
   let disposed = false;
   bb.onDispose(() => {
     disposed = true;
     pendingReads.clear();
+    handoffInheritance.dispose();
   });
 
   const reconcileTrackedThread = async function reconcileTrackedThread(
@@ -157,14 +160,21 @@ export const registerLifecycle = async function registerLifecycle(
     if (disposed) {
       return;
     }
+    handoffInheritance.noteThreadStatus(thread.id, liveStatus);
     pendingReads.delete(thread.id);
     if (!store.tasks.hasPendingThreadStatusTransition(thread.id, liveStatus)) {
       return;
     }
     transitionTrackedThread(bb, store, thread.id, liveStatus);
   };
-  bb.events.on("thread.created", ({ thread }) => applyEvent(thread));
-  bb.events.on("thread.active", ({ thread }) => applyEvent(thread));
+  bb.events.on("thread.created", ({ thread }) => {
+    applyEvent(thread);
+    return handoffInheritance.handle(thread, "created");
+  });
+  bb.events.on("thread.active", ({ thread }) => {
+    applyEvent(thread);
+    return handoffInheritance.handle(thread, "active");
+  });
   bb.events.on("thread.idle", ({ thread }) => applyEvent(thread));
   bb.events.on("thread.failed", ({ thread }) => applyEvent(thread, "failed"));
   bb.events.on("thread.deleted", ({ thread }) => applyEvent(thread, "completed"));

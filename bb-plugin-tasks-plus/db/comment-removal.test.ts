@@ -146,7 +146,7 @@ describe("comment-removal forward migration", () => {
       initializeTasksSchema(db);
       expectCommentFree(db);
       expect(db.prepare("SELECT COUNT(*) AS count FROM schema_version").get()).toEqual({
-        count: 14,
+        count: 15,
       });
       expect(() =>
         db.exec(`INSERT INTO attachments VALUES

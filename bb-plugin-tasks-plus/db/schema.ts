@@ -472,6 +472,44 @@ const MIGRATIONS = [
       VALUES (NEW.id, OLD.status, NEW.status, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
     END;
   `,
+  `
+    CREATE TABLE task_thread_inheritance (
+      thread_id TEXT PRIMARY KEY CHECK (thread_id GLOB 'thr_*'),
+      source_thread_id TEXT CHECK (source_thread_id IS NULL OR source_thread_id GLOB 'thr_*'),
+      outcome TEXT NOT NULL CHECK (outcome IN ('inherited', 'opted_out', 'none')),
+      processed_at TEXT NOT NULL
+    );
+
+    CREATE TABLE task_pull_requests (
+      id TEXT PRIMARY KEY,
+      task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+      url TEXT NOT NULL,
+      owner TEXT NOT NULL,
+      repo TEXT NOT NULL,
+      number INTEGER NOT NULL CHECK (number >= 1),
+      thread_id TEXT CHECK (thread_id IS NULL OR thread_id GLOB 'thr_*'),
+      created_at TEXT NOT NULL,
+      UNIQUE (task_id, url)
+    );
+    CREATE INDEX idx_task_pull_requests_task
+      ON task_pull_requests(task_id, created_at DESC, id DESC);
+    CREATE INDEX idx_task_pull_requests_thread
+      ON task_pull_requests(thread_id, created_at DESC, id DESC)
+      WHERE thread_id IS NOT NULL;
+
+    CREATE TRIGGER task_list_revision_pull_requests_insert
+    AFTER INSERT ON task_pull_requests BEGIN
+      UPDATE task_list_revision SET revision = revision + 1 WHERE id = 1;
+    END;
+    CREATE TRIGGER task_list_revision_pull_requests_update
+    AFTER UPDATE ON task_pull_requests BEGIN
+      UPDATE task_list_revision SET revision = revision + 1 WHERE id = 1;
+    END;
+    CREATE TRIGGER task_list_revision_pull_requests_delete
+    AFTER DELETE ON task_pull_requests BEGIN
+      UPDATE task_list_revision SET revision = revision + 1 WHERE id = 1;
+    END;
+  `,
 ] as const;
 
 export const initializeTasksSchema = function initializeTasksSchema(

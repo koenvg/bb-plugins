@@ -181,6 +181,11 @@ export const PR_STATE_META: Record<
     label: "Open",
     textClassName: "text-success",
   },
+  unknown: {
+    icon: "GitPullRequest",
+    label: "Status unavailable",
+    textClassName: "text-muted-foreground",
+  },
 };
 
 export const isActiveThread = function isActiveThread(thread: TaskThread): boolean {

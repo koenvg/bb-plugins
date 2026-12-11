@@ -474,7 +474,11 @@ describe("read-only task work status", () => {
     }));
     const read = createWorkStatusReader({
       now: () => new Date(),
-      store: { getTask: () => task, listTaskThreads: () => attached },
+      store: {
+        getTask: () => task,
+        listTaskPullRequestLinksForTasks: () => new Map(),
+        listTaskThreads: () => attached,
+      },
       threads: bb.sdk.threads,
     });
     try {

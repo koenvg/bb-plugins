@@ -24,6 +24,8 @@ import { aggregateTaskStats } from "../shared/task-stats.js";
 import { createWorkStatusReader } from "./work-status.js";
 import { createPrStatusLookup } from "./pr-status.js";
 import type { LookupPullRequestOptions, PrStatusLookup } from "./pr-status.js";
+import { lookupExplicitPullRequest, notifyInsightRefreshForThreads } from "./explicit-pr-status.js";
+import { parseCanonicalPullRequestUrl } from "./work-status-pr-identity.js";
 import { normalizeRichMetadata } from "./work-status-rich.js";
 
 interface TaskLabelIdRow {
@@ -427,11 +429,15 @@ const listTaskPullRequests = async function listTaskPullRequests(
   ) => {
     const existing = byUrl.get(pullRequest.url);
     if (!existing) {
-      byUrl.set(pullRequest.url, { ...pullRequest, threadIds: [...threadIds] });
+      byUrl.set(pullRequest.url, { ...pullRequest, threadIds: [...new Set(threadIds)] });
       return;
     }
-    const threadIdUnion = [...existing.threadIds, ...threadIds];
-    if (pullRequest.updatedAt.localeCompare(existing.updatedAt) > 0) {
+    const threadIdUnion = [...new Set([...existing.threadIds, ...threadIds])];
+    if (
+      (existing.state === "unknown" && pullRequest.state !== "unknown") ||
+      (pullRequest.state !== "unknown" &&
+        pullRequest.updatedAt.localeCompare(existing.updatedAt) > 0)
+    ) {
       byUrl.set(pullRequest.url, { ...pullRequest, threadIds: threadIdUnion });
     } else {
       existing.threadIds = threadIdUnion;
@@ -466,6 +472,35 @@ const listTaskPullRequests = async function listTaskPullRequests(
     }),
   );
 
+  const explicitLinks = store.tasks.listTaskPullRequestLinks(taskId);
+  await Promise.all(
+    explicitLinks.map(async (link) => {
+      const linkedThreads = link.threadId ? [link.threadId] : [];
+      if (byUrl.has(link.url)) {
+        const existing = byUrl.get(link.url);
+        if (existing) {
+          existing.threadIds = [...new Set([...existing.threadIds, ...linkedThreads])];
+        }
+        return;
+      }
+      const resolved = await lookupExplicitPullRequest(bb.sdk.plugins, link, options);
+      if (resolved.host.outcome === "found") {
+        addPullRequest(resolved.host.pullRequest, linkedThreads);
+        return;
+      }
+      addPullRequest(
+        {
+          number: link.number,
+          state: "unknown",
+          title: "",
+          updatedAt: link.createdAt,
+          url: link.url,
+        },
+        linkedThreads,
+      );
+    }),
+  );
+
   const threadOrder = new Map(taskThreads.map((taskThread, index) => [taskThread.threadId, index]));
   const orderByThread = (threadId: string) => threadOrder.get(threadId) ?? Number.MAX_SAFE_INTEGER;
   const pullRequests = [...byUrl.values()].map((pullRequest) => ({
@@ -494,6 +529,9 @@ const prepareTaskCompletion = async function prepareTaskCompletion(
   const inspectedThreadIds = new Set(
     store.tasks.listTaskThreads(task.id).map((link) => link.threadId),
   );
+  const inspectedPrUrls = new Set(
+    store.tasks.listTaskPullRequestLinks(task.id).map((link) => link.url),
+  );
   const result = await listTaskPullRequests(bb, store, task.id, prStatus, { fresh: true });
   const open = result.pullRequests.filter((pr) => pr.state === "open" || pr.state === "draft");
   if (open.length) {
@@ -504,9 +542,12 @@ const prepareTaskCompletion = async function prepareTaskCompletion(
   }
   return () => {
     const currentThreads = store.tasks.listTaskThreads(task.id);
+    const currentPrLinks = store.tasks.listTaskPullRequestLinks(task.id);
     if (
       currentThreads.length !== inspectedThreadIds.size ||
-      currentThreads.some((link) => !inspectedThreadIds.has(link.threadId))
+      currentThreads.some((link) => !inspectedThreadIds.has(link.threadId)) ||
+      currentPrLinks.length !== inspectedPrUrls.size ||
+      currentPrLinks.some((link) => !inspectedPrUrls.has(link.url))
     ) {
       fail(
         "task_pr_unavailable",
@@ -741,6 +782,37 @@ export const registerHandlers = function registerHandlers(
         tasks: apiTasks(store, store.tasks.listTasksForThread(input.threadId)),
       };
     },
+    linkTaskPullRequest(input) {
+      const task = store.tasks.getTask(input.taskId);
+      if (!task) {
+        throw new Error(`Task not found: ${input.taskId}`);
+      }
+      const parsed = parseCanonicalPullRequestUrl(input.url);
+      if (!parsed) {
+        return {
+          error: {
+            code: "invalid_pull_request_url" as const,
+            message: `Invalid GitHub pull request URL: ${input.url}`,
+          },
+          ok: false as const,
+        };
+      }
+      const pullRequestLink = store.tasks.upsertTaskPullRequestLink({
+        number: parsed.number,
+        owner: parsed.owner,
+        repo: parsed.repo,
+        taskId: task.id,
+        threadId: input.threadId ?? null,
+        url: parsed.url,
+      });
+      bb.realtime.publish("threads:changed", { taskId: task.id });
+      publishTasksChanged(bb, task.id, task.projectId);
+      const affectedThreads = pullRequestLink.threadId
+        ? [pullRequestLink.threadId]
+        : store.tasks.listTaskThreads(task.id).map((link) => link.threadId);
+      notifyInsightRefreshForThreads(bb.sdk.plugins, affectedThreads);
+      return { ok: true as const, pullRequestLink };
+    },
     listAttachments(input) {
       const attachments = store.tasks.listAttachmentsForTask(input.taskId);
       return {
@@ -777,6 +849,15 @@ export const registerHandlers = function registerHandlers(
     listProjects(input) {
       return { projects: store.tasks.listProjects(input.folderId) };
     },
+    listTaskPullRequestLinks(input) {
+      const task = store.tasks.getTask(input.taskId);
+      if (!task) {
+        throw new Error(`Task not found: ${input.taskId}`);
+      }
+      return {
+        pullRequestLinks: store.tasks.listTaskPullRequestLinks(task.id),
+      };
+    },
     listTaskPullRequests(input) {
       return Promise.try(() => listTaskPullRequests(bb, store, input.taskId, prStatus));
     },
@@ -804,6 +885,40 @@ export const registerHandlers = function registerHandlers(
         nextCursor: page.nextCursor,
         tasks: apiTasks(store, page.tasks),
       };
+    },
+    listThreadPullRequestLinks(input) {
+      const linksByThread = store.tasks.listThreadPullRequestLinks(input.threadIds);
+      const byThreadId: Record<
+        string,
+        {
+          direct: { number: number; owner: string; repo: string; url: string } | null;
+          taskFallback: { number: number; owner: string; repo: string; url: string } | null;
+        }
+      > = {};
+      for (const [threadId, entry] of linksByThread) {
+        if (!entry.direct && !entry.taskFallback) {
+          continue;
+        }
+        byThreadId[threadId] = {
+          direct: entry.direct
+            ? {
+                number: entry.direct.number,
+                owner: entry.direct.owner,
+                repo: entry.direct.repo,
+                url: entry.direct.url,
+              }
+            : null,
+          taskFallback: entry.taskFallback
+            ? {
+                number: entry.taskFallback.number,
+                owner: entry.taskFallback.owner,
+                repo: entry.taskFallback.repo,
+                url: entry.taskFallback.url,
+              }
+            : null,
+        };
+      }
+      return { byThreadId };
     },
     moveFolder(input) {
       const folder = store.tasks.updateFolder(input.folderId, {
@@ -889,6 +1004,27 @@ export const registerHandlers = function registerHandlers(
     },
     sidebarSummary() {
       return { projects: store.sidebarSummary() };
+    },
+    unlinkTaskPullRequest(input) {
+      const task = store.tasks.getTask(input.taskId);
+      if (!task) {
+        throw new Error(`Task not found: ${input.taskId}`);
+      }
+      const parsed = parseCanonicalPullRequestUrl(input.url);
+      if (!parsed) {
+        return { removed: false, url: null };
+      }
+      const existing = store.tasks.getTaskPullRequestLinkByUrl(task.id, parsed.url);
+      const removed = store.tasks.deleteTaskPullRequestLink(task.id, parsed.url);
+      if (removed) {
+        bb.realtime.publish("threads:changed", { taskId: task.id });
+        publishTasksChanged(bb, task.id, task.projectId);
+        const affectedThreads = existing?.threadId
+          ? [existing.threadId]
+          : store.tasks.listTaskThreads(task.id).map((link) => link.threadId);
+        notifyInsightRefreshForThreads(bb.sdk.plugins, affectedThreads);
+      }
+      return { removed, url: parsed.url };
     },
     updateLabel(input) {
       const label = store.tasks.updateLabel(input.labelId, {

@@ -41,6 +41,10 @@ const commands = [
   "attach",
   "detach",
   "threads",
+  "pr",
+  "pr link",
+  "pr unlink",
+  "pr list",
   "seed-demo",
 ];
 
