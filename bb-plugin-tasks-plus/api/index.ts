@@ -476,11 +476,9 @@ const listTaskPullRequests = async function listTaskPullRequests(
   await Promise.all(
     explicitLinks.map(async (link) => {
       const linkedThreads = link.threadId ? [link.threadId] : [];
-      if (byUrl.has(link.url)) {
-        const existing = byUrl.get(link.url);
-        if (existing) {
-          existing.threadIds = [...new Set([...existing.threadIds, ...linkedThreads])];
-        }
+      const existing = byUrl.get(link.url);
+      if (existing) {
+        existing.threadIds = [...new Set([...existing.threadIds, ...linkedThreads])];
         return;
       }
       const resolved = await lookupExplicitPullRequest(bb.sdk.plugins, link, options);
@@ -573,6 +571,17 @@ export const registerHandlers = function registerHandlers(
     threads: bb.sdk.threads,
   });
   bb.onDispose(readWorkStatus.dispose);
+  const notifyPullRequestLinkChange = (
+    task: Pick<StoredTask, "id" | "projectId">,
+    scopedThreadId: string | null,
+  ) => {
+    bb.realtime.publish("threads:changed", { taskId: task.id });
+    publishTasksChanged(bb, task.id, task.projectId);
+    const affectedThreads = scopedThreadId
+      ? [scopedThreadId]
+      : store.tasks.listTaskThreads(task.id).map((link) => link.threadId);
+    notifyInsightRefreshForThreads(bb.sdk.plugins, affectedThreads);
+  };
   return {
     addTaskDependency(input) {
       try {
@@ -805,12 +814,7 @@ export const registerHandlers = function registerHandlers(
         threadId: input.threadId ?? null,
         url: parsed.url,
       });
-      bb.realtime.publish("threads:changed", { taskId: task.id });
-      publishTasksChanged(bb, task.id, task.projectId);
-      const affectedThreads = pullRequestLink.threadId
-        ? [pullRequestLink.threadId]
-        : store.tasks.listTaskThreads(task.id).map((link) => link.threadId);
-      notifyInsightRefreshForThreads(bb.sdk.plugins, affectedThreads);
+      notifyPullRequestLinkChange(task, pullRequestLink.threadId);
       return { ok: true as const, pullRequestLink };
     },
     listAttachments(input) {
@@ -1017,12 +1021,7 @@ export const registerHandlers = function registerHandlers(
       const existing = store.tasks.getTaskPullRequestLinkByUrl(task.id, parsed.url);
       const removed = store.tasks.deleteTaskPullRequestLink(task.id, parsed.url);
       if (removed) {
-        bb.realtime.publish("threads:changed", { taskId: task.id });
-        publishTasksChanged(bb, task.id, task.projectId);
-        const affectedThreads = existing?.threadId
-          ? [existing.threadId]
-          : store.tasks.listTaskThreads(task.id).map((link) => link.threadId);
-        notifyInsightRefreshForThreads(bb.sdk.plugins, affectedThreads);
+        notifyPullRequestLinkChange(task, existing?.threadId ?? null);
       }
       return { removed, url: parsed.url };
     },

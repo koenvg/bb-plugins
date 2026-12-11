@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { blockerSchema } from "./blockers";
+import { checkStatusSchema } from "./checks";
 import type { CheckStatus } from "./checks";
 import { mergeQueueSchema } from "./merge-queue";
+import { prInsightSchema } from "./overview";
 import type { PrInsight } from "./overview";
 import type { Reviewer } from "./reviewers";
 
@@ -11,49 +13,35 @@ export const SUMMARY_HEARTBEAT_MS = 30 * 60_000;
 const MAX_NAMES = 5;
 const MAX_TEXT_BYTES = 200;
 
+const nonNegativeInt = z.number().int().nonnegative();
+const checkCountShape = Object.fromEntries(
+  checkStatusSchema.options.map((status) => [status, nonNegativeInt]),
+) as Record<CheckStatus, typeof nonNegativeInt>;
+
 export const prSummarySchema = z.object({
   blockers: z.array(blockerSchema.shape.code),
   checks: z.object({
-    cancelled: z.number().int().nonnegative(),
-    failed: z.number().int().nonnegative(),
+    ...checkCountShape,
     failedNames: z.array(z.string()),
-    passed: z.number().int().nonnegative(),
-    running: z.number().int().nonnegative(),
-    skipped: z.number().int().nonnegative(),
-    waiting: z.number().int().nonnegative(),
   }),
   error: z.string().nullable(),
   mergeQueue: mergeQueueSchema,
   pr: z.object({
     number: z.number().int().positive(),
-    state: z.enum(["open", "draft", "closed", "merged"]),
+    state: prInsightSchema.shape.pr.shape.state,
     url: z.string(),
   }),
   reviewers: z.object({
-    approved: z.number().int().nonnegative(),
-    changesRequested: z.number().int().nonnegative(),
-    pending: z.number().int().nonnegative(),
+    approved: nonNegativeInt,
+    changesRequested: nonNegativeInt,
+    pending: nonNegativeInt,
     pendingNames: z.array(z.string()),
   }),
   updatedAt: z.string(),
   version: z.literal(1),
 });
 
-export interface PrSummary {
-  version: 1;
-  updatedAt: string;
-  pr: { number: number; url: string; state: PrInsight["pr"]["state"] };
-  checks: Record<CheckStatus, number> & { failedNames: string[] };
-  reviewers: {
-    pending: number;
-    approved: number;
-    changesRequested: number;
-    pendingNames: string[];
-  };
-  blockers: PrInsight["blockers"][number]["code"][];
-  mergeQueue: PrInsight["mergeQueue"];
-  error: string | null;
-}
+export type PrSummary = z.infer<typeof prSummarySchema>;
 
 const encoder = new TextEncoder();
 

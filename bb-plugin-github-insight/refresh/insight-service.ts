@@ -688,12 +688,11 @@ export const createInsightService = function createInsightService(deps: InsightS
         const resolutions = await deps.resolveThreadPrs(
           [{ environmentId, id: threadId }],
           IDLE_LOOKUP,
-          async (environmentIds, options) => {
-            const lookupOptions = options ?? IDLE_LOOKUP;
+          async (environmentIds) => {
             const pairs = await Promise.all(
               environmentIds.map(
                 async (envId) =>
-                  [envId, await resolveIdleEnvironment(envId, lookupOptions, signal)] as const,
+                  [envId, await resolveIdleEnvironment(envId, IDLE_LOOKUP, signal)] as const,
               ),
             );
             return new Map(pairs);
