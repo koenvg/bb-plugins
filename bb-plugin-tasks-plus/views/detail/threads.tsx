@@ -20,26 +20,58 @@ import {
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 
-const ThreadPullRequestPill = ({
+const PullRequestPillLink = ({
   pullRequest,
+  variant,
+}: {
+  pullRequest: TaskPullRequest;
+  variant: "compact" | "card";
+}) => {
+  const meta = PR_STATE_META[pullRequest.state];
+  const labelTitle = pullRequest.title
+    ? `${pullRequest.title} (${meta.label})`
+    : `Pull request #${pullRequest.number} (${meta.label})`;
+  return (
+    <UrlLink
+      href={pullRequest.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={labelTitle}
+      aria-label={`Pull request #${pullRequest.number}: ${pullRequest.title || pullRequest.url} (${meta.label})`}
+      className={
+        variant === "compact"
+          ? "flex shrink-0 items-center gap-1 rounded-full border border-border bg-secondary px-2 py-0.5 text-xs font-medium shadow-2xs hover:border-input"
+          : "flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1.5 text-xs font-medium shadow-2xs hover:border-input"
+      }
+    >
+      <Icon
+        name={meta.icon}
+        className={cn(variant === "compact" ? "size-3" : "size-3.5", meta.textClassName)}
+      />
+      <span>#{pullRequest.number}</span>
+      {variant === "card" && pullRequest.title ? (
+        <span className="max-w-72 truncate font-normal text-muted-foreground">
+          {pullRequest.title}
+        </span>
+      ) : null}
+    </UrlLink>
+  );
+};
+
+const ThreadPullRequestPills = ({
+  pullRequests,
   unavailable,
 }: {
-  pullRequest: TaskPullRequest | undefined;
+  pullRequests: readonly TaskPullRequest[];
   unavailable: boolean;
 }) => {
-  if (pullRequest) {
-    const meta = PR_STATE_META[pullRequest.state];
+  if (pullRequests.length > 0) {
     return (
-      <UrlLink
-        href={pullRequest.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        title={`${pullRequest.title} (${meta.label})`}
-        aria-label={`Pull request #${pullRequest.number}: ${pullRequest.title} (${meta.label})`}
-        className="flex shrink-0 items-center gap-1 rounded-full border border-border bg-secondary px-2 py-0.5 text-xs font-medium shadow-2xs hover:border-input"
-      >
-        <Icon name={meta.icon} className={cn("size-3", meta.textClassName)} />#{pullRequest.number}
-      </UrlLink>
+      <span className="flex shrink-0 items-center gap-1.5">
+        {pullRequests.map((pullRequest) => (
+          <PullRequestPillLink key={pullRequest.url} pullRequest={pullRequest} variant="compact" />
+        ))}
+      </span>
     );
   }
   if (unavailable) {
@@ -57,13 +89,13 @@ const ThreadPullRequestPill = ({
 
 const ThreadCard = ({
   thread,
-  pullRequest,
+  pullRequests,
   pullRequestUnavailable,
   busy,
   onDetach,
 }: {
   thread: TaskThread;
-  pullRequest: TaskPullRequest | undefined;
+  pullRequests: readonly TaskPullRequest[];
   pullRequestUnavailable: boolean;
   busy: boolean;
   onDetach: () => void;
@@ -84,7 +116,7 @@ const ThreadCard = ({
           {thread.presetName} · attached {formatRelativeTime(thread.attachedAt)}
         </div>
       </div>
-      <ThreadPullRequestPill pullRequest={pullRequest} unavailable={pullRequestUnavailable} />
+      <ThreadPullRequestPills pullRequests={pullRequests} unavailable={pullRequestUnavailable} />
       <button
         type="button"
         className="flex shrink-0 items-center gap-1 text-xs font-medium underline decoration-input underline-offset-2 hover:decoration-current"
@@ -319,30 +351,64 @@ export const ThreadsSection = ({
   };
 
   const activeCount = threads.filter(isActiveThread).length;
-  const pullRequestByThread = new Map<string, TaskPullRequest>();
+  const attachedThreadIds = new Set(threads.map((thread) => thread.threadId));
+  const pullRequestsByThread = new Map<string, TaskPullRequest[]>();
+  const taskOnlyPullRequests: TaskPullRequest[] = [];
   for (const pullRequest of pullRequests ?? []) {
+    let matchedThread = false;
     for (const threadId of pullRequest.threadIds) {
-      pullRequestByThread.set(threadId, pullRequest);
+      if (!attachedThreadIds.has(threadId)) {
+        continue;
+      }
+      matchedThread = true;
+      const list = pullRequestsByThread.get(threadId) ?? [];
+      list.push(pullRequest);
+      pullRequestsByThread.set(threadId, list);
+    }
+    if (!matchedThread) {
+      taskOnlyPullRequests.push(pullRequest);
     }
   }
   const unavailable = new Set(unavailableThreadIds);
 
+  if (threads.length === 0 && taskOnlyPullRequests.length === 0) {
+    return null;
+  }
+
   return (
-    <section>
-      <div className="mb-2 flex items-center gap-2 pt-1.5 text-xs font-semibold text-muted-foreground">
-        Agent threads
-        {activeCount > 0 ? <span className="font-normal">{activeCount} working now</span> : null}
-      </div>
-      {threads.map((thread) => (
-        <ThreadCard
-          key={thread.id}
-          thread={thread}
-          pullRequest={pullRequestByThread.get(thread.threadId)}
-          pullRequestUnavailable={unavailable.has(thread.threadId)}
-          busy={pending.has(thread.id)}
-          onDetach={() => setConfirm(thread)}
-        />
-      ))}
+    <section className="mt-6">
+      {threads.length > 0 ? (
+        <>
+          <div className="mb-2 flex items-center gap-2 pt-1.5 text-xs font-semibold text-muted-foreground">
+            Agent threads
+            {activeCount > 0 ? (
+              <span className="font-normal">{activeCount} working now</span>
+            ) : null}
+          </div>
+          {threads.map((thread) => (
+            <ThreadCard
+              key={thread.id}
+              thread={thread}
+              pullRequests={pullRequestsByThread.get(thread.threadId) ?? []}
+              pullRequestUnavailable={unavailable.has(thread.threadId)}
+              busy={pending.has(thread.id)}
+              onDetach={() => setConfirm(thread)}
+            />
+          ))}
+        </>
+      ) : null}
+      {taskOnlyPullRequests.length > 0 ? (
+        <div className={threads.length > 0 ? "mt-4" : undefined}>
+          <div className="mb-2 flex items-center gap-2 pt-1.5 text-xs font-semibold text-muted-foreground">
+            Linked pull requests
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {taskOnlyPullRequests.map((pullRequest) => (
+              <PullRequestPillLink key={pullRequest.url} pullRequest={pullRequest} variant="card" />
+            ))}
+          </div>
+        </div>
+      ) : null}
       <ConfirmDialog
         open={confirm !== null}
         onOpenChange={(open) => {

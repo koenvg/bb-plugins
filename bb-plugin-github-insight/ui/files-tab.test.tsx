@@ -254,6 +254,7 @@ const renderTabFor = function renderTabFor(
         getPrImage:
           handlers.getPrImage ?? (() => ({ code: "read", kind: "error", message: "unavailable" })),
         getPrInsight: () => ({ kind: "no_pr" }),
+        getPrSummary: () => ({ kind: "no_pr" }),
         getPrVideo:
           handlers.getPrVideo ?? (() => ({ code: "read", kind: "error", message: "unavailable" })),
         getPrimaryHost: () => ({ hostId: null }),

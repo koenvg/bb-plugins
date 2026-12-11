@@ -1,6 +1,8 @@
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
-import type { TasksStore } from "../db/index.js";
+import type { TaskPullRequestLink, TasksStore } from "../db/index.js";
 import type { TaskWorkStatus, ThreadExecution, WorkStatusRefresh } from "../shared/contract.js";
+import { lookupExplicitPullRequest } from "./explicit-pr-status.js";
+import type { ExplicitPrLookupResult } from "./explicit-pr-status.js";
 import { normalizeHostPr, taskPullRequests } from "./work-status-pr.js";
 import type { PrObservation } from "./work-status-pr.js";
 import { projectThreadActivity } from "../shared/thread-activity.js";
@@ -19,6 +21,7 @@ interface RefreshSession {
   expiresAt: number;
   reads: Map<string, Promise<ThreadObservation>>;
   environmentReads: Map<string, Promise<PrObservation>>;
+  explicitPrReads: Map<string, Promise<ExplicitPrLookupResult>>;
   metadataReads: Map<string, Promise<RichObservation>>;
   integration?: Promise<RichReason | null>;
   timer: ReturnType<typeof setTimeout>;
@@ -39,7 +42,7 @@ export const createWorkStatusReader = function createWorkStatusReader({
   metadata,
   now,
 }: {
-  store: Pick<TasksStore, "getTask" | "listTaskThreads">;
+  store: Pick<TasksStore, "getTask" | "listTaskThreads" | "listTaskPullRequestLinksForTasks">;
   threads: Pick<BbPluginApi["sdk"]["threads"], "get">;
   plugins?: Pick<BbPluginApi["sdk"]["plugins"], "list" | "callRpc">;
   prStatus?: PrStatusLookup;
@@ -53,6 +56,7 @@ export const createWorkStatusReader = function createWorkStatusReader({
   const prStatusLookup = prStatus ?? ownedPrStatus;
   const inFlight = new Map<string, Promise<ThreadObservation>>();
   const environmentsInFlight = new Map<string, Promise<PrObservation>>();
+  const explicitPrInFlight = new Map<string, Promise<ExplicitPrLookupResult>>();
   const metadataInFlight = new Map<string, Promise<RichObservation>>();
   let integrationInFlight: Promise<RichReason | null> | undefined;
   const sessions = new Map<string, RefreshSession>();
@@ -65,6 +69,7 @@ export const createWorkStatusReader = function createWorkStatusReader({
     clearTimeout(session.timer);
     session.reads.clear();
     session.environmentReads.clear();
+    session.explicitPrReads.clear();
     session.metadataReads.clear();
     sessions.delete(id);
   };
@@ -89,6 +94,7 @@ export const createWorkStatusReader = function createWorkStatusReader({
     const session: RefreshSession = {
       environmentReads: new Map(),
       expiresAt: now().getTime() + WORK_STATUS_REFRESH_TTL,
+      explicitPrReads: new Map(),
       id: refresh.id,
       metadataReads: new Map(),
       reads: new Map(),
@@ -357,6 +363,37 @@ export const createWorkStatusReader = function createWorkStatusReader({
     return result;
   };
 
+  const readExplicitPr = (
+    link: TaskPullRequestLink,
+    session: RefreshSession | null | undefined,
+  ): Promise<ExplicitPrLookupResult> => {
+    const unavailable: ExplicitPrLookupResult = {
+      host: { outcome: "unavailable" },
+      rich: { reason: "refresh_failed" },
+    };
+    if (disposed || session === null) {
+      return Promise.resolve(unavailable);
+    }
+    const reads = session?.explicitPrReads ?? explicitPrInFlight;
+    const existing = reads.get(link.url);
+    if (existing) {
+      return existing;
+    }
+    const result = schedule(
+      () =>
+        lookupExplicitPullRequest(plugins, link, {
+          fresh: Boolean(session),
+        }),
+      unavailable,
+      session,
+    );
+    reads.set(link.url, result);
+    if (!session) {
+      void result.finally(() => reads.delete(link.url));
+    }
+    return result;
+  };
+
   const collectTaskAttachments = (
     taskIds: readonly string[],
     session: RefreshSession | null | undefined,
@@ -449,6 +486,22 @@ export const createWorkStatusReader = function createWorkStatusReader({
           ),
         ),
       );
+      const explicitLinksByTask = store.listTaskPullRequestLinksForTasks([...attachments.keys()]);
+      const explicitLinkByUrl = new Map<string, TaskPullRequestLink>();
+      for (const links of explicitLinksByTask.values()) {
+        for (const link of links) {
+          if (!explicitLinkByUrl.has(link.url)) {
+            explicitLinkByUrl.set(link.url, link);
+          }
+        }
+      }
+      const explicitObservations = new Map(
+        await Promise.all(
+          [...explicitLinkByUrl.values()].map(
+            async (link) => [link.url, await readExplicitPr(link, session)] as const,
+          ),
+        ),
+      );
       const observedAt = now().toISOString();
       for (const [taskId, attached] of attachments) {
         byTaskId[taskId] = {
@@ -459,6 +512,8 @@ export const createWorkStatusReader = function createWorkStatusReader({
             prObservations,
             richObservations,
             now().getTime(),
+            explicitLinksByTask.get(taskId) ?? [],
+            explicitObservations,
           ),
           threads: attached.map((attachment) => {
             const observation = observations.get(attachment.threadId);
@@ -487,6 +542,7 @@ export const createWorkStatusReader = function createWorkStatusReader({
       }
       inFlight.clear();
       environmentsInFlight.clear();
+      explicitPrInFlight.clear();
       metadataInFlight.clear();
       integrationInFlight = undefined;
       ownedPrStatus?.dispose();

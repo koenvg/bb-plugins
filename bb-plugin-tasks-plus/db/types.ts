@@ -92,6 +92,47 @@ export interface TaskThread {
   updatedAt: string;
 }
 
+export type ThreadInheritanceOutcome = "inherited" | "opted_out" | "none";
+
+export interface ThreadInheritanceRecord {
+  threadId: string;
+  sourceThreadId: string | null;
+  outcome: ThreadInheritanceOutcome;
+  processedAt: string;
+}
+
+export interface RecordThreadInheritanceInput {
+  threadId: string;
+  sourceThreadId: string | null;
+  outcome: ThreadInheritanceOutcome;
+}
+
+export interface TaskPullRequestLink {
+  id: string;
+  taskId: string;
+  url: string;
+  owner: string;
+  repo: string;
+  number: number;
+  threadId: string | null;
+  createdAt: string;
+}
+
+export interface UpsertTaskPullRequestLinkInput {
+  id?: string;
+  taskId: string;
+  url: string;
+  owner: string;
+  repo: string;
+  number: number;
+  threadId?: string | null;
+}
+
+export interface ThreadPullRequestLinks {
+  direct: TaskPullRequestLink | null;
+  taskFallback: TaskPullRequestLink | null;
+}
+
 export interface Preset {
   id: string;
   name: string;

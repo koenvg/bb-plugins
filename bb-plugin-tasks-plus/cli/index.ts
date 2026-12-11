@@ -9,6 +9,7 @@ import { delegationCommands } from "./delegation";
 import { labelCommands } from "./labels";
 import { presetCommands } from "./presets";
 import { projectCommands } from "./projects";
+import { pullRequestCommands } from "./pull-requests";
 import { taskCommands } from "./tasks";
 import { workspaceCommands } from "./workspace";
 import type { Webhooks } from "../webhooks";
@@ -32,6 +33,7 @@ export const registerTasksCli = function registerTasksCli(
         ...attachmentCommands(bb, store, domain),
         ...presetCommands(domain),
         ...delegationCommands(bb, store, domain),
+        ...pullRequestCommands(domain),
         ...(webhooks ? webhookCommands(bb, domain, webhooks) : {}),
         "seed-demo": workspace["seed-demo"],
       },

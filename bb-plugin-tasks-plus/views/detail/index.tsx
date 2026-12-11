@@ -668,24 +668,20 @@ const TaskDetail = ({
             onError={(message) => push(message)}
           />
 
-          {taskThreads.length > 0 ? (
-            <div className="mt-6">
-              <ThreadsSection
-                threads={taskThreads}
-                pullRequests={pullRequests.data?.pullRequests}
-                unavailableThreadIds={pullRequests.data?.unavailableThreadIds ?? []}
-                onDetach={async (thread) => {
-                  await delegationRpc.call("taskThreadsDetach", {
-                    taskId: task.id,
-                    threadId: thread.threadId,
-                  });
-                  threads.refresh();
-                  pullRequests.refresh();
-                }}
-                onError={(message) => push(message)}
-              />
-            </div>
-          ) : null}
+          <ThreadsSection
+            threads={taskThreads}
+            pullRequests={pullRequests.data?.pullRequests}
+            unavailableThreadIds={pullRequests.data?.unavailableThreadIds ?? []}
+            onDetach={async (thread) => {
+              await delegationRpc.call("taskThreadsDetach", {
+                taskId: task.id,
+                threadId: thread.threadId,
+              });
+              threads.refresh();
+              pullRequests.refresh();
+            }}
+            onError={(message) => push(message)}
+          />
         </div>
 
         <PropertiesRail

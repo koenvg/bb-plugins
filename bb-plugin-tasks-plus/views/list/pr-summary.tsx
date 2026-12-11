@@ -297,11 +297,15 @@ export const PrSummary = ({
                 <div className="break-words text-xs">{pr.title}</div>
                 <div className="mb-1 text-xs text-muted-foreground">{LABELS[pr.state]}</div>
                 <PrRichDetail pr={pr} />
-                <ul className="space-y-1">
-                  {pr.threadIds.map((id) => (
-                    <li key={id}>{threadLink(id)}</li>
-                  ))}
-                </ul>
+                {pr.threadIds.length > 0 ? (
+                  <ul className="space-y-1">
+                    {pr.threadIds.map((id) => (
+                      <li key={id}>{threadLink(id)}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <div className="text-xs text-muted-foreground">Linked directly to task</div>
+                )}
               </li>
             ))}
           </ul>

@@ -11,6 +11,7 @@ import {
   KEY_POSITIONAL,
   CliError,
   guard,
+  resolveContextThreadId,
   withWarnings,
 } from "./common";
 import type { TasksDomain } from "./common";
@@ -21,7 +22,7 @@ const resolveInvokingThreadId = function resolveInvokingThreadId(
   thread: string | undefined,
   ctx: PluginCliContext,
 ): string {
-  const threadId = thread ?? process.env.BB_THREAD_ID ?? ctx.threadId;
+  const threadId = resolveContextThreadId(thread, ctx);
   if (!threadId) {
     throw new CliError("missing --thread and BB_THREAD_ID is not set", {
       code: "missing_required",

@@ -129,6 +129,60 @@ describe("task detail pull request pills", () => {
     expect(slot.navigateCalls).toEqual([]);
   });
 
+  it("shows multiple PR pills on one thread and task-only explicit PR links without attached threads", async () => {
+    const slot = renderSlot(
+      app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"),
+      { subPath: "task/TSK-5" },
+      {
+        openUrl: () => true,
+        rpc: detailRpc({
+          listTaskPullRequests: () => ({
+            pullRequests: [
+              {
+                number: 12,
+                state: "merged",
+                threadIds: ["thr_worker000"],
+                title: "Branch PR",
+                updatedAt: "2026-07-16T10:00:00.000Z",
+                url: "https://github.com/acme/bb/pull/12",
+              },
+              {
+                number: 44,
+                state: "open",
+                threadIds: ["thr_worker000"],
+                title: "Cross-branch PR",
+                updatedAt: "2026-07-17T10:00:00.000Z",
+                url: "https://github.com/acme/bb/pull/44",
+              },
+              {
+                number: 99,
+                state: "unknown",
+                threadIds: [],
+                title: "",
+                updatedAt: "2026-07-18T10:00:00.000Z",
+                url: "https://github.com/acme/bb/pull/99",
+              },
+            ],
+            unavailableThreadIds: [],
+          }),
+        }),
+      },
+    );
+
+    expect(
+      await slot.findByRole("link", { name: "Pull request #12: Branch PR (Merged)" }),
+    ).toBeDefined();
+    expect(
+      await slot.findByRole("link", { name: "Pull request #44: Cross-branch PR (Open)" }),
+    ).toBeDefined();
+    expect(
+      await slot.findByRole("link", {
+        name: "Pull request #99: https://github.com/acme/bb/pull/99 (Status unavailable)",
+      }),
+    ).toBeDefined();
+    expect(slot.getByText("Linked pull requests")).toBeDefined();
+  });
+
   it("marks threads whose PR lookup failed and stays quiet otherwise", async () => {
     const slot = renderSlot(
       app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"),

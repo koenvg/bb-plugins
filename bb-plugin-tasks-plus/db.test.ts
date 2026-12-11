@@ -44,7 +44,7 @@ describe("tasks storage", () => {
       expect(
         db.prepare<[], { count: number }>("SELECT COUNT(*) AS count FROM schema_version").get()
           ?.count,
-      ).toBe(14);
+      ).toBe(15);
     } finally {
       await harness.dispose();
     }

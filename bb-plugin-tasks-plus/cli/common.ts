@@ -1,5 +1,5 @@
 import { PluginCliError, cliCommand } from "@get-bb/plugin-sdk";
-import type { PluginCliResult } from "@get-bb/plugin-sdk";
+import type { PluginCliContext, PluginCliResult } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 import type { registerHandlers } from "../api";
 import { errorMessage } from "../shared/errors";
@@ -130,6 +130,13 @@ const groupCommand = function groupCommand(
   });
 };
 
+const resolveContextThreadId = function resolveContextThreadId(
+  thread: string | undefined,
+  ctx: PluginCliContext,
+): string | null {
+  return thread ?? process.env.BB_THREAD_ID ?? ctx.threadId ?? null;
+};
+
 // The SDK enumerates command and option keys for help text and parser errors.
 const orderedCliFields = function orderedCliFields<
   const T extends readonly (readonly [string, unknown])[],
@@ -146,6 +153,7 @@ export {
   KEY_POSITIONAL,
   CliError,
   guard,
+  resolveContextThreadId,
   withWarnings,
   groupCommand,
 };

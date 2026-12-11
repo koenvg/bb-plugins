@@ -1,5 +1,7 @@
 import type { PullRequestResult } from "./pr-status.js";
+import type { TaskPullRequestLink } from "../db/index.js";
 import type { TaskWorkStatus } from "../shared/contract.js";
+import type { ExplicitPrLookupResult } from "./explicit-pr-status.js";
 import { canonicalPrIdentity } from "./work-status-pr-identity.js";
 import { richDetails } from "./work-status-rich.js";
 import type { RichObservation } from "./work-status-rich.js";
@@ -109,58 +111,142 @@ const addPrEvidence = function addPrEvidence(
   }
 };
 
+const addExplicitRichEvidence = function addExplicitRichEvidence(
+  group: PullRequestGroup,
+  rich: RichObservation | undefined,
+): void {
+  if (!rich) {
+    return;
+  }
+  group.rich.push(rich);
+  if (
+    rich.identity &&
+    rich.rich &&
+    rich.reason !== "refresh_error" &&
+    rich.reason !== "invalid_metadata"
+  ) {
+    group.lifecycle.push({ state: rich.identity.state, time: rich.time ?? Number.NaN });
+  }
+};
+
+const mergeExplicitPullRequest = function mergeExplicitPullRequest(
+  byUrl: Map<string, PullRequestGroup>,
+  link: Pick<TaskPullRequestLink, "number" | "threadId" | "url">,
+  explicit: ExplicitPrLookupResult | undefined,
+): void {
+  const existing = byUrl.get(link.url);
+  const hostPr = explicit?.host.outcome === "found" ? explicit.host.pullRequest : undefined;
+  if (existing) {
+    if (link.threadId && !existing.threadIds.includes(link.threadId)) {
+      existing.threadIds.push(link.threadId);
+    }
+    if (hostPr && existing.hosts.length === 0) {
+      existing.hosts.push(hostPr);
+      existing.lifecycle.push({ state: hostPr.state, time: Date.parse(hostPr.updatedAt) });
+    }
+    if (explicit?.rich && existing.rich.every((entry) => !entry.rich)) {
+      existing.rich.push(explicit.rich);
+    }
+    return;
+  }
+  const group: PullRequestGroup = {
+    association: hostPr ? "verified" : "uncertain",
+    hosts: [],
+    identity: { number: link.number, url: link.url },
+    lifecycle: [],
+    rich: [],
+    threadIds: link.threadId ? [link.threadId] : [],
+  };
+  if (hostPr) {
+    group.hosts.push(hostPr);
+    group.lifecycle.push({ state: hostPr.state, time: Date.parse(hostPr.updatedAt) });
+  }
+  addExplicitRichEvidence(group, explicit?.rich);
+  byUrl.set(link.url, group);
+};
+
+const addThreadObservation = function addThreadObservation(
+  byUrl: Map<string, PullRequestGroup>,
+  unavailableThreadIds: string[],
+  threadId: string,
+  host: PrObservation | undefined,
+  rawRich: RichObservation | undefined,
+  now: number,
+): void {
+  const rich =
+    rawRich?.time !== undefined && rawRich.time > now
+      ? { ...rawRich, reason: "invalid_metadata" as const, rich: undefined }
+      : rawRich;
+  if (host?.outcome === "absent") {
+    return;
+  }
+  const hostPr = host?.outcome === "found" ? host.pullRequest : undefined;
+  if (!hostPr) {
+    unavailableThreadIds.push(threadId);
+  }
+  const identity = hostPr ?? rich?.identity;
+  if (!identity) {
+    return;
+  }
+  const group = byUrl.get(identity.url) ?? {
+    association: "verified" as const,
+    hosts: [],
+    identity,
+    lifecycle: [],
+    rich: [],
+    threadIds: [],
+  };
+  addPrEvidence(group, threadId, hostPr, rich);
+  byUrl.set(identity.url, group);
+};
+
+const finalizePullRequestGroup = function finalizePullRequestGroup(
+  group: PullRequestGroup,
+  now: number,
+): WorkPr {
+  const [representative] = [...group.hosts].toSorted(
+    (a, b) => (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0),
+  );
+  const pr: WorkPr = {
+    ...group.identity,
+    details: "unavailable",
+    state: lifecycle(group.lifecycle),
+    threadIds: group.threadIds,
+    title: representative?.title ?? "",
+    updatedAt: representative?.updatedAt ?? "",
+  };
+  if (group.lifecycle.length === 0) {
+    const reason = group.rich.find((entry) => entry.reason)?.reason;
+    return reason ? { ...pr, detailsReason: reason } : pr;
+  }
+  return richDetails(pr, group.rich, now, group.association);
+};
+
 /** Reconcile all evidence before choosing labels; an attachment order never chooses a winner. */
 export const taskPullRequests = function taskPullRequests(
   threadIds: readonly string[],
   observations: ReadonlyMap<string, PrObservation>,
   metadata: ReadonlyMap<string, RichObservation> = new Map(),
   now = Date.now(),
+  explicitLinks: readonly Pick<TaskPullRequestLink, "number" | "threadId" | "url">[] = [],
+  explicitObservations: ReadonlyMap<string, ExplicitPrLookupResult> = new Map(),
 ): TaskWorkStatus["pullRequests"] {
   const byUrl = new Map<string, PullRequestGroup>();
   const unavailableThreadIds: string[] = [];
   for (const threadId of new Set(threadIds)) {
-    const host = observations.get(threadId);
-    let rich = metadata.get(threadId);
-    if (rich?.time !== undefined && rich.time > now) {
-      rich = { ...rich, reason: "invalid_metadata", rich: undefined };
-    }
-    // A current association/absence read supersedes metadata for a former PR.
-    if (host?.outcome === "absent") {
-      continue;
-    }
-    const hostPr = host?.outcome === "found" ? host.pullRequest : undefined;
-    if (!hostPr) {
-      unavailableThreadIds.push(threadId);
-    }
-    const identity = hostPr ?? rich?.identity;
-    if (!identity) {
-      continue;
-    }
-    const group = byUrl.get(identity.url) ?? {
-      association: "verified" as const,
-      hosts: [],
-      identity,
-      lifecycle: [],
-      rich: [],
-      threadIds: [],
-    };
-    addPrEvidence(group, threadId, hostPr, rich);
-    byUrl.set(identity.url, group);
-  }
-  const items = [...byUrl.values()].map((group): WorkPr => {
-    const [representative] = [...group.hosts].toSorted(
-      (a, b) => (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0),
+    addThreadObservation(
+      byUrl,
+      unavailableThreadIds,
+      threadId,
+      observations.get(threadId),
+      metadata.get(threadId),
+      now,
     );
-    const pr: WorkPr = {
-      ...group.identity,
-      details: "unavailable",
-      state: lifecycle(group.lifecycle),
-      threadIds: group.threadIds,
-      title: representative?.title ?? "",
-      updatedAt: representative?.updatedAt ?? "",
-    };
-    return richDetails(pr, group.rich, now, group.association);
-  });
+  }
+  for (const link of explicitLinks) {
+    mergeExplicitPullRequest(byUrl, link, explicitObservations.get(link.url));
+  }
+  const items = [...byUrl.values()].map((group) => finalizePullRequestGroup(group, now));
   let availability: TaskWorkStatus["pullRequests"]["availability"] = "available";
   if (unavailableThreadIds.length > 0) {
     availability = items.length > 0 ? "partial" : "unavailable";

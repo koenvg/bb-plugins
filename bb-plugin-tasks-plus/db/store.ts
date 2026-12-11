@@ -17,6 +17,8 @@ import {
 import type { Attachment as AttachmentMetadata, PresetServiceTier } from "../shared/contract.js";
 import type { StatsProject, StatsTaskInput } from "../shared/task-stats.js";
 import { createTrackedThreadIndex } from "./tracked-thread-index";
+import { createPullRequestLinksStore } from "./pull-request-links-store";
+import { createThreadInheritanceStore } from "./thread-inheritance-store";
 import type {
   Attachment,
   CreateAttachmentInput,
@@ -1883,6 +1885,21 @@ export const createTasksStore = function createTasksStore(
     return deleted;
   };
 
+  const hasAnyTaskThreads = function hasAnyTaskThreads(): boolean {
+    return Boolean(
+      db.prepare<[], { found: number }>("SELECT 1 AS found FROM task_threads LIMIT 1").get(),
+    );
+  };
+
+  const threadInheritance = createThreadInheritanceStore(db, { nowIso, validateThreadId });
+  const pullRequestLinks = createPullRequestLinksStore(db, {
+    createOrValidateUlid,
+    nowIso,
+    requireNonEmpty,
+    requireTask,
+    validateThreadId,
+  });
+
   const getPreset = function getPreset(id: string): Preset | undefined {
     const row = getPresetRow.get(id);
     return row ? presetFromRow(row) : undefined;
@@ -2025,6 +2042,7 @@ export const createTasksStore = function createTasksStore(
     deletePreset,
     deleteProject,
     deleteTask,
+    deleteTaskPullRequestLink: pullRequestLinks.deleteTaskPullRequestLink,
     deleteTaskThread,
     dependencyState,
     getAttachment,
@@ -2034,8 +2052,11 @@ export const createTasksStore = function createTasksStore(
     getProject,
     getTask,
     getTaskByKey,
+    getTaskPullRequestLinkByUrl: pullRequestLinks.getTaskPullRequestLinkByUrl,
     getTaskThread,
     getTaskThreadByThreadId,
+    getThreadInheritance: threadInheritance.getThreadInheritance,
+    hasAnyTaskThreads,
     hasNonTerminalTaskThreads,
     hasPendingThreadStatusTransition,
     listAttachmentsForTask,
@@ -2050,13 +2071,17 @@ export const createTasksStore = function createTasksStore(
     listSubtasks,
     listTaskAttachments,
     listTaskLabels,
+    listTaskPullRequestLinks: pullRequestLinks.listTaskPullRequestLinks,
+    listTaskPullRequestLinksForTasks: pullRequestLinks.listTaskPullRequestLinksForTasks,
     listTaskStatusTransitions,
     listTaskThreads,
     listTaskThreadsByThreadId,
     listTasks,
     listTasksForThread,
     listTasksPage,
+    listThreadPullRequestLinks: pullRequestLinks.listThreadPullRequestLinks,
     readTaskStatsInputs,
+    recordThreadInheritance: threadInheritance.recordThreadInheritance,
     removeTaskDependency,
     removeTaskLabel,
     transaction,
@@ -2068,6 +2093,7 @@ export const createTasksStore = function createTasksStore(
     updateProject,
     updateTask,
     updateTaskThreadStatus,
+    upsertTaskPullRequestLink: pullRequestLinks.upsertTaskPullRequestLink,
     upsertTaskThread,
   };
 };

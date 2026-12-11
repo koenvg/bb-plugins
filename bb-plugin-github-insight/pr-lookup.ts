@@ -3,6 +3,7 @@ import { parsePullRequestUrl, prKey } from "./core/pr-ref";
 import type { PullRequestRef } from "./core/pr-ref";
 import { isRateLimitMessage, RATE_LIMITED_TEXT } from "./github/gh-failure";
 import type { RateLimitPause } from "./github/rate-limit-pause";
+import type { ThreadExplicitPrLinks } from "./explicit-pr-links";
 import { lookupPullRequests } from "./pr-status";
 import type { PullRequestOutcome, PullRequestResult } from "./pr-status";
 
@@ -12,10 +13,15 @@ export interface PrTarget {
   openOnBb: boolean;
 }
 
+export interface ThreadLookupInput {
+  id: string;
+  environmentId: string | null;
+}
+
 export type PrResolution =
   | { kind: "no_pr"; noGitRemote?: true }
   | { kind: "error"; message: string }
-  | { kind: "pr"; target: PrTarget; closedOnBb?: true };
+  | { kind: "pr"; target: PrTarget; closedOnBb?: true; explicit?: true };
 
 export interface LookupOptions {
   forceRefresh?: boolean;
@@ -78,12 +84,18 @@ export interface PrLookupDeps {
   sdk: Pick<BbPluginApi["sdk"], "threads" | "environments" | "plugins">;
   pause: RateLimitPause;
   readRateLimitReset: (hostId: string) => Promise<number | null>;
+  primaryHostId: () => Promise<string | null>;
+  lookupExplicitThreadPrs: (
+    threadIds: readonly string[],
+  ) => Promise<Map<string, ThreadExplicitPrLinks>>;
 }
 
 export const createPrLookup = function createPrLookup({
   sdk,
   pause,
   readRateLimitReset,
+  primaryHostId,
+  lookupExplicitThreadPrs,
 }: PrLookupDeps) {
   const stored = new Map<string, StoredLookup>();
   const running = new Map<string, { done: Promise<PrResolution>; released: Promise<void> }>();
@@ -312,20 +324,130 @@ export const createPrLookup = function createPrLookup({
     return results.get(environmentId) ?? { kind: "no_pr" };
   };
 
+  const resolveExplicitHostId = async function resolveExplicitHostId(
+    environmentId: string | null,
+    hostCache: Map<string, string | null>,
+  ): Promise<string | null> {
+    if (environmentId !== null) {
+      if (hostCache.has(environmentId)) {
+        const cached = hostCache.get(environmentId) ?? null;
+        if (cached !== null) {
+          return cached;
+        }
+      } else {
+        try {
+          const environment = await sdk.environments.get({ environmentId });
+          hostCache.set(environmentId, environment.hostId);
+          return environment.hostId;
+        } catch {
+          hostCache.set(environmentId, null);
+        }
+      }
+    }
+    return primaryHostId();
+  };
+
+  const resolveExplicitTarget = async function resolveExplicitTarget(
+    ref: PullRequestRef,
+    environmentId: string | null,
+    hostCache: Map<string, string | null>,
+  ): Promise<PrResolution> {
+    const hostId = await resolveExplicitHostId(environmentId, hostCache);
+    if (hostId === null) {
+      return { kind: "error", message: "No host to read GitHub from" };
+    }
+    return {
+      explicit: true,
+      kind: "pr",
+      target: {
+        hostId,
+        openOnBb: true,
+        ref,
+      },
+    };
+  };
+
+  const resolveThreadPrs = async function resolveThreadPrs(
+    threads: readonly ThreadLookupInput[],
+    options?: LookupOptions,
+    lookupEnvironments: (
+      environmentIds: readonly string[],
+      lookupOptions?: LookupOptions,
+    ) => Promise<Map<string, PrResolution>> = resolveEnvironmentPrs,
+  ): Promise<Map<string, PrResolution>> {
+    const resolved = new Map<string, PrResolution>();
+    if (threads.length === 0) {
+      return resolved;
+    }
+    const explicitByThread = await lookupExplicitThreadPrs(threads.map((thread) => thread.id));
+    const hostCache = new Map<string, string | null>();
+    const directResolutions: { thread: ThreadLookupInput; ref: PullRequestRef }[] = [];
+    const envThreads: ThreadLookupInput[] = [];
+    const noEnvThreads: ThreadLookupInput[] = [];
+
+    for (const thread of threads) {
+      const explicit = explicitByThread.get(thread.id);
+      if (explicit?.direct) {
+        directResolutions.push({ ref: explicit.direct, thread });
+      } else if (thread.environmentId === null) {
+        noEnvThreads.push(thread);
+      } else {
+        envThreads.push(thread);
+      }
+    }
+
+    const envResolutions =
+      envThreads.length > 0
+        ? await lookupEnvironments(
+            envThreads.map((thread) => thread.environmentId as string),
+            options,
+          )
+        : new Map<string, PrResolution>();
+
+    const fallbackResolutions: { thread: ThreadLookupInput; ref: PullRequestRef }[] = [];
+    for (const thread of noEnvThreads) {
+      const fallback = explicitByThread.get(thread.id)?.taskFallback;
+      if (fallback) {
+        fallbackResolutions.push({ ref: fallback, thread });
+      } else {
+        resolved.set(thread.id, { kind: "no_pr" });
+      }
+    }
+
+    for (const thread of envThreads) {
+      const envResolution = envResolutions.get(thread.environmentId as string) ?? {
+        kind: "no_pr" as const,
+      };
+      const fallback = explicitByThread.get(thread.id)?.taskFallback;
+      if (envResolution.kind === "no_pr" && fallback) {
+        fallbackResolutions.push({ ref: fallback, thread });
+      } else {
+        resolved.set(thread.id, envResolution);
+      }
+    }
+
+    await Promise.all(
+      [...directResolutions, ...fallbackResolutions].map(async ({ thread, ref }) => {
+        resolved.set(thread.id, await resolveExplicitTarget(ref, thread.environmentId, hostCache));
+      }),
+    );
+
+    return resolved;
+  };
+
   const resolvePr = async function resolvePr(
     threadId: string,
     options?: LookupOptions,
   ): Promise<PrResolution> {
     const { environmentId } = await sdk.threads.get({ threadId });
-    if (environmentId === null) {
-      return { kind: "no_pr" };
-    }
-    return resolveEnvironmentPr(environmentId, options);
+    const results = await resolveThreadPrs([{ environmentId, id: threadId }], options);
+    return results.get(threadId) ?? { kind: "no_pr" };
   };
 
   return {
     resolveEnvironmentPr,
     resolveEnvironmentPrs,
     resolvePr,
+    resolveThreadPrs,
   };
 };

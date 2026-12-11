@@ -480,7 +480,11 @@ describe("basic list PR lifecycle without optional plugins", () => {
     const reader = createWorkStatusReader({
       now: () => new Date(),
       plugins: bb.sdk.plugins,
-      store: { getTask: () => task, listTaskThreads: () => attached },
+      store: {
+        getTask: () => task,
+        listTaskPullRequestLinksForTasks: () => new Map(),
+        listTaskThreads: () => attached,
+      },
       threads: bb.sdk.threads,
     });
     const first = await reader([task.id], refresh(1, "start"));

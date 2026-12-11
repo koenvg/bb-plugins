@@ -893,6 +893,194 @@ Usage:
       "stdout": "",
     },
   },
+  "pr": {
+    "help": {
+      "exitCode": 0,
+      "stderr": "",
+      "stdout": "bb tasks pr — Link, unlink, or list explicit pull requests on a task
+
+Usage:
+  bb tasks pr [<subcommand...>] [--json]
+
+Subcommands:
+  bb tasks pr link    Link a GitHub pull request URL to a task
+  bb tasks pr unlink  Remove an explicit pull request link from a task
+  bb tasks pr list    List explicit pull request links on a task
+
+Arguments:
+  <subcommand...>  One of: link, unlink, list
+
+Options:
+  --json      Emit machine-readable JSON
+  --help, -h  Show this help and exit
+",
+    },
+    "jsonError": {
+      "exitCode": 1,
+      "stderr": "unknown option '--unknown-option'
+
+Usage:
+  bb tasks pr [<subcommand...>] [--json]
+",
+      "stdout": "{
+  "ok": false,
+  "error": {
+    "code": "unknown_option",
+    "message": "unknown option '--unknown-option'",
+    "hint": "bb tasks pr [<subcommand...>] [--json]"
+  }
+}
+",
+    },
+    "textError": {
+      "exitCode": 1,
+      "stderr": "unknown option '--unknown-option'
+
+Usage:
+  bb tasks pr [<subcommand...>] [--json]
+",
+      "stdout": "",
+    },
+  },
+  "pr link": {
+    "help": {
+      "exitCode": 0,
+      "stderr": "",
+      "stdout": "bb tasks pr link — Link a GitHub pull request URL to a task
+
+Usage:
+  bb tasks pr link <key-or-id> <url> [--thread <thread-id>] [--no-thread] [--json]
+
+Arguments:
+  <key-or-id>  Task key such as ABC-12 (case-insensitive) or its ULID (required)
+  <url>        GitHub pull request URL (https://github.com/<owner>/<repo>/pull/<number>) (required)
+
+Options:
+  --thread <thread-id>  Thread to associate with this PR; defaults to BB_THREAD_ID or the invoking thread
+  --no-thread           Link the PR to the task without binding a specific thread
+  --json                Emit machine-readable JSON
+  --help, -h            Show this help and exit
+
+Rules:
+  At most one of:  --thread, --no-thread
+",
+    },
+    "jsonError": {
+      "exitCode": 1,
+      "stderr": "unknown option '--unknown-option'
+
+Usage:
+  bb tasks pr link <key-or-id> <url> [--thread <thread-id>] [--no-thread] [--json]
+",
+      "stdout": "{
+  "ok": false,
+  "error": {
+    "code": "unknown_option",
+    "message": "unknown option '--unknown-option'",
+    "hint": "bb tasks pr link <key-or-id> <url> [--thread <thread-id>] [--no-thread] [--json]"
+  }
+}
+",
+    },
+    "textError": {
+      "exitCode": 1,
+      "stderr": "unknown option '--unknown-option'
+
+Usage:
+  bb tasks pr link <key-or-id> <url> [--thread <thread-id>] [--no-thread] [--json]
+",
+      "stdout": "",
+    },
+  },
+  "pr list": {
+    "help": {
+      "exitCode": 0,
+      "stderr": "",
+      "stdout": "bb tasks pr list — List explicit pull request links on a task
+
+Usage:
+  bb tasks pr list <key-or-id> [--json]
+
+Arguments:
+  <key-or-id>  Task key such as ABC-12 (case-insensitive) or its ULID (required)
+
+Options:
+  --json      Emit machine-readable JSON
+  --help, -h  Show this help and exit
+",
+    },
+    "jsonError": {
+      "exitCode": 1,
+      "stderr": "unknown option '--unknown-option'
+
+Usage:
+  bb tasks pr list <key-or-id> [--json]
+",
+      "stdout": "{
+  "ok": false,
+  "error": {
+    "code": "unknown_option",
+    "message": "unknown option '--unknown-option'",
+    "hint": "bb tasks pr list <key-or-id> [--json]"
+  }
+}
+",
+    },
+    "textError": {
+      "exitCode": 1,
+      "stderr": "unknown option '--unknown-option'
+
+Usage:
+  bb tasks pr list <key-or-id> [--json]
+",
+      "stdout": "",
+    },
+  },
+  "pr unlink": {
+    "help": {
+      "exitCode": 0,
+      "stderr": "",
+      "stdout": "bb tasks pr unlink — Remove an explicit pull request link from a task
+
+Usage:
+  bb tasks pr unlink <key-or-id> <url> [--json]
+
+Arguments:
+  <key-or-id>  Task key such as ABC-12 (case-insensitive) or its ULID (required)
+  <url>        GitHub pull request URL (https://github.com/<owner>/<repo>/pull/<number>) (required)
+
+Options:
+  --json      Emit machine-readable JSON
+  --help, -h  Show this help and exit
+",
+    },
+    "jsonError": {
+      "exitCode": 1,
+      "stderr": "unknown option '--unknown-option'
+
+Usage:
+  bb tasks pr unlink <key-or-id> <url> [--json]
+",
+      "stdout": "{
+  "ok": false,
+  "error": {
+    "code": "unknown_option",
+    "message": "unknown option '--unknown-option'",
+    "hint": "bb tasks pr unlink <key-or-id> <url> [--json]"
+  }
+}
+",
+    },
+    "textError": {
+      "exitCode": 1,
+      "stderr": "unknown option '--unknown-option'
+
+Usage:
+  bb tasks pr unlink <key-or-id> <url> [--json]
+",
+      "stdout": "",
+    },
+  },
   "preset": {
     "help": {
       "exitCode": 0,
@@ -1455,6 +1643,9 @@ Commands:
   bb tasks attach             Attach an existing agent thread to a task
   bb tasks detach             Detach an agent thread from a task
   bb tasks threads            List agent threads attached to a task
+  bb tasks pr link            Link a GitHub pull request URL to a task
+  bb tasks pr unlink          Remove an explicit pull request link from a task
+  bb tasks pr list            List explicit pull request links on a task
   bb tasks seed-demo          Create sample folders, projects, labels, tasks
 
 Run \`bb tasks <command> --help\` for a command's arguments and options.
@@ -1499,6 +1690,9 @@ Commands:
   bb tasks attach             Attach an existing agent thread to a task
   bb tasks detach             Detach an agent thread from a task
   bb tasks threads            List agent threads attached to a task
+  bb tasks pr link            Link a GitHub pull request URL to a task
+  bb tasks pr unlink          Remove an explicit pull request link from a task
+  bb tasks pr list            List explicit pull request links on a task
   bb tasks seed-demo          Create sample folders, projects, labels, tasks
 
 Run \`bb tasks <command> --help\` for a command's arguments and options.
@@ -1553,6 +1747,9 @@ Commands:
   bb tasks attach             Attach an existing agent thread to a task
   bb tasks detach             Detach an agent thread from a task
   bb tasks threads            List agent threads attached to a task
+  bb tasks pr link            Link a GitHub pull request URL to a task
+  bb tasks pr unlink          Remove an explicit pull request link from a task
+  bb tasks pr list            List explicit pull request links on a task
   bb tasks seed-demo          Create sample folders, projects, labels, tasks
 
 Run \`bb tasks <command> --help\` for a command's arguments and options.

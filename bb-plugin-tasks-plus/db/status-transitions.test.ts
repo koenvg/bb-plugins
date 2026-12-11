@@ -67,9 +67,14 @@ const expectRows = function expectRows(
 };
 
 const version13 = function version13(f: Fixture) {
-  f.db.exec(`DROP TRIGGER IF EXISTS task_status_transitions_tasks_update;
+  f.db.exec(`DROP TRIGGER IF EXISTS task_list_revision_pull_requests_insert;
+    DROP TRIGGER IF EXISTS task_list_revision_pull_requests_update;
+    DROP TRIGGER IF EXISTS task_list_revision_pull_requests_delete;
+    DROP TABLE IF EXISTS task_pull_requests;
+    DROP TABLE IF EXISTS task_thread_inheritance;
+    DROP TRIGGER IF EXISTS task_status_transitions_tasks_update;
     DROP TABLE IF EXISTS task_status_transitions;
-    DELETE FROM schema_version WHERE version = 14;`);
+    DELETE FROM schema_version WHERE version >= 14;`);
 };
 
 describe("persisted task status transitions", () => {
@@ -312,7 +317,7 @@ describe("status transition migration 14", () => {
     ).toEqual(versions);
     expectRows(f, []);
     const migrated = f.db.prepare("SELECT * FROM schema_version ORDER BY version").all();
-    expect(migrated).toHaveLength(14);
+    expect(migrated).toHaveLength(15);
     initializeTasksSchema(f.db);
     expect(f.db.prepare("SELECT * FROM schema_version ORDER BY version").all()).toEqual(migrated);
     expect(f.db.prepare("SELECT * FROM tasks ORDER BY id").all()).toEqual(tasks);
