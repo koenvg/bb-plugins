@@ -136,32 +136,38 @@ const spawnCatalog = async function spawnCatalog(
     });
     sendToChild = (message) => child.sendChannel(message);
     const ready = (async (): Promise<Record<string, unknown>> => {
-      const data = await child.requestOk({ type: "get_state" });
-      await channel.awaitReady(2000);
-      await (() => {
-        const {
-          promise: pendingPromise,
-          resolve: resolveScope,
-          reject: fail,
-        } = Promise.withResolvers<undefined>();
-        try {
-          const timeout = setTimeout(() => resolveScope(undefined), 2000);
-          timeout.unref?.();
-          settleModelScopeRequest = () => {
-            clearTimeout(timeout);
-            resolveScope(undefined);
-          };
-          child.sendChannel({
-            id: "catalog-model-scope",
-            kind: "request",
-            method: "model-scope",
-          });
-        } catch (error) {
-          fail(error);
-        }
-        return pendingPromise;
-      })();
-      return typeof data === "object" && data !== null ? (data as Record<string, unknown>) : {};
+      try {
+        const data = await child.requestOk({ type: "get_state" });
+        await channel.awaitReady(2000);
+        await (() => {
+          const {
+            promise: pendingPromise,
+            resolve: resolveScope,
+            reject: fail,
+          } = Promise.withResolvers<undefined>();
+          try {
+            const timeout = setTimeout(() => resolveScope(undefined), 2000);
+            timeout.unref?.();
+            settleModelScopeRequest = () => {
+              clearTimeout(timeout);
+              resolveScope(undefined);
+            };
+            child.sendChannel({
+              id: "catalog-model-scope",
+              kind: "request",
+              method: "model-scope",
+            });
+          } catch (error) {
+            fail(error);
+          }
+          return pendingPromise;
+        })();
+        return typeof data === "object" && data !== null ? (data as Record<string, unknown>) : {};
+      } catch (error) {
+        child.kill();
+        await child.waitForExit();
+        throw error;
+      }
     })();
     return {
       channel,
