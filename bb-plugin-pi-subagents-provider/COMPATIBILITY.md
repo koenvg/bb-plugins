@@ -1,12 +1,12 @@
 # Compatibility and verification limits
 
-| Component    | Declared/tested boundary                                                                                                                 |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Node         | 26.0.0 or newer within Node 26                                                                                                           |
-| BB           | Manifest accepts `0.49.x`, `0.50.1`, and `0.51.0`. Build tooling stays pinned to `0.50.1`.                                               |
-| Public SDK   | 0.6.157; manifest accepts 0.6.132 through 0.6.x; development and runtime alias pins match                                                |
-| Pi           | Inherited Default install gate: 0.84.0 or newer. Shared speed integration and development type contracts: 1.8.0.                         |
-| pi-subagents | Not installed/enabled by this provider. Public RPC v1 and inspection contracts were statically checked at 0.75.0; no live certification. |
+| Component    | Declared/tested boundary                                                                                                                                                                                                                       |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node         | 26.0.0 or newer within Node 26                                                                                                                                                                                                                 |
+| BB           | Manifest accepts `>=0.49.0` (matching the other BB 0.49+ plugins). BB treats `engines.bbPluginSdk` (`>=0.6.132 <0.7.0`) only as a minimum on `0.x`, so the daily workflow is the strict ceiling check. Build tooling stays pinned to `0.50.1`. |
+| Public SDK   | 0.6.157; manifest accepts 0.6.132 through 0.6.x; development and runtime alias pins match                                                                                                                                                      |
+| Pi           | Inherited Default install gate: 0.84.0 or newer. Shared speed integration and development type contracts: 1.8.0.                                                                                                                               |
+| pi-subagents | Not installed/enabled by this provider. Public RPC v1 and inspection contracts were statically checked at 0.75.0; no live certification.                                                                                                       |
 
 Credential-free tests drive the real bridge through a scripted Pi RPC child and use published SDK harnesses. They cover prompts, native tool translation, dynamic tools, model/reasoning choices, select/confirm/input/editor dialogs, native skill roots, checkpoint forks, compaction, process handling, RPC framing, and bridge conformance. They do not prove compatibility with every later Pi release or with a live authenticated model.
 
@@ -17,6 +17,8 @@ The normal CI suite uses the committed dependency pins. The [latest-release work
 On PR #403, BB `0.50.1` with SDK `0.6.157` passed the CLI version, official `types --check`, TypeScript, package tests, and build checks. Only declared BB version admission failed. The manifest now admits that BB release, but the source checks did not verify installed lifecycle acceptance.
 
 The manifest also admits BB `0.51.0` after local build and runtime activation checks against BB `0.51.0` (SDK `0.6.216`). Package build tooling and SDK pins remain on `0.50.1` and `0.6.157` until a dedicated SDK alignment update. This does not establish full installed lifecycle acceptance on BB `0.51.0`.
+
+The manifest now uses `engines.bb: ">=0.49.0"` so minor BB upgrades no longer fail load-time admission on every release. BB treats `engines.bbPluginSdk: ">=0.6.132 <0.7.0"` only as a minimum on the `0.x` line and does not enforce `<0.7.0` as a runtime ceiling. The daily latest-release workflow enforces strict `Bun.semver.satisfies` on both ranges and checks `bb-app@latest` and its SDK. The bridge `initialize` response also explicitly declares `mcpServers: { http: false }` for BB `0.52.0` (SDK `0.6.255`). Package build tooling and SDK pins remain on `0.50.1` and `0.6.157` until a dedicated SDK alignment update. This does not establish full installed lifecycle acceptance on BB `0.52.0`.
 
 A newer release outside the declared ranges requires a support review, even when the source checks pass. A separate metadata query records the independently latest published SDK without installing it. A version mismatch or lookup failure is advisory and does not affect the blocking checks. The always-run summary and retained artifacts show the candidate SDK, latest published SDK when available, exact query exit code, and `matched`, `different`, or `unavailable` status. The workflow never changes source pins or engine ranges, promotes dependencies, installs the plugin into a running BB instance, or starts model sessions. A successful source check does not establish installed lifecycle acceptance. Scheduled checks begin only after the workflow reaches the repository's default branch.
 

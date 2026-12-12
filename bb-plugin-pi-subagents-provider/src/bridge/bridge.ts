@@ -1159,6 +1159,7 @@ const handleRequest = async function handleRequest(
           commands: { list: false },
           fork: "checkpoint",
           grammarVersions: [THREAD_DELTA_GRAMMAR_V3, THREAD_DELTA_GRAMMAR_V3],
+          mcpServers: { http: false },
           sessionRestore: true,
           skills: { configure: true },
           steerMode: "inject",

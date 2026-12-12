@@ -22,13 +22,15 @@ afterEach(async () => {
   await harness.teardown();
 });
 
-it("declares that provider command listing is unsupported during initialization", async () => {
+it("declares unsupported command listing and HTTP MCP servers during initialization", async () => {
   const response = await harness.request(1, "initialize", {
     client: { name: "test", version: "0" },
     grammarVersions: [3, 3],
     protocolVersion: 2,
   });
-  expect(response.result).toMatchObject({ capabilities: { commands: { list: false } } });
+  expect(response.result).toMatchObject({
+    capabilities: { commands: { list: false }, mcpServers: { http: false } },
+  });
 });
 
 it("passes the canonical protocol suite against a scripted pi rpc child", async () => {
