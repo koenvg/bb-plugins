@@ -60,6 +60,9 @@ describe("standalone packaging", () => {
             (violation.file === "src/bridge/fake-pi-rpc.mjs" &&
               violation.reason === "dynamic-specifier" &&
               violation.specifier === "loadUrl.href") ||
+            (violation.file === "src/bridge/test-support.ts" &&
+              violation.reason === "outside-allowlist" &&
+              violation.specifier === "@get-bb/plugin-sdk/testing") ||
             (violation.file === "src/bridge/codex-speed-source.test.ts" &&
               ((violation.reason === "outside-allowlist" &&
                 violation.specifier === "@koenvg/pi-openai-codex-speed") ||
