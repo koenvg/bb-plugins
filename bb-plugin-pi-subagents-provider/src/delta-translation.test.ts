@@ -1775,6 +1775,69 @@ describe("pi delta translation equivalence", () => {
     expect(harness.openTurnId()).toBe("");
   });
 
+  it("omits noTurnFallback on tool_execution_update deltas while keeping it on tool_execution_start", () => {
+    const translator = createPiDeltaTranslator({
+      resolveModelContextWindow: builtinCatalogResolver,
+    });
+    const context = { threadId: THREAD_ID };
+
+    const startDeltas = translator.translate(
+      {
+        args: { command: "echo hi" },
+        toolCallId: "tool-bash-1",
+        toolName: "bash",
+        type: "tool_execution_start",
+      },
+      context,
+    );
+    expect(startDeltas).toEqual([
+      expect.objectContaining({
+        kind: "item.open",
+        noTurnFallback: expect.objectContaining({
+          rawType: "sdk/tool_execution_start",
+        }),
+      }),
+    ]);
+
+    const bashUpdateDeltas = translator.translate(
+      {
+        partialResult: {
+          content: [{ text: "hi\n", type: "text" }],
+        },
+        toolCallId: "tool-bash-1",
+        toolName: "bash",
+        type: "tool_execution_update",
+      },
+      context,
+    );
+    expect(bashUpdateDeltas).toEqual([
+      {
+        key: { providerItemId: "tool-bash-1" },
+        kind: "command.outputSnapshot",
+        text: "hi\n",
+      },
+    ]);
+
+    const readUpdateDeltas = translator.translate(
+      {
+        partialResult: {
+          content: [{ text: "partial output", type: "text" }],
+        },
+        toolCallId: "tool-read-1",
+        toolName: "read",
+        type: "tool_execution_update",
+      },
+      context,
+    );
+    expect(readUpdateDeltas).toEqual([
+      {
+        key: { providerItemId: "tool-read-1" },
+        kind: "item.progress",
+        message: "partial output",
+      },
+    ]);
+  });
+
   it("ignores auto retry notifications for now", () => {
     const harness = createHarness();
 

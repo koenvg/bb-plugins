@@ -965,7 +965,6 @@ export const createPiDeltaTranslator = function createPiDeltaTranslator(
             ...parentRefField,
           },
           kind: "command.outputSnapshot",
-          noTurnFallback: noTurnFallbackFor(piEvent.data, context),
           text: snapshot,
         },
       ];
@@ -978,7 +977,6 @@ export const createPiDeltaTranslator = function createPiDeltaTranslator(
         },
         kind: "item.progress",
         message: extractPiToolProgressText(piEvent.data),
-        noTurnFallback: noTurnFallbackFor(piEvent.data, context),
       },
     ];
   };
