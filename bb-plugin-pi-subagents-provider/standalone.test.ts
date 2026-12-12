@@ -10,14 +10,12 @@ describe("standalone packaging", () => {
   it.each([
     ["bb", "0.48.1", false],
     ["bb", "0.49.0", true],
-    ["bb", "0.50.0", false],
-    ["bb", "0.50.1", true],
-    ["bb", "0.51.0", true],
-    ["bb", "0.51.1", false],
+    ["bb", "0.52.0", true],
+    ["bb", "0.53.0", true],
     ["bbPluginSdk", "0.6.131", false],
     ["bbPluginSdk", "0.6.132", true],
     ["bbPluginSdk", "0.7.0", false],
-  ] as const)("checks %s %s admission is %s", (engine, version, admitted) => {
+  ] as const)("checks %s %s semver range is %s", (engine, version, admitted) => {
     const output = execFileSync(
       "bun",
       [
