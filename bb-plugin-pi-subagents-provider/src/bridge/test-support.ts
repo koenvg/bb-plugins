@@ -1,5 +1,4 @@
-import { ChildProcess } from "node:child_process";
-import { channel } from "node:diagnostics_channel";
+import type { ChildProcess } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -13,6 +12,7 @@ import type {
   BridgeJsonRpcObject,
   BridgeJsonRpcOutputMessage,
 } from "@get-bb/plugin-sdk/provider-bridge/testing";
+import { experimental_trackChildProcesses } from "@get-bb/plugin-sdk/testing";
 import { experimental_closeAllForTests, handleLine } from "./bridge.js";
 import { PI_BRIDGE_ARGS_ENV, PI_BRIDGE_COMMAND_ENV } from "./rpc-child.js";
 import { PI_BRIDGE_SESSION_DIR_ENV } from "./session-paths.js";
@@ -75,6 +75,12 @@ export interface FakePiBridgeHarness {
   teardown: () => Promise<void>;
 }
 
+export const fakePiPids = function fakePiPids(children: readonly ChildProcess[]): number[] {
+  return children.flatMap((child) =>
+    child.spawnargs.includes(fakePiPath) && child.pid !== undefined ? [child.pid] : [],
+  );
+};
+
 export const startFakePiBridge = async function startFakePiBridge(
   options: StartFakePiBridgeOptions,
 ): Promise<FakePiBridgeHarness> {
@@ -92,18 +98,7 @@ export const startFakePiBridge = async function startFakePiBridge(
   }
   const harness = createBridgeJsonRpcTestHarness(handleLine);
   const pendingRequests = new Set<Promise<BridgeJsonRpcOutputMessage>>();
-  const children: ChildProcess[] = [];
-  const childProcessChannel = channel("child_process");
-  const onChildProcess = (message: unknown): void => {
-    if (
-      typeof message === "object" &&
-      message !== null &&
-      "process" in message &&
-      message.process instanceof ChildProcess
-    ) {
-      children.push(message.process);
-    }
-  };
+  const children = experimental_trackChildProcesses();
   let nextHarnessRequestId = FIRST_HARNESS_REQUEST_ID;
   const bridge: FakePiBridgeHarness = {
     deltasOf(threadId) {
@@ -118,12 +113,12 @@ export const startFakePiBridge = async function startFakePiBridge(
       const lines = existsSync(processLogPath)
         ? readFileSync(processLogPath, "utf-8").split("\n").filter(Boolean)
         : [];
-      const spawned: number[] = [];
-      const exited: number[] = [];
-      for (const line of lines) {
+      const spawned = lines.flatMap((line) => {
         const [step, pid] = line.split(":");
-        (step === "spawn" ? spawned : exited).push(Number(pid));
-      }
+        return step === "spawn" ? [Number(pid)] : [];
+      });
+      const running = new Set(bridge.runningChildPids());
+      const exited = fakePiPids(children.children).filter((pid) => !running.has(pid));
       return { exited, spawned };
     },
     request(id, method, params) {
@@ -162,14 +157,7 @@ export const startFakePiBridge = async function startFakePiBridge(
       return pending.finally(() => pendingRequests.delete(pending));
     },
     runningChildPids() {
-      return children.flatMap((child) =>
-        child.spawnargs.includes(fakePiPath) &&
-        child.pid !== undefined &&
-        child.exitCode === null &&
-        child.signalCode === null
-          ? [child.pid]
-          : [],
-      );
+      return fakePiPids(children.running());
     },
     sessionDir,
     startThread(threadId, extra = {}) {
@@ -192,7 +180,7 @@ export const startFakePiBridge = async function startFakePiBridge(
           "fake Pi processes to exit",
         );
       } finally {
-        childProcessChannel.unsubscribe(onChildProcess);
+        children.dispose();
         harness.restore();
         vi.unstubAllEnvs();
         await rm(workspaceDir, {
@@ -259,7 +247,6 @@ export const startFakePiBridge = async function startFakePiBridge(
     },
     workspaceDir,
   };
-  childProcessChannel.subscribe(onChildProcess);
   if (options.initialize) {
     try {
       await bridge.request(INITIALIZE_ID, "initialize", {

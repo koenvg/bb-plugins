@@ -887,6 +887,10 @@ const handle = async function handle(command) {
       return;
     }
     case "get_state": {
+      if (process.env.FAKE_PI_FAIL_GET_STATE === "1") {
+        respondError(id, "get_state", "probe failed");
+        return;
+      }
       respond(id, "get_state", {
         autoCompactionEnabled: true,
         followUpMode: "one-at-a-time",
