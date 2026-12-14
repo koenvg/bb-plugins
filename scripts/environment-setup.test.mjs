@@ -43,6 +43,12 @@ const runSetup = function runSetup(t, options = {}) {
   for (const name of [".bb-env-setup.sh", ".bun-version", "package.json", "bun.lock"]) {
     copyFileSync(join(repository, name), join(root, name));
   }
+  mkdirSync(join(root, "scripts"), { recursive: true });
+  copyFileSync(
+    join(repository, "scripts", "setup-git-hooks.sh"),
+    join(root, "scripts", "setup-git-hooks.sh"),
+  );
+  mkdirSync(join(root, ".githooks"), { recursive: true });
   for (const directory of installed.slice(1)) {
     mkdirSync(join(root, directory), { recursive: true });
     writeFileSync(join(root, directory, "package.json"), "{}");

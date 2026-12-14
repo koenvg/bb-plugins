@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ ! -t 0 ]; then
+  seen_ref=0
+  all_deletes=1
+  while read -r local_ref local_oid _remote_ref _remote_oid || [ -n "${local_ref:-}" ]; do
+    if [ -z "${local_ref:-}" ] && [ -z "${local_oid:-}" ]; then
+      continue
+    fi
+    seen_ref=1
+    if [[ ! "${local_oid:-}" =~ ^0+$ ]]; then
+      all_deletes=0
+    fi
+  done
+  if [ "$seen_ref" -eq 1 ] && [ "$all_deletes" -eq 1 ]; then
+    exit 0
+  fi
+fi
+
+repo_root="$(git rev-parse --show-toplevel)"
+while IFS= read -r git_var; do
+  if [ -n "$git_var" ]; then
+    unset "$git_var"
+  fi
+done < <(git rev-parse --local-env-vars)
+cd "$repo_root"
+
+if ! command -v bun >/dev/null 2>&1; then
+  echo "pre-push: Bun is required on PATH to run pre-push checks." >&2
+  exit 1
+fi
+
+checks=(
+  "format:check"
+  "lint"
+  "check"
+)
+
+for check in "${checks[@]}"; do
+  echo "pre-push: running $check (bun --no-install run $check)"
+  status=0
+  bun --no-install run "$check" </dev/null || status=$?
+  if [ "$status" -ne 0 ]; then
+    echo "pre-push: check failed: $check (exit $status)" >&2
+    exit "$status"
+  fi
+done
+
+echo "pre-push: all checks passed (format:check, lint, check)"
