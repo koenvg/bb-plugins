@@ -28,6 +28,8 @@ echo "Installing locked workspace development dependencies"
 bun install --frozen-lockfile
 echo "Building shared Markdown for plugin consumers"
 (cd packages/markdown-document && bun run build)
+echo "Wiring repository Git hooks"
+"${BASH:-bash}" scripts/setup-git-hooks.sh
 
 echo "Local dependency setup complete. BB plugins were not installed or reloaded."
 echo "Browser tests and Tasks Plus checks also need browser binaries and the SQLite CLI."
