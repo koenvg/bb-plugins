@@ -18,6 +18,18 @@ import test from "node:test";
 const { dirname, join } = nodePath;
 
 const repository = dirname(import.meta.dirname);
+const localGitEnvVars = execFileSync("git", ["rev-parse", "--local-env-vars"], {
+  encoding: "utf-8",
+})
+  .split(/\r?\n/u)
+  .filter(Boolean);
+const isolatedGitEnv = function isolatedGitEnv(overrides = {}) {
+  const env = { ...process.env };
+  for (const key of localGitEnvVars) {
+    Reflect.deleteProperty(env, key);
+  }
+  return { ...env, ...overrides };
+};
 const sdk = "@get-bb/plugin-sdk";
 const alias = "@get-bb/plugin-sdk-runtime";
 const names = ["bb-plugin-alpha", "bb-plugin-beta"];
@@ -1086,4 +1098,74 @@ test("preview plans package CLI checks without executing or installing them", (t
     false,
   );
   f.preserved();
+});
+
+test("fixture git and sdk subprocesses ignore caller local Git env vars and leave caller repo untouched", (t) => {
+  const canary = realpathSync(mkdtempSync(join(tmpdir(), "bb sdk caller ")));
+  t.after(() => rmSync(canary, { force: true, recursive: true }));
+  const canaryGit = (...args) =>
+    execFileSync("git", args, {
+      cwd: canary,
+      encoding: "utf-8",
+      env: isolatedGitEnv(),
+    }).trim();
+  canaryGit("init", "--quiet", "-b", "main");
+  writeFileSync(join(canary, "canary.txt"), "caller repo\n");
+  canaryGit("add", "canary.txt");
+  canaryGit(
+    "-c",
+    "user.name=Caller fixture",
+    "-c",
+    "user.email=caller@example.invalid",
+    "commit",
+    "--quiet",
+    "-m",
+    "caller initial",
+  );
+  const canaryHead = canaryGit("rev-parse", "HEAD");
+  const canaryGitDir = join(canary, ".git");
+  const cases = [
+    { GIT_DIR: canaryGitDir },
+    {
+      GIT_ALTERNATE_OBJECT_DIRECTORIES: join(canaryGitDir, "objects"),
+      GIT_COMMON_DIR: canaryGitDir,
+      GIT_INDEX_FILE: join(canaryGitDir, "index"),
+      GIT_OBJECT_DIRECTORY: join(canaryGitDir, "objects"),
+      GIT_PREFIX: "subdir/",
+      GIT_WORK_TREE: canary,
+    },
+  ];
+  for (const leaked of cases) {
+    const saved = new Map();
+    for (const [key, value] of Object.entries(leaked)) {
+      saved.set(key, process.env[key]);
+      process.env[key] = value;
+    }
+    try {
+      const f = fixture(t);
+      const fixtureHead = f.git("rev-parse", "HEAD");
+      assert.notEqual(fixtureHead, canaryHead);
+      const audit = f.run(["audit"]);
+      assert.equal(audit.status, 1);
+      assert.equal(audit.report.error, null);
+      assert.equal(audit.report.checkouts[0].path, f.root);
+      assert.equal(audit.report.checkouts[0].head, fixtureHead);
+      assert.equal(audit.report.checkouts[0].dirty, false);
+      const applied = f.run(f.apply());
+      success(applied);
+      assert.equal(f.git("diff", "--name-only"), `${names[0]}/package.json\nbun.lock`);
+    } finally {
+      for (const [key, previous] of saved) {
+        if (previous === undefined) {
+          Reflect.deleteProperty(process.env, key);
+        } else {
+          process.env[key] = previous;
+        }
+      }
+    }
+    assert.equal(canaryGit("rev-parse", "HEAD"), canaryHead);
+    assert.equal(canaryGit("rev-list", "--count", "HEAD"), "1");
+    assert.equal(canaryGit("status", "--porcelain"), "");
+    assert.equal(readFileSync(join(canary, "canary.txt"), "utf-8"), "caller repo\n");
+  }
 });
