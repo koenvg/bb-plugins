@@ -43,7 +43,6 @@ const work: [string, Partial<PluginSidebarThread>][] = [
   ["stopping", { status: "stopping" }],
   ["a workflow", { activity: activity({ workflows: 1 }) }],
   ["a background agent", { activity: activity({ backgroundAgents: 1 }) }],
-  ["a background command", { activity: activity({ backgroundCommands: 1 }) }],
   ["plan mode", { activity: activity({ planMode: 1 }) }],
   ["a queued message", { queuedWork: "waiting" }],
 ];
@@ -86,6 +85,15 @@ describe("tree-wide tab priority", () => {
       expect(shape(threads, "inflight")).toEqual(tree);
     });
   });
+
+  it.each(["top", "mid", "leaf"])(
+    "puts the conflicted tree in Needs attention when %s only runs a background command",
+    (id) => {
+      const threads = rows({ [id]: { activity: activity({ backgroundCommands: 1 }) } });
+      expect(shape(threads, "attention")).toEqual(tree);
+      expect(shape(threads, "inflight")).toEqual([]);
+    },
+  );
 
   describe.each(["top", "mid", "leaf"])("rowStatus at %s", (id) => {
     const statuses = (tone: PluginSidebarThreadRowStatus["tone"]) =>
