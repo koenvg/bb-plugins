@@ -160,7 +160,8 @@ if (command === "bb" && args.join(" ") === "--version") {
   for (const name of ["bb", "bun", "sqlite3"]) {
     writeFileSync(join(bin, name), stub, { mode: 0o755 });
   }
-  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf-8" }).trim();
+  const git = (...args) =>
+    execFileSync("git", args, { cwd: root, encoding: "utf-8", env: isolatedGitEnv() }).trim();
   git("init", "--quiet");
   const commit = () => {
     git("add", ".");
@@ -220,14 +221,13 @@ if (command === "bb" && args.join(" ") === "--version") {
         {
           cwd,
           encoding: "utf-8",
-          env: {
-            ...process.env,
+          env: isolatedGitEnv({
             BB_CLI: join(bin, "bb"),
             PATH: `${bin}:${process.env.PATH}`,
             SDK_CASE: JSON.stringify(options),
             SDK_ROOT: root,
             SDK_TRACE: tracePath,
-          },
+          }),
           timeout: 30_000,
         },
       );

@@ -56,7 +56,9 @@ const fixture = function fixture(t, exits = {}, missing = []) {
   const home = realpathSync(mkdtempSync(join(tmpdir(), "bb checks ")));
   t.after(() => rmSync(home, { force: true, recursive: true }));
   const root = join(home, "checkout with spaces");
-  execFileSync("git", ["clone", "--quiet", "--shared", "--no-checkout", repository, root]);
+  execFileSync("git", ["clone", "--quiet", "--shared", "--no-checkout", repository, root], {
+    env: isolatedGitEnv(),
+  });
   mkdirSync(join(root, "scripts"));
   const runner = join(repository, "scripts/checks.mjs");
   if (existsSync(runner)) {
@@ -105,13 +107,12 @@ process.exit(JSON.parse(process.env.CHECK_EXITS)[id] ?? 0);
       return spawnSync(process.execPath, ["--no-install", "run", ...args], {
         cwd: root,
         encoding: "utf-8",
-        env: {
-          ...process.env,
+        env: isolatedGitEnv({
           CHECK_EVIDENCE: evidence,
           CHECK_EXITS: JSON.stringify(exits),
           CHECK_TRACE: traceFile,
           ...extraEnv,
-        },
+        }),
         timeout: 30_000,
       });
     },
