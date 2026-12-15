@@ -70,7 +70,7 @@ The Needs attention and In flight tabs SHALL show only active, non-hidden, non-s
 
 ### Requirement: Thread signals decide the tab first
 
-The replacement SHALL apply these rules in order, and the first match SHALL decide. A thread that waits for an approval or an answer, has an unread error, or has a queued message that failed to send SHALL be in Needs attention. Next, a thread with unread output SHALL be in Needs attention. Next, a thread that runs, has background work, or has a queued message that waits SHALL be in In flight. Next, a thread with an active descendant thread SHALL be in In flight.
+The replacement SHALL apply these rules in order, and the first match SHALL decide. A thread that waits for an approval or an answer, has an unread error, or has a queued message that failed to send SHALL be in Needs attention. Next, a thread with unread output SHALL be in Needs attention. Next, a thread that runs, has background work, or has a queued message that waits SHALL be in In flight. Next, a thread with an active descendant thread SHALL be in In flight. Background work SHALL mean a workflow, a background agent, or plan mode. A background command alone SHALL NOT count as background work, because it is often a long-lived server or watcher.
 
 #### Scenario: Thread waits for an approval
 
@@ -91,6 +91,11 @@ The replacement SHALL apply these rules in order, and the first match SHALL deci
 
 - **WHEN** an idle, read thread has a background agent running
 - **THEN** the thread is in In flight
+
+#### Scenario: Background command only
+
+- **WHEN** an idle, read thread with no PR has only a background command running
+- **THEN** the thread is in Needs attention
 
 #### Scenario: Parent waits for a running child
 

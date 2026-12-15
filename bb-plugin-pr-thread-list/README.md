@@ -30,6 +30,8 @@ The tabs above the rows are **Needs attention**, **In flight**, and **All**. The
 | Open PR has checks running or waits for a required review                                                | In flight                             |
 | Any other PR (ready, draft, behind, blocked, merged, closed)                                             | Needs attention                       |
 
+Background work means a workflow, a background agent, or plan mode. A background command alone (for example a dev server) does not keep a thread in flight.
+
 A thread tree moves as one unit. The first matching tree-wide rule decides its tab:
 
 1. If any eligible member needs input or approval, has unread output or an unread error, has a failed queued message, or has a plugin row status with the error tone, the whole tree shows in **Needs attention**.

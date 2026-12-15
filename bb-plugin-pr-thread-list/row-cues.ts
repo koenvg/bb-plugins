@@ -31,13 +31,16 @@ export const needsAttention = function needsAttention(thread: PluginSidebarThrea
   );
 };
 
+const hasAgentWork = ({ activity }: PluginSidebarThread) =>
+  activity.workflows + activity.backgroundAgents + activity.planMode > 0;
+
 export const isActive = (
   thread: PluginSidebarThread,
   rowStatus: PluginSidebarThreadRowStatus | null = null,
 ) =>
   needsAttention(thread) ||
   isBusy(thread, rowStatus) ||
-  hasActivity(thread) ||
+  hasAgentWork(thread) ||
   thread.queuedWork !== "none";
 
 export const isSettled = function isSettled(
