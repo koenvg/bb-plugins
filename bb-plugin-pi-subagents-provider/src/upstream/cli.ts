@@ -8,6 +8,22 @@ const { isAbsolute, resolve } = path;
 
 const fail = (reason: string) => runOutput({ reason, status: "inconclusive" });
 
+const hasMinimumVersion = (
+  version: string,
+  requiredMajor: number,
+  minMinor: number,
+  minPatch: number,
+) => {
+  const match = /^(?<major>0|[1-9]\d*)\.(?<minor>0|[1-9]\d*)\.(?<patch>0|[1-9]\d*)$/u.exec(version);
+  if (!match?.groups) {
+    return false;
+  }
+  const major = Number(match.groups.major);
+  const minor = Number(match.groups.minor);
+  const patch = Number(match.groups.patch);
+  return major === requiredMajor && (minor > minMinor || (minor === minMinor && patch >= minPatch));
+};
+
 export const checkerCommand = async function checkerCommand(
   args: string[],
   options: {
@@ -16,6 +32,7 @@ export const checkerCommand = async function checkerCommand(
     now?: () => number;
     projectId?: string;
     nodeVersion?: string;
+    bunVersion?: string;
   } = {},
 ) {
   if (
@@ -32,8 +49,14 @@ export const checkerCommand = async function checkerCommand(
   if (options.projectId !== undefined && options.projectId !== args[3]) {
     return fail("Automation project does not match explicit scope");
   }
-  if (!/^26\.\d+\.\d+$/u.test(options.nodeVersion ?? process.versions.node)) {
-    return fail("Checker requires Node 26.0.0 or newer within Node 26");
+  const bunVersion =
+    options.bunVersion ?? (options.nodeVersion === undefined ? process.versions.bun : undefined);
+  if (bunVersion !== undefined) {
+    if (!hasMinimumVersion(bunVersion, 1, 4, 4)) {
+      return fail("Checker requires Bun 1.4.4 or newer within Bun 1");
+    }
+  } else if (!hasMinimumVersion(options.nodeVersion ?? process.versions.node, 26, 15, 1)) {
+    return fail("Checker requires Node 26.15.1 or newer within Node 26");
   }
   try {
     const baseline = await (options.readBaseline ?? readCommittedBaseline)(args[1]);

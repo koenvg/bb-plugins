@@ -120,7 +120,7 @@ The shared [format config](oxfmt.config.ts) extends Ultracite with the existing 
 
 ## Running tests and typechecks
 
-Use Bun 1.4.4 for installs and package scripts. Keep Node 26.0 or newer within Node 26 on `PATH` for Vitest and Node-host bundle checks. Several existing Vitest/jsdom suites and Quota's artifact-reload check do not run correctly under Bun, so these checks retain their supported Node runtime. Each plugin has its own dependencies, test command, and typecheck command. From the repository root, for example:
+Use Bun 1.4.4 for installs and package scripts. Keep Node 26.15.1 or newer within Node 26 on `PATH` for Vitest and Node-host bundle checks. Several existing Vitest/jsdom suites and Quota's artifact-reload check do not run correctly under Bun, so these checks retain their supported Node runtime. Each plugin has its own dependencies, test command, and typecheck command. From the repository root, for example:
 
 ```sh
 bash .bb-env-setup.sh
@@ -156,7 +156,7 @@ Each suite builds or serves current local fixture code and launches its own Chro
 
 ## GitHub Actions
 
-The [Tests workflow](.github/workflows/tests.yml) runs the plugin matrix on pull requests and pushes to `main`. Each plugin gets a separate Ubuntu job with Bun from `.bun-version` and Node 26.0 or newer within Node 26 for Vitest. Each job runs `bash .bb-env-setup.sh` once, then the plugin's tests and typecheck. CI installs the SQLite CLI for Tasks Plus and runs its lint command with the local Oxlint dependency.
+The [Tests workflow](.github/workflows/tests.yml) runs the plugin matrix on pull requests and pushes to `main`. Each plugin gets a separate Ubuntu job with Bun from `.bun-version` and Node 26.15.1 or newer within Node 26 for Vitest. Each job runs `bash .bb-env-setup.sh` once, then the plugin's tests and typecheck. CI installs the SQLite CLI for Tasks Plus and runs its lint command with the local Oxlint dependency.
 
 Each plugin has one combined result. After required setup succeeds, both validation steps run, with tests before typecheck, even if lint or tests fail. Failed setup stops both steps. Missing scripts, missing local compilers, and failed lint, test, or typecheck commands fail the job. Cancellation or the 20-minute timeout can stop unfinished checks.
 
