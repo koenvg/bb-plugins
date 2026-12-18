@@ -11,7 +11,7 @@ BB is the real application. This checkout contains 13 plugin packages, not BB's 
 
 ## Launch
 
-Use Bun 1.4.4 and Node `>=26.0.0 <27`. Start at the repository root. Inspect root and selected package scripts/lifecycle hooks before execution. Set the selected package and a new private evidence directory outside the checkout:
+Use Bun 1.4.4 and Node `>=26.15.1 <27`. Start at the repository root. Inspect root and selected package scripts/lifecycle hooks before execution. Set the selected package and a new private evidence directory outside the checkout:
 
 ```sh
 SKILL="$PWD/.pi/skills/verify-bb-plugins"

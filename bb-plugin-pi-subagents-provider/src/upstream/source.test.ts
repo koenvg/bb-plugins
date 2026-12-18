@@ -151,7 +151,7 @@ it("runs the checker against committed data without changing dirty source, depen
   const { checkerCommand } = await import("./cli.ts");
   const revision = "a".repeat(40);
   const output = await checkerCommand(["--source", r.pkg, "--project", "proj_fixture"], {
-    nodeVersion: "26.12.1",
+    nodeVersion: "26.15.1",
     now: () => 0,
     transport: (p) =>
       Promise.try(() => ({

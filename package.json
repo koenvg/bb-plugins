@@ -28,7 +28,7 @@
     "test:sdk": "bun --no-install test --timeout 120000 scripts/sdk.test.mjs"
   },
   "engines": {
-    "node": ">=26.0.0 <27",
+    "node": ">=26.15.1 <27",
     "bun": "1.4.4"
   },
   "devDependencies": {
