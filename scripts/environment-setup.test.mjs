@@ -18,7 +18,6 @@ const { dirname, join } = nodePath;
 
 const repository = dirname(import.meta.dirname);
 const bash = execFileSync("bash", ["-c", "command -v bash"], { encoding: "utf-8" }).trim();
-const requiredVersion = readFileSync(join(repository, ".bun-version"), "utf-8").trim();
 const installed = [".", "packages/markdown-document", "bb-plugin-alpha", "bb-plugin-zeta"];
 const successfulCalls = [
   ".|install --frozen-lockfile|unset",
@@ -40,7 +39,7 @@ const runSetup = function runSetup(t, options = {}) {
   t.after(() => rmSync(root, { force: true, recursive: true }));
   const bin = join(root, "bin");
   mkdirSync(bin);
-  for (const name of [".bb-env-setup.sh", ".bun-version", "package.json", "bun.lock"]) {
+  for (const name of [".bb-env-setup.sh", "package.json", "bun.lock"]) {
     copyFileSync(join(repository, name), join(root, name));
   }
   mkdirSync(join(root, "scripts"), { recursive: true });
@@ -88,7 +87,7 @@ esac
       NODE_ENV: "production",
       PATH: bin,
       SETUP_TEST_BUN_LOG: bunLog,
-      SETUP_TEST_BUN_VERSION: options.bunVersion ?? requiredVersion,
+      SETUP_TEST_BUN_VERSION: options.bunVersion ?? "1.5.0",
       SETUP_TEST_FAIL_COMMAND: options.failCommand ?? "install --frozen-lockfile",
       SETUP_TEST_FAIL_DIRECTORY: options.failDirectory ?? "",
       SETUP_TEST_ROOT: root,
@@ -113,11 +112,12 @@ esac
   };
 };
 
-test("pinned Bun installs all workspace development dependencies once before building Markdown", (t) => {
+test("any installed Bun installs all workspace development dependencies once before building Markdown", (t) => {
   const result = runSetup(t);
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(result.trace, successfulCalls);
-  for (const name of [".bun-version", "package.json", "bun.lock"]) {
+  assert.equal(existsSync(join(repository, ".bun-version")), false);
+  for (const name of ["package.json", "bun.lock"]) {
     assert.equal(
       readFileSync(join(result.root, name), "utf-8"),
       readFileSync(join(repository, name), "utf-8"),
@@ -128,8 +128,9 @@ test("pinned Bun installs all workspace development dependencies once before bui
     assert.equal(existsSync(join(result.root, directory, "bun.lock")), false);
   }
   const manifest = JSON.parse(readFileSync(join(repository, "package.json"), "utf-8"));
-  assert.equal(manifest.packageManager, `bun@${requiredVersion}`);
-  assert.equal(manifest.engines.bun, requiredVersion);
+  assert.equal(manifest.packageManager, undefined);
+  assert.equal(manifest.engines?.bun, undefined);
+  assert.equal(manifest.engines?.node, ">=26.15.1 <27");
 });
 
 test("setup can be repeated without changing manifests or lockfiles", (t) => {
@@ -138,11 +139,19 @@ test("setup can be repeated without changing manifests or lockfiles", (t) => {
   assert.deepEqual(result.trace, [...successfulCalls, ...successfulCalls]);
 });
 
-for (const bunVersion of ["1.3.14", "1.4.3", "1.4.5", "1.4.4-canary.1"]) {
-  test(`unpinned Bun ${bunVersion} fails before installation`, (t) => {
+for (const bunVersion of ["1.5.0", "1.5.1", "1.6.0", "2.0.0", "1.5.0-canary.1"]) {
+  test(`installed Bun ${bunVersion} passes setup without an exact version pin`, (t) => {
+    const result = runSetup(t, { bunVersion });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(result.trace, successfulCalls);
+  });
+}
+
+for (const bunVersion of ["0.9.0", "1.3.14", "1.4.4", "1.4.9", "not-a-version"]) {
+  test(`unsupported Bun ${bunVersion} below 1.5.0 fails before installation`, (t) => {
     const result = runSetup(t, { bunVersion });
     assert.equal(result.status, 1);
-    assert.ok(result.stderr.includes(`Setup requires Bun ${requiredVersion}`));
+    assert.ok(result.stderr.includes("Setup requires Bun 1.5.0 or newer"));
     assert.ok(result.stderr.includes(bunVersion));
     assert.equal(result.bunLog, "--version\n");
     assert.deepEqual(result.trace, []);

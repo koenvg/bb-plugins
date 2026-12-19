@@ -1,7 +1,6 @@
-import { defineConfig } from "oxfmt";
 import ultracite from "ultracite/oxfmt";
 
-export default defineConfig({
+export default {
   ...ultracite,
   ignorePatterns: [
     "**/node_modules/**",
@@ -26,4 +25,4 @@ export default defineConfig({
   tabWidth: 2,
   trailingComma: "all",
   useTabs: false,
-});
+};

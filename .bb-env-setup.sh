@@ -2,9 +2,8 @@
 set -euo pipefail
 
 # BB runs this hook from the new worktree's repository root.
-required_version="$(< .bun-version)"
 if ! command -v bun >/dev/null 2>&1; then
-  echo "Setup requires Bun $required_version. Install it and retry." >&2
+  echo "Setup requires Bun 1.5.0 or newer on PATH. Install Bun and retry." >&2
   exit 1
 fi
 
@@ -12,8 +11,8 @@ if ! version="$(bun --version)"; then
   echo "Bun could not run. Repair Bun and retry setup." >&2
   exit 1
 fi
-if [ "$version" != "$required_version" ]; then
-  echo "Setup requires Bun $required_version; found $version. Install the pinned version and retry." >&2
+if [[ ! "$version" =~ ^([0-9]+)\.([0-9]+)\. ]] || (( 10#${BASH_REMATCH[1]} < 1 || (10#${BASH_REMATCH[1]} == 1 && 10#${BASH_REMATCH[2]} < 5) )); then
+  echo "Setup requires Bun 1.5.0 or newer; found $version. Upgrade Bun and retry." >&2
   exit 1
 fi
 

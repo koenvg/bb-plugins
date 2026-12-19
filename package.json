@@ -2,7 +2,6 @@
   "name": "bb-plugins",
   "private": true,
   "type": "module",
-  "packageManager": "bun@1.4.4",
   "workspaces": [
     "bb-plugin-*",
     "packages/*",
@@ -14,11 +13,11 @@
     "test:workspaces": "bun test scripts/workspaces.test.mjs scripts/check-review-ui-css.test.mjs",
     "test:browser-lifecycle": "bun test scripts/browser-fixture-runner.test.mjs scripts/browser-preview-servers.test.mjs",
     "test:browser": "bun run --cwd bb-plugin-browser-annotate test:browser && bun run --cwd bb-plugin-compose-chat test:browser && bun run --cwd bb-plugin-markdown-reader test:browser && bun run --cwd bb-plugin-codex-quota test:browser && bun run --cwd bb-plugin-pi-subagents-provider test:browser",
-    "lint": "oxlint",
+    "lint": "bun lint --no-script",
     "lint:api-contracts": "node scripts/lint-api-contracts.mjs && node --test scripts/lint-api-contracts.test.mjs",
-    "lint:fix": "oxlint --fix",
-    "format": "oxfmt --write",
-    "format:check": "oxfmt --check",
+    "lint:fix": "bun lint --no-script --fix",
+    "format": "bun fmt --no-script",
+    "format:check": "bun fmt --no-script --check",
     "check": "bun --no-install scripts/checks.mjs root",
     "check:review": "bun --no-install scripts/checks.mjs review",
     "test:review": "bun test --timeout 120000 scripts/checks.test.mjs",
@@ -28,15 +27,12 @@
     "test:sdk": "bun --no-install test --timeout 120000 scripts/sdk.test.mjs"
   },
   "engines": {
-    "node": ">=26.15.1 <27",
-    "bun": "1.4.4"
+    "node": ">=26.15.1 <27"
   },
   "devDependencies": {
     "@typescript-eslint/parser": "8.74.0",
     "eslint": "10.16.0",
     "eslint-plugin-unicorn": "80.0.0",
-    "oxfmt": "0.71.0",
-    "oxlint": "1.86.0",
     "typescript": "5.9.3",
     "ultracite": "8.1.0"
   },

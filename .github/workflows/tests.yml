@@ -30,8 +30,6 @@ jobs:
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: .bun-version
 
       - name: Install workspace dependencies and build shared Markdown
         run: bash .bb-env-setup.sh
@@ -82,8 +80,6 @@ jobs:
       - name: Set up Bun
         id: setup_bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: .bun-version
 
       - name: Install Tasks native build prerequisites
         id: install_sqlite
@@ -211,8 +207,6 @@ jobs:
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: .bun-version
 
       - name: Set up Node.js for browser checks
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0

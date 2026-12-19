@@ -139,8 +139,8 @@ test("root manifest exposes the public check commands without changing leaf scri
   for (const [name, script] of Object.entries(entryScripts)) {
     assert.equal(manifest.scripts[name], script);
   }
-  assert.equal(manifest.scripts.lint, "oxlint");
-  assert.equal(manifest.scripts["format:check"], "oxfmt --check");
+  assert.equal(manifest.scripts.lint, "bun lint --no-script");
+  assert.equal(manifest.scripts["format:check"], "bun fmt --no-script --check");
 });
 
 test("root and root-only review run the same checks, never plugin suites", (t) => {

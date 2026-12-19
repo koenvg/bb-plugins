@@ -28,6 +28,8 @@ test("one root lock owns all named workspaces and their dependency overrides", (
     names.add(pkg.name);
     assert.equal(existsSync(join(root, dirname(path), "bun.lock")), false, path);
     assert.equal(pkg.overrides, undefined, path);
+    assert.equal(pkg.packageManager, undefined, path);
+    assert.equal(pkg.engines?.bun, undefined, path);
     for (const group of ["dependencies", "devDependencies"]) {
       for (const dependency of Object.keys(pkg[group] ?? {})) {
         assert.ok(

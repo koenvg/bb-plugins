@@ -23,7 +23,6 @@ const repository = dirname(import.meta.dirname);
 const bash = execFileSync("bash", ["-c", "command -v bash"], { encoding: "utf-8" }).trim();
 const bun = execFileSync("bash", ["-c", "command -v bun"], { encoding: "utf-8" }).trim();
 const git = execFileSync("bash", ["-c", "command -v git"], { encoding: "utf-8" }).trim();
-const requiredVersion = readFileSync(join(repository, ".bun-version"), "utf-8").trim();
 
 const cleanGitEnv = function cleanGitEnv(overrides = {}) {
   const env = {
@@ -116,7 +115,7 @@ const copyHookFiles = function copyHookFiles(targetDir, options = {}) {
 };
 
 const copyEnvSetupFiles = function copyEnvSetupFiles(targetDir) {
-  for (const name of [".bb-env-setup.sh", ".bun-version", "package.json", "bun.lock"]) {
+  for (const name of [".bb-env-setup.sh", "package.json", "bun.lock"]) {
     copyFileSync(join(repository, name), join(targetDir, name));
   }
   mkdirSync(join(targetDir, "packages", "markdown-document"), { recursive: true });
@@ -129,7 +128,7 @@ const writeSetupBunStub = function writeSetupBunStub(bin) {
     join(bin, "bun"),
     `#!${bash}
 case "$1" in
-  --version) echo "${requiredVersion}"; exit 0 ;;
+  --version) echo "1.5.0"; exit 0 ;;
   install|run) exit 0 ;;
   *) exit 99 ;;
 esac
@@ -142,6 +141,10 @@ const writePrePushBunStub = function writePrePushBunStub(bin) {
   writeFileSync(
     join(bin, "bun"),
     `#!${bash}
+if [ "$1" = "--version" ]; then
+  echo "\${PRE_PUSH_TEST_BUN_VERSION:-1.5.0}"
+  exit "\${PRE_PUSH_TEST_BUN_VERSION_EXIT:-0}"
+fi
 printf '%s\\n' "$*" >> "$PRE_PUSH_TEST_BUN_LOG"
 if [ -n "\${PRE_PUSH_TEST_CHECK_CLEAN_GIT_ENV:-}" ]; then
   if [ -n "\${GIT_DIR:-}" ] || [ -n "\${GIT_WORK_TREE:-}" ] || [ -n "\${GIT_COMMON_DIR:-}" ]; then
@@ -213,6 +216,8 @@ const runDryRunPush = function runDryRunPush(fixture, args, options = {}) {
     cleanGitEnv({
       PATH: fixture.bin,
       PRE_PUSH_TEST_BUN_LOG: fixture.bunLog,
+      PRE_PUSH_TEST_BUN_VERSION: options.bunVersion ?? "1.5.0",
+      PRE_PUSH_TEST_BUN_VERSION_EXIT: String(options.bunVersionExit ?? 0),
       PRE_PUSH_TEST_FAIL_CHECK: options.failCheck ?? "",
     }),
   );
@@ -445,6 +450,19 @@ test("pre-push fails clearly when Bun is missing from PATH", (t) => {
   const result = runDryRunPush(fixture, ["origin", "main"]);
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /Bun/u);
+});
+
+test("pre-push fails clearly before running checks when Bun is older than 1.5.0", (t) => {
+  const fixture = createPushFixture(t);
+  writeFileSync(join(fixture.repoDir, "change.txt"), "old bun\n");
+  runGitOrThrow(fixture.repoDir, ["add", "change.txt"]);
+  runGitOrThrow(fixture.repoDir, ["commit", "-m", "old bun"]);
+
+  const result = runDryRunPush(fixture, ["origin", "main"], { bunVersion: "1.4.4" });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Bun 1\.5\.0 or newer/u);
+  assert.ok(result.stderr.includes("1.4.4"));
+  assert.deepEqual(result.calls, []);
 });
 
 test("pre-push clears Git hook repo environment variables in a linked worktree before running checks", (t) => {

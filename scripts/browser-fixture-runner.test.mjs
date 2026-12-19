@@ -87,7 +87,8 @@ await writeFile('parent.txt',process.env.BB_FIXTURE_RUN_DIR);
 await writeFile('preview-runtime.txt',process.versions.bun?'bun':'node');
 const mode=process.env.MODE;
 if(mode==='startup-failure')throw new Error('controlled startup failure');
-if(['cancel-startup','timeout'].includes(mode)){console.log('STARTING');await new Promise(()=>{});}
+if(['cancel-startup','timeout'].includes(mode)){console.log('STARTING');setInterval(()=>{},1000);}
+else {
 const server=createServer((req,res)=>res.end('owned checkout marker'));
 await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});
 const origin='http://127.0.0.1:'+server.address().port;
@@ -98,6 +99,7 @@ if(mode==='duplicate-late')setTimeout(()=>reportPreviewReady(origin),300);
 if(mode==='preview-death')setTimeout(()=>process.exit(9),300);
 process.on('SIGTERM',()=>{server.closeAllConnections();server.close()});
 process.on('SIGINT',()=>{server.closeAllConnections();server.close()});
+}
 `,
   );
   const env = {
