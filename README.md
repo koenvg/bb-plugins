@@ -82,9 +82,9 @@ Run isolated CLI regressions with `bun --no-install run test:sdk`. They stub BB/
 
 ## BB worktree setup
 
-BB runs the tracked root `.bb-env-setup.sh` when it creates a new managed worktree. The hook requires Bun 1.4.4, pinned in `.bun-version`. One frozen workspace install prepares the root tools, all plugins, shared Markdown, and `review-ui`. It then builds shared Markdown for its consumers and runs `scripts/setup-git-hooks.sh` to wire local `core.hooksPath` to `.githooks` (`bun install` also runs it via `prepare`). Dependencies stay inside the worktree; Bun can reuse its download cache.
+BB runs the tracked root `.bb-env-setup.sh` when it creates a new managed worktree. The hook requires Bun 1.5.0 or newer on `PATH` (no exact version pin) so built-in `bun lint` and `bun fmt` work across future Bun upgrades. One frozen workspace install prepares the root tools, all plugins, shared Markdown, and `review-ui`. It then builds shared Markdown for its consumers and runs `scripts/setup-git-hooks.sh` to wire local `core.hooksPath` to `.githooks` (`bun install` also runs it via `prepare`). Dependencies stay inside the worktree; Bun can reuse its download cache.
 
-The hook includes dev dependencies even when `NODE_ENV=production`. The repository root `bun.lock` owns every workspace resolution. Missing locks, unsupported Bun versions, and failed installs or builds stop provisioning with a non-zero exit. Repeating setup uses the same lockfile without changing it.
+The hook includes dev dependencies even when `NODE_ENV=production`. The repository root `bun.lock` owns every workspace resolution. Missing locks, missing/broken/older-than-1.5.0 Bun executables, and failed installs or builds stop provisioning with a non-zero exit. Repeating setup uses the same lockfile without changing it.
 
 Setup does not install or select Node, download browser binaries, install system tools such as SQLite, run tests, or activate plugins in BB. Those prerequisites still apply to the relevant checks. Existing attached checkouts do not run the hook automatically. The hook must be committed and present on the ref used to create the worktree before automatic setup takes effect.
 
@@ -92,7 +92,7 @@ To prepare an existing checkout, run `bash .bb-env-setup.sh` from the repository
 
 ## Root checks, formatting, and linting
 
-Use [Oxfmt and Oxlint](https://oxc.rs/) for this repository. From the repository root, prepare workspace dependencies and shared Markdown before running checks:
+Use Bun 1.5+ built-in `bun lint` and `bun fmt` with Ultracite presets for this repository. From the repository root, prepare workspace dependencies and shared Markdown before running checks:
 
 ```sh
 bash .bb-env-setup.sh
@@ -114,13 +114,13 @@ bun run lint:fix
 
 The root `package.json` declares Bun workspaces for `bb-plugin-*`, `packages/*`, and `review-ui`. Each package keeps its dependency declarations and scripts. One root `bun.lock` records their resolved versions and dependency overrides. `bunfig.toml` selects isolated linking so packages resolve their declared dependencies without relying on hoisting. Do not add package-local lockfiles. Bun automatically finds the workspace root when invoked inside a workspace.
 
-The shared [lint config](oxlint.config.ts) extends Ultracite's core and React presets across the repository with correctness errors enabled. Ultracite 8.1.0 supports the pinned Oxlint 1.86.0 and Oxfmt 0.71.0. Progressive migration deferrals and legacy warning overrides have been removed. Only narrow, documented file-level overrides remain for the five `scripts/lint-api-contracts.mjs` replacements (plus the literal `"utf8"` matcher inside `scripts/lint-api-contracts.mjs` itself), the POSIX bitmask and open-flag expressions in `bb-plugin-pi-subagents-provider/src/bridge/subagents/session-model.ts`, the `getSnapshotBeforeUpdate` class component in `bb-plugin-pi-subagents-provider/src/ui/subagents-view.tsx`, the two captionless video players in `bb-plugin-github-insight/ui/pr-markdown.tsx` and `review-ui/video-diff.tsx`, and the focusable WAI-ARIA 1.2 `<hr>` window splitter in `review-ui/resize-handle.tsx`.
+The shared [lint config](oxlint.config.ts) extends Ultracite's core and React presets across the repository with correctness errors enabled, loaded natively by `bun lint`. Because Bun 1.5 has no `jsdoc` rules, the config strips `jsdoc` from the Ultracite presets while keeping `ultracite` installed. Progressive migration deferrals and legacy warning overrides have been removed. Only narrow, documented file-level overrides remain for the five `scripts/lint-api-contracts.mjs` replacements (plus the literal `"utf8"` matcher inside `scripts/lint-api-contracts.mjs` itself), the POSIX bitmask and open-flag expressions in `bb-plugin-pi-subagents-provider/src/bridge/subagents/session-model.ts`, the `getSnapshotBeforeUpdate` class component in `bb-plugin-pi-subagents-provider/src/ui/subagents-view.tsx`, the two captionless video players in `bb-plugin-github-insight/ui/pr-markdown.tsx` and `review-ui/video-diff.tsx`, and the focusable WAI-ARIA 1.2 `<hr>` window splitter in `review-ui/resize-handle.tsx`.
 
-The shared [format config](oxfmt.config.ts) extends Ultracite with the existing two-space, double-quote, semicolon, 100-column style. It preserves prose wrapping and disables import, Tailwind class, and package-field sorting to avoid a broad reformat. Existing formatting exclusions remain unchanged. Oxlint covers maintained JavaScript and TypeScript, not CSS or Markdown linting. Oxfmt still formats supported non-code files. Package tests, framework typechecks, SDK checks, installed-glob checks, browser fixtures, and builds remain separate checks; the presets do not replace them. Oxlint runs without type-aware linting. Once wired, `.githooks/pre-push` runs `format:check`, `lint`, and `check` before pushes.
+The shared [format config](oxfmt.config.ts) extends Ultracite with the existing two-space, double-quote, semicolon, 100-column style, loaded natively by `bun fmt`. Because standalone `oxlint` and `oxfmt` packages are not installed, both config files are intended to be loaded by Bun's built-in `bun lint` and `bun fmt` rather than standalone Node or Oxc editor plugins. It preserves prose wrapping and disables import, Tailwind class, and package-field sorting to avoid a broad reformat. Existing formatting exclusions remain unchanged. `bun lint` covers maintained JavaScript and TypeScript, not CSS or Markdown linting. `bun fmt` still formats supported non-code files. Package tests, framework typechecks, SDK checks, installed-glob checks, browser fixtures, and builds remain separate checks; the presets do not replace them. `bun lint` runs without type-aware linting. Once wired, `.githooks/pre-push` verifies Bun 1.5.0 or newer and runs `format:check`, `lint`, and `check` before pushes.
 
 ## Running tests and typechecks
 
-Use Bun 1.4.4 for installs and package scripts. Keep Node 26.15.1 or newer within Node 26 on `PATH` for Vitest and Node-host bundle checks. Several existing Vitest/jsdom suites and Quota's artifact-reload check do not run correctly under Bun, so these checks retain their supported Node runtime. Each plugin has its own dependencies, test command, and typecheck command. From the repository root, for example:
+Use Bun (1.5 or newer for lint and format scripts) for installs and package scripts. Keep Node 26.15.1 or newer within Node 26 on `PATH` for Vitest and Node-host bundle checks. Several existing Vitest/jsdom suites and Quota's artifact-reload check do not run correctly under Bun, so these checks retain their supported Node runtime. Each plugin has its own dependencies, test command, and typecheck command. From the repository root, for example:
 
 ```sh
 bash .bb-env-setup.sh
@@ -134,7 +134,7 @@ Use the same commands for another plugin. Tasks Plus also needs the SQLite CLI o
 
 Typechecking uses each plugin's existing local compiler and configuration. A pass applies only to the configured file set; it does not prove that excluded source or tests were checked.
 
-For Tasks Plus, run `bun install --frozen-lockfile` followed by `bun run lint` in `bb-plugin-tasks-plus`. Oxlint remains a locked development dependency; its lint command uses the shared repository config, with no global lint binary required.
+For Tasks Plus, run `bun install --frozen-lockfile` followed by `bun run lint` in `bb-plugin-tasks-plus`. Its lint command delegates to the root `bun lint` script and shared repository config.
 
 ## Browser tests
 
@@ -156,7 +156,7 @@ Each suite builds or serves current local fixture code and launches its own Chro
 
 ## GitHub Actions
 
-The [Tests workflow](.github/workflows/tests.yml) runs the plugin matrix on pull requests and pushes to `main`. Each plugin gets a separate Ubuntu job with Bun from `.bun-version` and Node 26.15.1 or newer within Node 26 for Vitest. Each job runs `bash .bb-env-setup.sh` once, then the plugin's tests and typecheck. CI installs the SQLite CLI for Tasks Plus and runs its lint command with the local Oxlint dependency.
+The [Tests workflow](.github/workflows/tests.yml) runs the plugin matrix on pull requests and pushes to `main`. Each plugin gets a separate Ubuntu job with Bun and Node 26.15.1 or newer within Node 26 for Vitest. Each job runs `bash .bb-env-setup.sh` once, then the plugin's tests and typecheck. CI installs the SQLite CLI for Tasks Plus and runs its lint command.
 
 Each plugin has one combined result. After required setup succeeds, both validation steps run, with tests before typecheck, even if lint or tests fail. Failed setup stops both steps. Missing scripts, missing local compilers, and failed lint, test, or typecheck commands fail the job. Cancellation or the 20-minute timeout can stop unfinished checks.
 

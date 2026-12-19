@@ -56,7 +56,7 @@ node --test bb-plugin-tasks-plus/scripts/navigation-benchmark/{benchmark,qualifi
 npm --prefix bb-plugin-tasks-plus test -- --maxWorkers=1 scripts/navigation-benchmark/local-host.test.tsx scripts/navigation-benchmark/local-backend.test.ts shell/preview-invalidation.integration.test.tsx shell/task-previews.test.ts views/detail/safe-transition.test.ts views/detail/transitions.test.tsx
 npm --prefix bb-plugin-codex-quota test -- --maxWorkers=1 src/footer/footer-work-isolation.test.ts
 npm --prefix bb-plugin-tasks-plus run typecheck
-node bb-plugin-tasks-plus/node_modules/oxlint/bin/oxlint bb-plugin-tasks-plus/scripts/navigation-benchmark/local-*
+bun run lint bb-plugin-tasks-plus/scripts/navigation-benchmark/local-*
 ```
 
 The full serial Tasks suite passed 127 files/1268 tests. The initial quota suite failed six routing tests with its native addon absent. That failure remains. After the supervisor authorized inspection and offline restoration of only the existing addon, the unchanged routing file passed 7/7 once and the full serial quota suite passed 73 files/776 tests. The swallowed original exception is not logged; do not label it captured proof or a quota source regression.

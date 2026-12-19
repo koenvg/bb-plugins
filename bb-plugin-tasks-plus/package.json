@@ -31,7 +31,6 @@
   "keywords": [
     "bb-plugin"
   ],
-  "packageManager": "bun@1.4.4",
   "scripts": {
     "lint": "bun run --cwd .. lint bb-plugin-tasks-plus",
     "lint:fix": "bun run --cwd .. lint:fix bb-plugin-tasks-plus",
@@ -72,7 +71,6 @@
     "cron-parser": "^5.5.0",
     "hono": "4.13.16",
     "jsdom": "^29.0.1",
-    "oxlint": "1.86.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "sonner": "^1.7.4",

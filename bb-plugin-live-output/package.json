@@ -2,12 +2,10 @@
   "name": "bb-plugin-live-output",
   "version": "0.1.0",
   "type": "module",
-  "packageManager": "bun@1.4.4",
   "engines": {
     "bb": ">=0.46",
     "bbPluginSdk": ">=0.6.37 <0.7",
-    "node": ">=26.15.1 <27",
-    "bun": "1.4.4"
+    "node": ">=26.15.1 <27"
   },
   "bb": {
     "name": "Live Output",

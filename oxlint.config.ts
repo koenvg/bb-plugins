@@ -1,10 +1,35 @@
-import { defineConfig } from "oxlint";
 import core from "ultracite/oxlint/core";
 import react from "ultracite/oxlint/react";
 
-export default defineConfig({
+// Bun 1.5's built-in `bun lint` loads Ultracite presets natively but has no `jsdoc` plugin or rules.
+const stripJsdoc = <
+  T extends {
+    overrides?: { plugins?: string[]; rules?: Record<string, unknown> }[];
+    plugins?: string[];
+    rules?: Record<string, unknown>;
+  },
+>(
+  preset: T,
+): T => ({
+  ...preset,
+  ...(preset.plugins ? { plugins: preset.plugins.filter((plugin) => plugin !== "jsdoc") } : {}),
+  ...(preset.rules
+    ? {
+        rules: Object.fromEntries(
+          Object.entries(preset.rules).filter(([rule]) => !rule.startsWith("jsdoc/")),
+        ),
+      }
+    : {}),
+  ...(preset.overrides
+    ? {
+        overrides: preset.overrides.map((override) => stripJsdoc(override)),
+      }
+    : {}),
+});
+
+export default {
   categories: { correctness: "error" },
-  extends: [core, react],
+  extends: [stripJsdoc(core), stripJsdoc(react)],
   ignorePatterns: ["**/node_modules/**", "**/dist/**", "**/coverage/**", ".claude/**", ".pi/**"],
   overrides: [
     // Enforced with type awareness by scripts/lint-api-contracts.mjs (BBP-447); the contract linter itself checks the literal "utf8".
@@ -61,4 +86,4 @@ export default defineConfig({
       },
     },
   ],
-});
+};

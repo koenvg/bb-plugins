@@ -34,7 +34,7 @@ The public `snapshot` RPC includes `recentFailures`, the latest twenty read fail
 
 Targets BB 0.46 and the public `@get-bb/plugin-sdk` 0.6.37 contract. The manifest requires SDK `>=0.6.37 <0.7`. The experimental thread-event hook must be available.
 
-Use Bun 1.4.4 and Node 26.15.1 or newer within Node 26 for Vitest. From this directory:
+Use Bun and Node 26.15.1 or newer within Node 26 for Vitest. From this directory:
 
 ```sh
 bun install --frozen-lockfile

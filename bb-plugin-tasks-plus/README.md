@@ -11,7 +11,7 @@ Task comments are removed by migration 12. Read [the upgrade and rollback proced
 
 ## Development checks
 
-Use Bun 1.4.4 with the committed lockfiles, and Node `>=26.15.1 <27` for Vitest. Install repository
+Use Bun with the committed lockfile, and Node `>=26.15.1 <27` for Vitest. Install repository
 lint/format tooling with `bun install --frozen-lockfile` at the root. Then run from this directory:
 
 Verify the local shared package before consumer checks. From the repository root, run:
@@ -113,7 +113,7 @@ Only one of the two plugins can be enabled at a time.
 3. Disable the bundled plugin: `bb plugin disable tasks`. Do not use
    `bb plugin remove tasks`.
 4. Copy the data: `bb-plugin-tasks-plus/scripts/import-bundled-data.sh --from
-~/.bb/plugins/tasks.backup-<date>`. The script stops if the fork already
+   ~/.bb/plugins/tasks.backup-<date>`. The script stops if the fork already
    has tasks. Set `BB_DATA_DIR` if bb does not use `~/.bb`.
 5. Enable the fork: `bb plugin enable tasks-plus`. Check `bb tasks list` and
    the Tasks panel.
