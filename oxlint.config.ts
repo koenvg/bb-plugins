@@ -1,8 +1,10 @@
 import core from "ultracite/oxlint/core";
 import react from "ultracite/oxlint/react";
 
-// Bun 1.5's built-in `bun lint` loads Ultracite presets natively but has no `jsdoc` plugin or rules.
-const stripJsdoc = <
+// Bun 1.5's built-in `bun lint` loads Ultracite presets natively but does not implement `jsdoc` or newer rules yet.
+const unsupportedRules = new Set(["typescript/no-unsafe-class-instance-assignment"]);
+
+const stripUnsupported = <
   T extends {
     overrides?: { plugins?: string[]; rules?: Record<string, unknown> }[];
     plugins?: string[];
@@ -16,20 +18,22 @@ const stripJsdoc = <
   ...(preset.rules
     ? {
         rules: Object.fromEntries(
-          Object.entries(preset.rules).filter(([rule]) => !rule.startsWith("jsdoc/")),
+          Object.entries(preset.rules).filter(
+            ([rule]) => !rule.startsWith("jsdoc/") && !unsupportedRules.has(rule),
+          ),
         ),
       }
     : {}),
   ...(preset.overrides
     ? {
-        overrides: preset.overrides.map((override) => stripJsdoc(override)),
+        overrides: preset.overrides.map((override) => stripUnsupported(override)),
       }
     : {}),
 });
 
 export default {
   categories: { correctness: "error" },
-  extends: [stripJsdoc(core), stripJsdoc(react)],
+  extends: [stripUnsupported(core), stripUnsupported(react)],
   ignorePatterns: ["**/node_modules/**", "**/dist/**", "**/coverage/**", ".claude/**", ".pi/**"],
   overrides: [
     // Enforced with type awareness by scripts/lint-api-contracts.mjs (BBP-447); the contract linter itself checks the literal "utf8".
