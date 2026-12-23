@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import type { PluginThreadActionTarget } from "@get-bb/plugin-sdk/app";
 import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, waitFor } from "@testing-library/react";
@@ -59,7 +58,7 @@ it.each(["missing", "disabled"])("does not invoke %s native delete actions", asy
 
 it("delegates deletion to the row-bound host action, not a direct SDK mutation", async () => {
   const run = vi.fn(async () => {});
-  const resolve = vi.fn((_target: PluginThreadActionTarget) => [
+  const resolve = vi.fn((_target: { id: string }) => [
     {
       action: { icon: "Trash2" as const, label: "Delete", run },
       group: "lifecycle",
@@ -70,6 +69,6 @@ it("delegates deletion to the row-bound host action, not a direct SDK mutation",
   const slot = renderSlot({ component: DeleteControl }, {}, { threadActions: resolve });
   fireEvent.click(slot.getByRole("button", { name: "Delete" }));
   await waitFor(() => expect(run).toHaveBeenCalledOnce());
-  expect(resolve.mock.calls[0]?.[0]).toMatchObject({ id: "t1", projectId: "p1" });
+  expect(resolve.mock.calls[0]?.[0]).toEqual({ id: "t1" });
   expect(slot.inspection.sdkCalls).toEqual([]);
 });

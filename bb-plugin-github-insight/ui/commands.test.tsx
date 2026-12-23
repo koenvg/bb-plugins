@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
-import { experimental_makePanelController } from "@get-bb/plugin-sdk/testing";
+import {
+  experimental_makeActionContext,
+  experimental_makePanelController,
+} from "@get-bb/plugin-sdk/testing";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, renderHook } from "@testing-library/react";
 import type { PluginCommandContext, ExperimentalOpenTabOptions } from "@get-bb/plugin-sdk/app";
@@ -26,11 +29,13 @@ const command = function command(id: string) {
 const context = function context(threadId: string | null, accepted = true) {
   const opened: ExperimentalOpenTabOptions[] = [];
   const ctx: PluginCommandContext = {
-    experimental_panel: experimental_makePanelController({
-      openTab: (options) => {
-        opened.push(options);
-        return accepted;
-      },
+    ...experimental_makeActionContext({
+      panel: experimental_makePanelController({
+        openTab: (options) => {
+          opened.push(options);
+          return accepted;
+        },
+      }),
     }),
     projectId: null,
     threadId,

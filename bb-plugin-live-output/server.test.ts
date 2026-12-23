@@ -167,14 +167,17 @@ describe("public plugin boundary", () => {
         },
         environmentBranchName: null,
         environmentHostId: null,
+        environmentHostLifecycle: null,
         environmentIsWorktree: null,
         environmentName: null,
         environmentPath: null,
         environmentProviderId: null,
+        environmentStatus: null,
         environmentWorkspaceDisplayKind: "other",
         hasPendingInteraction: false,
         pinSortKey: null,
         queuedWork: "none",
+        statusChangedAt: thread.updatedAt,
       },
     ]);
     await vi.advanceTimersByTimeAsync(3000);

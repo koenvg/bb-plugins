@@ -3,7 +3,7 @@ import { fail as missingValue } from "node:assert/strict";
 import { act, cleanup, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
-import { experimental_makePanelController } from "@get-bb/plugin-sdk/testing";
+import { experimental_makeActionContext } from "@get-bb/plugin-sdk/testing";
 import type { PluginCommandContext } from "@get-bb/plugin-sdk/app";
 import { NoopResizeObserver } from "../test-fixtures/resize-observer.js";
 
@@ -49,7 +49,7 @@ const rpc = {
 };
 
 const context: PluginCommandContext = {
-  experimental_panel: experimental_makePanelController(),
+  ...experimental_makeActionContext(),
   projectId: null,
   threadId: null,
 };

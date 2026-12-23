@@ -57,6 +57,7 @@ describe("@task mention provider", () => {
 
       expect(
         await provider.search({
+          experimental_signal: new AbortController().signal,
           projectId: null,
           query: "tsk-1",
           threadId: null,
@@ -71,6 +72,7 @@ describe("@task mention provider", () => {
       ]);
       expect(
         await provider.search({
+          experimental_signal: new AbortController().signal,
           projectId: null,
           query: "1",
           threadId: null,
@@ -79,6 +81,7 @@ describe("@task mention provider", () => {
       ).toHaveLength(2);
 
       const recentTitleMatches = await provider.search({
+        experimental_signal: new AbortController().signal,
         projectId: null,
         query: "keyboard",
         threadId: null,
@@ -87,6 +90,7 @@ describe("@task mention provider", () => {
       expect(recentTitleMatches.map((item) => item.id)).toEqual([otherTask.id, linkedTask.id]);
 
       const linkedTitleMatches = await provider.search({
+        experimental_signal: new AbortController().signal,
         projectId: "proj_linked",
         query: "keyboard",
         threadId: "thr_composer",
@@ -102,6 +106,7 @@ describe("@task mention provider", () => {
       }
       expect(
         await provider.search({
+          experimental_signal: new AbortController().signal,
           projectId: null,
           query: "",
           threadId: null,

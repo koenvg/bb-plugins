@@ -21,14 +21,17 @@ const asServerThread = (overrides: Parameters<typeof makeThreadResponse>[0] = {}
     },
     environmentBranchName: null,
     environmentHostId: null,
+    environmentHostLifecycle: null,
     environmentIsWorktree: null,
     environmentName: null,
     environmentPath: null,
     environmentProviderId: null,
+    environmentStatus: null,
     environmentWorkspaceDisplayKind: "managed-worktree",
     hasPendingInteraction: false,
     pinSortKey: null,
     queuedWork: "none",
+    statusChangedAt: base.updatedAt,
   };
 };
 
@@ -79,7 +82,7 @@ describe("hidden-subthreads server", () => {
       pluginId: "hidden-subthreads",
       sdk: {
         threads: {
-          list: (args = {}) => {
+          list: (args) => {
             listCalls.push(args);
             const offset = args.offset ?? 0;
             const limit = args.limit ?? allRows.length;

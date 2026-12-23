@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 import { act } from "@testing-library/react";
+import { experimental_makeActionContext } from "@get-bb/plugin-sdk/testing";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import type { RenderedSlot } from "@get-bb/plugin-sdk/testing/app";
 import app from "./app";
@@ -80,7 +81,7 @@ it("adds the gauge footer beside Codex, displays the thirty-second estimate, ope
     throw new Error("Expected an action");
   }
   await act(async () => {
-    await registration.onActivate({ openPluginDetails() {} });
+    await registration.onActivate({ ...experimental_makeActionContext(), openPluginDetails() {} });
   });
   expect(slot.inspection.navigateCalls).toEqual([{ method: "toPluginPanel", path: "live-output" }]);
   next = { ...snapshot(), smoothBytesPerSecond: 120 };

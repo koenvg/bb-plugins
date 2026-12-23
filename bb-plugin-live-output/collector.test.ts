@@ -21,14 +21,17 @@ const listRow = (row: ThreadResponse): ThreadListResult[number] => ({
   },
   environmentBranchName: null,
   environmentHostId: null,
+  environmentHostLifecycle: null,
   environmentIsWorktree: null,
   environmentName: null,
   environmentPath: null,
   environmentProviderId: null,
+  environmentStatus: null,
   environmentWorkspaceDisplayKind: "other",
   hasPendingInteraction: false,
   pinSortKey: null,
   queuedWork: "none",
+  statusChangedAt: row.updatedAt,
 });
 const delta = (
   seq: number,

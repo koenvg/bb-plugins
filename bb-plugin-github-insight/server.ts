@@ -84,6 +84,30 @@ export default function plugin(bb: BbPluginApi) {
         sdk: bb.sdk,
       });
 
+    const listAllThreads = async (
+      query: Omit<Parameters<BbPluginApi["sdk"]["threads"]["list"]>[0], "limit" | "offset">,
+    ) => {
+      const pageSize = 100;
+      const byId = new Map<
+        string,
+        Awaited<ReturnType<BbPluginApi["sdk"]["threads"]["list"]>>[number]
+      >();
+      const pages = async function* pages() {
+        for (let offset = 0; ; offset += pageSize) {
+          yield bb.sdk.threads.list({ ...query, limit: pageSize, offset });
+        }
+      };
+      for await (const page of pages()) {
+        for (const thread of page) {
+          byId.set(thread.id, thread);
+        }
+        if (page.length < pageSize) {
+          break;
+        }
+      }
+      return [...byId.values()];
+    };
+
     const service = createInsightService({
       environmentIdOf,
       fetchInsight: ({ ref, hostId }) =>
@@ -95,7 +119,7 @@ export default function plugin(bb: BbPluginApi) {
         }),
       kv: bb.storage.kv,
       listThreads: async () => {
-        const result4 = await bb.sdk.threads.list({ includeHidden: true });
+        const result4 = await listAllThreads({ archived: false, includeHidden: true });
         return result4.filter((thread) => thread.archivedAt === null);
       },
       pause,
@@ -138,8 +162,8 @@ export default function plugin(bb: BbPluginApi) {
       kv: bb.storage.kv,
       listProjects: () => bb.sdk.projects.list(),
       listReviewThreads: () =>
-        bb.sdk.threads.list({ includeHidden: true, originPluginId: bb.pluginId }),
-      listThreads: () => bb.sdk.threads.list({ includeHidden: true }),
+        listAllThreads({ archived: false, includeHidden: true, originPluginId: bb.pluginId }),
+      listThreads: () => listAllThreads({ archived: false, includeHidden: true }),
       now: Date.now,
       primaryHostId,
       publish: (result) => bb.realtime.publish(REVIEW_QUEUE_UPDATED_CHANNEL, result),

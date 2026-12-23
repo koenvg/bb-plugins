@@ -26,7 +26,7 @@ const prTabCommand = function prTabCommand(
       const { threadId } = context;
       if (
         threadId === null ||
-        !context.experimental_panel.openTab({
+        !context.panel.openTab({
           tab: { availability: "action", context: { kind: "thread" }, id: "pr" },
         })
       ) {

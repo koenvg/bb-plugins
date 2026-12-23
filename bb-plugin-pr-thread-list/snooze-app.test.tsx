@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { fail as missingValue } from "node:assert/strict";
-import { experimental_makePanelController } from "@get-bb/plugin-sdk/testing";
+import { experimental_makeActionContext } from "@get-bb/plugin-sdk/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useLayoutEffect, useRef } from "react";
 import type { ComponentType } from "react";
@@ -36,7 +36,7 @@ const app = await loadPluginApp(
 const Owner = (app.appOverlays[0] ?? missingValue("Expected app.appOverlays[0]")).component;
 const List = (app.threadLists[0] ?? missingValue("Expected app.threadLists[0]")).component;
 const context = (threadId: string | null = "t1"): PluginCommandContext => ({
-  experimental_panel: experimental_makePanelController(),
+  ...experimental_makeActionContext(),
   projectId: "p1",
   threadId,
 });
@@ -65,7 +65,7 @@ const mount = function mount(options: Options = {}, list = false, Observer?: Com
               activeProjectId="p1"
               isCompactViewport={false}
               onNavigate={() => {}}
-              searchQuery=""
+              experimental_scrollElement={document.body}
             />
           ) : null}
           {Observer ? <Observer /> : null}

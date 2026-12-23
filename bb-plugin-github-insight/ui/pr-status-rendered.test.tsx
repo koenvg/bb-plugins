@@ -74,7 +74,9 @@ const renderBanner = function renderBanner(result: InsightResult) {
     banner,
     {},
     {
-      composer: { scope: { kind: "thread", threadId: "thr_1" } },
+      composer: {
+        scope: { environmentId: null, kind: "thread", projectId: "proj_1", threadId: "thr_1" },
+      },
       experimental_panel: { openTab: () => true },
       rpc: rpc(result),
     },

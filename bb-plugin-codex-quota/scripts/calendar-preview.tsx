@@ -544,7 +544,10 @@ const options = {
       list: fixtureReply(() =>
         ["a", "b"].map((id) => ({
           createdAt: 0,
+          detectedKind: null,
           id: `host_${id}`,
+          kind: null,
+          kindOverride: null,
           lastRejectedProtocolVersion: null,
           lastSeenAt: null,
           lifecycle: {
@@ -556,10 +559,16 @@ const options = {
           },
           machineProviderId: null,
           maxPermissionMode: "full" as const,
+          model: null,
           name: `Host ${id.toUpperCase()}`,
+          notifyWhenOffline: null,
+          os: null,
+          ownerThreadId: null,
+          route: null,
           status: "connected" as const,
           type: "persistent" as const,
           updatedAt: 0,
+          warnWhenOffline: false,
         })),
       ),
     },

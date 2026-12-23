@@ -158,16 +158,23 @@ export const setup = async function setup(options: {
               >,
           ),
         list: (args) =>
-          Promise.try(() =>
-            options.threads
+          Promise.try(() => {
+            const matched = options.threads
               .filter((thread) => args?.includeHidden === true || thread.visibility !== "hidden")
               .filter(
                 (thread) =>
                   args?.originPluginId === undefined ||
                   thread.originPluginId === args.originPluginId,
               )
-              .map(({ id }) => threadResponse(id) as unknown as ThreadListItem),
-          ),
+              .map(({ id }) => threadResponse(id) as unknown as ThreadListItem)
+              .filter(
+                (thread) =>
+                  args?.archived === undefined || (thread.archivedAt !== null) === args.archived,
+              );
+            const offset = args?.offset ?? 0;
+            const limit = args?.limit ?? matched.length;
+            return matched.slice(offset, offset + limit);
+          }),
         send: () => Promise.try(() => ({ delivery: "sent" as const, ok: true as const })),
         spawn:
           options.spawn ?? (() => Promise.try(() => makeThreadResponse({ id: "thr_spawned" }))),

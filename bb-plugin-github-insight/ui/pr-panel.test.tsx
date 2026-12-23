@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
-import { experimental_makePanelController } from "@get-bb/plugin-sdk/testing";
+import {
+  experimental_makeActionContext,
+  experimental_makePanelController,
+} from "@get-bb/plugin-sdk/testing";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { useCallback } from "react";
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
@@ -292,7 +295,9 @@ describe("PR panel", () => {
 const runCommand = function runCommand(id: string, threadId = "thr_1") {
   const found = requireFixtureValue(GITHUB_COMMANDS.find((entry) => entry.id === id));
   void found.run({
-    experimental_panel: experimental_makePanelController({ openTab: () => true }),
+    ...experimental_makeActionContext({
+      panel: experimental_makePanelController({ openTab: () => true }),
+    }),
     projectId: null,
     threadId,
   });

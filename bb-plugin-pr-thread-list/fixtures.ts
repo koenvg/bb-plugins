@@ -17,6 +17,8 @@ export const thread = function thread(
     createdAt: 100,
     displayTitle: "Prepare release",
     environment: null,
+    experimental_statusChangedAt: 200,
+    experimental_workEnvironmentIds: [],
     hasPendingInteraction: false,
     host: null,
     href: "/projects/p1/threads/t1",

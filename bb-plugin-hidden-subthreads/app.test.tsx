@@ -104,7 +104,14 @@ describe("hidden-subthreads composer banner", () => {
       banner,
       {},
       {
-        composer: { scope: { kind: "thread", threadId: "thr_parent01" } },
+        composer: {
+          scope: {
+            environmentId: null,
+            kind: "thread",
+            projectId: "proj_1",
+            threadId: "thr_parent01",
+          },
+        },
         providers: {
           providers: [
             makeProvider({ displayName: "Claude Code", id: "claude-code" }),
@@ -195,7 +202,14 @@ describe("hidden-subthreads composer banner", () => {
       banner,
       {},
       {
-        composer: { scope: { kind: "thread", threadId: "thr_parent01" } },
+        composer: {
+          scope: {
+            environmentId: null,
+            kind: "thread",
+            projectId: "proj_1",
+            threadId: "thr_parent01",
+          },
+        },
         rpc: {
           listHiddenSubthreads: () => currentSnapshot,
         },

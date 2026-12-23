@@ -755,7 +755,7 @@ describe("Changes tab", () => {
 });
 
 describe("shared diff header", () => {
-  const [parsedPatch] = parsePatchFiles(PATCH_A, undefined, true);
+  const [parsedPatch] = parsePatchFiles(PATCH_A, { throwOnError: true });
   const [fileDiff] = parsedPatch.files;
 
   it("renders only custom content and keeps sticky, wrap, and controlled collapse", () => {

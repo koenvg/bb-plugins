@@ -23,7 +23,9 @@ const mountDestination = function mountDestination(threadId: string) {
     banner,
     {},
     {
-      composer: { scope: { kind: "thread", threadId } },
+      composer: {
+        scope: { environmentId: null, kind: "thread", projectId: "proj_1", threadId },
+      },
       context: { threadId },
       experimental_panel: { openTab: () => true },
       pluginId: "github-insight",
@@ -48,9 +50,9 @@ const mountSidebar = function mountSidebar(activeThreadId: string) {
     {
       activeProjectId: "p1",
       activeThreadId,
+      experimental_scrollElement: document.body,
       isCompactViewport: true,
       onNavigate,
-      searchQuery: "",
     },
     {
       pluginId: "pr-thread-list",

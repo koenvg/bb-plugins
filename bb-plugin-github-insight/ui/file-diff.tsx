@@ -50,7 +50,7 @@ const parseFileDiff = function parseFileDiff(file: ReviewFile): FileDiffMetadata
     return null;
   }
   try {
-    const files = parsePatchFiles(patch, undefined, true).flatMap((parsed) => parsed.files);
+    const files = parsePatchFiles(patch, { throwOnError: true }).flatMap((parsed) => parsed.files);
     return files.length === 1 ? files[0] : null;
   } catch {
     return null;

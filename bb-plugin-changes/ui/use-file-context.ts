@@ -40,7 +40,9 @@ const expandContext = function expandContext(
   let original: FileDiffMetadata[];
   let diff: FileDiffMetadata | undefined;
   try {
-    original = parsePatchFiles(captured.patch, undefined, true).flatMap((entry) => entry.files);
+    original = parsePatchFiles(captured.patch, { throwOnError: true }).flatMap(
+      (entry) => entry.files,
+    );
     diff = processFile(captured.patch, {
       cacheKey,
       newFile: { contents: texts.new, name: captured.file.path },

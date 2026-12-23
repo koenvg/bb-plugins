@@ -3,7 +3,7 @@ import { fail as missingValue } from "node:assert/strict";
 import { act, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
-import { experimental_makePanelController } from "@get-bb/plugin-sdk/testing";
+import { experimental_makeActionContext } from "@get-bb/plugin-sdk/testing";
 import type { Project } from "../shared/contract.js";
 import { storeViewMode } from "./view-preference.js";
 import {
@@ -331,7 +331,7 @@ describe("remembered Tasks entry", () => {
         TASKS_COMMANDS.find((command) => command.id === id) ??
         missingValue("Expected a non-null value")
       ).run({
-        experimental_panel: experimental_makePanelController(),
+        ...experimental_makeActionContext(),
         projectId: "unrelated-bb-project",
         threadId: null,
       });

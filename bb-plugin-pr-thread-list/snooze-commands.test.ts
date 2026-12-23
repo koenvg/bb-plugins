@@ -1,5 +1,5 @@
 import { fail as missingValue } from "node:assert/strict";
-import { experimental_makePanelController } from "@get-bb/plugin-sdk/testing";
+import { experimental_makeActionContext } from "@get-bb/plugin-sdk/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PluginCommandContext, PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { createSnoozeClient } from "./snooze-client";
@@ -8,7 +8,7 @@ import { snoozeCommands } from "./snooze-commands";
 import { thread, snoozeSnapshot } from "./fixtures";
 
 const context = (threadId: string | null = "t1"): PluginCommandContext => ({
-  experimental_panel: experimental_makePanelController(),
+  ...experimental_makeActionContext(),
   projectId: "p1",
   threadId,
 });

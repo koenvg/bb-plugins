@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
-import { experimental_makePanelController } from "@get-bb/plugin-sdk/testing";
+import {
+  experimental_makeActionContext,
+  experimental_makePanelController,
+} from "@get-bb/plugin-sdk/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
@@ -56,7 +59,14 @@ const fixture = function fixture(initial: InsightResult = ok()) {
   const refresh = vi.fn((): Promise<InsightResult> => Promise.try(() => current));
   const write = vi.fn((): Promise<ActionResult> => Promise.try(() => ({ kind: "ok" })));
   const options = {
-    composer: { scope: { kind: "thread" as const, threadId: "flow" } },
+    composer: {
+      scope: {
+        environmentId: null,
+        kind: "thread" as const,
+        projectId: "proj_1",
+        threadId: "flow",
+      },
+    },
     rpc: {
       getInsight,
       getTimeline: () => ({ kind: "no_pr" as const }),
@@ -90,7 +100,9 @@ const openPanel = vi.fn(() => true);
 const merge = async function merge(threadId = "flow") {
   await act(async () => {
     await command.run({
-      experimental_panel: experimental_makePanelController({ openTab: openPanel }),
+      ...experimental_makeActionContext({
+        panel: experimental_makePanelController({ openTab: openPanel }),
+      }),
       projectId: null,
       threadId,
     });
@@ -367,7 +379,9 @@ describe("palette merge without side-panel navigation", () => {
       });
       await act(async () => {
         await command.run({
-          experimental_panel: experimental_makePanelController({ openTab: open }),
+          ...experimental_makeActionContext({
+            panel: experimental_makePanelController({ openTab: open }),
+          }),
           projectId: null,
           threadId: "flow",
         });
@@ -648,11 +662,21 @@ describe("palette merge without side-panel navigation", () => {
     f.getInsight.mockImplementationOnce(() => pending.promise);
     await chat.behavior.emitRealtime("insight.updated", { threadIds: ["flow"] });
     await merge();
-    await chat.behavior.setComposerScope({ kind: "thread", threadId: "other" });
+    await chat.behavior.setComposerScope({
+      environmentId: null,
+      kind: "thread",
+      projectId: "proj_1",
+      threadId: "other",
+    });
     await act(() => Promise.try(() => pending.resolve(ok())));
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(f.write).not.toHaveBeenCalled();
-    await chat.behavior.setComposerScope({ kind: "thread", threadId: "flow" });
+    await chat.behavior.setComposerScope({
+      environmentId: null,
+      kind: "thread",
+      projectId: "proj_1",
+      threadId: "flow",
+    });
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
@@ -669,9 +693,19 @@ describe("palette merge without side-panel navigation", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
     await merge();
     await confirm();
-    await second.behavior.setComposerScope({ kind: "thread", threadId: "other" });
+    await second.behavior.setComposerScope({
+      environmentId: null,
+      kind: "thread",
+      projectId: "proj_1",
+      threadId: "other",
+    });
     expect(screen.queryByText("Merging…")).toBeNull();
-    await second.behavior.setComposerScope({ kind: "thread", threadId: "flow" });
+    await second.behavior.setComposerScope({
+      environmentId: null,
+      kind: "thread",
+      projectId: "proj_1",
+      threadId: "flow",
+    });
     expect(await screen.findByRole("button", { name: "Merging…" })).toHaveProperty(
       "disabled",
       true,

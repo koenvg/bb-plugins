@@ -58,7 +58,7 @@ it.each([101, 501])(
                 .slice(0, Number(args.limit)),
             ),
           },
-          list: fixtureReply((args = {}) =>
+          list: fixtureReply((args) =>
             args.archived
               ? []
               : [
@@ -204,7 +204,7 @@ it("retains canonical evidence and ownership resolution for hosts that miss many
             },
           ]),
         },
-        list: fixtureReply((args = {}) =>
+        list: fixtureReply((args) =>
           args.archived || stage === "absent" || stage === "gone"
             ? []
             : [
