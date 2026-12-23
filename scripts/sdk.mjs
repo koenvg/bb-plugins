@@ -128,6 +128,27 @@ const manifest = function manifest(path) {
   return JSON.parse(readFileSync(path, "utf-8"));
 };
 
+const pluginManifestKeys = [
+  "app",
+  "branding",
+  "description",
+  "experimental_providers",
+  "host",
+  "name",
+  "server",
+  "skills",
+  "themes",
+];
+
+const isPluginManifest = function isPluginManifest(pkg) {
+  return (
+    typeof pkg.bb === "object" &&
+    pkg.bb !== null &&
+    !Array.isArray(pkg.bb) &&
+    pluginManifestKeys.some((key) => Object.hasOwn(pkg.bb, key))
+  );
+};
+
 const discover = function discover(path, selections, purpose) {
   const workspace = manifest(join(path, "package.json"));
   let patterns = workspace.workspaces;
@@ -158,7 +179,7 @@ const discover = function discover(path, selections, purpose) {
         throw new Error(`Workspace escapes checkout or uses a symlink: ${directory}`);
       }
       const pkg = manifest(join(absolute, "package.json"));
-      return pkg.bb ? [{ directory, manifest: pkg, path: absolute }] : [];
+      return isPluginManifest(pkg) ? [{ directory, manifest: pkg, path: absolute }] : [];
     });
   for (const selected of selections) {
     if (!packages.some(({ directory }) => selected === directory)) {
