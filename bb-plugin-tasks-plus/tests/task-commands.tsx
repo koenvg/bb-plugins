@@ -25,8 +25,17 @@ const durationRequest = async function durationRequest(method: string, input: un
   return response.json();
 };
 
+const unusedContextMember = <T extends object>(name: string): T =>
+  new Proxy({} as T, {
+    get(_target, property) {
+      throw new Error(`Command fixture does not implement ${name}.${String(property)}`);
+    },
+  });
+
 const context: PluginCommandContext = {
-  experimental_panel: {
+  composer: null,
+  navigate: unusedContextMember<PluginCommandContext["navigate"]>("navigate"),
+  panel: {
     close: () => false,
     closeTab: () => false,
     getTabs: () => ({ open: false, selectedKey: null, tabs: [] }),
@@ -35,7 +44,9 @@ const context: PluginCommandContext = {
     toggleTab: () => false,
   },
   projectId: null,
+  sdk: unusedContextMember<PluginCommandContext["sdk"]>("sdk"),
   threadId: null,
+  threadRequests: unusedContextMember<PluginCommandContext["threadRequests"]>("threadRequests"),
 };
 const project = {
   color: "blue",

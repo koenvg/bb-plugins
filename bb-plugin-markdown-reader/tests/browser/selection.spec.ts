@@ -194,7 +194,12 @@ for (const dismissal of [
     }
     if (dismissal === "composer") {
       await page.evaluate(() =>
-        window.selectionFixture.behavior.setComposerScope({ kind: "thread", threadId: "other" }),
+        window.selectionFixture.behavior.setComposerScope({
+          environmentId: null,
+          kind: "thread",
+          projectId: "proj_1",
+          threadId: "other",
+        }),
       );
     }
     if (dismissal === "Refresh") {

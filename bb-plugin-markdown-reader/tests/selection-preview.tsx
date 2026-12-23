@@ -52,7 +52,12 @@ const slot = renderSlot(
         { name: "keep.txt", path: "/uploads/keep.txt", sizeBytes: 4, type: "localFile" },
       ],
       mentions: [{ from: 5, kind: "thread", label: "@owner", threadId: "owner", to: 11 }],
-      scope: { kind: "thread", threadId: "destination" },
+      scope: {
+        environmentId: null,
+        kind: "thread",
+        projectId: "proj_1",
+        threadId: "destination",
+      },
       text: "Keep @owner",
     },
     rpc: {
@@ -125,7 +130,9 @@ if (params.has("two")) {
     requireFixture(app.fileOpeners[0], "app.fileOpeners[0]"),
     { ...target, Original: () => <p>Second Original</p> },
     {
-      composer: { scope: { kind: "thread", threadId: "second" } },
+      composer: {
+        scope: { environmentId: null, kind: "thread", projectId: "proj_1", threadId: "second" },
+      },
       rpc: {
         read_document: () =>
           Promise.try(() => ({

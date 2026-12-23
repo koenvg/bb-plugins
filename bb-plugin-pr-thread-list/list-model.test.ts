@@ -65,7 +65,11 @@ describe("visibleItems", () => {
 
   it("groups by machine, projects, and custom sections with stable fallback", () => {
     const scoped = [
-      thread({ host: { id: "m1", name: "Mac" }, id: "machine", sectionId: "s1" }),
+      thread({
+        host: { experimental_icon: "Laptop", id: "m1", name: "Mac" },
+        id: "machine",
+        sectionId: "s1",
+      }),
       thread({ displayTitle: "Loose", id: "loose", projectId: "missing", updatedAt: 1 }),
     ];
     expect(
@@ -326,8 +330,8 @@ describe("visibleItems", () => {
       ]);
       const hosted = visibleRows.map((row) =>
         row.id === "elsewhere"
-          ? { ...row, host: { id: "m2", name: "Other Mac" } }
-          : { ...row, host: { id: "m1", name: "Mac" } },
+          ? { ...row, host: { experimental_icon: "Laptop", id: "m2", name: "Other Mac" } }
+          : { ...row, host: { experimental_icon: "Laptop", id: "m1", name: "Mac" } },
       );
       expect(
         shape(visibleItems(hosted, [project, other], [], { ...defaults, mode: "machine" })),

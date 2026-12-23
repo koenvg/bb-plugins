@@ -88,7 +88,12 @@ const mount = async function mount(
         mentions: draft
           ? [{ from: 5, kind: "thread", label: "@owner", threadId: "owner", to: 11 }]
           : [],
-        scope: { kind: "thread", threadId: "destination" },
+        scope: {
+          environmentId: null,
+          kind: "thread",
+          projectId: "proj_1",
+          threadId: "destination",
+        },
         text: draft,
       },
       rpc: {
@@ -322,7 +327,12 @@ it("keeps storage ownership separate from the recipient and preserves a selected
   // that protects a selected range; actual editor selection is a native check.
   expect(insert).toHaveBeenCalledWith(expect.any(String), { at: "end", block: true });
   expect(replace).not.toHaveBeenCalled();
-  expect(slot.inspection.composer.scope).toEqual({ kind: "thread", threadId: "destination" });
+  expect(slot.inspection.composer.scope).toEqual({
+    environmentId: null,
+    kind: "thread",
+    projectId: "proj_1",
+    threadId: "destination",
+  });
   expect(slot.inspection.composer.text).toBe(
     "Keep @owner\n\n> note.md\n> thread-storage · host remote · owner thread owner\n> Selected\n",
   );
@@ -331,7 +341,12 @@ it("discards a pending quote when the associated composer changes", async () => 
   const { slot } = await mount();
   select(slot.getByText("Selected prose.").firstChild ?? missingValue("Expected a non-null value"));
   const button = await slot.findByRole("button", { name: "Add to chat" });
-  await slot.behavior.setComposerScope({ kind: "thread", threadId: "other" });
+  await slot.behavior.setComposerScope({
+    environmentId: null,
+    kind: "thread",
+    projectId: "proj_1",
+    threadId: "other",
+  });
   fireEvent.click(button);
   expect(slot.queryByRole("button", { name: "Add to chat" })).toBeNull();
   expect(slot.inspection.composer.text).toBe("Keep @owner");
@@ -340,7 +355,9 @@ it("discards a pending quote when the associated composer changes", async () => 
 it("shows an unavailable action for a queued-message editor without changing its draft", async () => {
   const { slot } = await mount();
   await slot.behavior.setComposerScope({
+    environmentId: null,
     kind: "queued-message",
+    projectId: "proj_1",
     queuedMessageId: "queue",
     threadId: "destination",
   });

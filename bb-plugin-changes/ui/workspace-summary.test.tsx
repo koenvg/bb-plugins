@@ -38,9 +38,11 @@ const WorkspaceFixture = () => {
   const [expanded, setExpanded] = useState(false);
   const props: ExperimentalThreadContextSegmentProps = {
     ...input,
+    collapseRef: () => {},
     isExpanded: expanded,
     onToggle: () => setExpanded(!expanded),
     segments: [],
+    toggleRef: () => {},
   };
   return useVisible(input) ? (
     <>
@@ -50,7 +52,7 @@ const WorkspaceFixture = () => {
   ) : null;
 };
 
-const renderSummary = (threadContextKind?: "banner" | "card") => {
+const renderSummary = () => {
   let workspace = {
     mergeBase: committed,
     workingTree: { ...clean, files: [] as { path: string }[] },
@@ -60,7 +62,7 @@ const renderSummary = (threadContextKind?: "banner" | "card") => {
   const slot = renderSlot(
     { component: WorkspaceFixture },
     {},
-    { experimental_panel: { openTab }, rpc: { status }, threadContextKind },
+    { experimental_panel: { openTab }, rpc: { status } },
   );
   return {
     ...slot,
@@ -112,11 +114,4 @@ it("only attempts to open Changes from the summary and file links, even when the
   ]);
   fireEvent.click(slot.getByRole("button", { name: "Collapse changed files" }));
   await waitFor(() => expect(slot.queryByRole("button", { name: "src/committed.ts" })).toBeNull());
-});
-
-it("keeps workspace changes visible above the composer in wide card-mode panes", async () => {
-  const slot = renderSummary("card");
-  await slot.findByRole("button", {
-    name: "Committed: 1 file, 13 lines added, 7 lines deleted. Open Changes",
-  });
 });

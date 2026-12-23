@@ -48,7 +48,12 @@ export const createLocalHost = function createLocalHost(options: LocalHostOption
     | { method: "openTab" | "toggleTab"; options: ExperimentalOpenTabOptions }
     | { method: "close" }
   )[] = [];
-  const context = Object.freeze({ projectId: null, threadId: null, ...options.context });
+  const context = Object.freeze({
+    experimental_pluginPanel: null,
+    projectId: null,
+    threadId: null,
+    ...options.context,
+  });
   const settings = Object.freeze({ isLoading: false, values: undefined });
   const live = () => {
     if (disposed) {

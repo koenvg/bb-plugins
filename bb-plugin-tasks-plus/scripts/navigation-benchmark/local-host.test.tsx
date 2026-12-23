@@ -104,7 +104,11 @@ describe("production-mounting host boundary without test renderer", () => {
     for (const key of ["rpc", "context", "navigate", "controller", "mount"] as const) {
       expect(read()[key]).toBe(initial[key]);
     }
-    expect(read().context).toEqual({ projectId: null, threadId: null });
+    expect(read().context).toEqual({
+      experimental_pluginPanel: null,
+      projectId: null,
+      threadId: null,
+    });
     expect(created).toBe(1);
     expect(destroyed).toBe(0);
     expect(host.inspection.experimental_panelCalls).toEqual([

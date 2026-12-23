@@ -3,6 +3,10 @@ import type { loadPluginApp } from "@get-bb/plugin-sdk/testing/app";
 import { createElement, Fragment } from "react";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
+const ignoreRef = (element: HTMLElement | null) => {
+  void element;
+};
+
 export const prSummarySlot = function prSummarySlot(
   app: Awaited<ReturnType<typeof loadPluginApp>>,
 ) {
@@ -19,6 +23,7 @@ export const prSummarySlot = function prSummarySlot(
 
   const Summary = ({ threadId }: { threadId: string }) => {
     const props = {
+      collapseRef: ignoreRef,
       environment: { id: "env_1" },
       isExpanded: false,
       onToggle() {
@@ -27,6 +32,7 @@ export const prSummarySlot = function prSummarySlot(
       projectId: "proj_1",
       segments: [],
       threadId,
+      toggleRef: ignoreRef,
     };
     return useVisible(props) ? createElement(segment.summary, props) : null;
   };

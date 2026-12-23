@@ -249,7 +249,14 @@ describe("Update branch", () => {
       banner,
       {},
       {
-        composer: { scope: { kind: "thread", threadId: "thr_update" } },
+        composer: {
+          scope: {
+            environmentId: null,
+            kind: "thread",
+            projectId: "proj_1",
+            threadId: "thr_update",
+          },
+        },
         rpc: {
           getInsight: () => Promise.try(() => ok(behind)),
           getTimeline: () => ({ kind: "no_pr" }),

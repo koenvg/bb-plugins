@@ -6,8 +6,9 @@ import { fixture } from "./fixtures.js";
 type Threads = BbPluginApi["sdk"]["threads"];
 type Row = Awaited<ReturnType<Threads["list"]>>[number];
 const row = function row(id: string, overrides: Partial<Row> = {}): Row {
+  const base = makeThreadResponse({ id, projectId: "proj_a", title: id });
   return {
-    ...makeThreadResponse({ id, projectId: "proj_a", title: id }),
+    ...base,
     activity: {
       activeBackgroundAgentCount: 0,
       activeBackgroundCommandCount: 0,
@@ -16,14 +17,17 @@ const row = function row(id: string, overrides: Partial<Row> = {}): Row {
     },
     environmentBranchName: null,
     environmentHostId: null,
+    environmentHostLifecycle: null,
     environmentIsWorktree: null,
     environmentName: null,
     environmentPath: "/private/workspace",
     environmentProviderId: null,
+    environmentStatus: null,
     environmentWorkspaceDisplayKind: "other",
     hasPendingInteraction: false,
     pinSortKey: null,
     queuedWork: "none",
+    statusChangedAt: base.updatedAt,
     ...overrides,
   };
 };

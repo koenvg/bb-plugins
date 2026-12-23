@@ -10,7 +10,7 @@ const makeRollupThread = (overrides: Partial<RollupThread> = {}): RollupThread =
     parentThreadId: null,
     projectId: "proj_1",
     providerId: "claude-code",
-    runtime: { displayStatus: status },
+    runtime: { displayStatus: status, failure: null },
     status,
     title: "Thread title",
     titleFallback: null,
@@ -39,7 +39,7 @@ describe("classifyHiddenChild", () => {
     expect(
       classifyHiddenChild(
         makeRollupThread({
-          runtime: { displayStatus: "provisioning" },
+          runtime: { displayStatus: "provisioning", failure: null },
           status: "idle",
           visibility: "hidden",
         }),
@@ -175,7 +175,7 @@ describe("resolveHiddenSubthreadsByParent", () => {
         createdAt: 20,
         id: "thr_prov0001",
         parentThreadId: parent.id,
-        runtime: { displayStatus: "provisioning" },
+        runtime: { displayStatus: "provisioning", failure: null },
         status: "idle",
         title: "Booting",
         visibility: "hidden",

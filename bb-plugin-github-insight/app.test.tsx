@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
-import { experimental_makePanelController } from "@get-bb/plugin-sdk/testing";
+import {
+  experimental_makeActionContext,
+  experimental_makePanelController,
+} from "@get-bb/plugin-sdk/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, renderHook, within } from "@testing-library/react";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
@@ -768,7 +771,9 @@ const renderBanner = function renderBanner(
     banner,
     {},
     {
-      composer: { scope: { kind: "thread", threadId: "thr_1" } },
+      composer: {
+        scope: { environmentId: null, kind: "thread", projectId: "proj_1", threadId: "thr_1" },
+      },
       experimental_panel: { openTab: () => true },
       rpc: { getInsight, refresh: getInsight, ...unusedReviewRpc, runPrAction },
     },
@@ -1157,7 +1162,9 @@ const renderBannerFor = function renderBannerFor(
     banner,
     {},
     {
-      composer: { scope: { kind: "thread", threadId } },
+      composer: {
+        scope: { environmentId: null, kind: "thread", projectId: "proj_1", threadId },
+      },
       rpc: { getInsight, refresh: getInsight, ...unusedReviewRpc },
     },
   );
@@ -1166,7 +1173,9 @@ const renderBannerFor = function renderBannerFor(
 const listed = (threadId: string) =>
   GITHUB_COMMANDS.filter((entry) =>
     entry.isAvailable?.({
-      experimental_panel: experimental_makePanelController({ openTab: () => true }),
+      ...experimental_makeActionContext({
+        panel: experimental_makePanelController({ openTab: () => true }),
+      }),
       projectId: null,
       threadId,
     }),
@@ -1178,7 +1187,14 @@ describe("palette command availability", () => {
       banner,
       {},
       {
-        composer: { scope: { kind: "thread", threadId: "thr_banner" } },
+        composer: {
+          scope: {
+            environmentId: null,
+            kind: "thread",
+            projectId: "proj_1",
+            threadId: "thr_banner",
+          },
+        },
         rpc: { getInsight: () => readyBanner, refresh: () => readyBanner, ...unusedReviewRpc },
       },
     );

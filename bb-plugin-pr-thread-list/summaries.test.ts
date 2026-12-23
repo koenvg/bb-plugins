@@ -30,14 +30,17 @@ const fakeSdk = function fakeSdk({
     plugins: { list: listPlugins ?? (() => Promise.try(() => ({ plugins }))) },
     threads: {
       getPluginMetadata,
-      list: vi.fn(() =>
-        Promise.resolve([
+      list: vi.fn((args?: { limit?: number; offset?: number }) => {
+        const rows = [
           { archivedAt: null, id: "withPr" },
           { archivedAt: null, id: "withoutPr" },
           { archivedAt: null, id: "broken" },
           { archivedAt: 5, id: "old" },
-        ]),
-      ),
+        ];
+        const offset = args?.offset ?? 0;
+        const limit = args?.limit ?? rows.length;
+        return Promise.resolve(rows.slice(offset, offset + limit));
+      }),
     },
   } as unknown as Sdk;
   return { getPluginMetadata, sdk };
@@ -77,6 +80,37 @@ describe("listSummaries", () => {
       insightAvailable: true,
       summaries: { withPr: {} },
     });
+  });
+  it("paginates active threads across multiple pages and deduplicates by id", async () => {
+    const rows = Array.from({ length: 105 }, (_, index) => ({
+      archivedAt: null,
+      id: `thr_${index}`,
+    }));
+    const list = vi.fn(({ limit, offset = 0 }: { limit: number; offset?: number }) =>
+      Promise.resolve(
+        offset === 0 ? rows.slice(0, limit) : [rows[99], ...rows.slice(offset, offset + limit)],
+      ),
+    );
+    const getPluginMetadata = vi.fn(({ threadId }: { threadId: string }) =>
+      Promise.resolve(threadId === "thr_104" ? { prSummary: { version: 1 } } : {}),
+    );
+    const sdk = {
+      plugins: {
+        list: () =>
+          Promise.resolve({
+            plugins: [{ enabled: true, id: "github-insight", status: "running" }],
+          }),
+      },
+      threads: { getPluginMetadata, list },
+    } as unknown as Sdk;
+    await expect(listSummaries(sdk)).resolves.toEqual({
+      insightAvailable: true,
+      summaries: { thr_104: { version: 1 } },
+    });
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(list).toHaveBeenNthCalledWith(1, { archived: false, limit: 100, offset: 0 });
+    expect(list).toHaveBeenNthCalledWith(2, { archived: false, limit: 100, offset: 100 });
+    expect(getPluginMetadata).toHaveBeenCalledTimes(105);
   });
 });
 

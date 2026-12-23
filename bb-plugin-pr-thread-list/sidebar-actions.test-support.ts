@@ -30,10 +30,13 @@ export const renderSidebarSlot = function renderSidebarSlot<Props extends object
     },
     threadActions:
       options.threadActions ??
-      ((thread) =>
-        [
-          ["pin", "setPinned", { pinned: thread.pinnedAt === null }],
-          ["read", "setRead", { read: thread.isUnread }],
+      ((thread) => {
+        const sidebarThread = options.sidebarThreads?.threads?.find(
+          (candidate) => candidate.id === thread.id,
+        );
+        return [
+          ["pin", "setPinned", { pinned: (sidebarThread?.pinnedAt ?? null) === null }],
+          ["read", "setRead", { read: sidebarThread?.isUnread ?? false }],
           ["archive", "archive", {}],
           ["delete", "requestDelete", {}],
         ].map(([id, method, fields]) => ({
@@ -48,7 +51,8 @@ export const renderSidebarSlot = function renderSidebarSlot<Props extends object
           group: "",
           key: `bb--core/${id}`,
           pluginId: "bb--core",
-        }))),
+        }));
+      }),
   });
   return {
     ...slot,

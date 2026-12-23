@@ -24,7 +24,9 @@ it("opens the matching destination even when its blocker banner is hidden", asyn
     banner,
     {},
     {
-      composer: { scope: { kind: "thread", threadId: "thread-b" } },
+      composer: {
+        scope: { environmentId: null, kind: "thread", projectId: "proj_1", threadId: "thread-b" },
+      },
       context: { threadId: "thread-b" },
       experimental_panel: { openTab: () => true },
       rpc: { getInsight: () => ({ kind: "no_pr" }) },
@@ -80,7 +82,9 @@ const mount = function mount(
     banner,
     {},
     {
-      composer: { scope: { kind: "thread", threadId } },
+      composer: {
+        scope: { environmentId: null, kind: "thread", projectId: "proj_1", threadId },
+      },
       context: { threadId },
       experimental_panel: { openTab: openThreadPanel },
       rpc: { getInsight },
@@ -130,7 +134,12 @@ it("uses the new thread scope and removes the old thread's receiver", async () =
   const slot = mount("thread-a");
   act(() => requestPrPanel("thread-b", () => {}));
   expect(slot.inspection.experimental_panelCalls).toHaveLength(0);
-  await slot.behavior.setComposerScope({ kind: "thread", threadId: "thread-b" });
+  await slot.behavior.setComposerScope({
+    environmentId: null,
+    kind: "thread",
+    projectId: "proj_1",
+    threadId: "thread-b",
+  });
   expect(slot.inspection.experimental_panelCalls).toEqual([
     {
       method: "openTab",
@@ -215,7 +224,9 @@ it("opens a visible compact PR panel when the destination mounts", async () => {
     { component: CompactHost },
     {},
     {
-      composer: { scope: { kind: "thread", threadId: "thread-b" } },
+      composer: {
+        scope: { environmentId: null, kind: "thread", projectId: "proj_1", threadId: "thread-b" },
+      },
       context: { threadId: "thread-b" },
       experimental_panel: { openTab: () => openDrawer() },
       rpc: { getInsight: () => readyInsight },

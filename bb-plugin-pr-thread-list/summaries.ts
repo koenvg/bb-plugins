@@ -48,10 +48,32 @@ const eachLimited = async function eachLimited<T>(
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
 };
 
+const PAGE_SIZE = 100;
+
+const listActiveThreads = async function listActiveThreads(
+  threads: Sdk["threads"],
+): Promise<Awaited<ReturnType<Sdk["threads"]["list"]>>> {
+  const byId = new Map<string, Awaited<ReturnType<Sdk["threads"]["list"]>>[number]>();
+  const pages = async function* pages() {
+    for (let offset = 0; ; offset += PAGE_SIZE) {
+      yield threads.list({ archived: false, limit: PAGE_SIZE, offset });
+    }
+  };
+  for await (const page of pages()) {
+    for (const thread of page) {
+      byId.set(thread.id, thread);
+    }
+    if (page.length < PAGE_SIZE) {
+      break;
+    }
+  }
+  return [...byId.values()];
+};
+
 export const listSummaries = async function listSummaries(sdk: Sdk): Promise<Summaries> {
   const [available, threads] = await Promise.all([
     insightAvailable(sdk),
-    sdk.threads.list({ archived: false }),
+    listActiveThreads(sdk.threads),
   ]);
   const summaries: Record<string, unknown> = {};
   if (!available) {

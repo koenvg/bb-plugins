@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fail as missingValue } from "node:assert/strict";
 import { act, fireEvent, waitFor } from "@testing-library/react";
-import { experimental_makePanelController } from "@get-bb/plugin-sdk/testing";
+import { experimental_makeActionContext } from "@get-bb/plugin-sdk/testing";
 import { describe, expect, it } from "vitest";
 import { TASKS_COMMANDS } from "./commands.js";
 import { browsePreference } from "./browse-preference.js";
@@ -31,7 +31,7 @@ const openPicker = function openPicker() {
       TASKS_COMMANDS.find((item) => item.id === "switch-project") ??
       missingValue("Expected a non-null value");
     void command.run({
-      experimental_panel: experimental_makePanelController(),
+      ...experimental_makeActionContext(),
       projectId: null,
       threadId: null,
     });

@@ -56,7 +56,9 @@ const fixture = function fixture(initial: InsightResult = ok()) {
   );
   const refresh = vi.fn((): Promise<InsightResult> => Promise.try(() => current));
   const options = {
-    composer: { scope: { kind: "thread" as const, threadId: "a" } },
+    composer: {
+      scope: { environmentId: null, kind: "thread" as const, projectId: "proj_1", threadId: "a" },
+    },
     rpc: { getInsight: read, getTimeline: () => ({ kind: "no_pr" as const }), refresh },
   };
   const chat = renderSlot<object, ReadMethods>(banner, {}, options);
@@ -123,7 +125,9 @@ describe("PR insight availability in both views", () => {
 
   it("shows the last PR at once when the user returns to a thread", async () => {
     const options = {
-      composer: { scope: { kind: "thread" as const, threadId: "a" } },
+      composer: {
+        scope: { environmentId: null, kind: "thread" as const, projectId: "proj_1", threadId: "a" },
+      },
       rpc: { getInsight: () => Promise.try(() => ok()) },
     };
     const first = renderSlot(tab, { environment: null, params: null, threadId: "a" }, options);
@@ -143,7 +147,14 @@ describe("PR insight availability in both views", () => {
   it("shows first-load progress and hides the banner only after confirmed no-PR", async () => {
     const pending = deferred<InsightResult>();
     const options = {
-      composer: { scope: { kind: "thread" as const, threadId: "loading" } },
+      composer: {
+        scope: {
+          environmentId: null,
+          kind: "thread" as const,
+          projectId: "proj_1",
+          threadId: "loading",
+        },
+      },
       rpc: { getInsight: () => pending.promise },
     };
     const chat = renderSlot(banner, {}, options);
@@ -318,20 +329,6 @@ describe("PR insight availability in both views", () => {
     expect(f.refresh).not.toHaveBeenCalled();
   });
 
-  it("keeps the composer PR banner visible in wide card-mode panes", async () => {
-    const slot = renderSlot<object, ReadMethods>(
-      banner,
-      {},
-      {
-        composer: { scope: { kind: "thread", threadId: "a" } },
-        rpc: { getInsight: () => Promise.try(() => ok()), refresh: () => Promise.try(() => ok()) },
-        threadContextKind: "card",
-      },
-    );
-
-    await within(slot.container).findByText("Draft");
-  });
-
   it("does not show retained A data or its late read after navigating to B", async () => {
     const f = fixture();
     await within(f.chat.container).findByText("Draft");
@@ -340,7 +337,12 @@ describe("PR insight availability in both views", () => {
       threadId === "a" ? pending.promise : Promise.reject(new Error("B read failed")),
     );
     await f.chat.behavior.emitRealtime("insight.updated", { threadIds: ["a"] });
-    await f.chat.behavior.setComposerScope({ kind: "thread", threadId: "b" });
+    await f.chat.behavior.setComposerScope({
+      environmentId: null,
+      kind: "thread",
+      projectId: "proj_1",
+      threadId: "b",
+    });
     const view = within(f.chat.container);
     await view.findByText("B read failed");
     await act(() => Promise.try(() => pending.resolve(ok())));

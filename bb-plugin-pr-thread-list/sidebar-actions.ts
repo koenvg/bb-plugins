@@ -39,12 +39,7 @@ export const useThreadListActions = function useThreadListActions(
 ): ThreadListActions {
   const navigate = useThreadListNavigation();
   const sdk = useSdk();
-  const entries = experimental_useThreadActions({
-    ...thread,
-    environment: thread.environment?.id
-      ? { id: thread.environment.id, path: thread.environment.path }
-      : null,
-  });
+  const entries = experimental_useThreadActions({ id: thread.id });
   const run = (id: string) => {
     const entry = entries.find((candidateEntry) => candidateEntry.key === `bb--core/${id}`);
     if (!entry || entry.action.disabled) {

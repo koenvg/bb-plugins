@@ -143,7 +143,7 @@ const mount = function mount(
     activeThreadId: null,
     isCompactViewport: false,
     onNavigate: () => {},
-    searchQuery: "",
+    experimental_scrollElement: document.body,
     ...props,
   };
   const slot = {
@@ -1623,7 +1623,7 @@ describe("thread list slot", () => {
           activeThreadId: null,
           isCompactViewport: false,
           onNavigate: () => {},
-          searchQuery: "",
+          experimental_scrollElement: document.body,
         },
         { sidebarThreads: { projects: [project], threads: [thread()] } },
       );

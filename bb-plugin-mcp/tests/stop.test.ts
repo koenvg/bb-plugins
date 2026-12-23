@@ -38,7 +38,13 @@ const setup = async function setup(options: Parameters<typeof fixture>[1] = {}) 
       makeThreadResponse({ id: input.threadId, projectId: "proj_a", status: "active" }),
     ),
   );
-  const stop = vi.fn<Threads["stop"]>(() => Promise.try(() => ({ ok: true })));
+  const stop = vi.fn<Threads["stop"]>(() =>
+    Promise.try(() => ({
+      ok: true as const,
+      progress: "in-progress" as const,
+      status: "stopping" as const,
+    })),
+  );
   const queue = vi.fn<Threads["queuedMessages"]["list"]>(() => Promise.try(() => []));
   const interactions = vi.fn<Threads["interactions"]["list"]>(() => Promise.try(() => []));
   f.host.harness.sdk.stub("threads.get", get);
@@ -391,7 +397,7 @@ it.each(["personal", "control", "owner", "remote", "move", "deleted"])(
 
 it("concurrent retries share one stop identity; changed target conflicts", async () => {
   const { get, stop, credential } = await setup();
-  const work = deferred<{ ok: true }>();
+  const work = deferred<{ ok: true; progress: "in-progress"; status: "stopping" }>();
   stop.mockImplementation(() => work.promise);
   const replies = await Promise.all(Array.from({ length: 6 }, () => call(credential)));
   const { operationId } = replies[0].structuredContent;
@@ -408,7 +414,7 @@ it("concurrent retries share one stop identity; changed target conflicts", async
   );
   const result13 = await call(credential, { threadId: "thr_other" });
   expect(result13.content[0].text).toBe("OPERATION_CONFLICT");
-  work.resolve({ ok: true });
+  work.resolve({ ok: true, progress: "in-progress", status: "stopping" });
   await expect
     .poll(async () => {
       const result14 = await poll(operationId);
@@ -539,7 +545,7 @@ it("keeps acknowledgement while slow observations time out without a second stop
 
 it("deadline remains inspectable and a late stop reply can establish acceptance", async () => {
   const { stop, credential } = await setup({ limits: { sdkDeadlineMs: 100 } });
-  const work = deferred<{ ok: true }>();
+  const work = deferred<{ ok: true; progress: "in-progress"; status: "stopping" }>();
   stop.mockImplementation(() => work.promise);
   const reply = await call(credential);
   expect(reply.structuredContent).toMatchObject({
@@ -556,7 +562,7 @@ it("deadline remains inspectable and a late stop reply can establish acceptance"
     .toBe("unknown");
   const result21 = await call(credential);
   expect(result21.structuredContent.state).toBe("unknown");
-  work.resolve({ ok: true });
+  work.resolve({ ok: true, progress: "in-progress", status: "stopping" });
   await expect
     .poll(async () => {
       const result22 = await poll(operationId);
@@ -570,7 +576,7 @@ it.each([false, true])(
   "reload/crash protects unresolved stop without replay: %s",
   async (crash) => {
     const { stop, credential } = await setup();
-    const work = deferred<{ ok: true }>();
+    const work = deferred<{ ok: true; progress: "in-progress"; status: "stopping" }>();
     stop.mockImplementation(() => work.promise);
     const reply = await call(credential);
     await f.restart(crash);
@@ -579,7 +585,7 @@ it.each([false, true])(
     );
     const result23 = await call(credential);
     expect(result23.structuredContent.state).toBe("unknown");
-    work.resolve({ ok: true });
+    work.resolve({ ok: true, progress: "in-progress", status: "stopping" });
     await (() => {
       const { promise: pendingPromise3, resolve, reject: fail3 } = Promise.withResolvers();
       try {
@@ -600,7 +606,7 @@ it.each([false, true])(
   "disconnect does not repeat a stop or dispatch after pre-stop loss: %s",
   async (dispatched) => {
     const { get, stop, credential } = await setup({ limits: { responseWaitMs: 2000 } });
-    const work = deferred<{ ok: true }>();
+    const work = deferred<{ ok: true; progress: "in-progress"; status: "stopping" }>();
     const ready = deferred<ReturnType<typeof makeThreadResponse>>();
     if (dispatched) {
       stop.mockImplementation(() => work.promise);
@@ -643,7 +649,7 @@ it.each([false, true])(
     const reply = await call(credential);
     expect(reply.structuredContent.state).toBe(dispatched ? "unknown" : "failed");
     if (dispatched) {
-      work.resolve({ ok: true });
+      work.resolve({ ok: true, progress: "in-progress", status: "stopping" });
       await expect
         .poll(async () => {
           const result25 = await poll(reply.structuredContent.operationId);
@@ -711,7 +717,7 @@ it("preserves the shared absolute response deadline with slow membership reads",
   const { get, stop, credential } = await setup({
     limits: { responseWaitMs: 4000, sdkDeadlineMs: 30_000 },
   });
-  const work = deferred<{ ok: true }>();
+  const work = deferred<{ ok: true; progress: "in-progress"; status: "stopping" }>();
   stop.mockImplementation(() => work.promise);
   let reads = 0;
   get.mockImplementation(async () => {
@@ -738,7 +744,7 @@ it("preserves the shared absolute response deadline with slow membership reads",
   const reply = await call(credential);
   expect(reply.structuredContent.state).toBe("pending");
   expect(Date.now() - started).toBeLessThan(4200);
-  work.resolve({ ok: true });
+  work.resolve({ ok: true, progress: "in-progress", status: "stopping" });
   await expect
     .poll(async () => {
       const result32 = await poll(reply.structuredContent.operationId);

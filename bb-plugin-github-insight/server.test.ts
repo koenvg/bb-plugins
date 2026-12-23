@@ -4287,6 +4287,55 @@ describe("startReview", () => {
     expect(row.thread?.id).toBe("thr_review");
   });
 
+  it("paginates active threads past 100 rows and requests archived: false when refreshing the queue", async () => {
+    const extraThreads = Array.from({ length: 101 }, (_, index) => ({
+      environmentId: null,
+      id: `thr_filler_${index}`,
+      originPluginId: "github-insight",
+      visibility: "hidden" as const,
+    }));
+    const harness = await setup({
+      host: queueHost(),
+      pluginMetadata: { thr_page_two: { "review-pr": { v: 1, ...pr } } },
+      threads: [
+        ...extraThreads,
+        {
+          environmentId: null,
+          id: "thr_page_two",
+          originPluginId: "github-insight",
+          visibility: "hidden",
+        },
+      ],
+    });
+    const result = (await harness.behavior.callRpc("refreshReviewQueue", {})) as LoadedReviewQueue;
+    if (result.kind !== "ok") {
+      throw new Error(result.message);
+    }
+    const row = requireFixtureValue(
+      result.needsReview.flatMap((group) => group.prs).find((queuePr) => queuePr.number === 15),
+    );
+    expect(row.thread?.id).toBe("thr_page_two");
+    const listCalls = harness.inspection.sdk.callsTo("threads.list");
+    expect(listCalls).toContainEqual([
+      {
+        archived: false,
+        includeHidden: true,
+        limit: 100,
+        offset: 0,
+        originPluginId: "github-insight",
+      },
+    ]);
+    expect(listCalls).toContainEqual([
+      {
+        archived: false,
+        includeHidden: true,
+        limit: 100,
+        offset: 100,
+        originPluginId: "github-insight",
+      },
+    ]);
+  });
+
   it.each(["thread.idle", "thread.failed"] as const)(
     "publishes the review thread as returned on %s without a GitHub call",
     async (event) => {

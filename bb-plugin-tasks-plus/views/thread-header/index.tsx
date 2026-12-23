@@ -62,7 +62,7 @@ const threadTaskItem = function threadTaskItem({
   thread,
   data,
   navigate,
-  experimental_panel,
+  panel,
 }: PluginThreadActionItemInput<ThreadTaskData>): PluginThreadAction | null {
   const tasks = data.get(thread.id);
   const task = tasks?.[0];
@@ -74,7 +74,7 @@ const threadTaskItem = function threadTaskItem({
     detail: task.title,
     icon: "ListTodo",
     label: `${task.key} ${STATUS_LABELS[task.status]}${additional > 0 ? ` +${additional}` : ""}`,
-    run: () => openTaskInSidePanel(navigate, experimental_panel, task.key),
+    run: () => openTaskInSidePanel(navigate, panel, task.key),
   };
 };
 

@@ -2,12 +2,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadPluginApp, mountPluginContentScripts } from "@get-bb/plugin-sdk/testing/app";
 import appDefinition from "./app.js";
-import { experimental_makePanelController } from "@get-bb/plugin-sdk/testing";
+import { experimental_makeActionContext } from "@get-bb/plugin-sdk/testing";
 import type { PluginCommandRegistration } from "@get-bb/plugin-sdk/app";
 import { requireFixtureValue } from "./require-fixture-value.test-support.js";
 
 const context = {
-  experimental_panel: experimental_makePanelController(),
+  ...experimental_makeActionContext(),
   projectId: "project",
   threadId: "thread",
 };

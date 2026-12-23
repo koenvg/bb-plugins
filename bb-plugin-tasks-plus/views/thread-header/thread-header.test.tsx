@@ -3,6 +3,7 @@ import { fail as missingValue } from "node:assert/strict";
 import { useLayoutEffect } from "react";
 import { act, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { experimental_makeActionContext } from "@get-bb/plugin-sdk/testing";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import { experimental_useAppPanel, useBbNavigate, useSdk } from "@get-bb/plugin-sdk/app";
 import type { PluginThreadActionTarget } from "@get-bb/plugin-sdk/app";
@@ -27,6 +28,7 @@ const target = function target(id: string): PluginThreadActionTarget {
     archivedAt: null,
     environment: null,
     id,
+    isHidden: false,
     isUnread: false,
     parentNotifications: "auto",
     parentThreadId: null,
@@ -44,11 +46,12 @@ const useThreadTaskData = threadTaskAction.useData ?? missingValue("Expected a n
 
 const Probe = ({ threadIds, onData }: ProbeProps) => {
   const data = useThreadTaskData({
+    experimental_threads: threadIds.map(target),
     threadIds,
   });
   const sdk = useSdk();
   const navigate = useBbNavigate();
-  const experimental_panel = experimental_useAppPanel();
+  const panel = experimental_useAppPanel();
   useLayoutEffect(() => {
     onData?.(data);
   }, [data, onData]);
@@ -56,10 +59,8 @@ const Probe = ({ threadIds, onData }: ProbeProps) => {
     <>
       {threadIds.map((id) => {
         const item = threadTaskAction.item({
+          ...experimental_makeActionContext({ navigate, panel, sdk }),
           data,
-          experimental_panel,
-          navigate,
-          sdk,
           thread: target(id),
         });
         return item ? (

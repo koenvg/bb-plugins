@@ -6,7 +6,7 @@ import { FileDiff } from "@pierre/diffs/react";
 import type { FileDiffProps } from "@pierre/diffs/react";
 import type { DiffSide } from "./diff-lines";
 
-type FileDiffOptions<T> = NonNullable<FileDiffProps<T>["options"]>;
+type FileDiffOptions<T> = NonNullable<FileDiffProps<T, undefined>["options"]>;
 
 export type DiffView = "unified" | "split";
 

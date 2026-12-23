@@ -8,7 +8,7 @@ import {
   renderSlot,
 } from "@get-bb/plugin-sdk/testing/app";
 import { footerFixture } from "./footer-fixture.test-support.js";
-import { makeHostResponse } from "@get-bb/plugin-sdk/testing";
+import { experimental_makeActionContext, makeHostResponse } from "@get-bb/plugin-sdk/testing";
 import { accountsFixture } from "../machines/machines.test-support.js";
 import { resolveSyncFixture } from "../fixture-reply.test-support.js";
 import type { QuotaStatus } from "../quota/contract.js";
@@ -116,19 +116,19 @@ describe("Codex quota footer integration", () => {
     }
     const scripts = await mountPluginContentScripts(app, { pluginId: "codex-quota" });
     disposers.push(() => scripts.lifecycle.dispose());
-    footer.onActivate({ openPluginDetails: vi.fn() });
-    footer.onActivate({ openPluginDetails: vi.fn() });
+    footer.onActivate({ ...experimental_makeActionContext(), openPluginDetails: vi.fn() });
+    footer.onActivate({ ...experimental_makeActionContext(), openPluginDetails: vi.fn() });
     const overlay = renderSlot(footerSlot, {}, options);
     await waitFor(() => expect(getComputedStyle(row).display).toBe("none"));
     expect(overlay.inspection.navigateCalls).toEqual([{ method: "toPluginPanel", path: "quota" }]);
     act(() => {
-      footer.onActivate({ openPluginDetails: vi.fn() });
+      footer.onActivate({ ...experimental_makeActionContext(), openPluginDetails: vi.fn() });
     });
     expect(overlay.inspection.navigateCalls).toHaveLength(2);
     overlay.lifecycle.unmount();
     expect(getComputedStyle(row).display).not.toBe("none");
     await scripts.lifecycle.dispose();
-    footer.onActivate({ openPluginDetails: vi.fn() });
+    footer.onActivate({ ...experimental_makeActionContext(), openPluginDetails: vi.fn() });
     const next = await mountPluginContentScripts(app, { generation: 2, pluginId: "codex-quota" });
     disposers.push(() => next.lifecycle.dispose());
     const replacement = renderSlot(footerSlot, {}, options);

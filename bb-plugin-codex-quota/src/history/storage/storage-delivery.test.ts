@@ -48,7 +48,7 @@ it("redelivers an unchanged cached catalog after host recovery without changing 
             ];
           }),
         },
-        list: fixtureReply((args = {}) => {
+        list: fixtureReply((args) => {
           sdkCalls += 1;
           return args.archived
             ? []

@@ -264,7 +264,7 @@ it("pages environments, active/archived Pi threads and every retained identity w
     pluginId: "identity-test",
     sdk: {
       environments: {
-        list: fixtureReply((args = {}) => {
+        list: fixtureReply((args) => {
           calls.push({ args: { ...args }, method: "environments" });
           return environments.slice(Number(args.offset), Number(args.offset) + Number(args.limit));
         }),
@@ -287,7 +287,7 @@ it("pages environments, active/archived Pi threads and every retained identity w
               .slice(0, Number(args.limit));
           }),
         },
-        list: fixtureReply((args = {}) => {
+        list: fixtureReply((args) => {
           calls.push({ args: { ...args }, method: "threads" });
           const rows = args.archived ? archived : active;
           return rows.slice(Number(args.offset), Number(args.offset) + Number(args.limit));
@@ -369,7 +369,7 @@ it("does not complete failed/invalid identity pages and checks cancellation afte
             ];
           }),
         },
-        list: fixtureReply((args = {}) =>
+        list: fixtureReply((args) =>
           args.archived
             ? []
             : [makeThreadResponse({ environmentId: "env_a", id: "thr_a", providerId: "pi" })],
@@ -508,7 +508,7 @@ it("refreshes B despite an unfinished A delivery and resumes unchanged A after c
             return rows.filter((r) => r.seq > Number(args.afterSeq)).slice(0, Number(args.limit));
           }),
         },
-        list: fixtureReply((args = {}) => {
+        list: fixtureReply((args) => {
           calls += 1;
           return args.archived
             ? []
@@ -655,7 +655,7 @@ it.each(["pi", "codex"])(
                 },
               ]),
           },
-          list: fixtureReply((args = {}) =>
+          list: fixtureReply((args) =>
             args.archived
               ? []
               : [
