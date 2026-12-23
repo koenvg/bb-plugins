@@ -1169,3 +1169,71 @@ test("fixture git and sdk subprocesses ignore caller local Git env vars and leav
     assert.equal(readFileSync(join(canary, "canary.txt"), "utf-8"), "caller repo\n");
   }
 });
+
+test("audit skips non-plugin workspaces with non-plugin bb metadata and preserves selection and symlink guards", (t) => {
+  const f = fixture(t);
+  f.json(join(f.root, "package.json"), {
+    private: true,
+    scripts: { "check:review": "bun --no-install scripts/checks.mjs review" },
+    workspaces: ["bb-plugin-*", "packages/*", "review-ui"],
+  });
+  for (const name of names) {
+    const pkg = f.manifest(name);
+    pkg.devDependencies[sdk] = "0.6.104";
+    pkg.devDependencies.sonner = "^2.0.7";
+    if (pkg.dependencies[alias]) {
+      pkg.dependencies[alias] = `npm:${sdk}@0.6.104`;
+    }
+    f.json(join(f.root, name, "package.json"), pkg);
+  }
+  mkdirSync(join(f.root, "review-ui"));
+  f.json(join(f.root, "review-ui/package.json"), {
+    bb: { pluginTailwindContent: ["**/*.{ts,tsx}"] },
+    name: "@bb-plugins/review-ui",
+    private: true,
+  });
+  f.commit();
+
+  const audit = f.run(["audit"]);
+  success(audit);
+  const [checkout] = audit.report.checkouts;
+  assert.deepEqual(
+    checkout.packages.map(({ directory, status }) => [directory, status]),
+    names.map((name) => [name, "current"]),
+  );
+  assert.equal(
+    f.trace().some(({ args }) => args.some((arg) => arg.includes("review-ui"))),
+    false,
+  );
+
+  for (const args of [
+    ["audit", "--package", "review-ui"],
+    ["align", "--package", "review-ui"],
+  ]) {
+    const selected = f.run(args);
+    assert.equal(selected.status, 1, JSON.stringify(args));
+    const message = selected.report.error ?? selected.report.checkouts[0]?.error;
+    assert.match(message, /Unknown or escaping package: review-ui/u);
+  }
+  assert.equal(
+    f.trace().some(({ args }) => args.some((arg) => arg.includes("review-ui"))),
+    false,
+  );
+
+  const foreign = join(f.home, "foreign-review-ui");
+  mkdirSync(foreign);
+  f.json(join(foreign, "package.json"), {
+    bb: { pluginTailwindContent: ["**/*.{ts,tsx}"] },
+    name: "@bb-plugins/review-ui",
+    private: true,
+  });
+  rmSync(join(f.root, "review-ui"), { recursive: true });
+  symlinkSync(foreign, join(f.root, "review-ui"));
+  const escaped = f.run(["audit"]);
+  assert.equal(escaped.status, 1);
+  assert.match(
+    escaped.report.checkouts[0].error,
+    /Workspace escapes checkout or uses a symlink: review-ui/u,
+  );
+  f.preserved();
+});
