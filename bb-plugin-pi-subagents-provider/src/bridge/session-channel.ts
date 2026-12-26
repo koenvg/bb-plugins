@@ -1,3 +1,5 @@
+import { PiRpcTimeoutError } from "./rpc-child-timeout.js";
+
 export interface SettlementReport {
   runId: number;
   leafId: string | null;
@@ -172,7 +174,7 @@ export class PiSessionChannel {
       const { promise: promise_, resolve, reject } = Promise.withResolvers<undefined>();
       try {
         const timer = setTimeout(() => {
-          reject(new Error("pi extension did not report ready in time"));
+          reject(new PiRpcTimeoutError("pi extension did not report ready in time"));
         }, timeoutMs);
         timer.unref?.();
         void (async () => {
@@ -207,7 +209,7 @@ export class PiSessionChannel {
       try {
         const timer = setTimeout(() => {
           this.replies.delete(id);
-          reject(new Error(`pi extension did not answer ${String(request.method)}`));
+          reject(new PiRpcTimeoutError(`pi extension did not answer ${String(request.method)}`));
         }, timeoutMs);
         timer.unref?.();
         const reply: ChannelReply = {
