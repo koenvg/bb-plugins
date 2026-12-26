@@ -136,7 +136,7 @@ it("maps a boolean answer to confirmed for a confirm dialog", async () => {
 }, 90_000);
 
 it.each([42, "not-an-option"])(
-  "answers an invalid select value %j as cancelled",
+  "answers an invalid select value %j as cancelled with a provider warning",
   async (value) => {
     const threadId = "thr_ui_badvalue";
     const providerThreadId = await startThread(threadId);
@@ -148,11 +148,14 @@ it.each([42, "not-an-option"])(
     const interaction = await waitForInteractionRequest(threadId);
     resolveInteraction(interaction.id, { kind: "request_answer", value });
     expect(await extensionUiReplyOf(threadId)).toContain('"cancelled":true');
+    expect(harness.deltasOf(threadId)).toContainEqual(
+      expect.objectContaining({ kind: "provider.warning" }),
+    );
   },
   90_000,
 );
 
-it("answers an interaction error as cancelled", async () => {
+it("answers an interaction error as cancelled with a provider warning", async () => {
   const threadId = "thr_ui_error";
   const providerThreadId = await startThread(threadId);
   turnStart(threadId, providerThreadId, '/ui {"method":"input","title":"Enter a value"}');
@@ -165,6 +168,9 @@ it("answers an interaction error as cancelled", async () => {
     }),
   );
   expect(await extensionUiReplyOf(threadId)).toContain('"cancelled":true');
+  expect(harness.deltasOf(threadId)).toContainEqual(
+    expect.objectContaining({ kind: "provider.warning" }),
+  );
 }, 90_000);
 
 it("cancels a pending dialog when the thread is stopped mid-prompt", async () => {
@@ -193,7 +199,7 @@ it("cancels a pending dialog when the thread is stopped mid-prompt", async () =>
   vi.unstubAllEnvs();
 }, 90_000);
 
-it("answers an invalid dialog request cancelled instead of forwarding it", async () => {
+it("answers an invalid dialog request cancelled with a provider warning instead of forwarding it", async () => {
   const threadId = "thr_ui_invalid";
   const providerThreadId = await startThread(threadId);
   turnStart(threadId, providerThreadId, '/ui {"method":"select","title":"Pick"}');
@@ -205,6 +211,9 @@ it("answers an invalid dialog request cancelled instead of forwarding it", async
         JSON.stringify(message.params ?? {}).includes(threadId),
     ),
   ).toBe(false);
+  expect(harness.deltasOf(threadId)).toContainEqual(
+    expect.objectContaining({ kind: "provider.warning" }),
+  );
 }, 90_000);
 
 it("drops fire-and-forget extension ui requests without a runtime round trip", async () => {

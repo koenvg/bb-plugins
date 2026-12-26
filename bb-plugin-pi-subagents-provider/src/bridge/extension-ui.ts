@@ -1,4 +1,12 @@
-import { PLUGIN_INTERACTION_MAX_TITLE_LENGTH } from "@get-bb/plugin-sdk-runtime/provider-bridge";
+import {
+  PLUGIN_INTERACTION_MAX_TITLE_LENGTH,
+  experimental_unansweredInteractionWarning,
+} from "@get-bb/plugin-sdk-runtime/provider-bridge";
+import type {
+  ThreadDelta,
+  UnansweredInteractionCause,
+} from "@get-bb/plugin-sdk-runtime/provider-bridge";
+import type { z } from "zod";
 import {
   PI_EXTENSION_UI_KIND,
   piExtensionUiPayloadDataSchema,
@@ -23,12 +31,16 @@ const FIRE_AND_FORGET_METHODS = new Set([
 
 interface PendingExtensionUiRequest {
   scope: object;
+  threadId: string;
   request: PiExtensionUiRequest;
+  expiry: ReturnType<typeof setTimeout> | null;
   respond: (requestId: string | number, fields: PiExtensionUiResponseFields) => void;
 }
 
 export interface ExtensionUiCoordinatorOptions {
   sendInteractionRequest: (request: InteractionUiRequest) => void;
+  sendThreadDeltas: (threadId: string, deltas: ThreadDelta[]) => void;
+  sendRequestCancelled: (interactionId: string) => void;
 }
 
 export interface HandleExtensionUiRequestArgs {
@@ -69,19 +81,64 @@ const cardTitle = function cardTitle(title: string): string {
   return `${shortened.trimEnd()}…`;
 };
 
+const firstIssue = function firstIssue(error: z.ZodError): string {
+  const [issue] = error.issues;
+  if (issue === undefined) {
+    return "the dialog request is invalid";
+  }
+  const path = issue.path.join(".");
+  return path === "" ? issue.message : `${path}: ${issue.message}`;
+};
+
 export const createExtensionUiCoordinator = function createExtensionUiCoordinator(
   options: ExtensionUiCoordinatorOptions,
 ): ExtensionUiCoordinator {
   const pending = new Map<string, PendingExtensionUiRequest>();
   let nextRequestId = 0;
 
+  const cancelWithoutUser = function cancelWithoutUser(args: {
+    threadId: string;
+    requestId: string | number;
+    respond: PendingExtensionUiRequest["respond"];
+    cause: UnansweredInteractionCause;
+  }): void {
+    options.sendThreadDeltas(args.threadId, [
+      experimental_unansweredInteractionWarning({
+        answer: { kind: "value", value: "cancelled" },
+        cause: args.cause,
+      }),
+    ]);
+    args.respond(args.requestId, { cancelled: true });
+  };
+
+  const take = (interactionId: string): PendingExtensionUiRequest | null => {
+    const entry = pending.get(interactionId);
+    if (!entry) {
+      return null;
+    }
+    pending.delete(interactionId);
+    if (entry.expiry !== null) {
+      clearTimeout(entry.expiry);
+    }
+    return entry;
+  };
+
+  const withdraw = (interactionId: string): PendingExtensionUiRequest | null => {
+    const entry = take(interactionId);
+    if (entry) {
+      options.sendRequestCancelled(interactionId);
+    }
+    return entry;
+  };
+
   return {
     cancelPendingForScope(scope) {
-      for (const [interactionId, entry] of pending) {
+      const entries = [...pending];
+      for (const [interactionId, entry] of entries) {
         if (entry.scope !== scope) {
           continue;
         }
-        pending.delete(interactionId);
+        withdraw(interactionId);
         entry.respond(entry.request.id, { cancelled: true });
       }
     },
@@ -94,7 +151,15 @@ export const createExtensionUiCoordinator = function createExtensionUiCoordinato
       if (!parsed.success) {
         const id = rawId(args.request);
         if (id !== null) {
-          args.respond(id, { cancelled: true });
+          cancelWithoutUser({
+            cause: {
+              detail: firstIssue(parsed.error),
+              kind: "unshowable-request",
+            },
+            requestId: id,
+            respond: args.respond,
+            threadId: args.threadId,
+          });
         }
         return;
       }
@@ -112,9 +177,14 @@ export const createExtensionUiCoordinator = function createExtensionUiCoordinato
       nextRequestId += 1;
       const interactionId = `pi-ui-${nextRequestId}`;
       pending.set(interactionId, {
+        expiry:
+          request.timeout === undefined
+            ? null
+            : setTimeout(() => withdraw(interactionId), request.timeout),
         request,
         respond: args.respond,
         scope: args.scope,
+        threadId: args.threadId,
       });
       try {
         options.sendInteractionRequest({
@@ -132,25 +202,57 @@ export const createExtensionUiCoordinator = function createExtensionUiCoordinato
             turnId: null,
           },
         });
-      } catch {
-        pending.delete(interactionId);
-        args.respond(request.id, { cancelled: true });
+      } catch (error) {
+        take(interactionId);
+        cancelWithoutUser({
+          cause: {
+            kind: "runtime-error",
+            message: error instanceof Error ? error.message : String(error),
+          },
+          requestId: request.id,
+          respond: args.respond,
+          threadId: args.threadId,
+        });
       }
     },
 
     handleRuntimeResponse(response) {
-      const entry = pending.get(String(response.id));
+      const entry = take(String(response.id));
       if (!entry) {
         return false;
       }
-      pending.delete(String(response.id));
+      const unanswered = {
+        requestId: entry.request.id,
+        respond: entry.respond,
+        threadId: entry.threadId,
+      };
+      if (response.error !== undefined) {
+        cancelWithoutUser({
+          ...unanswered,
+          cause: {
+            kind: "runtime-error",
+            message: response.error.message ?? "the interaction failed",
+          },
+        });
+        return true;
+      }
       const parsed = piExtensionUiResolutionSchema.safeParse(response.result);
-      entry.respond(
-        entry.request.id,
-        parsed.success
-          ? resolveExtensionUiResponseFields(entry.request, parsed.data)
-          : { cancelled: true },
-      );
+      if (!parsed.success) {
+        cancelWithoutUser({
+          ...unanswered,
+          cause: { kind: "unreadable-resolution" },
+        });
+        return true;
+      }
+      const fields = resolveExtensionUiResponseFields(entry.request, parsed.data);
+      if ("unmappable" in fields) {
+        cancelWithoutUser({
+          ...unanswered,
+          cause: { detail: fields.unmappable, kind: "unmappable-answer" },
+        });
+        return true;
+      }
+      entry.respond(entry.request.id, fields);
       return true;
     },
   };

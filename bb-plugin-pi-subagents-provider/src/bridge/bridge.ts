@@ -210,6 +210,13 @@ const { forwardToolCall, handleToolCallResponse, resolvePendingToolCalls } =
 
 const extensionUi: ExtensionUiCoordinator = createExtensionUiCoordinator({
   sendInteractionRequest: send,
+  sendRequestCancelled: (requestId) =>
+    send({
+      jsonrpc: "2.0",
+      method: BRIDGE_NOTIFICATION_METHODS.requestCancelled,
+      params: { requestId },
+    }),
+  sendThreadDeltas: (threadId, deltas) => sendThreadDeltas(threadId, deltas),
 });
 
 let configuredSkillPaths: string[] | null = null;
