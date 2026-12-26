@@ -1,6 +1,7 @@
 import { fail as missingValue } from "node:assert/strict";
 import nodePath from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { BRIDGE_JSON_RPC_ERRORS } from "@get-bb/plugin-sdk/provider-bridge";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { handleLine } from "./bridge.js";
 import { PI_BRIDGE_ARGS_ENV, PI_BRIDGE_COMMAND_ENV } from "./rpc-child.js";
@@ -310,6 +311,7 @@ it("a child whose extension never reports ready is a construction error, not a h
   vi.stubEnv("BB_PI_BRIDGE_READINESS_TIMEOUT_MS", "1500");
   const response = await harness.startThread("thr_r2_noready");
   expect(response.error).toMatchObject({
+    code: BRIDGE_JSON_RPC_ERRORS.PROVIDER_TIMEOUT,
     message: expect.stringContaining("did not report ready"),
   });
   const deadline = Date.now() + 10_000;

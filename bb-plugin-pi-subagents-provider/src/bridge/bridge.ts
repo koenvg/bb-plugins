@@ -210,6 +210,13 @@ const { forwardToolCall, handleToolCallResponse, resolvePendingToolCalls } =
 
 const extensionUi: ExtensionUiCoordinator = createExtensionUiCoordinator({
   sendInteractionRequest: send,
+  sendRequestCancelled: (requestId) =>
+    send({
+      jsonrpc: "2.0",
+      method: BRIDGE_NOTIFICATION_METHODS.requestCancelled,
+      params: { requestId },
+    }),
+  sendThreadDeltas: (threadId, deltas) => sendThreadDeltas(threadId, deltas),
 });
 
 let configuredSkillPaths: string[] | null = null;
@@ -542,6 +549,17 @@ const reportPromptSettled = function reportPromptSettled(args: {
   });
 };
 
+const piBridgeErrorCode = function piBridgeErrorCode(error: unknown): number {
+  if (
+    error instanceof Error &&
+    "code" in error &&
+    error.code === BRIDGE_JSON_RPC_ERRORS.PROVIDER_TIMEOUT
+  ) {
+    return BRIDGE_JSON_RPC_ERRORS.PROVIDER_TIMEOUT;
+  }
+  return BRIDGE_JSON_RPC_ERRORS.BRIDGE_ERROR;
+};
+
 const handleModelList = async function handleModelList(
   id: string | number,
   params: { cwd?: string },
@@ -562,7 +580,7 @@ const handleModelList = async function handleModelList(
     contextWindows.learn(await catalog.rawModels());
     sendResult(id, await catalog.listModels());
   } catch (error) {
-    sendError(id, -32_000, error instanceof Error ? error.message : String(error));
+    sendError(id, piBridgeErrorCode(error), error instanceof Error ? error.message : String(error));
   }
 };
 
@@ -871,7 +889,7 @@ const handleThreadFork = async function handleThreadFork(
     });
   } catch (error) {
     rmSync(targetSessionFile, { force: true });
-    sendError(id, -32_000, error instanceof Error ? error.message : String(error));
+    sendError(id, piBridgeErrorCode(error), error instanceof Error ? error.message : String(error));
     return;
   }
   await handleThreadConstruction(id, params.threadId, params.threadId, toPiSessionParams(params));
@@ -1054,7 +1072,7 @@ const handleTurnStart = async function handleTurnStart(
   try {
     threadSession = await reconcileTurnOptions(params.threadId, liveSession, params.options);
   } catch (error) {
-    sendError(id, -32_000, error instanceof Error ? error.message : String(error));
+    sendError(id, piBridgeErrorCode(error), error instanceof Error ? error.message : String(error));
     return;
   }
   if (isStandaloneBuiltinCompactCommand(params.input)) {
@@ -1074,7 +1092,7 @@ const handleTurnStart = async function handleTurnStart(
     recordAcceptedTurnInput(params);
     sendResult(id, { threadId: params.threadId });
   } catch (error) {
-    sendError(id, -32_000, error instanceof Error ? error.message : String(error));
+    sendError(id, piBridgeErrorCode(error), error instanceof Error ? error.message : String(error));
   }
 };
 

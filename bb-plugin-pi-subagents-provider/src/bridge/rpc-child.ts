@@ -13,8 +13,10 @@ import {
 import { PiBridgeChannel } from "./bridge-channel.js";
 import { PiRpcChildExitedError } from "./rpc-child-exit.js";
 import type { PiRpcChildExitInfo } from "./rpc-child-exit.js";
+import { PiRpcTimeoutError } from "./rpc-child-timeout.js";
 
 export { PiRpcChildExitedError, type PiRpcChildExitInfo } from "./rpc-child-exit.js";
+export { PiRpcTimeoutError } from "./rpc-child-timeout.js";
 
 export const PI_BRIDGE_COMMAND_ENV = "BB_PI_BRIDGE_COMMAND";
 export const PI_BRIDGE_ARGS_ENV = "BB_PI_BRIDGE_ARGS";
@@ -249,7 +251,7 @@ export class PiRpcChild {
             ? null
             : setTimeout(() => {
                 this.pending.delete(id);
-                reject(new Error(`pi did not answer ${String(command.type)} in time`));
+                reject(new PiRpcTimeoutError(`pi did not answer ${String(command.type)} in time`));
               }, timeoutMs);
         timer?.unref?.();
         this.pending.set(id, { reject, resolve, timer });
