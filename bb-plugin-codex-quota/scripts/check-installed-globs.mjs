@@ -38,11 +38,12 @@ try {
   );
 
   // Pi's accepted graph uses major 11. Reject older versions and prereleases.
-  // 11.0.10 fixes GHSA-3924-r96c-gp9w; 11.0.8 fixed GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75.
+  // 11.0.25 clears GHSA-p9q2-3w37-w9wr, GHSA-69rp-mmxg-f33g, GHSA-x3pc-7mcg-p4r2,
+  // GHSA-49wm-jrhm-7jr8, and GHSA-2mvf-44v5-7m6v (plus prior <=11.0.9 advisories).
   assert.ok(
-    isAtLeast(parseStableSemver(minimatchManifest.version), 11, 0, 10),
+    isAtLeast(parseStableSemver(minimatchManifest.version), 11, 0, 25),
     `Pi -> minimatch installed ${minimatchManifest.version} at ${minimatchManifestPath}; ` +
-      "requires stable >=11.0.10. Update the upstream dependency or root override that selects this copy, " +
+      "requires stable >=11.0.25. Update the upstream dependency or root override that selects this copy, " +
       "then run bun install --frozen-lockfile and this check again. Parent lockfile edits or audit output are not proof of a fix.",
   );
 
