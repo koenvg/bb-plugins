@@ -70,7 +70,7 @@ beforeEach(() => {
     exports: { ".": "./index.js", "./package.json": "./package.json" },
     name: "minimatch",
     type: "module",
-    version: "11.0.10",
+    version: "11.0.25",
   });
   writeFileSync(
     join(rootMinimatchDecoy, "index.js"),
@@ -113,20 +113,27 @@ it("follows Pi's nested minimatch copy rather than either fixed root decoy", () 
   expect(result.status, result.stderr).toBe(0);
   expect(result.stdout).toContain(pathToFileURL(braceDir).href);
 });
-it.each(["10.2.6", "11.0.3", "11.0.6", "11.0.7", "11.0.8", "11.0.9", "11.0.10-rc.1", "unknown"])(
-  "rejects installed minimatch %s even when a fixed root decoy exists",
-  (version) => {
-    const path = join(minimatchDir, "package.json");
-    json(path, { ...JSON.parse(readFileSync(path, "utf-8")), version });
-    const result = run(fixture);
-    expect(result.error).toBeUndefined();
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain(`installed ${version} at ${pathToFileURL(path).href}`);
-    expect(result.stderr).toContain("requires stable >=11.0.10");
-    expect(result.stderr).toContain("Parent lockfile edits or audit output are not proof");
-    expect(result.stdout).toBe("");
-  },
-);
+it.each([
+  "10.2.6",
+  "11.0.9",
+  "11.0.10",
+  "11.0.11",
+  "11.0.13",
+  "11.0.22",
+  "11.0.24",
+  "11.0.25-rc.1",
+  "unknown",
+])("rejects installed minimatch %s even when a fixed root decoy exists", (version) => {
+  const path = join(minimatchDir, "package.json");
+  json(path, { ...JSON.parse(readFileSync(path, "utf-8")), version });
+  const result = run(fixture);
+  expect(result.error).toBeUndefined();
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain(`installed ${version} at ${pathToFileURL(path).href}`);
+  expect(result.stderr).toContain("requires stable >=11.0.25");
+  expect(result.stderr).toContain("Parent lockfile edits or audit output are not proof");
+  expect(result.stdout).toBe("");
+});
 it.each(["5.0.9", "5.0.10", "5.0.11", "5.0.12-rc.1", "unknown"])(
   "rejects installed %s even when the parent lockfile claims 5.0.12",
   (version) => {

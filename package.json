@@ -38,7 +38,7 @@
   },
   "overrides": {
     "@earendil-works/pi-coding-agent@1.8.0": {
-      "minimatch": "11.0.10"
+      "minimatch": "11.0.31"
     },
     "cross-spawn": "7.1.2"
   },
