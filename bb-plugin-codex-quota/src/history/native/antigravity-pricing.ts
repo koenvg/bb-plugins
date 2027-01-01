@@ -1,22 +1,10 @@
 import type { TokenClasses } from "../recorded-usage.js";
+import { estimateTokenCost } from "./native-pricing.js";
+import type { NativeModelPricing, NativeTokenRates } from "./native-pricing.js";
 
-export interface AntigravityTokenRates {
-  readonly cacheRead: number;
-  readonly input: number;
-  readonly output: number;
-}
+export type AntigravityTokenRates = NativeTokenRates;
+export type AntigravityModelPricing = NativeModelPricing;
 
-export interface AntigravityModelPricing extends AntigravityTokenRates {
-  readonly longContext?: {
-    readonly cacheRead: number;
-    readonly input: number;
-    readonly inputTokensAbove: number;
-    readonly output: number;
-  };
-}
-
-const TOKENS_PER_MILLION = 1_000_000;
-const MAX_CAPTURED_COST = 1e9;
 const EFFORT_SUFFIX = /-(?:minimal|low|medium|high|xhigh|max)$/u;
 
 const ANTIGRAVITY_RATES = {
@@ -93,31 +81,9 @@ export const lookupAntigravityPricing = function lookupAntigravityPricing(
   return stripped === normalized ? null : lookupDirect(stripped);
 };
 
-const validTokens = (value: number): boolean => Number.isFinite(value) && value >= 0;
-
 export const estimateAntigravityCost = function estimateAntigravityCost(
   model: string | null,
   classes: Pick<TokenClasses, "cacheRead" | "input" | "output">,
 ): number | null {
-  if (
-    !validTokens(classes.input) ||
-    !validTokens(classes.cacheRead) ||
-    !validTokens(classes.output)
-  ) {
-    return null;
-  }
-  const pricing = lookupAntigravityPricing(model);
-  if (!pricing) {
-    return null;
-  }
-  const rate: AntigravityTokenRates =
-    pricing.longContext && classes.input + classes.cacheRead > pricing.longContext.inputTokensAbove
-      ? pricing.longContext
-      : pricing;
-  const cost =
-    (classes.input * rate.input +
-      classes.cacheRead * rate.cacheRead +
-      classes.output * rate.output) /
-    TOKENS_PER_MILLION;
-  return Number.isFinite(cost) && cost > 0 && cost <= MAX_CAPTURED_COST ? cost : null;
+  return estimateTokenCost(lookupAntigravityPricing(model), classes);
 };

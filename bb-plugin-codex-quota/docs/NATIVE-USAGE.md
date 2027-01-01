@@ -14,7 +14,7 @@ Legacy `token_count` snapshots cannot prove unique requests or fork ancestry. Th
 
 Reports contain scalar token totals and model-attributed counts. The graph selects eight named models with deterministic ordering. Other models contains overflow. Unknown model contains the remainder without retained model detail. Missing dates stay unavailable. Only certified inactivity permits token zero.
 
-Optional `modelCosts` is an independent captured-money partition. Native prices remain unavailable. Positive captured Pi prices keep their exact values. No current prices or fabricated charges are added. Cached input is part of input, and reasoning is part of output. Nonzero cache-write formats retain supported totals but have unavailable token classes.
+Optional `modelCosts` is an independent captured-money partition. Known Codex and Antigravity models receive estimated USD costs on ingest and during bounded startup backfill for unpriced retained detail rows. Unknown models and nonzero cache-write records stay unpriced. Positive captured Pi prices keep their exact values and override native aliases in either arrival order. Cached input is part of input, and reasoning is part of output. Nonzero cache-write formats retain supported totals but have unavailable token classes.
 
 ## Storage and legacy boundaries
 

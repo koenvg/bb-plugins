@@ -20,6 +20,7 @@ import { loadHistoryStorage, openHistoryDatabase } from "../storage/history-stor
 import { projectCompactRecord } from "../storage/history-projection.js";
 import { maintainHistory } from "../storage/history-retention.js";
 import { parseCompact } from "../collection/usage-record.js";
+import { usageDigest, usageEvidence } from "../collection/usage-evidence.js";
 import type { IdentityBatch } from "../identity/identity-contract.js";
 import type { HistoryReadContext } from "../history-maintenance.js";
 import type { CalendarQuery } from "../calendar/calendar-contract.js";
@@ -351,41 +352,59 @@ it("child-before-parent replay rejects inherited identities and conflicting head
   const result2 = await f.report();
   expect(result2.days[14].coverage.state).toBe("incomplete");
 });
-it.each(["gpt-6.1-terra", "gpt-6.2-astra", "gpt-6.2-sol"])(
-  "retains native %s tokens as unpriced usage",
-  async (model) => {
-    const context = turn();
-    context.payload.model = model;
-    const f = await fixture([header(), context, usage()]);
-    await f.prepare();
-    const view = await f.report();
-    expect(view.summary.totalTokens).toBe(120);
-    expect(view.days[14].models).toEqual({
-      named: [{ model, totalTokens: 120 }],
-      otherTokens: 0,
-    });
-    expect(view.days[14].money).toEqual({
-      capturedCost: null,
-      pricedEntities: 0,
-      pricedRecords: 0,
-      reason: "missing-prices",
-      records: 1,
-      state: "unavailable",
-    });
-    expect(view.days[14].modelCosts?.named).toEqual([
-      {
-        model,
-        money: {
-          capturedCost: null,
-          pricedRecords: 0,
-          reason: "missing-prices",
-          records: 1,
-          state: "unavailable",
-        },
+it.each([
+  { expectedCost: 0.000162, model: "gpt-6.1-terra" },
+  { expectedCost: 0.001296, model: "gpt-6.2-astra" },
+  { expectedCost: 0.000324, model: "gpt-6.2-sol" },
+  { expectedCost: 0.001296, model: "gpt-6.3-astra" },
+])("estimates USD costs for native $model usage", async ({ expectedCost, model }) => {
+  const context = turn();
+  context.payload.model = model;
+  const f = await fixture([header(), context, usage()]);
+  await f.prepare();
+  const view = await f.report();
+  expect(view.summary.totalTokens).toBe(120);
+  expect(view.days[14].models).toEqual({
+    named: [{ model, totalTokens: 120 }],
+    otherTokens: 0,
+  });
+  expect(view.days[14].money).toEqual({
+    capturedCost: expect.closeTo(expectedCost, 12),
+    pricedEntities: 1,
+    pricedRecords: 1,
+    reason: "ok",
+    records: 1,
+    state: "available",
+  });
+  expect(view.days[14].modelCosts?.named).toEqual([
+    {
+      model,
+      money: {
+        capturedCost: expect.closeTo(expectedCost, 12),
+        pricedRecords: 1,
+        reason: "ok",
+        records: 1,
+        state: "available",
       },
-    ]);
-  },
-);
+    },
+  ]);
+});
+it("leaves unknown native Codex models unpriced", async () => {
+  const context = turn();
+  context.payload.model = "codex-auto-review";
+  const f = await fixture([header(), context, usage()]);
+  await f.prepare();
+  const view = await f.report();
+  expect(view.summary.totalTokens).toBe(120);
+  expect(view.days[14].money).toEqual({
+    capturedCost: null,
+    pricedEntities: 0,
+    pricedRecords: 0,
+    reason: "missing-prices",
+    records: 1,
+    state: "unavailable",
+  });
+});
 it("ignores obsolete legacy tier fields and attributes models only to matching turns", async () => {
   const f = await fixture([
     header(),
@@ -460,14 +479,193 @@ for (const order of ["pi-first", "native-first"]) {
   });
 }
 it("retains supported totals but leaves nonzero cache-write classes and native prices unavailable", async () => {
+  const context = turn();
+  context.payload.model = "gpt-6.3-astra";
   const row = usage();
   row.payload.usage.cache_write_input_tokens = 5;
-  const f = await fixture([header(), turn(), row]);
+  const f = await fixture([header(), context, row]);
   await f.prepare();
   const view = await f.report();
   expect(view.summary.totalTokens).toBe(120);
   expect(view.days[14].classes).toEqual({ state: "unavailable" });
   expect(view.summary.money.capturedCost).toBeNull();
+});
+for (const order of ["pi-first", "native-first"]) {
+  it(`priced native Codex alias keeps Pi captured price in ${order} order`, async () => {
+    const context = turn();
+    context.payload.model = "gpt-6.3-astra";
+    const f = await fixture(
+      order === "pi-first" ? [header(), context] : [header(), context, usage("priced-alias")],
+    );
+    await f.prepare();
+    const db = requireFixtureValue(await openHistoryDatabase(f.path));
+    db.transaction(() =>
+      projectCompactRecord(
+        db,
+        requireFixtureValue(
+          parseCompact(
+            JSON.stringify({
+              metadata: { responseId: "resp_priced-alias" },
+              usage: { ...pi(2, 120), model: "gpt-6.3-astra" },
+              version: 2,
+            }),
+            false,
+          ),
+        ),
+      ),
+    );
+    db.close();
+    if (order === "pi-first") {
+      await appendFile(f.file, text([usage("priced-alias")]));
+    }
+    await f.prepare();
+    const result = await f.report();
+    expect(result.summary).toMatchObject({
+      money: { capturedCost: 0.03, pricedRecords: 1, records: 1 },
+      totalTokens: 120,
+    });
+  });
+}
+it("backfills legacy unpriced Codex rows without repricing existing costs, touching Pi rows, or quarantining re-read transcripts", async () => {
+  const astraTurn = turn("t-astra");
+  astraTurn.payload.model = "gpt-6.3-astra";
+  const solTurn = turn("t-sol");
+  solTurn.payload.model = "gpt-6.2-sol";
+  const reviewTurn = turn("t-review");
+  reviewTurn.payload.model = "codex-auto-review";
+  const f = await fixture([
+    header(),
+    astraTurn,
+    usage("bf-astra", 120, { turn_id: "t-astra" }),
+    solTurn,
+    usage("bf-sol", 120, { turn_id: "t-sol" }),
+    reviewTurn,
+    usage("bf-review", 120, { turn_id: "t-review" }),
+  ]);
+  await f.prepare();
+
+  const db = requireFixtureValue(await openHistoryDatabase(f.path));
+  try {
+    db.transaction(() =>
+      projectCompactRecord(
+        db,
+        requireFixtureValue(
+          parseCompact(JSON.stringify({ ...pi(1, 20), model: "gpt-6.3-astra" }), false),
+        ),
+      ),
+    );
+    const rows = db
+      .prepare("SELECT event_id, payload FROM usage_events ORDER BY event_id")
+      .all() as { event_id: string; payload: string }[];
+    for (const row of rows) {
+      const record = JSON.parse(row.payload) as Record<string, unknown>;
+      if (record.sessionId === "codex-native:native-A" && record.model === "gpt-6.3-astra") {
+        const legacyPayload = JSON.stringify({ ...record, capturedCost: null });
+        db.prepare("UPDATE usage_events SET payload=? WHERE event_id=?").run(
+          legacyPayload,
+          row.event_id,
+        );
+        db.prepare(
+          "UPDATE usage_compact SET captured_cost=NULL, digest=?, evidence=? WHERE event_id=?",
+        ).run(usageDigest(legacyPayload), usageEvidence(legacyPayload), row.event_id);
+      }
+      if (record.sessionId === "codex-native:native-A" && record.model === "gpt-6.2-sol") {
+        const customPayload = JSON.stringify({ ...record, capturedCost: 0.123 });
+        db.prepare("UPDATE usage_events SET payload=? WHERE event_id=?").run(
+          customPayload,
+          row.event_id,
+        );
+        db.prepare(
+          "UPDATE usage_compact SET captured_cost=0.123, digest=?, evidence=? WHERE event_id=?",
+        ).run(usageDigest(customPayload), usageEvidence(customPayload), row.event_id);
+      }
+    }
+  } finally {
+    db.close();
+  }
+
+  const backfilled = f.make();
+  await f.prepare(backfilled);
+  const report = await f.report(query, backfilled);
+  expect(report.summary.money).toEqual({
+    capturedCost: expect.closeTo(0.124296, 12),
+    pricedEntities: 1,
+    pricedRecords: 2,
+    reason: "missing-prices",
+    records: 4,
+    state: "partial",
+  });
+
+  const inspected = requireFixtureValue(await openHistoryDatabase(f.path));
+  try {
+    const byModel = inspected
+      .prepare(
+        `SELECT json_extract(e.payload,'$.model') AS model, m.source, c.captured_cost AS cost,
+                json_extract(e.payload,'$.capturedCost') AS payloadCost, c.accepted
+         FROM usage_compact c
+         JOIN usage_events e ON e.event_id = c.event_id
+         JOIN usage_metadata m ON m.event_id = c.event_id
+         ORDER BY m.source, model`,
+      )
+      .all();
+    expect(byModel).toEqual([
+      {
+        accepted: 1,
+        cost: null,
+        model: "codex-auto-review",
+        payloadCost: null,
+        source: "codex-native",
+      },
+      {
+        accepted: 1,
+        cost: 0.123,
+        model: "gpt-6.2-sol",
+        payloadCost: 0.123,
+        source: "codex-native",
+      },
+      {
+        accepted: 1,
+        cost: 0.001296,
+        model: "gpt-6.3-astra",
+        payloadCost: 0.001296,
+        source: "codex-native",
+      },
+      {
+        accepted: 1,
+        cost: null,
+        model: "gpt-6.3-astra",
+        payloadCost: null,
+        source: "pi",
+      },
+    ]);
+    inspected
+      .prepare("UPDATE native_sources SET offset=0,identity='',context='{}' WHERE name=?")
+      .run("sessions/rollout.jsonl");
+  } finally {
+    inspected.close();
+  }
+
+  const reread = f.make();
+  await f.prepare(reread);
+  const afterReread = await f.report(query, reread);
+  expect(afterReread.summary.money).toEqual({
+    capturedCost: expect.closeTo(0.124296, 12),
+    pricedEntities: 1,
+    pricedRecords: 2,
+    reason: "missing-prices",
+    records: 4,
+    state: "partial",
+  });
+  const verified = requireFixtureValue(await openHistoryDatabase(f.path, true));
+  try {
+    expect(
+      verified
+        .prepare("SELECT count(*) AS n FROM usage_response_owners WHERE native_conflicted=1")
+        .get(),
+    ).toEqual({ n: 0 });
+  } finally {
+    verified.close();
+  }
 });
 it("does not acknowledge partial lines, handles replacement/truncation, and never saves raw messages", async () => {
   const f = await fixture([
