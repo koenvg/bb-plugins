@@ -12,6 +12,8 @@ import {
 import type { openSource } from "./native-source.js";
 
 export const MAX_LINE = 1024 * 1024;
+export const NATIVE_SOURCE_PENDING_SQL =
+  "(identity='' OR (offset<size AND coalesce(json_extract(context,'$.awaitingGrowth'),0)=0 AND coalesce(json_extract(context,'$.oversizedLine'),0)=0 AND coalesce(json_extract(context,'$.stalled'),0)=0))";
 const BACKFILL_BATCH = 256;
 
 export interface NativeSourceReader {

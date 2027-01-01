@@ -12,6 +12,7 @@ import { hash, responseKey } from "../storage/usage-metadata.js";
 import { estimateAntigravityCost } from "./antigravity-pricing.js";
 import { missing, openSource, proveDirectory, stamp } from "./native-source.js";
 import {
+  NATIVE_SOURCE_PENDING_SQL,
   backfillNativePrices,
   count,
   object,
@@ -26,7 +27,7 @@ const CONVERSATION_ID = /^[A-Za-z0-9_-]{1,128}$/u;
 const ANTIGRAVITY_PREFIX = "antigravity/";
 const ANTIGRAVITY_SUFFIX = "/transcript.jsonl";
 const ANTIGRAVITY_SCOPE = "name LIKE 'antigravity/%'";
-const PENDING_FILTER = `${ANTIGRAVITY_SCOPE} AND (identity='' OR (offset<size AND coalesce(json_extract(context,'$.awaitingGrowth'),0)=0 AND coalesce(json_extract(context,'$.oversizedLine'),0)=0 AND coalesce(json_extract(context,'$.stalled'),0)=0))`;
+const PENDING_FILTER = `${ANTIGRAVITY_SCOPE} AND ${NATIVE_SOURCE_PENDING_SQL}`;
 const DEFAULT_WORKSPACE = "/antigravity";
 const MAX_DIRS = 64;
 const MAX_BYTES = 2 * 1024 * 1024;

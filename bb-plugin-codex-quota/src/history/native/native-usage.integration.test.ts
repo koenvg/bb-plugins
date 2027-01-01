@@ -667,21 +667,29 @@ it("backfills legacy unpriced Codex rows without repricing existing costs, touch
     verified.close();
   }
 });
-it("does not acknowledge partial lines, handles replacement/truncation, and never saves raw messages", async () => {
-  const f = await fixture([
-    header(),
-    turn(),
-    { payload: { text: "synthetic-private-sentinel" }, type: "response_item" },
-  ]);
+it("does not acknowledge partial lines, skips stalled partial reads until growth, handles replacement/truncation, and never saves raw messages", async () => {
+  let reads = 0;
+  const f = await fixture(
+    [header(), turn(), { payload: { text: "synthetic-private-sentinel" }, type: "response_item" }],
+    {
+      read: () => {
+        reads += 1;
+      },
+    },
+  );
   await f.prepare();
   const full = JSON.stringify(usage("partial"));
   await appendFile(f.file, full.slice(0, 80));
-  const pending = await requireFixtureValue(f.history.prepare)(f.context);
-  expect(pending).toMatchObject({ ingestionPending: true, state: "available" });
+  const settled = await requireFixtureValue(f.history.prepare)(f.context);
+  expect(settled).toMatchObject({ ingestionPending: false, state: "available" });
+  const readsAfterPartial = reads;
+  await f.prepare();
+  expect(reads).toBe(readsAfterPartial);
   const result = await f.report();
   expect(result.summary.totalTokens).toBe(0);
   await appendFile(f.file, `${full.slice(80)}\n`);
   await f.prepare();
+  expect(reads).toBeGreaterThan(readsAfterPartial);
   const result2 = await f.report();
   expect(result2.summary.totalTokens).toBe(120);
   await writeFile(f.file, text([header(), turn(), usage("partial"), usage("new")]));
@@ -710,19 +718,53 @@ it("rolls back unacknowledged admission on cancellation and reopens without repl
   const result = await f.report();
   expect(result.summary.totalTokens).toBe(120);
 });
-it("rejects symlink escapes and oversized lines with visible incomplete work", async () => {
-  const f = await fixture([header(), turn(), usage()]);
+it("rejects symlink escapes and oversized lines, skips stalled files until changed, and keeps incomplete coverage", async () => {
+  let reads = 0;
+  const f = await fixture([header(), turn(), usage()], {
+    read: () => {
+      reads += 1;
+    },
+  });
   await writeFile(join(f.root, "outside.jsonl"), text([header(), turn(), usage("outside")]));
   await symlink(join(f.root, "outside.jsonl"), join(f.sessions, "escape.jsonl"));
-  await writeFile(
-    join(f.sessions, "oversize.jsonl"),
-    `${text([header(), turn()]) + "x".repeat(1024 * 1024 + 1)}\n`,
-  );
-  const result = await requireFixtureValue(f.history.prepare)(f.context);
-  expect(result).toMatchObject({ ingestionPending: true, state: "available" });
+  const oversizeFile = join(f.sessions, "oversize.jsonl");
+  await writeFile(oversizeFile, `${text([header(), turn()]) + "x".repeat(1024 * 1024 + 1)}\n`);
+  const first = await requireFixtureValue(f.history.prepare)(f.context);
+  expect(first).toMatchObject({ ingestionPending: true, state: "available" });
+  const settled = await f.prepare();
+  expect(settled).toMatchObject({ ingestionPending: false, state: "available" });
+  const readsAfterSettle = reads;
+  await f.prepare();
+  await f.prepare(f.make());
+  expect(reads).toBe(readsAfterSettle);
   const view = await f.report();
   expect(view.summary.totalTokens).toBe(120);
-  expect(view.days[14].coverage.state).toBe("incomplete");
+  expect(view.days[14].coverage).toMatchObject({
+    backlog: false,
+    state: "incomplete",
+    uncertain: true,
+  });
+
+  const db = requireFixtureValue(await openHistoryDatabase(f.path));
+  try {
+    db.prepare(
+      "UPDATE native_sources SET context=json_remove(context,'$.oversizedLine','$.awaitingGrowth','$.stalled') WHERE name='sessions/oversize.jsonl'",
+    ).run();
+  } finally {
+    db.close();
+  }
+  await f.prepare(f.make());
+  const readsAfterLegacyStamp = reads;
+  expect(readsAfterLegacyStamp).toBe(readsAfterSettle + 1);
+  await f.prepare(f.make());
+  expect(reads).toBe(readsAfterLegacyStamp);
+
+  await writeFile(oversizeFile, text([header(), turn(), usage("recovered", 120)]));
+  await f.prepare();
+  expect(reads).toBeGreaterThan(readsAfterLegacyStamp);
+  const recovered = await f.report();
+  expect(recovered.summary.totalTokens).toBe(240);
+  expect(recovered.days[14].coverage.state).toBe("incomplete");
 });
 it("bounds discovery and resumes it before ingesting usage from a deferred directory", async () => {
   const f = await fixture([header(), turn(), usage("base")]);
@@ -838,8 +880,13 @@ it("compact usage survives detail expiry, physical expiry removes numbers, and e
   expect(db.prepare("SELECT * FROM usage_response_owners").all()).toEqual(replayOwners);
   db.close();
 });
-it("drains existing Pi logs even while native oversized work stays pending", async () => {
-  const f = await fixture([header(), turn(), usage()]);
+it("drains existing Pi logs and settles when an oversized native file stalls with incomplete coverage", async () => {
+  let reads = 0;
+  const f = await fixture([header(), turn(), usage()], {
+    read: () => {
+      reads += 1;
+    },
+  });
   await f.prepare();
   const db = requireFixtureValue(await openHistoryDatabase(f.path));
   db.prepare("INSERT INTO collector_meta VALUES (1,?)").run(new Date(now).toISOString());
@@ -854,11 +901,19 @@ it("drains existing Pi logs even while native oversized work stays pending", asy
   );
   await writeFile(join(f.dataDir, "history", "events-v1-2026-10-01.jsonl"), text([pi()]));
   await writeFile(join(f.sessions, "oversize.jsonl"), `${"x".repeat(1024 * 1024 + 1)}\n`);
-  const pending = await requireFixtureValue(f.history.prepare)(f.context);
-  expect(pending).toMatchObject({ ingestionPending: true, state: "available" });
+  const settled = await requireFixtureValue(f.history.prepare)(f.context);
+  expect(settled).toMatchObject({ ingestionPending: false, state: "available" });
+  const readsAfterOversize = reads;
+  await f.prepare();
+  expect(reads).toBe(readsAfterOversize);
   const result = await f.report();
   expect(result.summary).toMatchObject({
     totalTokens: 140,
+  });
+  expect(result.days[14].coverage).toMatchObject({
+    backlog: false,
+    state: "incomplete",
+    uncertain: true,
   });
 });
 it("rejects a symlinked native root without admitting outside records", async () => {
