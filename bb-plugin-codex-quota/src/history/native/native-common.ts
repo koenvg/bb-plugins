@@ -1,5 +1,7 @@
 import type { HistoryDatabase } from "../storage/history-storage.js";
-import type { RecordedUsageFact } from "../recorded-usage.js";
+import type { RecordedUsageFact, TokenClasses } from "../recorded-usage.js";
+import { usageDigest, usageEvidence } from "../collection/usage-evidence.js";
+import { usageRecordSchema } from "../collection/usage-record.js";
 import { effectiveRetentionState, insertCompact } from "../storage/history-retention.js";
 import {
   excludeNative,
@@ -10,6 +12,7 @@ import {
 import type { openSource } from "./native-source.js";
 
 export const MAX_LINE = 1024 * 1024;
+const BACKFILL_BATCH = 256;
 
 export interface NativeSourceReader {
   available: () => Promise<boolean>;
@@ -226,6 +229,79 @@ export const admitNativeFact = function admitNativeFact(
     fact.workspace,
   );
   db.prepare("UPDATE identity_receipt SET revision=revision+1 WHERE id=1").run();
+};
+
+export const backfillNativePrices = function backfillNativePrices(
+  db: HistoryDatabase,
+  source: "antigravity-native" | "codex-native",
+  estimateCost: (
+    model: string | null,
+    classes: Pick<TokenClasses, "cacheRead" | "input" | "output">,
+  ) => number | null,
+  after: string,
+  signal: AbortSignal,
+): { after: string; count: number; done: boolean } {
+  signal.throwIfAborted();
+  return db.transaction(() => {
+    const rows = db
+      .prepare(
+        `SELECT c.event_id, e.payload
+        FROM usage_metadata m
+        JOIN usage_compact c ON c.event_id = m.event_id
+        JOIN usage_events e ON e.event_id = m.event_id
+        WHERE m.source = ?
+          AND m.event_id > ?
+          AND c.accepted = 1
+          AND c.captured_cost IS NULL
+          AND c.detail_available = 1
+        ORDER BY m.event_id
+        LIMIT ?`,
+      )
+      .all(source, after, BACKFILL_BATCH) as { event_id: string; payload: string }[];
+    const updateEvent = db.prepare("UPDATE usage_events SET payload=? WHERE event_id=?");
+    const updateCompact = db.prepare(
+      "UPDATE usage_compact SET captured_cost=?, digest=?, evidence=? WHERE event_id=? AND captured_cost IS NULL",
+    );
+    let cursor = after;
+    let updated = 0;
+    for (const row of rows) {
+      signal.throwIfAborted();
+      cursor = row.event_id;
+      let raw: unknown;
+      try {
+        raw = JSON.parse(row.payload);
+      } catch {
+        continue;
+      }
+      const parsed = usageRecordSchema.safeParse(raw);
+      if (
+        !parsed.success ||
+        parsed.data.capturedCost !== null ||
+        parsed.data.cacheWriteTokens !== 0
+      ) {
+        continue;
+      }
+      const cost = estimateCost(parsed.data.model, {
+        cacheRead: parsed.data.cacheReadTokens,
+        input: parsed.data.inputTokens,
+        output: parsed.data.outputTokens,
+      });
+      if (cost === null) {
+        continue;
+      }
+      const updatedPayload = JSON.stringify({ ...parsed.data, capturedCost: cost });
+      updateEvent.run(updatedPayload, row.event_id);
+      updateCompact.run(
+        cost,
+        usageDigest(updatedPayload),
+        usageEvidence(updatedPayload),
+        row.event_id,
+      );
+      updated += 1;
+    }
+    signal.throwIfAborted();
+    return { after: cursor, count: updated, done: rows.length < BACKFILL_BATCH };
+  });
 };
 
 export const readBoundedNativeFile = async function readBoundedNativeFile<TContext>(

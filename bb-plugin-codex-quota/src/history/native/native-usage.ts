@@ -7,8 +7,16 @@ import { z } from "zod";
 import type { HistoryDatabase } from "../storage/history-storage.js";
 import type { RecordedUsageFact } from "../recorded-usage.js";
 import { hash, responseId, responseKey } from "../storage/usage-metadata.js";
+import { estimateCodexCost } from "./codex-pricing.js";
 import { missing, openSource, proveDirectory, stamp } from "./native-source.js";
-import { count, object, readBoundedNativeFile, scalar, uuid } from "./native-common.js";
+import {
+  backfillNativePrices,
+  count,
+  object,
+  readBoundedNativeFile,
+  scalar,
+  uuid,
+} from "./native-common.js";
 import type { NativeSourceReader, NativeSourceRow } from "./native-common.js";
 
 const { isAbsolute, join, resolve } = nodePath;
@@ -114,14 +122,17 @@ const decodeFact = function decodeFact(
   const { cached, input, output, reasoning, total, write } = tokens;
   const turnMatches = !!context.turn && payload.turn_id === context.turn;
   const key = responseKey(db, id);
+  const model = turnMatches ? context.model : null;
+  const classes =
+    write === 0
+      ? { cacheRead: cached, cacheWrite: 0, input: input - cached, output, reasoning }
+      : null;
+  const capturedCost = classes ? estimateCodexCost(model, classes) : null;
   return {
-    capturedCost: null,
-    classes:
-      write === 0
-        ? { cacheRead: cached, cacheWrite: 0, input: input - cached, output, reasoning }
-        : null,
+    capturedCost,
+    classes,
     eventId: uuid(key),
-    model: turnMatches ? context.model : null,
+    model,
     occurredAt: new Date(timestamp.data).toISOString(),
     source: {
       kind: "codex-native",
@@ -142,6 +153,10 @@ export const createNativeUsage = function createNativeUsage(
   let directoryPath = "";
   let directoryProof = "";
   let entry = 0;
+  let backfillHostKey: string | null = null;
+  let backfillAfter = "";
+  let backfillDone = false;
+  let backfilledCount = 0;
   const home = () =>
     resolve((options.home ?? (() => process.env.CODEX_HOME || join(homedir(), ".codex")))());
   const now = () => options.now?.() ?? Date.now();
@@ -315,12 +330,25 @@ export const createNativeUsage = function createNativeUsage(
       : { directories: ["sessions", "archived_sessions"], entry: 0, home: home(), reading: "" };
     if (discovery.home !== home()) {
       await close();
+      backfillHostKey = null;
       discovery = {
         directories: ["sessions", "archived_sessions"],
         entry: 0,
         home: home(),
         reading: "",
       };
+    }
+    const hostKey =
+      (
+        db.prepare("SELECT host_key FROM history_owner WHERE id=1").get() as
+          | { host_key: string }
+          | undefined
+      )?.host_key ?? "";
+    if (hostKey !== backfillHostKey) {
+      backfillHostKey = hostKey;
+      backfillAfter = "";
+      backfillDone = false;
+      backfilledCount = 0;
     }
     if (!discovery.directories.length && !discovery.reading) {
       discovery.directories = ["sessions", "archived_sessions"];
@@ -400,15 +428,29 @@ export const createNativeUsage = function createNativeUsage(
         return true;
       });
       signal.throwIfAborted();
-      const pending =
+      if (!backfillDone && performance.now() < deadline) {
+        const result = backfillNativePrices(
+          db,
+          "codex-native",
+          estimateCodexCost,
+          backfillAfter,
+          signal,
+        );
+        backfillAfter = result.after;
+        backfilledCount += result.count;
+        backfillDone = result.done;
+      }
+      signal.throwIfAborted();
+      const discoveryPending =
         !!discovery.reading ||
         discovery.directories.length > 0 ||
         !!db
           .prepare(`SELECT name FROM native_sources WHERE ${codexScope} AND offset<size LIMIT 1`)
           .get();
+      const pending = discoveryPending || !backfillDone;
       db.prepare("INSERT OR REPLACE INTO native_discovery VALUES (1,?,?,?)").run(
         JSON.stringify(discovery),
-        pending ? 1 : 0,
+        discoveryPending ? 1 : 0,
         incomplete,
       );
       const progress = db
@@ -418,7 +460,17 @@ export const createNativeUsage = function createNativeUsage(
         .all();
       return {
         pending,
-        progress: hash(JSON.stringify([discovery, pending, incomplete, progress])),
+        progress: hash(
+          JSON.stringify([
+            discovery,
+            pending,
+            incomplete,
+            progress,
+            backfillDone,
+            backfillAfter,
+            backfilledCount,
+          ]),
+        ),
       };
     } catch (error) {
       await close();
