@@ -6,7 +6,7 @@ import type {
   ThreadDelta,
   UnansweredInteractionCause,
 } from "@get-bb/plugin-sdk-runtime/provider-bridge";
-import type { z } from "zod";
+import { z } from "zod";
 import {
   PI_EXTENSION_UI_KIND,
   piExtensionUiPayloadDataSchema,
@@ -21,13 +21,12 @@ import type {
   RuntimeInteractionUiResponse,
 } from "../extension-ui-contract.js";
 
-const FIRE_AND_FORGET_METHODS = new Set([
-  "notify",
-  "setStatus",
-  "setWidget",
-  "setTitle",
-  "set_editor_text",
-]);
+const notificationSchema = z.object({
+  message: z.string().regex(/\S/u),
+  notifyType: z.enum(["info", "warning", "error"]).default("info"),
+});
+
+const IGNORED_METHODS = new Set(["setStatus", "setWidget", "setTitle", "set_editor_text"]);
 
 interface PendingExtensionUiRequest {
   scope: object;
@@ -144,7 +143,26 @@ export const createExtensionUiCoordinator = function createExtensionUiCoordinato
     },
 
     handle(args) {
-      if (FIRE_AND_FORGET_METHODS.has(String(rawMethod(args.request)))) {
+      const method = rawMethod(args.request);
+      if (method === "notify") {
+        const notice = notificationSchema.safeParse(args.request);
+        if (!notice.success) {
+          return;
+        }
+        const { message, notifyType } = notice.data;
+        const [firstLine = ""] = message.trim().split(/[\r\n]/u, 1);
+        options.sendThreadDeltas(args.threadId, [
+          {
+            category: "general",
+            details: message,
+            kind: "provider.warning",
+            summary: cardTitle(`Pi ${notifyType}: ${firstLine}`),
+            vouchedTurn: false,
+          },
+        ]);
+        return;
+      }
+      if (IGNORED_METHODS.has(String(method))) {
         return;
       }
       const parsed = piExtensionUiRequestSchema.safeParse(args.request);
