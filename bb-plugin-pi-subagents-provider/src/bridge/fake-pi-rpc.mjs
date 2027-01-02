@@ -493,16 +493,7 @@ const requestUiResponse = function requestUiResponse(uiId, spec) {
   const { promise, resolve, reject } = Promise.withResolvers();
   try {
     extensionUiWaiters.set(uiId, resolve);
-    send({
-      id: uiId,
-      method: spec.method,
-      title: spec.title,
-      type: "extension_ui_request",
-      ...(spec.options ? { options: spec.options } : {}),
-      ...(spec.message ? { message: spec.message } : {}),
-      ...(spec.placeholder ? { placeholder: spec.placeholder } : {}),
-      ...(spec.prefill ? { prefill: spec.prefill } : {}),
-    });
+    send({ ...spec, id: uiId, type: "extension_ui_request" });
   } catch (error) {
     reject(error);
   }
@@ -519,7 +510,12 @@ const runUiPrompt = async function runUiPrompt(text, uiMatch) {
     "setTitle",
     "set_editor_text",
   ].includes(spec.method);
-  const response = fireAndForget ? null : await requestUiResponse(uiId, spec);
+  let response = null;
+  if (fireAndForget) {
+    send({ ...spec, id: uiId, type: "extension_ui_request" });
+  } else {
+    response = await requestUiResponse(uiId, spec);
+  }
   const reply = `UI said: ${JSON.stringify(response)}`;
   const assistant = {
     content: [{ text: reply, type: "text" }],

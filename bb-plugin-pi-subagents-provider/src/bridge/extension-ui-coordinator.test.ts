@@ -222,3 +222,56 @@ it("emits a provider warning for runtime error, unreadable resolution, and unmap
     },
   ]);
 });
+
+const notify = function notify(fields: Record<string, unknown>) {
+  const sendThreadDeltas = vi.fn();
+  const sendInteractionRequest = vi.fn();
+  const respond = vi.fn();
+  const coordinator = createExtensionUiCoordinator({
+    sendInteractionRequest,
+    sendRequestCancelled: vi.fn(),
+    sendThreadDeltas,
+  });
+  const scope = {};
+  coordinator.handle({
+    providerThreadId: "pi_ui",
+    request: {
+      id: "ui-1",
+      method: "notify",
+      type: "extension_ui_request",
+      ...fields,
+    },
+    respond,
+    scope,
+    threadId: "thr_ui",
+  });
+  coordinator.cancelPendingForScope(scope);
+  expect(sendInteractionRequest).not.toHaveBeenCalled();
+  expect(respond).not.toHaveBeenCalled();
+  return sendThreadDeltas;
+};
+
+it.each(["info", "warning", "error", undefined])(
+  "publishes a notification without a turn or dialog (level: %s)",
+  (notifyType) => {
+    const message = "Index is stale.\nRun the refresh command.";
+    const send = notify({ message, notifyType });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith("thr_ui", [
+      {
+        category: "general",
+        details: message,
+        kind: "provider.warning",
+        summary: `Pi ${notifyType ?? "info"}: Index is stale.`,
+        vouchedTurn: false,
+      },
+    ]);
+  },
+);
+
+it.each([{}, { message: "  " }, { message: 42 }, { message: "Bad level", notifyType: "other" }])(
+  "ignores an invalid notification without replying: %j",
+  (fields) => {
+    expect(notify(fields)).not.toHaveBeenCalled();
+  },
+);

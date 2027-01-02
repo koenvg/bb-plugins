@@ -216,11 +216,22 @@ it("answers an invalid dialog request cancelled with a provider warning instead 
   );
 }, 90_000);
 
-it("drops fire-and-forget extension ui requests without a runtime round trip", async () => {
+it("surfaces notifications during a turn without opening a dialog", async () => {
   const threadId = "thr_ui_notify";
   const providerThreadId = await startThread(threadId);
-  turnStart(threadId, providerThreadId, '/ui {"method":"notify","title":"Ignored"}');
+  turnStart(
+    threadId,
+    providerThreadId,
+    '/ui {"method":"notify","message":"Cache rebuilt","notifyType":"info"}',
+  );
   await harness.waitForTurnBoundary(threadId);
+  expect(harness.deltasOf(threadId)).toContainEqual({
+    category: "general",
+    details: "Cache rebuilt",
+    kind: "provider.warning",
+    summary: "Pi info: Cache rebuilt",
+    vouchedTurn: false,
+  });
   expect(
     harness.messages.some(
       (message) =>
