@@ -10,6 +10,7 @@ import { hash, responseId, responseKey } from "../storage/usage-metadata.js";
 import { estimateCodexCost } from "./codex-pricing.js";
 import { missing, openSource, proveDirectory, stamp } from "./native-source.js";
 import {
+  NATIVE_SOURCE_PENDING_SQL,
   backfillNativePrices,
   count,
   object,
@@ -20,6 +21,8 @@ import {
 import type { NativeSourceReader, NativeSourceRow } from "./native-common.js";
 
 const { isAbsolute, join, resolve } = nodePath;
+const CODEX_SCOPE = "(name LIKE 'sessions/%' OR name LIKE 'archived_sessions/%')";
+const PENDING_FILTER = `${CODEX_SCOPE} AND ${NATIVE_SOURCE_PENDING_SQL}`;
 
 const sourcePath = function sourcePath(home: string, relative: string) {
   const parts = relative.split("/");
@@ -254,7 +257,9 @@ export const createNativeUsage = function createNativeUsage(
         return true;
       }
       db.prepare(`INSERT INTO native_sources VALUES (?,?,?, ?,0,'',?,0)
-        ON CONFLICT(name) DO UPDATE SET size=CASE WHEN native_sources.stamp!=excluded.stamp THEN max(excluded.size,native_sources.offset+1) ELSE excluded.size END`).run(
+        ON CONFLICT(name) DO UPDATE SET
+          size=CASE WHEN native_sources.stamp!=excluded.stamp THEN max(excluded.size,native_sources.offset+1) ELSE excluded.size END,
+          context=CASE WHEN native_sources.stamp!=excluded.stamp OR native_sources.size!=excluded.size THEN json_remove(native_sources.context,'$.awaitingGrowth','$.oversizedLine','$.stalled') ELSE native_sources.context END`).run(
         relative,
         "",
         stat.size,
@@ -366,17 +371,14 @@ export const createNativeUsage = function createNativeUsage(
         lines: Math.min(options.lines ?? 256, 256),
       };
       // Small reads rotate by acknowledged progress; a large active file cannot monopolize the pass.
-      const codexScope = "(name LIKE 'sessions/%' OR name LIKE 'archived_sessions/%')";
       let sources = db
         .prepare(
-          `SELECT * FROM native_sources WHERE ${codexScope} AND (offset<size OR identity='') AND name>? ORDER BY name LIMIT 128`,
+          `SELECT * FROM native_sources WHERE ${PENDING_FILTER} AND name>? ORDER BY name LIMIT 128`,
         )
         .all(discovery.fileAfter ?? "") as NativeSourceRow[];
       if (!sources.length) {
         sources = db
-          .prepare(
-            `SELECT * FROM native_sources WHERE ${codexScope} AND (offset<size OR identity='') ORDER BY name LIMIT 128`,
-          )
+          .prepare(`SELECT * FROM native_sources WHERE ${PENDING_FILTER} ORDER BY name LIMIT 128`)
           .all() as NativeSourceRow[];
       }
       const readSource = async (source: NativeSourceRow): Promise<void> => {
@@ -396,8 +398,16 @@ export const createNativeUsage = function createNativeUsage(
           db,
           handleLine: (decoded, context, facts) => collectFact(db, decoded, context, facts),
           loadContext: (raw) => {
-            const parsed = JSON.parse(raw) as Context & { tier?: unknown };
+            const parsed = JSON.parse(raw) as Context & {
+              awaitingGrowth?: unknown;
+              oversizedLine?: unknown;
+              stalled?: unknown;
+              tier?: unknown;
+            };
             delete parsed.tier;
+            delete parsed.awaitingGrowth;
+            delete parsed.oversizedLine;
+            delete parsed.stalled;
             return parsed;
           },
           now,
@@ -407,7 +417,12 @@ export const createNativeUsage = function createNativeUsage(
           opened,
           read: options.read,
           resetContext: emptyContext,
-          serializeContext: (context) => JSON.stringify(context),
+          serializeContext: (context, stop) =>
+            JSON.stringify({
+              ...context,
+              ...(stop.awaitingGrowth ? { awaitingGrowth: 1 } : {}),
+              ...(stop.oversizedLine ? { oversizedLine: 1 } : {}),
+            }),
           signal,
           source,
         });
@@ -444,9 +459,7 @@ export const createNativeUsage = function createNativeUsage(
       const discoveryPending =
         !!discovery.reading ||
         discovery.directories.length > 0 ||
-        !!db
-          .prepare(`SELECT name FROM native_sources WHERE ${codexScope} AND offset<size LIMIT 1`)
-          .get();
+        !!db.prepare(`SELECT name FROM native_sources WHERE ${PENDING_FILTER} LIMIT 1`).get();
       const pending = discoveryPending || !backfillDone;
       db.prepare("INSERT OR REPLACE INTO native_discovery VALUES (1,?,?,?)").run(
         JSON.stringify(discovery),
@@ -455,7 +468,7 @@ export const createNativeUsage = function createNativeUsage(
       );
       const progress = db
         .prepare(
-          `SELECT name,identity,size,offset,incomplete FROM native_sources WHERE ${codexScope} ORDER BY name LIMIT 128`,
+          `SELECT name,identity,size,offset,incomplete FROM native_sources WHERE ${CODEX_SCOPE} ORDER BY name LIMIT 128`,
         )
         .all();
       return {
